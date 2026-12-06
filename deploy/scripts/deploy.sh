@@ -24,6 +24,8 @@ compose() {
 wait_healthy() {
   local tag="$1" deadline=$((SECONDS + HEALTH_TIMEOUT))
   while ((SECONDS < deadline)); do
+    # No containers at all is a failure, not a healthy stack.
+    if [[ -z "$(compose "$tag" ps -q)" ]]; then sleep 3; continue; fi
     local bad
     bad=$(compose "$tag" ps --format '{{.Service}} {{.Health}}' | awk '$2 != "healthy" && $2 != "" {print $1}')
     local missing
@@ -56,6 +58,11 @@ compose "$TAG" ps >&2 || true
 if [[ -n "$CURRENT" && "$CURRENT" != "$TAG" ]]; then
   echo "rolling back to $CURRENT" >&2
   compose "$CURRENT" up -d --remove-orphans
-  echo "$(date -u +%FT%TZ) failed $TAG, rolled back to $CURRENT" >> "$STATE/history.log"
+  if wait_healthy "$CURRENT"; then
+    echo "$(date -u +%FT%TZ) failed $TAG, rolled back to $CURRENT" >> "$STATE/history.log"
+  else
+    echo "$(date -u +%FT%TZ) failed $TAG, rollback to $CURRENT also unhealthy" >> "$STATE/history.log"
+    echo "rollback to $CURRENT is unhealthy too, manual action needed" >&2
+  fi
 fi
 exit 1

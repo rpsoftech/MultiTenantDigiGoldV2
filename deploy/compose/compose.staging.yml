@@ -1,10 +1,15 @@
 # Staging: images pulled from the registry, tag from IMAGE_TAG (a commit sha).
 # Database and redis are external, set in the server env file.
 services:
-  api: &pulled
+  api:
+    image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/digigold-api:${IMAGE_TAG:?set IMAGE_TAG}
     pull_policy: always
-  rates: *pulled
-  web: *pulled
+  rates:
+    image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/digigold-rates:${IMAGE_TAG:?set IMAGE_TAG}
+    pull_policy: always
+  web:
+    image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/digigold-web:${IMAGE_TAG:?set IMAGE_TAG}
+    pull_policy: always
   caddy:
     ports:
       - "80:80"

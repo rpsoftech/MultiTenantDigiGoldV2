@@ -52,4 +52,81 @@ if deploy/scripts/deploy.sh staging 'a b;rm' 2>/dev/null; then bad "deploy.sh ac
 if grep -rInE '(AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|password=[^$ {][^ ]*@)' deploy .github 2>/dev/null \
   | grep -v 'tests/validate.sh'; then bad "possible secret"; else ok "no secrets"; fi
 
+# --- review fixes: regression checks ---
+
+# Registry must be set for staging and production, not for local (it builds).
+for env in staging production; do
+  if env -u IMAGE_REGISTRY docker compose --project-directory deploy/compose \
+    -f deploy/compose/compose.yml -f "deploy/compose/compose.$env.yml" config -q 2>/dev/null; then
+    bad "compose $env accepted missing IMAGE_REGISTRY"
+  else ok "compose $env requires IMAGE_REGISTRY"; fi
+done
+if env -u IMAGE_REGISTRY docker compose --project-directory deploy/compose \
+  -f deploy/compose/compose.yml -f deploy/compose/compose.local.yml config -q 2>/dev/null; then
+  ok "compose local runs without IMAGE_REGISTRY"
+else bad "compose local needs IMAGE_REGISTRY"; fi
+
+# Release tag filter is a glob, not a regex, and the tag is validated strictly.
+if grep -qF 'tags: ["v[0-9]*.[0-9]*.[0-9]*"]' .github/workflows/release.yml \
+  && ! grep -qF '[0-9]+' .github/workflows/release.yml; then
+  ok "release tag filter is a glob"
+else bad "release tag filter"; fi
+for t in v1.0.0 v0.12.345 v1.2.3-rc.1 v1.2.3-beta; do
+  if deploy/scripts/check-tag.sh "$t" 2>/dev/null; then ok "check-tag accepts $t"; else bad "check-tag rejects $t"; fi
+done
+for t in v1 v1.0 1.0.0 v1.0.0.0 v1.0.0- v1.0.0-rc_1 v1.0.0+build "v1.0.0 x" vx.y.z; do
+  if deploy/scripts/check-tag.sh "$t" 2>/dev/null; then bad "check-tag accepted '$t'"; else ok "check-tag rejects '$t'"; fi
+done
+if grep -q 'check-tag.sh' .github/workflows/release.yml; then ok "release verifies tag"; else bad "release does not verify tag"; fi
+
+# Policy: no tool or assistant names in repo files.
+name_re='cla''ude|anthr''opic|cop''ilot|chat''gpt'
+if grep -rIiE "$name_re" .dockerignore deploy .github docs cliff.toml 2>/dev/null; then
+  bad "tool name found"; else ok "no tool names"; fi
+
+# Workflow input and path consistency.
+if grep -A3 '^      tag:' .github/workflows/deploy-server.yml | grep -q 'required: false'; then
+  ok "deploy-server tag optional"; else bad "deploy-server tag required"; fi
+if [ "$(grep -c '".dockerignore"' .github/workflows/deploy-validate.yml)" -eq 2 ]; then
+  ok "deploy-checks watches .dockerignore on push and pr"; else bad ".dockerignore path filter"; fi
+
+# deploy.sh behaviour against a fake docker. Scenario files set what compose ps returns.
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+mkdir -p "$tmp/bin" "$tmp/root/compose" "$tmp/root/.release"
+touch "$tmp/root/.env" "$tmp/root/compose/compose.yml" "$tmp/root/compose/compose.staging.yml"
+cat > "$tmp/bin/docker" <<'STUB'
+#!/usr/bin/env bash
+# Fake docker. Healthy only for tags listed in $GOOD_TAGS. Logs every call.
+echo "tag=$IMAGE_TAG $*" >> "$CALL_LOG"
+case " $* " in
+  *" ps -q "*) case " $GOOD_TAGS " in *" $IMAGE_TAG "*) echo abc123 ;; esac ;;
+  *".State"*) case " $GOOD_TAGS " in *" $IMAGE_TAG "*) printf 'api running\nweb running\n' ;; esac ;;
+  *".Health"*) case " $GOOD_TAGS " in *" $IMAGE_TAG "*) printf 'api healthy\nweb healthy\n' ;; esac ;;
+esac
+exit 0
+STUB
+chmod +x "$tmp/bin/docker"
+run_deploy() { # args: good-tags current tag
+  : > "$tmp/calls.log"; rm -f "$tmp/root/.release/"*
+  [ -n "$2" ] && echo "$2" > "$tmp/root/.release/current"
+  PATH="$tmp/bin:$PATH" CALL_LOG="$tmp/calls.log" GOOD_TAGS="$1" DEPLOY_ROOT="$tmp/root" HEALTH_TIMEOUT=2 \
+    "$PWD/deploy/scripts/deploy.sh" staging "$3" >/dev/null 2>&1
+}
+
+if run_deploy "" "" v2.0.0; then bad "deploy.sh passed with no containers"; else ok "deploy.sh fails when ps is empty"; fi
+if run_deploy "v2.0.0" "" v2.0.0 && [ "$(cat "$tmp/root/.release/current")" = v2.0.0 ]; then
+  ok "deploy.sh records healthy release"; else bad "deploy.sh healthy path"; fi
+if run_deploy "v1.0.0" v1.0.0 v2.0.0; then bad "deploy.sh passed with bad new release"; else
+  if grep -q 'rolled back to v1.0.0' "$tmp/root/.release/history.log" \
+    && [ "$(cat "$tmp/root/.release/current")" = v1.0.0 ] \
+    && grep -q 'tag=v1.0.0 .* ps -q' "$tmp/calls.log"; then
+    ok "rollback checks health of previous release"
+  else bad "rollback health check"; fi
+fi
+if run_deploy "" v1.0.0 v2.0.0; then bad "passed"; else
+  if grep -q 'also unhealthy' "$tmp/root/.release/history.log"; then ok "rollback reports unhealthy previous release"
+  else bad "unhealthy rollback not reported"; fi
+fi
+
 exit $fail
