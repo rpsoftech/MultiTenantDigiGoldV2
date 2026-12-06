@@ -17,6 +17,7 @@ type Config struct {
 	DatabaseRole    string // role assumed after connect so row-level security applies
 	RedisURL        string // empty disables the tenant cache
 	TLSAskToken     string // shared secret for /internal/tls/ask; empty disables the endpoint
+	AuthSecret      string // keys the OTP hash; at least 32 characters. Empty disables the auth routes
 	MigrationsDir   string
 	LogLevel        slog.Level
 	LogJSON         bool
@@ -46,12 +47,17 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 		DatabaseRole:  get("DATABASE_ROLE", "digigold_app"),
 		RedisURL:      get("REDIS_URL", ""),
 		TLSAskToken:   get("TLS_ASK_TOKEN", ""),
+		AuthSecret:    get("AUTH_SECRET", ""),
 		MigrationsDir: get("MIGRATIONS_DIR", "db/migrations"),
 		LogJSON:       get("LOG_FORMAT", "json") != "text",
 		Version:       get("APP_VERSION", ""),
 	}
 	if cfg.DatabaseURL == "" {
 		errs = append(errs, errors.New("DATABASE_URL is required"))
+	}
+
+	if cfg.AuthSecret != "" && len(cfg.AuthSecret) < 32 {
+		errs = append(errs, errors.New("AUTH_SECRET must be at least 32 characters"))
 	}
 
 	var lvl slog.Level

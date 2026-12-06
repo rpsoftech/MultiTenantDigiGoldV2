@@ -11,6 +11,7 @@ import (
 	"syscall"
 
 	"github.com/redis/go-redis/v9"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/config"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/server"
@@ -62,6 +63,16 @@ func run(args []string) error {
 	deps.Resolver = resolver
 
 	deps.TLSAskToken = cfg.TLSAskToken
+	if cfg.AuthSecret != "" {
+		// The log sender is a stand-in until a real delivery provider replaces it.
+		svc, err := auth.NewService(pool, auth.LogSender{Log: log}, auth.Config{Secret: []byte(cfg.AuthSecret)}, log)
+		if err != nil {
+			return err
+		}
+		deps.Auth = svc
+	} else {
+		log.Warn("AUTH_SECRET is not set: authentication routes are disabled")
+	}
 	app, err := server.New(deps)
 	if err != nil {
 		return err

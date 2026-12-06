@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/httpx"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenancy"
 )
@@ -34,6 +35,8 @@ type Deps struct {
 	Resolver *tenancy.Resolver
 	// TLSAskToken is the shared secret required by /internal/tls/ask. Empty disables the endpoint.
 	TLSAskToken string
+	// Auth serves /v1/auth. Optional: without it the auth routes are not mounted.
+	Auth *auth.Service
 }
 
 // ErrBadDeps is returned by New when a required collaborator is missing.
@@ -76,6 +79,9 @@ func New(d Deps) (*fiber.App, error) {
 
 	v1 := app.Group("/v1", tenancy.Middleware(d.Resolver, d.Logger))
 	v1.Get("/tenant", currentTenant)
+	if d.Auth != nil {
+		auth.Register(v1, d.Auth)
+	}
 	return app, nil
 }
 

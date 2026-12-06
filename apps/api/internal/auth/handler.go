@@ -1,0 +1,224 @@
+package auth
+
+import (
+	"context"
+	"errors"
+	"math"
+	"strconv"
+	"strings"
+
+	"github.com/gofiber/fiber/v3"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/httpx"
+)
+
+type principalKey struct{}
+
+// PrincipalFrom returns the authenticated caller stored by RequireAuth.
+func PrincipalFrom(ctx context.Context) (Principal, bool) {
+	p, ok := ctx.Value(principalKey{}).(Principal)
+	return p, ok
+}
+
+// Register mounts the auth routes on a tenant scoped router (the /v1 group).
+func Register(r fiber.Router, s *Service) {
+	g := r.Group("/auth")
+	g.Post("/staff/login", s.staffLogin)
+	g.Post("/customer/otp/request", s.otpRequest)
+	g.Post("/customer/otp/verify", s.otpVerify)
+	g.Post("/refresh", s.refresh)
+
+	authed := g.Group("", s.RequireAuth())
+	authed.Get("/me", s.me)
+	authed.Post("/logout", s.logout)
+	authed.Post("/logout-all", s.logoutAll)
+	authed.Post("/sessions/:uuid/revoke", s.RequireRole(RoleOwner), s.revokeSession)
+}
+
+// RequireAuth is middleware that requires a valid bearer access token.
+func (s *Service) RequireAuth() fiber.Handler {
+	return func(c fiber.Ctx) error {
+		h := c.Get("Authorization")
+		const prefix = "Bearer "
+		if len(h) <= len(prefix) || !strings.EqualFold(h[:len(prefix)], prefix) {
+			return unauthorized(c)
+		}
+		p, err := s.Authenticate(c.Context(), strings.TrimSpace(h[len(prefix):]))
+		if err != nil {
+			if errors.Is(err, ErrUnauthorized) {
+				return unauthorized(c)
+			}
+			return s.fail(c, err)
+		}
+		c.SetContext(context.WithValue(c.Context(), principalKey{}, p))
+		return c.Next()
+	}
+}
+
+// RequireRole allows only staff holding one of the roles. Use it after RequireAuth.
+func (s *Service) RequireRole(roles ...string) fiber.Handler {
+	return func(c fiber.Ctx) error {
+		p, ok := PrincipalFrom(c.Context())
+		if !ok {
+			return unauthorized(c)
+		}
+		if p.Type == SubjectStaff {
+			for _, r := range roles {
+				if p.Role == r {
+					return c.Next()
+				}
+			}
+		}
+		return httpx.Error(c, fiber.StatusForbidden, "forbidden", "not allowed")
+	}
+}
+
+// RequireCustomer allows only customer sessions. Use it after RequireAuth.
+func (s *Service) RequireCustomer() fiber.Handler {
+	return func(c fiber.Ctx) error {
+		if p, ok := PrincipalFrom(c.Context()); !ok {
+			return unauthorized(c)
+		} else if p.Type != SubjectCustomer {
+			return httpx.Error(c, fiber.StatusForbidden, "forbidden", "not allowed")
+		}
+		return c.Next()
+	}
+}
+
+func unauthorized(c fiber.Ctx) error {
+	c.Set("WWW-Authenticate", "Bearer")
+	return httpx.Error(c, fiber.StatusUnauthorized, "unauthorized", "sign in required")
+}
+
+func meta(c fiber.Ctx) Meta { return Meta{IP: c.IP(), UserAgent: c.Get("User-Agent")} }
+
+// fail maps a service error to the standard error envelope.
+func (s *Service) fail(c fiber.Ctx, err error) error {
+	var rl *RateLimitedError
+	switch {
+	case errors.As(err, &rl):
+		secs := int(math.Ceil(rl.RetryAfter.Seconds()))
+		if secs < 1 {
+			secs = 1
+		}
+		c.Set("Retry-After", strconv.Itoa(secs))
+		return httpx.Error(c, fiber.StatusTooManyRequests, "rate_limited", "too many attempts, try again later")
+	case errors.Is(err, ErrInvalidCredentials):
+		return httpx.Error(c, fiber.StatusUnauthorized, "invalid_credentials", "wrong email or password")
+	case errors.Is(err, ErrInvalidOTP):
+		return httpx.Error(c, fiber.StatusUnauthorized, "invalid_otp", "wrong or expired code")
+	case errors.Is(err, ErrInvalidPhone):
+		return httpx.Error(c, fiber.StatusBadRequest, "invalid_phone", "enter a valid 10 digit mobile number")
+	case errors.Is(err, ErrUnauthorized):
+		return unauthorized(c)
+	case errors.Is(err, ErrForbidden):
+		return httpx.Error(c, fiber.StatusForbidden, "forbidden", "not allowed")
+	case errors.Is(err, ErrNotFound):
+		return httpx.Error(c, fiber.StatusNotFound, "not_found", "not found")
+	case errors.Is(err, ErrSendFailed):
+		return httpx.Error(c, fiber.StatusBadGateway, "otp_send_failed", "could not send the code, try again")
+	}
+	s.log.ErrorContext(c.Context(), "auth failed", "error", err, "path", c.Path())
+	return httpx.Error(c, fiber.StatusInternalServerError, "internal", "internal error")
+}
+
+func bad(c fiber.Ctx) error {
+	return httpx.Error(c, fiber.StatusBadRequest, "bad_request", "invalid request body")
+}
+
+func (s *Service) staffLogin(c fiber.Ctx) error {
+	var in struct {
+		Email    string `json:"email"`
+		Password string `json:"password"`
+	}
+	if c.Bind().JSON(&in) != nil || in.Email == "" || in.Password == "" {
+		return bad(c)
+	}
+	t, err := s.StaffLogin(c.Context(), in.Email, in.Password, meta(c))
+	if err != nil {
+		return s.fail(c, err)
+	}
+	return c.JSON(t)
+}
+
+func (s *Service) otpRequest(c fiber.Ctx) error {
+	var in struct {
+		Phone string `json:"phone"`
+	}
+	if c.Bind().JSON(&in) != nil {
+		return bad(c)
+	}
+	r, err := s.RequestOTP(c.Context(), in.Phone, meta(c))
+	if err != nil {
+		return s.fail(c, err)
+	}
+	return c.Status(fiber.StatusAccepted).JSON(fiber.Map{
+		"expires_in_seconds":   int(r.ExpiresIn.Seconds()),
+		"resend_after_seconds": int(r.ResendAfter.Seconds()),
+	})
+}
+
+func (s *Service) otpVerify(c fiber.Ctx) error {
+	var in struct {
+		Phone string `json:"phone"`
+		OTP   string `json:"otp"`
+	}
+	if c.Bind().JSON(&in) != nil || in.OTP == "" {
+		return bad(c)
+	}
+	t, err := s.VerifyOTP(c.Context(), in.Phone, in.OTP, meta(c))
+	if err != nil {
+		return s.fail(c, err)
+	}
+	return c.JSON(t)
+}
+
+func (s *Service) refresh(c fiber.Ctx) error {
+	var in struct {
+		RefreshToken string `json:"refresh_token"`
+	}
+	if c.Bind().JSON(&in) != nil || in.RefreshToken == "" {
+		return bad(c)
+	}
+	t, err := s.Refresh(c.Context(), in.RefreshToken, meta(c))
+	if err != nil {
+		return s.fail(c, err)
+	}
+	return c.JSON(t)
+}
+
+func (s *Service) me(c fiber.Ctx) error {
+	p, _ := PrincipalFrom(c.Context())
+	sub := fiber.Map{"type": p.Type, "uuid": p.SubjectUUID}
+	if p.Type == SubjectStaff {
+		sub["role"] = p.Role
+	}
+	return c.JSON(fiber.Map{"session": p.SessionUUID, "subject": sub})
+}
+
+func (s *Service) logout(c fiber.Ctx) error {
+	p, _ := PrincipalFrom(c.Context())
+	if err := s.Logout(c.Context(), p, meta(c)); err != nil {
+		return s.fail(c, err)
+	}
+	return c.SendStatus(fiber.StatusNoContent)
+}
+
+func (s *Service) logoutAll(c fiber.Ctx) error {
+	p, _ := PrincipalFrom(c.Context())
+	if err := s.LogoutAll(c.Context(), p, meta(c)); err != nil {
+		return s.fail(c, err)
+	}
+	return c.SendStatus(fiber.StatusNoContent)
+}
+
+func (s *Service) revokeSession(c fiber.Ctx) error {
+	p, _ := PrincipalFrom(c.Context())
+	id := c.Params("uuid")
+	if !validUUID(id) {
+		return httpx.Error(c, fiber.StatusNotFound, "not_found", "not found")
+	}
+	if err := s.RevokeSession(c.Context(), p, id, meta(c)); err != nil {
+		return s.fail(c, err)
+	}
+	return c.SendStatus(fiber.StatusNoContent)
+}
