@@ -207,8 +207,7 @@ func (s *Service) StaffLogin(ctx context.Context, email, password string, m Meta
 			active  bool
 		)
 		err := tx.QueryRow(ctx,
-			`SELECT id, uuid::text, password_hash, role::text, active FROM staff_users
-			  WHERE tenant_id = $1 AND email = $2 AND role IS NOT NULL`, tenantID, email).
+			sqlText("GetStaffForLogin"), tenantID, email).
 			Scan(&staffID, &uuid, &hash, &role, &active)
 		found := err == nil
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
@@ -293,7 +292,7 @@ func (s *Service) RequestOTP(ctx context.Context, phoneIn string, m Meta) (OTPIs
 		// Resend cooldown: the newest code for this phone must be old enough.
 		var last time.Time
 		err := tx.QueryRow(ctx,
-			`SELECT created_at FROM otp_challenges WHERE tenant_id = $1 AND phone = $2 ORDER BY created_at DESC LIMIT 1`,
+			sqlText("GetLatestOTPChallengeTime"),
 			tenantID, phone).Scan(&last)
 		if err == nil {
 			if wait := last.Add(s.cfg.OTPResendCooldown).Sub(now); wait > 0 {
@@ -305,13 +304,12 @@ func (s *Service) RequestOTP(ctx context.Context, phoneIn string, m Meta) (OTPIs
 		}
 		// Only the newest code is valid.
 		if _, err := tx.Exec(ctx,
-			`UPDATE otp_challenges SET consumed_at = $3 WHERE tenant_id = $1 AND phone = $2 AND consumed_at IS NULL`,
+			sqlText("RetireOTPChallenges"),
 			tenantID, phone, now); err != nil {
 			return fmt.Errorf("auth: retire challenges: %w", err)
 		}
 		if _, err := tx.Exec(ctx,
-			`INSERT INTO otp_challenges (tenant_id, phone, otp_hash, expires_at, ip, created_at)
-			 VALUES ($1, $2, $3, $4, NULLIF($5::text, '')::inet, $6)`,
+			sqlText("CreateOTPChallenge"),
 			tenantID, phone, otpHash(s.cfg.Secret, tenantID, phone, otp), now.Add(s.cfg.OTPTTL), m.IP, now); err != nil {
 			return fmt.Errorf("auth: create challenge: %w", err)
 		}
@@ -389,9 +387,7 @@ func (s *Service) VerifyOTP(ctx context.Context, phoneIn, otp string, m Meta) (T
 			attempts int16
 		)
 		err := tx.QueryRow(ctx,
-			`SELECT id, otp_hash, attempts FROM otp_challenges
-			  WHERE tenant_id = $1 AND phone = $2 AND consumed_at IS NULL AND expires_at > $3
-			  ORDER BY created_at DESC LIMIT 1 FOR UPDATE`, tenantID, phone, now).Scan(&id, &hash, &attempts)
+			sqlText("GetActiveOTPChallengeForUpdate"), tenantID, phone, now).Scan(&id, &hash, &attempts)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return fail()
 		}
@@ -404,13 +400,13 @@ func (s *Service) VerifyOTP(ctx context.Context, phoneIn, otp string, m Meta) (T
 			if attempts >= s.cfg.OTPMaxAttempts {
 				consumed = now // out of tries: the code is dead
 			}
-			if _, err := tx.Exec(ctx, `UPDATE otp_challenges SET attempts = $2, consumed_at = $3 WHERE id = $1`,
+			if _, err := tx.Exec(ctx, sqlText("CountOTPAttempt"),
 				id, attempts, consumed); err != nil {
 				return fmt.Errorf("auth: count attempt: %w", err)
 			}
 			return fail()
 		}
-		if _, err := tx.Exec(ctx, `UPDATE otp_challenges SET consumed_at = $2 WHERE id = $1`, id, now); err != nil {
+		if _, err := tx.Exec(ctx, sqlText("ConsumeOTPChallenge"), id, now); err != nil {
 			return fmt.Errorf("auth: consume challenge: %w", err)
 		}
 
@@ -421,9 +417,7 @@ func (s *Service) VerifyOTP(ctx context.Context, phoneIn, otp string, m Meta) (T
 			created    bool
 		)
 		if err := tx.QueryRow(ctx,
-			`INSERT INTO customers (tenant_id, phone) VALUES ($1, $2)
-			 ON CONFLICT (tenant_id, phone) DO UPDATE SET phone = EXCLUDED.phone
-			 RETURNING id, uuid::text, (xmax = 0)`, tenantID, phone).Scan(&customerID, &uuid, &created); err != nil {
+			sqlText("UpsertCustomerByPhone"), tenantID, phone).Scan(&customerID, &uuid, &created); err != nil {
 			return fmt.Errorf("auth: upsert customer: %w", err)
 		}
 		out, err = s.openSession(ctx, tx, now, tenantID, Subject{Type: SubjectCustomer, UUID: uuid}, 0, customerID, s.cfg.CustomerRefreshTTL, m)
@@ -460,9 +454,7 @@ func (s *Service) openSession(ctx context.Context, tx pgx.Tx, now time.Time, ten
 		RefreshToken: refresh, RefreshExpiresAt: now.Add(refreshTTL), Subject: sub,
 	}
 	if _, err := tx.Exec(ctx,
-		`INSERT INTO auth_sessions (tenant_id, subject_type, staff_id, customer_id, access_hash, access_expires_at,
-		        refresh_hash, refresh_expires_at, ip, user_agent, created_at, last_used_at)
-		 VALUES ($1, $2, NULLIF($3::bigint, 0), NULLIF($4::bigint, 0), $5, $6, $7, $8, NULLIF($9::text, '')::inet, $10, $11, $11)`,
+		sqlText("CreateSession"),
 		tenantID, sub.Type, staffID, customerID, accessHash, t.AccessExpiresAt, refreshHash, t.RefreshExpiresAt,
 		m.IP, truncate(m.UserAgent, 300), now); err != nil {
 		return Tokens{}, fmt.Errorf("auth: create session: %w", err)
@@ -505,9 +497,7 @@ func (s *Service) Refresh(ctx context.Context, refreshToken string, m Meta) (Tok
 			current    string
 		)
 		err := tx.QueryRow(ctx,
-			`SELECT id, uuid::text, subject_type, staff_id, customer_id, refresh_expires_at, revoked_at, refresh_hash
-			   FROM auth_sessions
-			  WHERE tenant_id = $1 AND (refresh_hash = $2 OR prev_refresh_hash = $2) FOR UPDATE`, tenantID, h).
+			sqlText("GetSessionByRefreshHashForUpdate"), tenantID, h).
 			Scan(&id, &sessUUID, &typ, &staffID, &customerID, &refreshExp, &revoked, &current)
 		if errors.Is(err, pgx.ErrNoRows) {
 			result = ErrUnauthorized
@@ -554,8 +544,7 @@ func (s *Service) Refresh(ctx context.Context, refreshToken string, m Meta) (Tok
 		out = Tokens{TokenType: "Bearer", AccessToken: access, AccessExpiresAt: now.Add(s.cfg.AccessTTL),
 			RefreshToken: refresh, RefreshExpiresAt: now.Add(ttl), Subject: sub}
 		if _, err := tx.Exec(ctx,
-			`UPDATE auth_sessions SET access_hash = $2, access_expires_at = $3, refresh_hash = $4, prev_refresh_hash = $5,
-			        refresh_expires_at = $6, last_used_at = $7 WHERE id = $1`,
+			sqlText("RotateSession"),
 			id, accessHash, out.AccessExpiresAt, refreshHash, h, out.RefreshExpiresAt, now); err != nil {
 			return fmt.Errorf("auth: rotate session: %w", err)
 		}
@@ -582,7 +571,7 @@ func (s *Service) loadSubject(ctx context.Context, tx pgx.Tx, tenantID int64, ty
 	if typ == SubjectStaff && staffID != nil {
 		var uuid, role string
 		var active bool
-		err := tx.QueryRow(ctx, `SELECT uuid::text, role::text, active FROM staff_users WHERE tenant_id = $1 AND id = $2 AND role IS NOT NULL`,
+		err := tx.QueryRow(ctx, sqlText("GetStaffSubject"),
 			tenantID, *staffID).Scan(&uuid, &role, &active)
 		if errors.Is(err, pgx.ErrNoRows) || (err == nil && !active) {
 			return Subject{}, ErrUnauthorized
@@ -594,7 +583,7 @@ func (s *Service) loadSubject(ctx context.Context, tx pgx.Tx, tenantID int64, ty
 	}
 	if typ == SubjectCustomer && customerID != nil {
 		var uuid string
-		err := tx.QueryRow(ctx, `SELECT uuid::text FROM customers WHERE tenant_id = $1 AND id = $2`, tenantID, *customerID).Scan(&uuid)
+		err := tx.QueryRow(ctx, sqlText("GetCustomerSubject"), tenantID, *customerID).Scan(&uuid)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return Subject{}, ErrUnauthorized
 		}
@@ -624,8 +613,7 @@ func (s *Service) Authenticate(ctx context.Context, accessToken string) (Princip
 	)
 	err := s.db.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		return tx.QueryRow(ctx,
-			`SELECT uuid::text, subject_type, staff_id, customer_id, access_expires_at, revoked_at
-			   FROM auth_sessions WHERE tenant_id = $1 AND access_hash = $2`, tenantID, hashToken(accessToken)).
+			sqlText("GetSessionByAccessHash"), tenantID, hashToken(accessToken)).
 			Scan(&p.SessionUUID, &p.Type, &staffID, &customerID, &exp, &revoked)
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -662,18 +650,18 @@ func (s *Service) Authenticate(ctx context.Context, accessToken string) (Princip
 
 // Logout revokes the caller's own session.
 func (s *Service) Logout(ctx context.Context, p Principal, m Meta) error {
-	return s.revoke(ctx, p, m, "logout", `uuid = $2::uuid`, p.SessionUUID)
+	return s.revoke(ctx, p, m, "logout", "RevokeSessionByUUID", p.SessionUUID)
 }
 
 // LogoutAll revokes every session of the caller, on every device.
 func (s *Service) LogoutAll(ctx context.Context, p Principal, m Meta) error {
 	if p.Type == SubjectStaff {
-		return s.revoke(ctx, p, m, "logout_all", `staff_id = $2::bigint`, p.StaffID)
+		return s.revoke(ctx, p, m, "logout_all", "RevokeStaffSessions", p.StaffID)
 	}
-	return s.revoke(ctx, p, m, "logout_all", `customer_id = $2::bigint`, p.CustomerID)
+	return s.revoke(ctx, p, m, "logout_all", "RevokeCustomerSessions", p.CustomerID)
 }
 
-func (s *Service) revoke(ctx context.Context, p Principal, m Meta, reason, where string, arg any) error {
+func (s *Service) revoke(ctx context.Context, p Principal, m Meta, reason, query string, arg any) error {
 	tenantID, ok := db.TenantID(ctx)
 	if !ok {
 		return db.ErrNoTenant
@@ -681,7 +669,7 @@ func (s *Service) revoke(ctx context.Context, p Principal, m Meta, reason, where
 	return s.db.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		now := s.Now()
 		tag, err := tx.Exec(ctx,
-			`UPDATE auth_sessions SET revoked_at = $3, revoke_reason = $4 WHERE tenant_id = $1 AND revoked_at IS NULL AND `+where,
+			sqlText(query),
 			tenantID, arg, now, reason)
 		if err != nil {
 			return fmt.Errorf("auth: revoke: %w", err)
@@ -710,8 +698,7 @@ func (s *Service) RevokeSession(ctx context.Context, p Principal, sessionUUID st
 		now := s.Now()
 		var id int64
 		err := tx.QueryRow(ctx,
-			`UPDATE auth_sessions SET revoked_at = COALESCE(revoked_at, $3), revoke_reason = COALESCE(revoke_reason, 'owner_revoked')
-			  WHERE tenant_id = $1 AND uuid = $2::uuid RETURNING id`, tenantID, sessionUUID, now).Scan(&id)
+			sqlText("OwnerRevokeSession"), tenantID, sessionUUID, now).Scan(&id)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}
@@ -724,7 +711,7 @@ func (s *Service) RevokeSession(ctx context.Context, p Principal, sessionUUID st
 }
 
 func (s *Service) revokeByID(ctx context.Context, tx pgx.Tx, now time.Time, id int64, reason string) error {
-	if _, err := tx.Exec(ctx, `UPDATE auth_sessions SET revoked_at = $2, revoke_reason = $3 WHERE id = $1 AND revoked_at IS NULL`,
+	if _, err := tx.Exec(ctx, sqlText("RevokeSessionByID"),
 		id, now, reason); err != nil {
 		return fmt.Errorf("auth: revoke: %w", err)
 	}
@@ -739,15 +726,14 @@ func (s *Service) limited(ctx context.Context, tx pgx.Tx, tenantID int64, now ti
 	if key == "" {
 		return 0, false, nil
 	}
-	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`,
+	if _, err := tx.Exec(ctx, sqlText("AcquireRateLock"),
 		fmt.Sprintf("%d|%s|%s", tenantID, bucket, key)); err != nil {
 		return 0, false, fmt.Errorf("auth: lock: %w", err)
 	}
 	var n int
 	var oldest *time.Time
 	if err := tx.QueryRow(ctx,
-		`SELECT count(*), min(created_at) FROM auth_rate_events
-		  WHERE tenant_id = $1 AND bucket = $2 AND key = $3 AND created_at > $4`,
+		sqlText("CountRateEvents"),
 		tenantID, bucket, key, now.Add(-s.cfg.RateWindow)).Scan(&n, &oldest); err != nil {
 		return 0, false, fmt.Errorf("auth: count events: %w", err)
 	}
@@ -762,13 +748,13 @@ func (s *Service) addEvent(ctx context.Context, tx pgx.Tx, tenantID int64, now t
 		return nil
 	}
 	if _, err := tx.Exec(ctx,
-		`INSERT INTO auth_rate_events (tenant_id, bucket, key, created_at) VALUES ($1, $2, $3, $4)`,
+		sqlText("AddRateEvent"),
 		tenantID, bucket, key, now); err != nil {
 		return fmt.Errorf("auth: record event: %w", err)
 	}
 	// Keep the table small: events outside the window can never matter again.
 	if _, err := tx.Exec(ctx,
-		`DELETE FROM auth_rate_events WHERE tenant_id = $1 AND bucket = $2 AND key = $3 AND created_at <= $4`,
+		sqlText("TrimRateEvents"),
 		tenantID, bucket, key, now.Add(-s.cfg.RateWindow)); err != nil {
 		return fmt.Errorf("auth: trim events: %w", err)
 	}
@@ -787,8 +773,7 @@ func (s *Service) audit(ctx context.Context, tx pgx.Tx, now time.Time, tenantID 
 		entity = "auth_session"
 	}
 	if _, err := tx.Exec(ctx,
-		`INSERT INTO audit_logs (tenant_id, actor_type, actor_id, action, entity, entity_id, ip, detail, created_at)
-		 VALUES ($1, $2, $3, $4, $5, $6, NULLIF($7::text, '')::inet, $8, $9)`,
+		sqlText("InsertAuditLog"),
 		tenantID, actorType, actorID, action, entity, entityID, ip, raw, now); err != nil {
 		return fmt.Errorf("auth: audit: %w", err)
 	}
