@@ -1,0 +1,29 @@
+# dependencies
+node_modules/
+vendor/
+
+# build output
+dist/
+out/
+.angular/
+.nx/
+coverage/
+*.test
+*.out
+
+# environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# editors and OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# mobile
+android/app/build/
+ios/App/Pods/
