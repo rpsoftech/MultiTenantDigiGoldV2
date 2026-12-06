@@ -34,10 +34,29 @@ A multitenant digital gold and e-commerce platform. One codebase serves every te
 
 1. Every task starts as an issue with a checklist.
 2. Create a branch for that issue with a real, descriptive name, for example `feat/sip-scheduler` or `fix/ledger-balance-rounding`. Use the prefixes `feat`, `fix`, `chore`, `docs`, `refactor`, `test` and `ci`.
-3. Implement the work on that branch and open a pull request that closes the issue.
+3. Implement the work on that branch and open a pull request that closes the issue. Pull requests target the current phase staging branch (`staging/phase-1` for phase 1), not `main`.
 4. Pull request titles are semantic: `type(scope): short summary`, for example `feat(ledger): add append-only ledger entries`.
 5. Tick the issue checklist items in the pull request description as they are completed.
-6. Do not push to `main` directly. `main` is protected.
+6. Do not push to `main` or a staging branch directly. They are protected.
+7. Assignees: backend pull requests go to the backend maintainer, and frontend design pull requests (web and mobile screens) go to the frontend maintainer, Griva.
+
+## Releases and environments
+
+- Merging a pull request into `staging/phase-N` deploys to the staging server.
+- When a phase is finished, its staging branch merges into `main`. `main` holds all finished phases and also deploys to staging.
+- A semantic version tag on `main` (for example `v1.0.0`) is a production release.
+- Mobile over-the-air updates (Capgo, with staging and production channels) come in phase 3.
+
+## Containers
+
+- Every service runs in a container. Use Docker with standard Dockerfiles and a compose file. The servers are plain VPS machines.
+- Caddy is the default reverse proxy (automatic certificates and on-demand domains). nginx remains an option.
+
+## API documentation
+
+- Every new or changed endpoint updates `api/openapi.yaml` (OpenAPI 3) in the same pull request.
+- A Postman collection is generated from that file and committed as `api/postman/collection.json`.
+- CI validates the OpenAPI file and fails if the collection is out of date.
 
 ## Backend (Go)
 
