@@ -2,6 +2,18 @@
 
 Multitenant digital gold and e-commerce platform. One codebase serves every tenant.
 
+## What this is
+
+A software-as-a-service platform for jewellery retailers.
+
+- **Tenants** are retail shop owners. Each gets a branded web storefront and mobile app, built from JSON configuration they edit with drag and drop.
+- **Customers** buy digital gold and silver, save through SIPs and redeem at the shop.
+- **Dynamic pricing** follows the vendor's live rate, and each customer purchase triggers a matching vendor auto-purchase. Tenants can instead set a fixed price and carry that risk themselves.
+- **E-commerce** for jewellery catalogues with ERP sync comes after digital gold.
+- A **vendor platform** in this repository publishes rates and receives auto-purchase orders.
+
+Delivery is in phases: digital gold and the vendor platform first, then e-commerce and ERP sync, then optional add-ons. Work is tracked as issues grouped under the Phase 1 milestone. Contributor and coding-assistant rules, including the full product goals, are in [AGENTS.md](AGENTS.md).
+
 ## Layout
 
 | Path | Contents |
