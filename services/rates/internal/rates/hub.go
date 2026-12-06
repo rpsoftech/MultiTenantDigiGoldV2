@@ -35,7 +35,7 @@ type Hub struct {
 	Now     func() time.Time
 
 	mu        sync.Mutex
-	rooms     map[string]int // tenant uuid -> connected sockets
+	rooms     map[string]map[socket.SocketId]struct{} // tenant uuid -> connected socket ids
 	staleSent map[Metal]bool
 	lastOpen  *bool
 }
@@ -48,7 +48,7 @@ func NewHub(h *Hub) *Hub {
 	if h.MaxAge <= 0 {
 		h.MaxAge = 30 * time.Second
 	}
-	h.rooms = map[string]int{}
+	h.rooms = map[string]map[socket.SocketId]struct{}{}
 	h.staleSent = map[Metal]bool{}
 	opts := socket.DefaultServerOptions()
 	h.IO = socket.NewServer(nil, opts)
@@ -73,7 +73,7 @@ func (h *Hub) Rooms() map[string]int {
 	defer h.mu.Unlock()
 	out := make(map[string]int, len(h.rooms))
 	for k, v := range h.rooms {
-		out[k] = v
+		out[k] = len(v)
 	}
 	return out
 }
@@ -139,11 +139,17 @@ func (h *Hub) onConnect(args ...any) {
 	}
 	s.Join(socket.Room(RoomPrefix + t.UUID))
 	h.mu.Lock()
-	h.rooms[t.UUID]++
+	if h.rooms[t.UUID] == nil {
+		h.rooms[t.UUID] = map[socket.SocketId]struct{}{}
+	}
+	id := s.Id()
+	h.rooms[t.UUID][id] = struct{}{}
 	h.mu.Unlock()
+	// Keyed by socket id, so a repeated disconnect event cannot take another client's place.
 	s.On("disconnect", func(...any) {
 		h.mu.Lock()
-		if h.rooms[t.UUID]--; h.rooms[t.UUID] <= 0 {
+		delete(h.rooms[t.UUID], id)
+		if len(h.rooms[t.UUID]) == 0 {
 			delete(h.rooms, t.UUID)
 		}
 		h.mu.Unlock()
