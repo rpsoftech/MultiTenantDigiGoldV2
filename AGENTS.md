@@ -1,6 +1,34 @@
 # Contributor rules
 
-These rules apply to everyone who changes this repository, people and coding assistants alike.
+These rules apply to everyone who changes this repository, people and coding assistants alike. Read the product goals first, then the rules.
+
+## Product goals
+
+A multitenant digital gold and e-commerce platform. One codebase serves every tenant.
+
+**Who uses it**
+- **Platform owner (super admin):** runs the platform as a service. Support users can change a tenant's appearance. A few audited god-mode users can act as any tenant admin.
+- **Tenant admin:** a retail shop owner. Customises the storefront and app, sets prices and margins, watches SIPs and the dashboard, manages staff.
+- **End customer:** buys, saves through SIPs and redeems at the tenant's shop. Customer accounts are separate per tenant.
+- **Vendor:** supplies gold and silver rates and fulfils auto-purchase orders. The vendor platform is part of this repository, as software only. The platform never holds gold.
+
+**What we are building**
+- Digital gold and silver: buy online or at the counter, SIPs on weekdays, withdrawal and redemption by OTP at the counter, with no online selling.
+- Dynamic pricing follows the vendor rate and triggers a vendor auto-purchase, so the tenant carries no rate risk. Fixed pricing is set by the tenant, has no auto-purchase and the tenant bears the risk.
+- A JSON render engine: every tenant page and mobile screen is built from versioned JSON config with design variants, edited with drag and drop and a live preview that only goes public on save.
+- E-commerce for jewellery shops (catalogue, wishlist, cart, ERP sync). Checkout comes later.
+- Web is Angular with SSR, mobile is Capacitor. Each tenant is identified by its domain on the web and by a baked-in tenant UUID in the app.
+
+**Phases**
+1. Digital gold, the vendor platform, tenant and customer foundation, fraud checks, webhooks and API, support tickets.
+2. E-commerce with ERP sync (Jwelly first), rate board and rate charts, offers and other add-ons.
+3. Salesman stock showcase, quotations, multi-language and WhatsApp broadcasts, only if needed.
+
+**Non-negotiables**
+- Money and metal movements are correct, idempotent and auditable above all else.
+- Tenants never see each other's data.
+- Customer KYC data is stored masked only, and everything is hosted in India.
+- English only for now, but every user-facing string goes through translation pipes.
 
 ## Workflow
 
