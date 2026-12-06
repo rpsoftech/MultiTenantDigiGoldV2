@@ -2,6 +2,7 @@ package pricing
 
 import (
 	"context"
+	"embed"
 	"errors"
 	"fmt"
 	"time"
@@ -29,8 +30,26 @@ type Store interface {
 // PGStore stores everything in Postgres under row-level security.
 type PGStore struct{ Pool *db.Pool }
 
-const settingsCols = `metal::text, price_mode::text, COALESCE(fixed_rate_paise_g, 0), margin_type::text, margin_value,
-	gst_enabled, gst_bps, weekend_trading, min_purchase_paise, max_txn_paise_no_kyc, max_txn_paise_full_kyc`
+// Every statement lives in queries/ as a named .sql file, one per query.
+//
+//go:embed queries/*.sql
+var queryFS embed.FS
+
+func query(name string) string {
+	b, err := queryFS.ReadFile("queries/" + name + ".sql")
+	if err != nil {
+		panic("pricing: missing query " + name)
+	}
+	return string(b)
+}
+
+var (
+	sqlGetSettings  = query("get_pricing_settings")
+	sqlListSettings = query("list_pricing_settings")
+	sqlGetCustomer  = query("get_customer")
+	sqlInsertQuote  = query("insert_rate_quote")
+	sqlGetQuote     = query("get_rate_quote")
+)
 
 func scanSettings(row pgx.Row) (Settings, error) {
 	var s Settings
@@ -46,7 +65,7 @@ func (p PGStore) Settings(ctx context.Context, m Metal) (Settings, error) {
 	var out Settings
 	err := p.Pool.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		var err error
-		out, err = scanSettings(tx.QueryRow(ctx, `SELECT `+settingsCols+` FROM pricing_settings WHERE metal = $1::metal_t`, string(m)))
+		out, err = scanSettings(tx.QueryRow(ctx, sqlGetSettings, string(m)))
 		return err
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -59,7 +78,7 @@ func (p PGStore) Settings(ctx context.Context, m Metal) (Settings, error) {
 func (p PGStore) AllSettings(ctx context.Context) ([]Settings, error) {
 	var out []Settings
 	err := p.Pool.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT `+settingsCols+` FROM pricing_settings ORDER BY metal`)
+		rows, err := tx.Query(ctx, sqlListSettings)
 		if err != nil {
 			return err
 		}
@@ -81,7 +100,7 @@ func (p PGStore) Customer(ctx context.Context, customerUUID string) (Customer, e
 	var c Customer
 	err := p.Pool.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		var tier string
-		if err := tx.QueryRow(ctx, `SELECT id, uuid::text, kyc_tier::text FROM customers WHERE uuid::text = $1`, customerUUID).
+		if err := tx.QueryRow(ctx, sqlGetCustomer, customerUUID).
 			Scan(&c.ID, &c.UUID, &tier); err != nil {
 			return err
 		}
@@ -102,11 +121,7 @@ func (p PGStore) SaveQuote(ctx context.Context, customerID int64, q Quote) (stri
 	}
 	var id string
 	err := p.Pool.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `INSERT INTO rate_quotes (tenant_id, customer_id, metal, price_mode, base_rate_paise_g,
-				margin_paise_g, gst_paise_g, final_rate_paise_g, amount_paise, quantity_mg, gst_bps, margin_type, margin_value,
-				created_at, expires_at)
-			VALUES ($1, $2, $3::metal_t, $4::price_mode_t, $5, $6, $7, $8, $9, $10, $11, $12::margin_type_t, $13, $14, $15)
-			RETURNING uuid::text`,
+		return tx.QueryRow(ctx, sqlInsertQuote,
 			tenantID, customerID, string(q.Metal), string(q.Breakdown.Mode), q.Breakdown.BaseRatePaiseG,
 			q.Breakdown.MarginPaiseG, q.Breakdown.GSTPaiseG, q.Breakdown.FinalRatePaiseG, q.AmountPaise, q.QuantityMg,
 			q.GSTBps, string(q.MarginType), q.MarginValue, q.CreatedAt, q.ExpiresAt).Scan(&id)
@@ -123,11 +138,7 @@ func (p PGStore) Quote(ctx context.Context, customerID int64, quoteUUID string) 
 	err := p.Pool.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		var metal, mode, mt string
 		var created, expires time.Time
-		err := tx.QueryRow(ctx, `SELECT q.uuid::text, q.metal::text, q.price_mode::text, q.base_rate_paise_g, q.margin_paise_g,
-				q.gst_paise_g, q.final_rate_paise_g, q.amount_paise, q.quantity_mg, q.gst_bps, q.margin_type::text, q.margin_value,
-				q.created_at, q.expires_at, c.uuid::text
-			FROM rate_quotes q JOIN customers c ON c.id = q.customer_id
-			WHERE q.uuid::text = $1 AND q.customer_id = $2`, quoteUUID, customerID).
+		err := tx.QueryRow(ctx, sqlGetQuote, quoteUUID, customerID).
 			Scan(&q.UUID, &metal, &mode, &q.Breakdown.BaseRatePaiseG, &q.Breakdown.MarginPaiseG, &q.Breakdown.GSTPaiseG,
 				&q.Breakdown.FinalRatePaiseG, &q.AmountPaise, &q.QuantityMg, &q.GSTBps, &mt, &q.MarginValue,
 				&created, &expires, &q.CustomerUUID)
