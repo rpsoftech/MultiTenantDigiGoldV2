@@ -60,3 +60,13 @@ A multitenant digital gold and e-commerce platform. One codebase serves every te
 
 - No tool, assistant or product names in code, comments, commit messages, branch names or pull requests.
 - Commit messages follow the same semantic format as pull request titles.
+
+## Parallel work on issues
+
+- Run at most 3 work items at the same time. Each issue gets its own branch and its own worktree.
+- Branch names are real and descriptive, never random numbers or tool names.
+- Before starting, look at all open issues. If several are small and closely related, solve them in one pull request and close all of them from it.
+- Open pull requests must not touch the same files. If two issues overlap, sequence them or merge them into one pull request.
+- New work always comes with tests. Never delete or weaken an existing test. Share the test plan with the maintainer for review.
+- When new issues are raised, tell the maintainer and agree the plan before starting.
+- Keep this file current. When the process changes, update it in the same pull request.
