@@ -1,0 +1,122 @@
+// Package testutil provides database fixtures for tests.
+package testutil
+
+import (
+	"context"
+	"fmt"
+	"net/url"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
+)
+
+// DB is a throwaway migrated database.
+type DB struct {
+	// Admin connects as the owner and bypasses row-level security. Use it to seed data.
+	Admin *pgxpool.Pool
+	// App connects through the restricted application role, exactly like the running API.
+	App *db.Pool
+}
+
+// MigrationsDir is the repository migration directory.
+func MigrationsDir() string {
+	_, file, _, _ := runtime.Caller(0)
+	return filepath.Join(filepath.Dir(file), "..", "..", "..", "..", "db", "migrations")
+}
+
+// NewDB creates an empty database, applies every migration and drops it when the test ends.
+// Without TEST_DATABASE_URL the test is skipped, unless REQUIRE_TEST_DB is set, which makes it fail.
+func NewDB(t testing.TB) *DB {
+	t.Helper()
+	base := os.Getenv("TEST_DATABASE_URL")
+	if base == "" {
+		if os.Getenv("REQUIRE_TEST_DB") != "" {
+			t.Fatal("TEST_DATABASE_URL is not set")
+		}
+		t.Skip("TEST_DATABASE_URL is not set")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+
+	admin, err := pgxpool.New(ctx, base)
+	if err != nil {
+		t.Fatalf("connect: %v", err)
+	}
+	name := "t_" + strings.ReplaceAll(uuid.NewString(), "-", "")
+	if _, err := admin.Exec(ctx, "CREATE DATABASE "+name); err != nil {
+		admin.Close()
+		t.Fatalf("create database: %v", err)
+	}
+	u, err := url.Parse(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u.Path = "/" + name
+	testURL := u.String()
+
+	owner, err := db.Connect(ctx, testURL, "")
+	if err != nil {
+		t.Fatalf("connect test db: %v", err)
+	}
+	if _, err := db.Migrate(ctx, owner, os.DirFS(MigrationsDir())); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	app, err := db.Connect(ctx, testURL, "digigold_app")
+	if err != nil {
+		t.Fatalf("connect app role: %v", err)
+	}
+
+	t.Cleanup(func() {
+		app.Close()
+		owner.Close()
+		cctx, c := context.WithTimeout(context.Background(), 30*time.Second)
+		defer c()
+		_, _ = admin.Exec(cctx, fmt.Sprintf("DROP DATABASE IF EXISTS %s WITH (FORCE)", name))
+		admin.Close()
+	})
+	return &DB{Admin: owner.Raw(), App: app}
+}
+
+// Tenant is a seeded tenant.
+type Tenant struct {
+	ID     int64
+	UUID   string
+	Domain string
+}
+
+// SeedTenant inserts a tenant with one domain and a customer-free state.
+func (d *DB) SeedTenant(t testing.TB, name, domain, status string) Tenant {
+	t.Helper()
+	ctx := context.Background()
+	var tn Tenant
+	err := d.Admin.QueryRow(ctx,
+		"INSERT INTO tenants (name, status) VALUES ($1, $2::tenant_status_t) RETURNING id, uuid::text", name, status).
+		Scan(&tn.ID, &tn.UUID)
+	if err != nil {
+		t.Fatalf("seed tenant: %v", err)
+	}
+	if _, err := d.Admin.Exec(ctx,
+		"INSERT INTO tenant_domains (tenant_id, domain, is_primary) VALUES ($1, $2, true)", tn.ID, domain); err != nil {
+		t.Fatalf("seed domain: %v", err)
+	}
+	tn.Domain = domain
+	return tn
+}
+
+// SeedCustomer inserts a customer for a tenant and returns its internal id.
+func (d *DB) SeedCustomer(t testing.TB, tenantID int64, phone string) int64 {
+	t.Helper()
+	var id int64
+	if err := d.Admin.QueryRow(context.Background(),
+		"INSERT INTO customers (tenant_id, phone) VALUES ($1, $2) RETURNING id", tenantID, phone).Scan(&id); err != nil {
+		t.Fatalf("seed customer: %v", err)
+	}
+	return id
+}

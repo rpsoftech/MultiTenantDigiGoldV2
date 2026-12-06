@@ -1,0 +1,82 @@
+// Package config loads runtime settings from environment variables.
+package config
+
+import (
+	"errors"
+	"fmt"
+	"log/slog"
+	"os"
+	"strings"
+	"time"
+)
+
+// Config holds every runtime setting. Secrets come from the environment only.
+type Config struct {
+	HTTPAddr        string
+	DatabaseURL     string
+	DatabaseRole    string // role assumed after connect so row-level security applies
+	RedisURL        string // empty disables the tenant cache
+	TLSAskToken     string // shared secret for /internal/tls/ask; empty disables the endpoint
+	MigrationsDir   string
+	LogLevel        slog.Level
+	LogJSON         bool
+	ShutdownTimeout time.Duration
+	TenantCacheTTL  time.Duration
+	Version         string
+}
+
+// Load reads configuration from the process environment.
+func Load() (Config, error) {
+	return LoadFrom(os.LookupEnv)
+}
+
+// LoadFrom reads configuration through lookup, which makes it testable.
+func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
+	get := func(key, def string) string {
+		if v, ok := lookup(key); ok && v != "" {
+			return v
+		}
+		return def
+	}
+	var errs []error
+
+	cfg := Config{
+		HTTPAddr:      get("HTTP_ADDR", ":8080"),
+		DatabaseURL:   get("DATABASE_URL", ""),
+		DatabaseRole:  get("DATABASE_ROLE", "digigold_app"),
+		RedisURL:      get("REDIS_URL", ""),
+		TLSAskToken:   get("TLS_ASK_TOKEN", ""),
+		MigrationsDir: get("MIGRATIONS_DIR", "db/migrations"),
+		LogJSON:       get("LOG_FORMAT", "json") != "text",
+		Version:       get("APP_VERSION", ""),
+	}
+	if cfg.DatabaseURL == "" {
+		errs = append(errs, errors.New("DATABASE_URL is required"))
+	}
+
+	var lvl slog.Level
+	if err := lvl.UnmarshalText([]byte(get("LOG_LEVEL", "info"))); err != nil {
+		errs = append(errs, fmt.Errorf("LOG_LEVEL: %w", err))
+	}
+	cfg.LogLevel = lvl
+
+	var err error
+	if cfg.ShutdownTimeout, err = duration(get("SHUTDOWN_TIMEOUT", "15s")); err != nil {
+		errs = append(errs, fmt.Errorf("SHUTDOWN_TIMEOUT: %w", err))
+	}
+	if cfg.TenantCacheTTL, err = duration(get("TENANT_CACHE_TTL", "60s")); err != nil {
+		errs = append(errs, fmt.Errorf("TENANT_CACHE_TTL: %w", err))
+	}
+	return cfg, errors.Join(errs...)
+}
+
+func duration(s string) (time.Duration, error) {
+	d, err := time.ParseDuration(strings.TrimSpace(s))
+	if err != nil {
+		return 0, err
+	}
+	if d <= 0 {
+		return 0, errors.New("must be positive")
+	}
+	return d, nil
+}

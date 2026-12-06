@@ -1,0 +1,192 @@
+// Package server builds the Fiber application.
+package server
+
+import (
+	"context"
+	"crypto/subtle"
+	"errors"
+	"fmt"
+	"log/slog"
+	"time"
+
+	"github.com/gofiber/fiber/v3"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/httpx"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenancy"
+)
+
+// Build information, set at link time.
+var (
+	Version   = "dev"
+	Commit    = "unknown"
+	BuildTime = "unknown"
+)
+
+// Pinger is anything that can report whether it is reachable.
+type Pinger interface {
+	Ping(ctx context.Context) error
+}
+
+// Deps are the collaborators the HTTP layer needs.
+type Deps struct {
+	Logger   *slog.Logger
+	DB       Pinger
+	Redis    Pinger // optional
+	Resolver *tenancy.Resolver
+	// TLSAskToken is the shared secret required by /internal/tls/ask. Empty disables the endpoint.
+	TLSAskToken string
+}
+
+// ErrBadDeps is returned by New when a required collaborator is missing.
+var ErrBadDeps = errors.New("server: missing dependency")
+
+func (d Deps) validate() error {
+	switch {
+	case d.Logger == nil:
+		return fmt.Errorf("%w: Logger", ErrBadDeps)
+	case d.DB == nil:
+		return fmt.Errorf("%w: DB", ErrBadDeps)
+	case d.Resolver == nil || d.Resolver.Store == nil:
+		return fmt.Errorf("%w: Resolver with Store", ErrBadDeps)
+	}
+	return nil
+}
+
+// New builds the app. Operational routes are served for any host. Everything under /v1 is tenant scoped.
+func New(d Deps) (*fiber.App, error) {
+	if err := d.validate(); err != nil {
+		return nil, err
+	}
+	app := fiber.New(fiber.Config{
+		ErrorHandler: errorHandler(d.Logger),
+		ReadTimeout:  15 * time.Second,
+		WriteTimeout: 30 * time.Second,
+		IdleTimeout:  60 * time.Second,
+	})
+	app.Use(recoverer(d.Logger))
+	app.Use(accessLog(d.Logger))
+
+	app.Get("/healthz", health)
+	app.Get("/readyz", ready(d))
+	app.Get("/version", version)
+	// Used by the edge proxy to decide whether to issue a certificate for a domain. Not tenant scoped.
+	// It needs the shared secret, and does not exist at all when none is configured.
+	if d.TLSAskToken != "" {
+		app.Get("/internal/tls/ask", tlsAsk(d))
+	}
+
+	v1 := app.Group("/v1", tenancy.Middleware(d.Resolver, d.Logger))
+	v1.Get("/tenant", currentTenant)
+	return app, nil
+}
+
+func health(c fiber.Ctx) error {
+	return c.JSON(fiber.Map{"status": "ok"})
+}
+
+func version(c fiber.Ctx) error {
+	return c.JSON(fiber.Map{"version": Version, "commit": Commit, "built_at": BuildTime})
+}
+
+func ready(d Deps) fiber.Handler {
+	return func(c fiber.Ctx) error {
+		ctx, cancel := context.WithTimeout(c.Context(), 2*time.Second)
+		defer cancel()
+		checks := fiber.Map{}
+		ok := true
+		if err := d.DB.Ping(ctx); err != nil {
+			checks["database"] = "down"
+			ok = false
+		} else {
+			checks["database"] = "up"
+		}
+		// The cache is optional: the resolver falls back to the database, so it never fails readiness.
+		if d.Redis != nil {
+			if err := d.Redis.Ping(ctx); err != nil {
+				checks["cache"] = "degraded"
+			} else {
+				checks["cache"] = "up"
+			}
+		}
+		status, label := fiber.StatusOK, "ready"
+		if !ok {
+			status, label = fiber.StatusServiceUnavailable, "not_ready"
+		}
+		return c.Status(status).JSON(fiber.Map{"status": label, "checks": checks})
+	}
+}
+
+// currentTenant returns the public view of the tenant. Only the public uuid is exposed.
+func currentTenant(c fiber.Ctx) error {
+	t, ok := tenancy.FromContext(c.Context())
+	if !ok {
+		return httpx.Error(c, fiber.StatusInternalServerError, "no_tenant", "tenant missing")
+	}
+	return c.JSON(t)
+}
+
+func errorHandler(log *slog.Logger) fiber.ErrorHandler {
+	return func(c fiber.Ctx, err error) error {
+		var fe *fiber.Error
+		if errors.As(err, &fe) {
+			return httpx.Error(c, fe.Code, "http_error", fe.Message)
+		}
+		log.ErrorContext(c.Context(), "unhandled error", "error", err, "path", c.Path())
+		return httpx.Error(c, fiber.StatusInternalServerError, "internal", "internal error")
+	}
+}
+
+func recoverer(log *slog.Logger) fiber.Handler {
+	return func(c fiber.Ctx) (err error) {
+		defer func() {
+			if r := recover(); r != nil {
+				log.ErrorContext(c.Context(), "panic", "panic", r, "path", c.Path())
+				err = httpx.Error(c, fiber.StatusInternalServerError, "internal", "internal error")
+			}
+		}()
+		return c.Next()
+	}
+}
+
+func accessLog(log *slog.Logger) fiber.Handler {
+	return func(c fiber.Ctx) error {
+		start := time.Now()
+		err := c.Next()
+		log.InfoContext(c.Context(), "request",
+			"method", c.Method(), "path", c.Path(), "status", c.Response().StatusCode(),
+			"duration_ms", time.Since(start).Milliseconds())
+		return err
+	}
+}
+
+// tlsAsk answers 200 when the domain belongs to a tenant and 404 otherwise. A suspended or lapsed tenant
+// keeps its certificate, so status is not checked here.
+func tlsAsk(d Deps) fiber.Handler {
+	return func(c fiber.Ctx) error {
+		if !validAskToken(c, d.TLSAskToken) {
+			return c.SendStatus(fiber.StatusNotFound) // indistinguishable from a missing route
+		}
+		domain := c.Query("domain")
+		if domain == "" {
+			return httpx.Error(c, fiber.StatusBadRequest, "domain_required", "domain is required")
+		}
+		if _, err := d.Resolver.Resolve(c.Context(), domain); err != nil {
+			if errors.Is(err, tenancy.ErrNotFound) {
+				return c.SendStatus(fiber.StatusNotFound)
+			}
+			d.Logger.ErrorContext(c.Context(), "tls ask failed", "error", err)
+			return c.SendStatus(fiber.StatusServiceUnavailable)
+		}
+		return c.SendStatus(fiber.StatusOK)
+	}
+}
+
+// validAskToken accepts the secret in the X-Internal-Token header or the token query parameter. The query form
+// exists because the proxy's ask setting is a plain URL and cannot add headers. Access logs record the path only,
+// never the query.
+func validAskToken(c fiber.Ctx, want string) bool {
+	got := c.Get("X-Internal-Token")
+	if got == "" {
+		got = c.Query("token")
+	}
+	return subtle.ConstantTimeCompare([]byte(got), []byte(want)) == 1
+}
