@@ -1,0 +1,19 @@
+# Local development: plain http, no certificates.
+{
+	auto_https off
+	admin off
+}
+
+:80 {
+	handle /api/* {
+		reverse_proxy api:8080 {
+			header_up Host {host}
+		}
+	}
+
+	handle {
+		reverse_proxy web:4000 {
+			header_up Host {host}
+		}
+	}
+}

@@ -1,0 +1,26 @@
+# Production: images pinned to a release tag (vX.Y.Z), never a moving tag.
+# Database and redis are external, set in the server env file.
+services:
+  api:
+    image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/digigold-api:${IMAGE_TAG:?set IMAGE_TAG}
+    pull_policy: always
+  rates:
+    image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/digigold-rates:${IMAGE_TAG:?set IMAGE_TAG}
+    pull_policy: always
+  web:
+    image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/digigold-web:${IMAGE_TAG:?set IMAGE_TAG}
+    pull_policy: always
+  caddy:
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL}
+      ACME_CA: ${ACME_CA:-https://acme-v02.api.letsencrypt.org/directory}
+      PLATFORM_DOMAIN: ${PLATFORM_DOMAIN:?set PLATFORM_DOMAIN}
+      TLS_ASK_URL: ${TLS_ASK_URL:-http://api:8080/internal/tls/ask}
+    volumes:
+      - ../caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
