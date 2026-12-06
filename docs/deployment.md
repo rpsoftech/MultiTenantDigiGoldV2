@@ -12,7 +12,7 @@ Every service runs as a container. Caddy is the only public entry point.
 
 - `PLATFORM_DOMAIN` and `*.PLATFORM_DOMAIN`: normal automatic certificates. Wildcard needs a DNS challenge, so subdomains are served per name until a DNS provider module is chosen.
 - Tenant custom domains: Caddy issues on demand. Before issuing it calls `TLS_ASK_URL` with `?domain=<host>`. The api must return `200` for a domain that belongs to an active tenant and `404` otherwise. Without this endpoint on-demand TLS must stay off, or anyone could force issuance.
-- The api endpoint `/internal/tls/ask` does not exist yet. It is a dependency for the tenancy work. Until then the Caddyfile is valid but staging should only use named domains.
+- The api endpoint `/internal/tls/ask` exists. It needs the shared secret `TLS_ASK_TOKEN` and is not registered when that is empty. Caddy sends the secret as the `token` query parameter, so `TLS_ASK_URL` carries it. The staging and production compose files build that URL from `TLS_ASK_TOKEN` in the server `.env`.
 - Staging uses the Let's Encrypt staging CA by default, so tests do not hit production rate limits.
 
 ## Secrets and environment
@@ -39,11 +39,11 @@ If `DEPLOY_HOST` is not set the deploy job logs a warning and skips, so the pipe
 | --- | --- | --- |
 | PR touching deploy or workflow files | `deploy-checks` | compose config, caddy validate, actionlint, hadolint, shellcheck, secrets guard, changelog render |
 | PR opened or edited | `pr-title` | title must be a semantic commit |
-| merge to `main` | `staging` | build images tagged `sha-<12 chars>`, deploy to staging |
+| merge to `staging/phase-N` or `main` | `staging` | build images tagged `sha-<12 chars>`, deploy to staging |
 | tag `vX.Y.Z` on `main` | `release` | build images tagged `vX.Y.Z`, publish release notes, deploy to production after approval |
 | manual | `rollback` | restore a tag or the previous release |
 
-The staging job is also the server update hook: each run syncs `deploy/compose`, `deploy/caddy` and `deploy/scripts` to the server before it runs `deploy.sh`, so server config never drifts from `main`.
+The staging job is also the server update hook: each run syncs `deploy/compose`, `deploy/caddy` and `deploy/scripts` to the server before it runs `deploy.sh`, so server config never drifts from the deployed branch.
 
 Services whose source is not in the tree yet (no `go.mod` or `package.json`) are skipped by the image build.
 

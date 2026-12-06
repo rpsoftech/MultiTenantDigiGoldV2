@@ -1,0 +1,578 @@
+{
+  "info": {
+    "name": "Multitenant Digital Gold API",
+    "description": "HTTP API of the platform. One deployment serves every tenant.\n\nThe tenant is taken from the request `Host` header. Routes under `/v1` are tenant scoped:\nan unknown domain is 404, a suspended tenant is 403, and a lapsed tenant is read only.\nOperational routes (`/healthz`, `/readyz`, `/version`) answer for any host.\n\nThis file is the contract. Every new or changed endpoint updates it in the same pull request.\nThe Postman collection in `api/postman/collection.json` is generated from it.",
+    "version": "0.1.0",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Operations",
+      "description": "Liveness, readiness and build information.",
+      "item": [
+        {
+          "name": "Liveness check",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/healthz",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "healthz"
+              ]
+            },
+            "description": "Liveness check\n\nAnswers 200 while the process runs. It does not touch the database."
+          },
+          "response": [
+            {
+              "name": "200 The process is alive.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/healthz",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "healthz"
+                  ]
+                },
+                "description": "Liveness check\n\nAnswers 200 while the process runs. It does not touch the database."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"ok\"\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Readiness check",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/readyz",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "readyz"
+              ]
+            },
+            "description": "Readiness check\n\nChecks the database. The cache is optional: when it is down the check reports `degraded`\nand the service stays ready."
+          },
+          "response": [
+            {
+              "name": "200 The service can take traffic.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/readyz",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "readyz"
+                  ]
+                },
+                "description": "Readiness check\n\nChecks the database. The cache is optional: when it is down the check reports `degraded`\nand the service stays ready."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"ready\",\n  \"checks\": {\n    \"database\": \"up\",\n    \"cache\": \"up\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "503 The database is not reachable.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/readyz",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "readyz"
+                  ]
+                },
+                "description": "Readiness check\n\nChecks the database. The cache is optional: when it is down the check reports `degraded`\nand the service stays ready."
+              },
+              "status": "Service Unavailable",
+              "code": 503,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"not_ready\",\n  \"checks\": {\n    \"database\": \"down\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Build information",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/version",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "version"
+              ]
+            },
+            "description": "Build information"
+          },
+          "response": [
+            {
+              "name": "200 Version, commit and build time set when the binary was linked.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/version",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "version"
+                  ]
+                },
+                "description": "Build information"
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"version\": \"v0.1.0\",\n  \"commit\": \"e9657b1\",\n  \"built_at\": \"2026-01-01T00:00:00Z\"\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Tenant",
+      "description": "Routes scoped to the tenant that owns the request domain.",
+      "item": [
+        {
+          "name": "Current tenant",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/tenant",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "tenant"
+              ]
+            },
+            "description": "Current tenant\n\nPublic view of the tenant that owns the request domain. Only the public uuid is returned.\nThe tenant is resolved from the `Host` header."
+          },
+          "response": [
+            {
+              "name": "200 The tenant.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/tenant",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "tenant"
+                  ]
+                },
+                "description": "Current tenant\n\nPublic view of the tenant that owns the request domain. Only the public uuid is returned.\nThe tenant is resolved from the `Host` header."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"uuid\": \"3f2b8c1e-7a4d-4e9b-9c55-1d2f6a8b0c11\",\n  \"name\": \"Example Jewellers\",\n  \"status\": \"active\"\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "403 The tenant is suspended (`tenant_suspended`).",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/tenant",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "tenant"
+                  ]
+                },
+                "description": "Current tenant\n\nPublic view of the tenant that owns the request domain. Only the public uuid is returned.\nThe tenant is resolved from the `Host` header."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"tenant_suspended\",\n    \"message\": \"this shop is suspended\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "404 No tenant owns the domain (`tenant_not_found`).",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/tenant",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "tenant"
+                  ]
+                },
+                "description": "Current tenant\n\nPublic view of the tenant that owns the request domain. Only the public uuid is returned.\nThe tenant is resolved from the `Host` header."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"tenant_not_found\",\n    \"message\": \"unknown domain\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "503 The tenant could not be looked up right now (`tenant_unavailable`).",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/tenant",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "tenant"
+                  ]
+                },
+                "description": "Current tenant\n\nPublic view of the tenant that owns the request domain. Only the public uuid is returned.\nThe tenant is resolved from the `Host` header."
+              },
+              "status": "Service Unavailable",
+              "code": 503,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"tenant_unavailable\",\n    \"message\": \"try again shortly\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Internal",
+      "description": "Routes for the edge proxy only. Never publish them to the internet.",
+      "item": [
+        {
+          "name": "May a certificate be issued for a domain",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/internal/tls/ask?domain=shop.example.com",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "internal",
+                "tls",
+                "ask"
+              ],
+              "query": [
+                {
+                  "key": "domain",
+                  "value": "shop.example.com",
+                  "description": "Host name the proxy wants a certificate for.",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": "May a certificate be issued for a domain\n\nCalled by the edge proxy before it issues an on-demand certificate. It answers 200 when the\ndomain belongs to a tenant and 404 when it does not. A suspended or lapsed tenant keeps its\ncertificate, so the tenant status is not checked.\n\nThe route exists only when the server has `TLS_ASK_TOKEN` set. The caller sends the same\nsecret in the `X-Internal-Token` header or in the `token` query parameter. A missing or wrong\nsecret gets a plain 404, so the route does not reveal which domains exist."
+          },
+          "response": [
+            {
+              "name": "200 The domain belongs to a tenant.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/internal/tls/ask?domain=shop.example.com",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "internal",
+                    "tls",
+                    "ask"
+                  ],
+                  "query": [
+                    {
+                      "key": "domain",
+                      "value": "shop.example.com",
+                      "description": "Host name the proxy wants a certificate for.",
+                      "disabled": false
+                    }
+                  ]
+                },
+                "description": "May a certificate be issued for a domain\n\nCalled by the edge proxy before it issues an on-demand certificate. It answers 200 when the\ndomain belongs to a tenant and 404 when it does not. A suspended or lapsed tenant keeps its\ncertificate, so the tenant status is not checked.\n\nThe route exists only when the server has `TLS_ASK_TOKEN` set. The caller sends the same\nsecret in the `X-Internal-Token` header or in the `token` query parameter. A missing or wrong\nsecret gets a plain 404, so the route does not reveal which domains exist."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "400 The `domain` parameter is missing (`domain_required`).",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/internal/tls/ask?domain=shop.example.com",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "internal",
+                    "tls",
+                    "ask"
+                  ],
+                  "query": [
+                    {
+                      "key": "domain",
+                      "value": "shop.example.com",
+                      "description": "Host name the proxy wants a certificate for.",
+                      "disabled": false
+                    }
+                  ]
+                },
+                "description": "May a certificate be issued for a domain\n\nCalled by the edge proxy before it issues an on-demand certificate. It answers 200 when the\ndomain belongs to a tenant and 404 when it does not. A suspended or lapsed tenant keeps its\ncertificate, so the tenant status is not checked.\n\nThe route exists only when the server has `TLS_ASK_TOKEN` set. The caller sends the same\nsecret in the `X-Internal-Token` header or in the `token` query parameter. A missing or wrong\nsecret gets a plain 404, so the route does not reveal which domains exist."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"domain_required\",\n    \"message\": \"domain is required\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "404 Unknown domain, wrong secret, or the route is not enabled. The body is empty.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/internal/tls/ask?domain=shop.example.com",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "internal",
+                    "tls",
+                    "ask"
+                  ],
+                  "query": [
+                    {
+                      "key": "domain",
+                      "value": "shop.example.com",
+                      "description": "Host name the proxy wants a certificate for.",
+                      "disabled": false
+                    }
+                  ]
+                },
+                "description": "May a certificate be issued for a domain\n\nCalled by the edge proxy before it issues an on-demand certificate. It answers 200 when the\ndomain belongs to a tenant and 404 when it does not. A suspended or lapsed tenant keeps its\ncertificate, so the tenant status is not checked.\n\nThe route exists only when the server has `TLS_ASK_TOKEN` set. The caller sends the same\nsecret in the `X-Internal-Token` header or in the `token` query parameter. A missing or wrong\nsecret gets a plain 404, so the route does not reveal which domains exist."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "503 The tenant lookup failed. The body is empty.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/internal/tls/ask?domain=shop.example.com",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "internal",
+                    "tls",
+                    "ask"
+                  ],
+                  "query": [
+                    {
+                      "key": "domain",
+                      "value": "shop.example.com",
+                      "description": "Host name the proxy wants a certificate for.",
+                      "disabled": false
+                    }
+                  ]
+                },
+                "description": "May a certificate be issued for a domain\n\nCalled by the edge proxy before it issues an on-demand certificate. It answers 200 when the\ndomain belongs to a tenant and 404 when it does not. A suspended or lapsed tenant keeps its\ncertificate, so the tenant status is not checked.\n\nThe route exists only when the server has `TLS_ASK_TOKEN` set. The caller sends the same\nsecret in the `X-Internal-Token` header or in the `token` query parameter. A missing or wrong\nsecret gets a plain 404, so the route does not reveal which domains exist."
+              },
+              "status": "Service Unavailable",
+              "code": 503,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    }
+  ]
+}

@@ -7,9 +7,11 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/apidocs"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/httpx"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenancy"
 )
@@ -73,6 +75,9 @@ func New(d Deps) (*fiber.App, error) {
 	if d.TLSAskToken != "" {
 		app.Get("/internal/tls/ask", tlsAsk(d))
 	}
+
+	// API documentation is served only where API_DOCS_ENABLED is "true" (staging).
+	apidocs.Mount(app, os.Getenv("API_DOCS_ENABLED") == "true")
 
 	v1 := app.Group("/v1", tenancy.Middleware(d.Resolver, d.Logger))
 	v1.Get("/tenant", currentTenant)
