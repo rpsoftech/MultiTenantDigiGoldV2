@@ -48,18 +48,20 @@ func run(args []string) error {
 	defer pool.Close()
 
 	deps := server.Deps{Logger: log, DB: pool}
+	var rc *redis.Client
 	resolver := &tenancy.Resolver{Store: tenancy.PGStore{Pool: pool}, TTL: cfg.TenantCacheTTL, Logger: log}
 	if cfg.RedisURL != "" {
 		opts, err := redis.ParseURL(cfg.RedisURL)
 		if err != nil {
 			return fmt.Errorf("REDIS_URL: %w", err)
 		}
-		rc := redis.NewClient(opts)
+		rc = redis.NewClient(opts)
 		defer rc.Close()
 		resolver.Cache = tenancy.RedisCache{Client: rc}
 		deps.Redis = redisPinger{rc}
 	}
 	deps.Resolver = resolver
+	deps.Pricing = newPricing(pool, rc)
 
 	deps.TLSAskToken = cfg.TLSAskToken
 	app, err := server.New(deps)

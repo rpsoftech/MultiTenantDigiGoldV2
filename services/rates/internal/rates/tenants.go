@@ -146,22 +146,28 @@ func (d *PGDirectory) Display(ctx context.Context, tenantUUID string, m Metal, b
 }
 
 // computeDisplay mirrors the API pricing formula: base plus margin, then GST on the sum, each step rounded
-// half up to a whole paisa.
+// half up to a whole paisa. Fixed mode uses the tenant's rate with no margin.
 func computeDisplay(s settings, base int64) DisplayPrice {
-	if s.Mode == "fixed" {
-		return DisplayPrice{Mode: "fixed", RatePaiseG: s.FixedRate}
-	}
 	margin := int64(0)
-	switch s.MarginType {
-	case "fixed_amount":
-		margin = s.MarginVal
-	case "percent":
-		margin = (base*s.MarginVal + 5000) / 10000
+	if s.Mode == "fixed" {
+		// The tenant's own price: the vendor rate and the margin do not apply.
+		base = s.FixedRate
+	} else {
+		switch s.MarginType {
+		case "fixed_amount":
+			margin = s.MarginVal
+		case "percent":
+			margin = (base*s.MarginVal + 5000) / 10000
+		}
 	}
 	sub := base + margin
 	gst := int64(0)
 	if s.GST {
 		gst = (sub*s.GSTBps + 5000) / 10000
 	}
-	return DisplayPrice{Mode: "dynamic", RatePaiseG: sub + gst}
+	mode := "dynamic"
+	if s.Mode == "fixed" {
+		mode = "fixed"
+	}
+	return DisplayPrice{Mode: mode, RatePaiseG: sub + gst}
 }
