@@ -187,3 +187,17 @@ func TestResolverWithoutCacheAndErrors(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 }
+
+func TestResolverDefaultsTTLWhenUnset(t *testing.T) {
+	for _, ttl := range []time.Duration{0, -time.Second} {
+		mr, cache := newRedis(t)
+		st := &fakeStore{byDom: map[string]Tenant{"a.test": {ID: 1, Status: StatusActive}}}
+		r := &Resolver{Store: st, Cache: cache, TTL: ttl}
+		if _, err := r.Resolve(context.Background(), "a.test"); err != nil {
+			t.Fatal(err)
+		}
+		if got := mr.TTL(keyPrefix + "a.test"); got <= 0 || got > DefaultTTL {
+			t.Fatalf("ttl %v: stored with expiry %v, want 0 < x <= %v", ttl, got, DefaultTTL)
+		}
+	}
+}

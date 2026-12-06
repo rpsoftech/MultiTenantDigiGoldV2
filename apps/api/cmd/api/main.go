@@ -61,7 +61,11 @@ func run(args []string) error {
 	}
 	deps.Resolver = resolver
 
-	app := server.New(deps)
+	deps.TLSAskToken = cfg.TLSAskToken
+	app, err := server.New(deps)
+	if err != nil {
+		return err
+	}
 	errc := make(chan error, 1)
 	go func() { errc <- app.Listen(cfg.HTTPAddr, serverListenConfig()) }()
 	log.Info("api listening", "addr", cfg.HTTPAddr, "version", server.Version)

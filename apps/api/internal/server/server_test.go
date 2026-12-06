@@ -19,6 +19,16 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/testutil"
 )
 
+const askToken = "test-token"
+
+func mustNew(t *testing.T, d server.Deps) *fiber.App {
+	app, err := server.New(d)
+	if err != nil {
+		panic(err)
+	}
+	return app
+}
+
 var quiet = slog.New(slog.NewTextHandler(io.Discard, nil))
 
 type pinger struct{ err error }
@@ -54,11 +64,11 @@ func unitApp(dbErr, redisErr error, withRedis bool) *fiber.App {
 		"suspended.test": {ID: 2, UUID: "22222222-2222-2222-2222-222222222222", Name: "Susp", Status: tenancy.StatusSuspended},
 		"lapsed.test":    {ID: 3, UUID: "33333333-3333-3333-3333-333333333333", Name: "Lapsed", Status: tenancy.StatusLapsed},
 	}
-	d := server.Deps{Logger: quiet, DB: pinger{dbErr}, Resolver: &tenancy.Resolver{Store: store}}
+	d := server.Deps{Logger: quiet, DB: pinger{dbErr}, Resolver: &tenancy.Resolver{Store: store}, TLSAskToken: askToken}
 	if withRedis {
 		d.Redis = pinger{redisErr}
 	}
-	return server.New(d)
+	return mustNew(nil, d)
 }
 
 func TestOperationalEndpointsNeedNoTenant(t *testing.T) {
@@ -135,7 +145,7 @@ func (failStore) ByDomain(context.Context, string) (tenancy.Tenant, error) {
 }
 
 func TestResolveFailureIsUnavailableAndHidesDetail(t *testing.T) {
-	app := server.New(server.Deps{Logger: quiet, DB: pinger{}, Resolver: &tenancy.Resolver{Store: failStore{}}})
+	app := mustNew(t, server.Deps{Logger: quiet, DB: pinger{}, Resolver: &tenancy.Resolver{Store: failStore{}}})
 	code, body := do(t, app, "GET", "a.test", "/v1/tenant")
 	if code != 503 || strings.Contains(body, "exploded") {
 		t.Fatalf("%d %s", code, body)
@@ -174,7 +184,7 @@ func newE2E(t *testing.T) *e2e {
 	d.SeedCustomer(t, e.b.ID, "9000000003")
 
 	resolver := &tenancy.Resolver{Store: tenancy.PGStore{Pool: d.App}, Cache: tenancy.RedisCache{Client: rc}, TTL: 60e9}
-	e.app = server.New(server.Deps{Logger: quiet, DB: d.App, Resolver: resolver})
+	e.app = mustNew(t, server.Deps{Logger: quiet, DB: d.App, Resolver: resolver, TLSAskToken: askToken})
 	// A tenant scoped route the way feature handlers will be written.
 	e.app.Get("/v1/customers/count", func(c fiber.Ctx) error {
 		var n int
@@ -248,29 +258,96 @@ func TestTLSAsk(t *testing.T) {
 		path string
 		code int
 	}{
-		{"/internal/tls/ask?domain=active.test", 200},
-		{"/internal/tls/ask?domain=ACTIVE.test", 200},
-		{"/internal/tls/ask?domain=suspended.test", 200},
-		{"/internal/tls/ask?domain=unknown.test", 404},
-		{"/internal/tls/ask", 400},
+		{"/internal/tls/ask?token=test-token&domain=active.test", 200},
+		{"/internal/tls/ask?token=test-token&domain=ACTIVE.test", 200},
+		{"/internal/tls/ask?token=test-token&domain=suspended.test", 200},
+		{"/internal/tls/ask?token=test-token&domain=unknown.test", 404},
+		{"/internal/tls/ask?token=test-token", 400},
 	}
 	for _, c := range cases {
 		if code, body := do(t, app, "GET", "ignored.test", c.path); code != c.code {
 			t.Errorf("%s: %d %s", c.path, code, body)
 		}
 	}
-	bad := server.New(server.Deps{Logger: quiet, DB: pinger{}, Resolver: &tenancy.Resolver{Store: failStore{}}})
-	if code, _ := do(t, bad, "GET", "x", "/internal/tls/ask?domain=a.test"); code != 503 {
+	bad := mustNew(t, server.Deps{Logger: quiet, DB: pinger{}, Resolver: &tenancy.Resolver{Store: failStore{}}, TLSAskToken: askToken})
+	if code, _ := do(t, bad, "GET", "x", "/internal/tls/ask?token=test-token&domain=a.test"); code != 503 {
 		t.Fatalf("store failure: %d", code)
 	}
 }
 
 func TestE2ETLSAskUsesRealDomains(t *testing.T) {
 	e := newE2E(t)
-	if code, _ := do(t, e.app, "GET", "x", "/internal/tls/ask?domain=a.shop.test"); code != 200 {
+	if code, _ := do(t, e.app, "GET", "x", "/internal/tls/ask?token=test-token&domain=a.shop.test"); code != 200 {
 		t.Fatalf("known: %d", code)
 	}
-	if code, _ := do(t, e.app, "GET", "x", "/internal/tls/ask?domain=nope.test"); code != 404 {
+	if code, _ := do(t, e.app, "GET", "x", "/internal/tls/ask?token=test-token&domain=nope.test"); code != 404 {
 		t.Fatalf("unknown: %d", code)
+	}
+}
+
+func TestNewValidatesDependencies(t *testing.T) {
+	good := server.Deps{Logger: quiet, DB: pinger{}, Resolver: &tenancy.Resolver{Store: memStore{}}}
+	if _, err := server.New(good); err != nil {
+		t.Fatalf("valid deps: %v", err)
+	}
+	cases := map[string]func(d *server.Deps){
+		"no logger":   func(d *server.Deps) { d.Logger = nil },
+		"no db":       func(d *server.Deps) { d.DB = nil },
+		"no resolver": func(d *server.Deps) { d.Resolver = nil },
+		"no store":    func(d *server.Deps) { d.Resolver = &tenancy.Resolver{} },
+	}
+	for name, mutate := range cases {
+		d := good
+		mutate(&d)
+		app, err := server.New(d)
+		if !errors.Is(err, server.ErrBadDeps) || app != nil {
+			t.Errorf("%s: app=%v err=%v", name, app, err)
+		}
+	}
+}
+
+func TestTLSAskNeedsSecret(t *testing.T) {
+	app := unitApp(nil, nil, false)
+	do2 := func(path, header string) int {
+		req := httptest.NewRequest("GET", path, nil)
+		if header != "" {
+			req.Header.Set("X-Internal-Token", header)
+		}
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp.StatusCode
+	}
+	known := "/internal/tls/ask?domain=active.test"
+	if c := do2(known, ""); c != 404 {
+		t.Errorf("no secret: %d", c)
+	}
+	if c := do2(known+"&token=wrong", ""); c != 404 {
+		t.Errorf("wrong query secret: %d", c)
+	}
+	if c := do2(known, "wrong"); c != 404 {
+		t.Errorf("wrong header secret: %d", c)
+	}
+	if c := do2(known, askToken); c != 200 {
+		t.Errorf("header secret: %d", c)
+	}
+	if c := do2(known+"&token="+askToken, ""); c != 200 {
+		t.Errorf("query secret: %d", c)
+	}
+	// A wrong secret must not reveal whether the domain exists.
+	if c := do2("/internal/tls/ask?domain=unknown.test&token=wrong", ""); c != 404 {
+		t.Errorf("wrong secret unknown domain: %d", c)
+	}
+}
+
+func TestTLSAskDisabledWithoutToken(t *testing.T) {
+	d := server.Deps{Logger: quiet, DB: pinger{}, Resolver: &tenancy.Resolver{Store: memStore{"a.test": {ID: 1, Status: tenancy.StatusActive}}}}
+	app := mustNew(t, d)
+	for _, p := range []string{"/internal/tls/ask?domain=a.test", "/internal/tls/ask?domain=a.test&token="} {
+		if code, _ := do(t, app, "GET", "x", p); code != 404 {
+			t.Errorf("%s: %d", p, code)
+		}
 	}
 }

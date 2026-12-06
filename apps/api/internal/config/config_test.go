@@ -26,14 +26,14 @@ func TestLoadDefaults(t *testing.T) {
 func TestLoadOverrides(t *testing.T) {
 	cfg, err := LoadFrom(lookup(map[string]string{
 		"DATABASE_URL": "postgres://x", "HTTP_ADDR": ":9000", "LOG_LEVEL": "debug", "LOG_FORMAT": "text",
-		"SHUTDOWN_TIMEOUT": "2s", "TENANT_CACHE_TTL": "5m", "REDIS_URL": "redis://r", "APP_VERSION": "1.2.3",
+		"SHUTDOWN_TIMEOUT": "2s", "TENANT_CACHE_TTL": "5m", "REDIS_URL": "redis://r", "APP_VERSION": "1.2.3", "TLS_ASK_TOKEN": "s3cret",
 	}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if cfg.HTTPAddr != ":9000" || cfg.LogLevel != slog.LevelDebug || cfg.LogJSON ||
 		cfg.ShutdownTimeout != 2*time.Second || cfg.TenantCacheTTL != 5*time.Minute ||
-		cfg.RedisURL != "redis://r" || cfg.Version != "1.2.3" {
+		cfg.RedisURL != "redis://r" || cfg.Version != "1.2.3" || cfg.TLSAskToken != "s3cret" {
 		t.Fatalf("unexpected config: %+v", cfg)
 	}
 }

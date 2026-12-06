@@ -40,6 +40,8 @@ func (c RedisCache) Del(ctx context.Context, key string) error {
 }
 
 const (
+	// DefaultTTL applies when a Resolver is built without a positive TTL, so entries always expire.
+	DefaultTTL  = 60 * time.Second
 	keyPrefix   = "tenant:domain:"
 	missMarker  = "-"
 	negativeTTL = 10 * time.Second
@@ -92,7 +94,7 @@ func (r *Resolver) Resolve(ctx context.Context, host string) (Tenant, error) {
 	}
 	if r.Cache != nil {
 		if b, merr := json.Marshal(cachedTenant(t)); merr == nil {
-			if cerr := r.Cache.Set(ctx, key, b, r.TTL); cerr != nil {
+			if cerr := r.Cache.Set(ctx, key, b, r.ttl()); cerr != nil {
 				r.warn("tenant cache write failed", cerr)
 			}
 		}
@@ -122,4 +124,11 @@ type cachedTenant struct {
 	Name        string     `json:"name"`
 	Status      Status     `json:"status"`
 	ExportUntil *time.Time `json:"export_until,omitempty"`
+}
+
+func (r *Resolver) ttl() time.Duration {
+	if r.TTL > 0 {
+		return r.TTL
+	}
+	return DefaultTTL
 }

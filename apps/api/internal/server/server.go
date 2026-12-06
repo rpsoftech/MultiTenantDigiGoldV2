@@ -3,7 +3,9 @@ package server
 
 import (
 	"context"
+	"crypto/subtle"
 	"errors"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -30,10 +32,30 @@ type Deps struct {
 	DB       Pinger
 	Redis    Pinger // optional
 	Resolver *tenancy.Resolver
+	// TLSAskToken is the shared secret required by /internal/tls/ask. Empty disables the endpoint.
+	TLSAskToken string
+}
+
+// ErrBadDeps is returned by New when a required collaborator is missing.
+var ErrBadDeps = errors.New("server: missing dependency")
+
+func (d Deps) validate() error {
+	switch {
+	case d.Logger == nil:
+		return fmt.Errorf("%w: Logger", ErrBadDeps)
+	case d.DB == nil:
+		return fmt.Errorf("%w: DB", ErrBadDeps)
+	case d.Resolver == nil || d.Resolver.Store == nil:
+		return fmt.Errorf("%w: Resolver with Store", ErrBadDeps)
+	}
+	return nil
 }
 
 // New builds the app. Operational routes are served for any host. Everything under /v1 is tenant scoped.
-func New(d Deps) *fiber.App {
+func New(d Deps) (*fiber.App, error) {
+	if err := d.validate(); err != nil {
+		return nil, err
+	}
 	app := fiber.New(fiber.Config{
 		ErrorHandler: errorHandler(d.Logger),
 		ReadTimeout:  15 * time.Second,
@@ -47,11 +69,14 @@ func New(d Deps) *fiber.App {
 	app.Get("/readyz", ready(d))
 	app.Get("/version", version)
 	// Used by the edge proxy to decide whether to issue a certificate for a domain. Not tenant scoped.
-	app.Get("/internal/tls/ask", tlsAsk(d))
+	// It needs the shared secret, and does not exist at all when none is configured.
+	if d.TLSAskToken != "" {
+		app.Get("/internal/tls/ask", tlsAsk(d))
+	}
 
 	v1 := app.Group("/v1", tenancy.Middleware(d.Resolver, d.Logger))
 	v1.Get("/tenant", currentTenant)
-	return app
+	return app, nil
 }
 
 func health(c fiber.Ctx) error {
@@ -137,6 +162,9 @@ func accessLog(log *slog.Logger) fiber.Handler {
 // keeps its certificate, so status is not checked here.
 func tlsAsk(d Deps) fiber.Handler {
 	return func(c fiber.Ctx) error {
+		if !validAskToken(c, d.TLSAskToken) {
+			return c.SendStatus(fiber.StatusNotFound) // indistinguishable from a missing route
+		}
 		domain := c.Query("domain")
 		if domain == "" {
 			return httpx.Error(c, fiber.StatusBadRequest, "domain_required", "domain is required")
@@ -150,4 +178,15 @@ func tlsAsk(d Deps) fiber.Handler {
 		}
 		return c.SendStatus(fiber.StatusOK)
 	}
+}
+
+// validAskToken accepts the secret in the X-Internal-Token header or the token query parameter. The query form
+// exists because the proxy's ask setting is a plain URL and cannot add headers. Access logs record the path only,
+// never the query.
+func validAskToken(c fiber.Ctx, want string) bool {
+	got := c.Get("X-Internal-Token")
+	if got == "" {
+		got = c.Query("token")
+	}
+	return subtle.ConstantTimeCompare([]byte(got), []byte(want)) == 1
 }

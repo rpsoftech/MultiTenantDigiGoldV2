@@ -16,6 +16,7 @@ type Config struct {
 	DatabaseURL     string
 	DatabaseRole    string // role assumed after connect so row-level security applies
 	RedisURL        string // empty disables the tenant cache
+	TLSAskToken     string // shared secret for /internal/tls/ask; empty disables the endpoint
 	MigrationsDir   string
 	LogLevel        slog.Level
 	LogJSON         bool
@@ -44,6 +45,7 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 		DatabaseURL:   get("DATABASE_URL", ""),
 		DatabaseRole:  get("DATABASE_ROLE", "digigold_app"),
 		RedisURL:      get("REDIS_URL", ""),
+		TLSAskToken:   get("TLS_ASK_TOKEN", ""),
 		MigrationsDir: get("MIGRATIONS_DIR", "db/migrations"),
 		LogJSON:       get("LOG_FORMAT", "json") != "text",
 		Version:       get("APP_VERSION", ""),
