@@ -241,3 +241,36 @@ func TestE2EReadinessWithRealDatabase(t *testing.T) {
 		t.Fatalf("%d %s", code, body)
 	}
 }
+
+func TestTLSAsk(t *testing.T) {
+	app := unitApp(nil, nil, false)
+	cases := []struct {
+		path string
+		code int
+	}{
+		{"/internal/tls/ask?domain=active.test", 200},
+		{"/internal/tls/ask?domain=ACTIVE.test", 200},
+		{"/internal/tls/ask?domain=suspended.test", 200},
+		{"/internal/tls/ask?domain=unknown.test", 404},
+		{"/internal/tls/ask", 400},
+	}
+	for _, c := range cases {
+		if code, body := do(t, app, "GET", "ignored.test", c.path); code != c.code {
+			t.Errorf("%s: %d %s", c.path, code, body)
+		}
+	}
+	bad := server.New(server.Deps{Logger: quiet, DB: pinger{}, Resolver: &tenancy.Resolver{Store: failStore{}}})
+	if code, _ := do(t, bad, "GET", "x", "/internal/tls/ask?domain=a.test"); code != 503 {
+		t.Fatalf("store failure: %d", code)
+	}
+}
+
+func TestE2ETLSAskUsesRealDomains(t *testing.T) {
+	e := newE2E(t)
+	if code, _ := do(t, e.app, "GET", "x", "/internal/tls/ask?domain=a.shop.test"); code != 200 {
+		t.Fatalf("known: %d", code)
+	}
+	if code, _ := do(t, e.app, "GET", "x", "/internal/tls/ask?domain=nope.test"); code != 404 {
+		t.Fatalf("unknown: %d", code)
+	}
+}

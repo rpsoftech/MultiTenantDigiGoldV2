@@ -8,7 +8,7 @@ Go backend (Fiber v3).
 - `internal/config` environment settings.
 - `internal/db` pooled access, tenant scoped transactions, migration runner.
 - `internal/tenancy` domain to tenant lookup (Redis in front of PostgreSQL), status rules, request middleware.
-- `internal/server` routes: `/healthz`, `/readyz`, `/version` (any host) and `/v1/*` (tenant scoped).
+- `internal/server` routes: `/healthz`, `/readyz`, `/version`, `/internal/tls/ask?domain=` (any host) and `/v1/*` (tenant scoped).
 
 ## Tenancy rules
 

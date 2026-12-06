@@ -150,7 +150,7 @@ func seedLedger(t *testing.T, d *testutil.DB, tenantID int64, phone string, mg i
 	}
 	if err := d.Admin.QueryRow(ctx, `INSERT INTO transactions
 		(tenant_id, customer_id, wallet_id, type, amount_paise, quantity_mg, rate_paise_g, ip, idempotency_key)
-		VALUES ($1,$2,$3,'buy_counter',1,$4,1,'127.0.0.1','k-'||$2) RETURNING id`, tenantID, cust, wallet, mg).Scan(&txn); err != nil {
+		VALUES ($1,$2,$3,'buy_counter',1,$4,1,'127.0.0.1',$5) RETURNING id`, tenantID, cust, wallet, mg, "k-"+phone).Scan(&txn); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := d.Admin.Exec(ctx, `INSERT INTO ledger_entries (tenant_id, wallet_id, transaction_id, metal, quantity_mg, amount_paise)

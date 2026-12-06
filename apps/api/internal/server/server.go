@@ -46,6 +46,8 @@ func New(d Deps) *fiber.App {
 	app.Get("/healthz", health)
 	app.Get("/readyz", ready(d))
 	app.Get("/version", version)
+	// Used by the edge proxy to decide whether to issue a certificate for a domain. Not tenant scoped.
+	app.Get("/internal/tls/ask", tlsAsk(d))
 
 	v1 := app.Group("/v1", tenancy.Middleware(d.Resolver, d.Logger))
 	v1.Get("/tenant", currentTenant)
@@ -128,5 +130,24 @@ func accessLog(log *slog.Logger) fiber.Handler {
 			"method", c.Method(), "path", c.Path(), "status", c.Response().StatusCode(),
 			"duration_ms", time.Since(start).Milliseconds())
 		return err
+	}
+}
+
+// tlsAsk answers 200 when the domain belongs to a tenant and 404 otherwise. A suspended or lapsed tenant
+// keeps its certificate, so status is not checked here.
+func tlsAsk(d Deps) fiber.Handler {
+	return func(c fiber.Ctx) error {
+		domain := c.Query("domain")
+		if domain == "" {
+			return httpx.Error(c, fiber.StatusBadRequest, "domain_required", "domain is required")
+		}
+		if _, err := d.Resolver.Resolve(c.Context(), domain); err != nil {
+			if errors.Is(err, tenancy.ErrNotFound) {
+				return c.SendStatus(fiber.StatusNotFound)
+			}
+			d.Logger.ErrorContext(c.Context(), "tls ask failed", "error", err)
+			return c.SendStatus(fiber.StatusServiceUnavailable)
+		}
+		return c.SendStatus(fiber.StatusOK)
 	}
 }
