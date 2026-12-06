@@ -21,8 +21,15 @@ export class TenantService {
 
   /** The host of the current request: header on the server, location in the browser. */
   host(): string {
-    const fromRequest = this.request?.headers.get('x-forwarded-host') ?? this.request?.headers.get('host');
+    const fromRequest = this.trustProxy()
+      ? (this.request?.headers.get('x-forwarded-host') ?? this.request?.headers.get('host'))
+      : this.request?.headers.get('host');
     return (fromRequest ?? this.doc.location?.host ?? '').split(',')[0]!.trim();
+  }
+
+  /** Forwarded host is only honoured when deploy config says a trusted proxy sets it. */
+  private trustProxy(): boolean {
+    return typeof process !== 'undefined' && process.env?.['TRUST_PROXY'] === 'true';
   }
 
   async tenantId(): Promise<string | null> {

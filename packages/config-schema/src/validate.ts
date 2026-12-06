@@ -11,6 +11,26 @@ function isObject(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
+/** Allowed link targets: site paths, anchors, http(s), mailto and tel. */
+export function isSafeHref(href: string): boolean {
+  const v = href.trim();
+  if (v.startsWith('//')) return false;
+  if (v.startsWith('/') || v.startsWith('#')) return true;
+  return /^(https?:|mailto:|tel:)/i.test(v);
+}
+
+/** Allowed media targets: site paths and http(s). */
+export function isSafeMediaUrl(url: string): boolean {
+  const v = url.trim();
+  if (v.startsWith('//')) return false;
+  return v.startsWith('/') || /^https?:/i.test(v);
+}
+
+function checkMedia(value: unknown, path: string, errors: string[]): void {
+  if (value === undefined) return;
+  if (typeof value !== 'string' || !isSafeMediaUrl(value)) errors.push(`${path} must be a site path or http(s) url`);
+}
+
 function checkLinks(links: unknown, path: string, errors: string[]): void {
   if (!Array.isArray(links)) {
     errors.push(`${path} must be an array`);
@@ -19,7 +39,7 @@ function checkLinks(links: unknown, path: string, errors: string[]): void {
   links.forEach((l, i) => {
     if (!isObject(l) || typeof l['labelKey'] !== 'string' || typeof l['href'] !== 'string') {
       errors.push(`${path}[${i}] needs labelKey and href`);
-    } else if (/^\s*javascript:/i.test(l['href'])) {
+    } else if (!isSafeHref(l['href'])) {
       errors.push(`${path}[${i}].href is not allowed`);
     }
   });
@@ -48,11 +68,13 @@ function checkSection(s: unknown, path: string, errors: string[]): void {
     if (typeof props['brandName'] !== 'string' || !props['brandName']) {
       errors.push(`${path}.props.brandName is required`);
     }
+    checkMedia(props['logoUrl'], `${path}.props.logoUrl`, errors);
     checkLinks(props['links'], `${path}.props.links`, errors);
   } else if (type === 'hero') {
     if (typeof props['titleKey'] !== 'string' || !props['titleKey']) {
       errors.push(`${path}.props.titleKey is required`);
     }
+    checkMedia(props['imageUrl'], `${path}.props.imageUrl`, errors);
     if (props['cta'] !== undefined) checkLinks([props['cta']], `${path}.props.cta`, errors);
   } else if (type === 'footer') {
     if (typeof props['noteKey'] !== 'string' || !props['noteKey']) {

@@ -57,8 +57,17 @@ describe('InMemoryConfigSource', () => {
     expect((all[1]?.config.pages['home']?.sections[0] as any).props.brandName).toBe('Two-ish');
   });
 
-  it('rollback to missing version fails and clears draft', async () => {
+  it('rollback to missing version fails and keeps the draft', async () => {
+    await src.saveDraft('t1', sampleConfig('Pending'));
     await expect(src.rollback('t1', 9)).rejects.toThrow(/not found/);
+    expect(((await src.getDraft('t1'))?.pages['home']?.sections[0] as any).props.brandName).toBe('Pending');
+    expect((await src.getPublished('t1'))?.version).toBe(1);
+  });
+
+  it('successful rollback clears the draft', async () => {
+    await src.saveDraft('t1', sampleConfig('Pending'));
+    await src.rollback('t1', 1);
+    expect(((await src.getDraft('t1'))?.pages['home']?.sections[0] as any).props.brandName).toBe('One');
   });
 
   it('keeps tenants isolated', async () => {

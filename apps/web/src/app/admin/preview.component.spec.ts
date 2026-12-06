@@ -80,4 +80,69 @@ describe('AdminPreviewComponent', () => {
     f.detectChanges();
     expect(el.querySelector('.msg')?.textContent).toContain('Something went wrong.');
   });
+
+  it('changes variant through the select element', async () => {
+    const { f, el, source } = await setup();
+    const select = el.querySelector('select') as HTMLSelectElement;
+    select.value = 'centered';
+    select.dispatchEvent(new Event('change'));
+    f.detectChanges();
+    expect(el.querySelector('header')?.classList).toContain('v-centered');
+    expect(variantOf((await source.getPublished('t1'))!.config, 'header')).toBe('classic');
+  });
+
+  it('save and publish buttons work through clicks', async () => {
+    const { f, el, source } = await setup();
+    (el.querySelector('button.save') as HTMLButtonElement).click();
+    await f.whenStable();
+    f.detectChanges();
+    expect(el.querySelector('.msg')?.textContent).toContain('Draft saved.');
+    expect((await source.getPublished('t1'))!.version).toBe(1);
+    (el.querySelector('button.publish') as HTMLButtonElement).click();
+    await f.whenStable();
+    f.detectChanges();
+    expect((await source.getPublished('t1'))!.version).toBe(2);
+  });
+});
+
+describe('AdminPreviewComponent without a tenant', () => {
+  async function setupNull(tenantId: () => Promise<string | null>) {
+    const source = new InMemoryConfigSource();
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: CONFIG_SOURCE, useValue: source },
+        { provide: TenantService, useValue: { tenantId } },
+      ],
+    });
+    const f = TestBed.createComponent(AdminPreviewComponent);
+    await f.whenStable();
+    f.detectChanges();
+    return { f, el: f.nativeElement as HTMLElement, source };
+  }
+
+  it('shows not found and disables controls for unknown host', async () => {
+    const { el } = await setupNull(async () => null);
+    expect(el.querySelector('.missing')?.textContent).toContain('This shop is not available.');
+    for (const b of Array.from(el.querySelectorAll('button'))) expect((b as HTMLButtonElement).disabled).toBe(true);
+    for (const s of Array.from(el.querySelectorAll('select'))) expect((s as HTMLSelectElement).disabled).toBe(true);
+  });
+
+  it('actions do nothing but report an error', async () => {
+    const { f, el, source } = await setupNull(async () => null);
+    const spy = vi.spyOn(source, 'publish');
+    await f.componentInstance.publish();
+    await f.componentInstance.saveDraft();
+    await f.componentInstance.rollback(1);
+    f.detectChanges();
+    expect(spy).not.toHaveBeenCalled();
+    expect(el.querySelector('.msg')?.textContent).toContain('Something went wrong.');
+  });
+
+  it('handles an init failure', async () => {
+    const { el } = await setupNull(async () => {
+      throw new Error('boom');
+    });
+    expect(el.querySelector('.missing')).not.toBeNull();
+    expect(el.querySelector('.msg')?.textContent).toContain('Something went wrong.');
+  });
 });

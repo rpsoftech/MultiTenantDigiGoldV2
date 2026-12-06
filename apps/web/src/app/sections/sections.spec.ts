@@ -102,3 +102,28 @@ describe('PageRendererComponent', () => {
     expect(f.nativeElement.querySelectorAll('app-header-section').length).toBe(0);
   });
 });
+
+describe('links with the same href', () => {
+  it('header renders both', () => {
+    const f = TestBed.createComponent(HeaderSectionComponent);
+    const h = header('classic');
+    h.props.links = [
+      { labelKey: 'nav.home', href: '/' },
+      { labelKey: 'nav.buy', href: '/' },
+    ];
+    f.componentRef.setInput('section', h);
+    f.detectChanges();
+    expect(f.nativeElement.querySelectorAll('nav a').length).toBe(2);
+  });
+
+  it('footer renders both', () => {
+    const f = TestBed.createComponent(FooterSectionComponent);
+    f.componentRef.setInput('section', {
+      type: 'footer',
+      variant: 'columns',
+      props: { noteKey: 'footer.note', links: [{ labelKey: 'footer.terms', href: '/x' }, { labelKey: 'footer.privacy', href: '/x' }] },
+    });
+    f.detectChanges();
+    expect(f.nativeElement.querySelectorAll('nav a').length).toBe(2);
+  });
+});

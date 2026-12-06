@@ -10,7 +10,7 @@ import { TranslatePipe } from '../i18n/translate.pipe';
       <a class="brand" href="/">{{ section().props.brandName }}</a>
       @if (section().variant !== 'minimal') {
         <nav>
-          @for (l of section().props.links; track l.href) {
+          @for (l of section().props.links; track $index) {
             <a [href]="l.href">{{ l.labelKey | t }}</a>
           }
         </nav>

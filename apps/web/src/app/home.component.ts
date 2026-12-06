@@ -22,9 +22,8 @@ export class HomeComponent {
   constructor() {
     inject(TenantService)
       .load()
-      .then((c) => {
-        this.ctx.set(c);
-        this.loaded.set(true);
-      });
+      .then((c) => this.ctx.set(c))
+      .catch(() => this.ctx.set(null))
+      .finally(() => this.loaded.set(true));
   }
 }

@@ -9,7 +9,7 @@ import { TranslatePipe } from '../i18n/translate.pipe';
     <footer class="ftr" [class]="'ftr v-' + section().variant">
       <p>{{ section().props.noteKey | t }}</p>
       <nav>
-        @for (l of section().props.links; track l.href) {
+        @for (l of section().props.links; track $index) {
           <a [href]="l.href">{{ l.labelKey | t }}</a>
         }
       </nav>

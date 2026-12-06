@@ -15,20 +15,23 @@ type Editable = 'header' | 'hero' | 'footer';
   selector: 'app-admin-preview',
   imports: [PageRendererComponent, TranslatePipe],
   template: `
+    @if (notFound()) {
+      <p class="missing" role="alert">{{ 'app.notFound' | t }}</p>
+    }
     <div class="bar">
       <strong>{{ 'admin.title' | t }}</strong>
       @for (s of editable; track s) {
         <label>
           {{ 'admin.' + s | t }}
-          <select [value]="variantOf(s)" (change)="setVariant(s, $any($event.target).value)">
+          <select [disabled]="!ready()" [value]="variantOf(s)" (change)="setVariant(s, $any($event.target).value)">
             @for (v of variants[s]; track v) {
               <option [value]="v">{{ v }}</option>
             }
           </select>
         </label>
       }
-      <button type="button" class="save" (click)="saveDraft()">{{ 'admin.saveDraft' | t }}</button>
-      <button type="button" class="publish" (click)="publish()">{{ 'admin.publish' | t }}</button>
+      <button type="button" class="save" [disabled]="!ready()" (click)="saveDraft()">{{ 'admin.saveDraft' | t }}</button>
+      <button type="button" class="publish" [disabled]="!ready()" (click)="publish()">{{ 'admin.publish' | t }}</button>
       @if (message()) {
         <span class="msg" role="status">{{ message() | t }}</span>
       }
@@ -46,7 +49,7 @@ type Editable = 'header' | 'hero' | 'footer';
             @if (v.version === liveVersion()) {
               <em>{{ 'admin.live' | t }}</em>
             } @else {
-              <button type="button" class="rollback" (click)="rollback(v.version)">{{ 'admin.rollback' | t }}</button>
+              <button type="button" class="rollback" [disabled]="!ready()" (click)="rollback(v.version)">{{ 'admin.rollback' | t }}</button>
             }
           </li>
         }
@@ -57,6 +60,7 @@ type Editable = 'header' | 'hero' | 'footer';
     .bar { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; padding: 0.75rem 1rem; background: #222; color: #fff; }
     .banner { margin: 0; padding: 0.5rem 1rem; background: #fff3cd; }
     .versions { padding: 1rem; }
+    .missing { padding: 2rem; text-align: center; }
   `,
 })
 export class AdminPreviewComponent {
@@ -69,6 +73,8 @@ export class AdminPreviewComponent {
   readonly versions = signal<ConfigVersion[]>([]);
   readonly liveVersion = signal(0);
   readonly message = signal('');
+  readonly notFound = signal(false);
+  readonly ready = signal(false);
   private tenantId: string | null = null;
 
   constructor() {
@@ -76,8 +82,18 @@ export class AdminPreviewComponent {
   }
 
   private async init(): Promise<void> {
-    this.tenantId = await this.tenant.tenantId();
-    await this.refresh();
+    try {
+      this.tenantId = await this.tenant.tenantId();
+      if (!this.tenantId) {
+        this.notFound.set(true);
+        return;
+      }
+      await this.refresh();
+      this.ready.set(this.draft() !== null);
+    } catch {
+      this.notFound.set(true);
+      this.message.set('admin.error');
+    }
   }
 
   private async refresh(): Promise<void> {
@@ -104,23 +120,29 @@ export class AdminPreviewComponent {
   }
 
   async saveDraft(): Promise<void> {
-    await this.run(async () => this.source.saveDraft(this.tenantId!, this.draft()!), 'admin.saved');
+    await this.run(async (id, d) => this.source.saveDraft(id, d), 'admin.saved');
   }
 
   async publish(): Promise<void> {
-    await this.run(async () => {
-      await this.source.saveDraft(this.tenantId!, this.draft()!);
-      await this.source.publish(this.tenantId!);
+    await this.run(async (id, d) => {
+      await this.source.saveDraft(id, d);
+      await this.source.publish(id);
     }, 'admin.published');
   }
 
   async rollback(version: number): Promise<void> {
-    await this.run(async () => void (await this.source.rollback(this.tenantId!, version)), 'admin.rolledBack');
+    await this.run(async (id) => void (await this.source.rollback(id, version)), 'admin.rolledBack');
   }
 
-  private async run(action: () => Promise<void>, ok: string): Promise<void> {
+  private async run(action: (id: string, draft: TenantConfig) => Promise<void>, ok: string): Promise<void> {
+    const id = this.tenantId;
+    const draft = this.draft();
+    if (!id || !draft) {
+      this.message.set('admin.error');
+      return;
+    }
     try {
-      await action();
+      await action(id, draft);
       await this.refresh();
       this.message.set(ok);
     } catch {

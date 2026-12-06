@@ -54,4 +54,40 @@ describe('validateConfig', () => {
   it('assertValidConfig throws with details', () => {
     expect(() => assertValidConfig({})).toThrow(ConfigValidationError);
   });
+
+  it.each(['data:text/html,x', 'vbscript:x', 'JavaScript:alert(1)', '//evil.test/x', 'relative/path', 'ftp://x.test'])(
+    'blocks href %s',
+    (href) => {
+      const c = sampleConfig() as any;
+      c.pages.home.sections[0].props.links[0].href = href;
+      expect(validateConfig(c).valid).toBe(false);
+    },
+  );
+
+  it.each(['/', '/buy?x=1', '#top', 'https://a.test/x', 'http://a.test', 'mailto:a@b.test', 'tel:+911234567890'])(
+    'allows href %s',
+    (href) => {
+      const c = sampleConfig() as any;
+      c.pages.home.sections[0].props.links[0].href = href;
+      expect(validateConfig(c).valid).toBe(true);
+    },
+  );
+
+  it('validates cta href', () => {
+    const c = sampleConfig() as any;
+    c.pages.home.sections[1].props.cta.href = 'data:text/html,x';
+    expect(validateConfig(c).valid).toBe(false);
+  });
+
+  it('validates logoUrl and imageUrl', () => {
+    const c = sampleConfig() as any;
+    c.pages.home.sections[0].props.logoUrl = '/logo.png';
+    c.pages.home.sections[1].props.imageUrl = 'https://cdn.test/a.png';
+    expect(validateConfig(c).valid).toBe(true);
+    c.pages.home.sections[0].props.logoUrl = 'data:image/svg+xml,x';
+    c.pages.home.sections[1].props.imageUrl = 'javascript:x';
+    const errors = validateConfig(c).errors;
+    expect(errors.some((e) => e.includes('logoUrl'))).toBe(true);
+    expect(errors.some((e) => e.includes('imageUrl'))).toBe(true);
+  });
 });
