@@ -1,0 +1,74 @@
+# Shared service definitions. Combine with one environment file:
+#   docker compose -f compose.yml -f compose.local.yml up
+# Images are built or pulled per environment, see the overrides.
+name: digigold
+
+x-service: &service
+  restart: unless-stopped
+  init: true
+  networks: [internal]
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+
+services:
+  api:
+    <<: *service
+    image: ${IMAGE_REGISTRY:-ghcr.io/example}/digigold-api:${IMAGE_TAG:-dev}
+    environment:
+      APP_ENV: ${APP_ENV:?set APP_ENV}
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+      REDIS_URL: ${REDIS_URL:?set REDIS_URL}
+      PLATFORM_DOMAIN: ${PLATFORM_DOMAIN:-localhost}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 20s
+
+  rates:
+    <<: *service
+    image: ${IMAGE_REGISTRY:-ghcr.io/example}/digigold-rates:${IMAGE_TAG:-dev}
+    environment:
+      APP_ENV: ${APP_ENV:?set APP_ENV}
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+      REDIS_URL: ${REDIS_URL:?set REDIS_URL}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8081/healthz"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 20s
+
+  web:
+    <<: *service
+    image: ${IMAGE_REGISTRY:-ghcr.io/example}/digigold-web:${IMAGE_TAG:-dev}
+    environment:
+      APP_ENV: ${APP_ENV:?set APP_ENV}
+      API_ORIGIN: http://api:8080
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4000/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  caddy:
+    <<: *service
+    image: caddy:2.10-alpine
+    depends_on:
+      api: { condition: service_healthy }
+      web: { condition: service_healthy }
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+
+networks:
+  internal: {}
+
+volumes:
+  caddy_data: {}
+  caddy_config: {}

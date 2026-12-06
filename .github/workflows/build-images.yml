@@ -1,0 +1,72 @@
+name: Build images
+
+# Reusable. Builds and pushes one image per service that exists in the tree.
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: Image tag to publish (commit sha tag or release version)
+        required: true
+        type: string
+    outputs:
+      registry:
+        description: Registry prefix the images were pushed to
+        value: ${{ jobs.build.outputs.registry }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      registry: ${{ steps.reg.outputs.registry }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: api
+            dockerfile: deploy/docker/api.Dockerfile
+            marker: apps/api/go.mod
+          - service: rates
+            dockerfile: deploy/docker/rates.Dockerfile
+            marker: services/rates/go.mod
+          - service: web
+            dockerfile: deploy/docker/web.Dockerfile
+            marker: apps/web/package.json
+    steps:
+      - uses: actions/checkout@v4
+      - name: Registry prefix
+        id: reg
+        run: echo "registry=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+      - name: Service present
+        id: present
+        run: |
+          if [ -f "${{ matrix.marker }}" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::${{ matrix.service }} not built yet, skipping image"
+          fi
+      - if: steps.present.outputs.present == 'true'
+        uses: docker/setup-buildx-action@v3
+      - if: steps.present.outputs.present == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - if: steps.present.outputs.present == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          push: true
+          build-args: VERSION=${{ inputs.tag }}
+          tags: ${{ steps.reg.outputs.registry }}/digigold-${{ matrix.service }}:${{ inputs.tag }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,scope=${{ matrix.service }},mode=max
