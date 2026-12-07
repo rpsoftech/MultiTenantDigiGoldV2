@@ -36,7 +36,8 @@ A multitenant digital gold and e-commerce platform. One codebase serves every te
 2. Create a branch for that issue with a real, descriptive name, for example `feat/sip-scheduler` or `fix/ledger-balance-rounding`. Use the prefixes `feat`, `fix`, `chore`, `docs`, `refactor`, `test` and `ci`.
 3. Implement the work on that branch and open a pull request that closes the issue. Pull requests target the current phase staging branch (`staging/phase-1` for phase 1), not `main`.
 4. Pull request titles are semantic: `type(scope): short summary`, for example `feat(ledger): add append-only ledger entries`.
-5. Tick the issue checklist items in the pull request description as they are completed.6. Do not push to `main` or a staging branch directly. They are protected.
+5. Tick the issue checklist items in the pull request description as they are completed.
+6. Do not push to `main` or a staging branch directly. They are protected.
 7. Assignees: backend pull requests go to the backend maintainer, and frontend design pull requests (web and mobile screens) go to the frontend maintainer, Griva.
 
 ## Releases and environments
@@ -102,6 +103,7 @@ A multitenant digital gold and e-commerce platform. One codebase serves every te
 - Before starting, look at all open issues. If several are small and closely related, solve them in one pull request and close all of them from it.
 - Open pull requests must not touch the same files. If two issues overlap, sequence them or merge them into one pull request.
 - New work always comes with tests. Never delete or weaken an existing test.
-- After adding a test, break the code it protects once and see the test fail, then restore the code. Share the test plan with the maintainer for review.
+- After adding a test, break the code it protects once and see the test fail, then restore the code.
+- Share the test plan with the maintainer for review.
 - When new issues are raised, tell the maintainer and agree the plan before starting.
 - Keep this file current. When the process changes, update it in the same pull request.
