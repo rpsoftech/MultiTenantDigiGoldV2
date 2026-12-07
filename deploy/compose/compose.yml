@@ -45,6 +45,23 @@ services:
       retries: 5
       start_period: 20s
 
+  vendor:
+    <<: *service
+    image: ${IMAGE_REGISTRY:-ghcr.io/example}/digigold-vendor:${IMAGE_TAG:-dev}
+    environment:
+      APP_ENV: ${APP_ENV:?set APP_ENV}
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+      VENDOR_SECRET_KEY: ${VENDOR_SECRET_KEY:?set VENDOR_SECRET_KEY}
+      VENDOR_OPERATOR_PASSWORD: ${VENDOR_OPERATOR_PASSWORD:-}
+      VENDOR_RATES_URL: ${VENDOR_RATES_URL:-http://rates:8081}
+      VENDOR_RATES_TOKEN: ${RATES_INGEST_TOKEN:-}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8082/healthz"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 20s
+
   web:
     <<: *service
     image: ${IMAGE_REGISTRY:-ghcr.io/example}/digigold-web:${IMAGE_TAG:-dev}

@@ -926,6 +926,27 @@ type Transaction struct {
 	CompletedAt    *time.Time
 }
 
+type VendorAudit struct {
+	ID        int64
+	Actor     string
+	Action    string
+	TenantID  *int64
+	Detail    []byte
+	CreatedAt time.Time
+}
+
+type VendorClient struct {
+	ID        int64
+	Uuid      string
+	TenantID  int64
+	KeyID     string
+	SecretEnc []byte
+	Label     string
+	Active    bool
+	CreatedAt time.Time
+	RevokedAt *time.Time
+}
+
 type VendorOrder struct {
 	ID               int64
 	Uuid             string
@@ -937,6 +958,54 @@ type VendorOrder struct {
 	Status           VendorOrderStatusT
 	VendorRef        *string
 	CreatedAt        time.Time
+}
+
+type VendorPurchase struct {
+	ID             int64
+	Uuid           string
+	TenantID       int64
+	ClientID       int64
+	IdempotencyKey string
+	RequestHash    []byte
+	Reference      *string
+	Metal          MetalT
+	QuantityMg     int64
+	RateID         int64
+	RatePaiseG     int64
+	AmountPaise    int64
+	SettlementID   *int64
+	CreatedAt      time.Time
+}
+
+type VendorRate struct {
+	ID          int64
+	Uuid        string
+	Metal       MetalT
+	RatePaiseG  int64
+	AsOf        time.Time
+	PublishedBy string
+	CreatedAt   time.Time
+}
+
+type VendorSettlement struct {
+	ID               int64
+	Uuid             string
+	TenantID         int64
+	PeriodStart      time.Time
+	PeriodEnd        time.Time
+	OrderCount       int32
+	TotalAmountPaise int64
+	GeneratedAt      time.Time
+}
+
+type VendorSettlementLine struct {
+	ID           int64
+	TenantID     int64
+	SettlementID int64
+	Metal        MetalT
+	OrderCount   int32
+	QuantityMg   int64
+	AmountPaise  int64
 }
 
 type Wallet struct {

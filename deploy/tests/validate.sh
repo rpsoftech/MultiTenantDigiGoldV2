@@ -13,7 +13,8 @@ bad() { echo "FAIL $*" >&2; fail=1; }
 # Dummy values only. Real values live in the server env file.
 export APP_ENV=test DATABASE_URL=postgres://u:p@db:5432/x REDIS_URL=redis://r:6379 \
   POSTGRES_PASSWORD=dummy ACME_EMAIL=ops@example.test PLATFORM_DOMAIN=platform.example.test \
-  IMAGE_REGISTRY=ghcr.io/example IMAGE_TAG=v0.0.0
+  IMAGE_REGISTRY=ghcr.io/example IMAGE_TAG=v0.0.0 \
+  VENDOR_SECRET_KEY=ZHVtbXlkdW1teWR1bW15ZHVtbXlkdW1teWR1bW15ZHU=
 
 for env in local staging production; do
   if docker compose --project-directory deploy/compose \
