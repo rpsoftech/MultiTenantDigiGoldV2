@@ -729,6 +729,21 @@ type CustomerConsent struct {
 	Ip             netip.Addr
 }
 
+type Event struct {
+	ID            int64
+	Uuid          string
+	TenantID      int64
+	EventType     string
+	Payload       []byte
+	CreatedAt     time.Time
+	ProcessedAt   *time.Time
+	FailedAt      *time.Time
+	Attempts      int32
+	NextAttemptAt time.Time
+	ClaimedUntil  *time.Time
+	LastError     *string
+}
+
 type FraudFlag struct {
 	ID         int64
 	TenantID   int64

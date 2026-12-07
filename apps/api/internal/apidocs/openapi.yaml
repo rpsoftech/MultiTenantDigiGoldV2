@@ -205,7 +205,8 @@ paths:
         operationId: requestCustomerOtp
         summary: Send a login code
         description: |
-          Sends a six digit code to the customer's mobile number. The answer is the same whether or not the customer
+          Queues a six digit code for delivery to the customer's mobile number; it is sent right after the request,
+          not inside it. The answer is the same whether or not the customer
           exists. A new code replaces the previous one. Limits: 30 seconds between codes, 5 per phone and 20 per client
           address in 15 minutes.
         requestBody:
@@ -217,7 +218,7 @@ paths:
               example: {phone: "9876543210"}
         responses:
           "202":
-            description: The code was sent.
+            description: The code is queued for delivery.
             content:
               application/json:
                 schema:
@@ -244,7 +245,7 @@ paths:
                     code: rate_limited
                     message: too many attempts, try again later
           "502":
-            description: The code could not be delivered (`otp_send_failed`). The customer can try again at once.
+            description: The code could not be queued for delivery (`otp_send_failed`). The customer can try again at once. A code that is queued but cannot be delivered after the retries is dropped, so it never holds the customer back.
             content:
               application/json:
                 schema:
@@ -518,7 +519,7 @@ paths:
       summary: Start a counter credit (staff)
       description: |
         Staff credit gold or silver to a customer who paid at the counter. The server locks the price through the pricing
-        engine, stores the request and sends a six digit code to the customer's phone. The code is never in the response.
+        engine, stores the request and queues a six digit code for delivery to the customer's phone. The code is never in the response.
 
         `amount_paise` is the value of the metal at the shop price, GST included. `discount_paise` is an optional counter
         discount: the customer pays `amount_paise - discount_paise` and receives the metal for the full `amount_paise`.
@@ -591,7 +592,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "502":
-          description: "The code could not be sent; the request was cancelled (`otp_send_failed`)."
+          description: "The code could not be queued, so no request was stored (`otp_send_failed`). A queued code that cannot be delivered after the retries cancels the request."
           content:
             application/json:
               schema:

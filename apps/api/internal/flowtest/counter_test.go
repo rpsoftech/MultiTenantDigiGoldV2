@@ -6,6 +6,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
 )
 
 func credit(customer Session, metal string, amount, discount int64) map[string]any {
@@ -178,7 +180,7 @@ func TestCounterPricingFailuresPassThrough(t *testing.T) {
 	if n := e.Count(t, `SELECT count(*) FROM counter_credit_requests`); n != 0 {
 		t.Fatalf("%d requests stored", n)
 	}
-	if _, ok := e.Notify.LastCode(); ok {
+	if e.Notify.CodeCount(notify.PurposeCounterCredit) != 0 {
 		t.Fatal("a code was sent for a request that was never made")
 	}
 }
@@ -193,8 +195,8 @@ func TestCounterCreateIsIdempotent(t *testing.T) {
 	if first.Status != 201 || again.Status != 200 || first.Str("uuid") != again.Str("uuid") {
 		t.Fatalf("first %d %v / again %d %v", first.Status, first.Body, again.Status, again.Body)
 	}
-	if len(e.Notify.Codes) != 1 {
-		t.Fatalf("%d codes sent for one request", len(e.Notify.Codes))
+	if e.Notify.CodeCount(notify.PurposeCounterCredit) != 1 {
+		t.Fatalf("%d codes sent for one request", e.Notify.CodeCount(notify.PurposeCounterCredit))
 	}
 	if n := e.Count(t, `SELECT count(*) FROM counter_credit_requests`); n != 1 {
 		t.Fatalf("%d requests", n)
@@ -411,8 +413,13 @@ func TestCounterCodeSendFailureCancelsRequest(t *testing.T) {
 	cust := e.Customer(t, e.A, "9876500014")
 	e.Notify.FailOTP = errors.New("provider down")
 	r := e.Call(t, staff, "POST", "/v1/counter/credits", Key("k"), credit(cust, "gold", 600_000, 0))
-	if r.Status != 502 || r.ErrCode() != "otp_send_failed" {
+	// Delivery is asynchronous now: the request is accepted, and the consumer cancels it once the retries are used up.
+	if r.Status != 201 {
 		t.Fatalf("%d %v", r.Status, r.Body)
+	}
+	e.Events.Settle(t)
+	if n := e.Count(t, `SELECT count(*) FROM events WHERE failed_at IS NOT NULL AND event_type = 'otp.counter_credit'`); n != 1 {
+		t.Fatalf("%d failed delivery events", n)
 	}
 	if n := e.Count(t, `SELECT count(*) FROM counter_credit_requests WHERE status = 'cancelled'`); n != 1 {
 		t.Fatalf("%d cancelled requests", n)
