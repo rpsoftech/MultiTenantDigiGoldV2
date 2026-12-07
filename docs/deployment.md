@@ -8,6 +8,24 @@ Every service runs as a container. Caddy is the only public entry point.
 - `caddy`: terminates TLS and routes `/api/*` to the api and everything else to the web SSR server. The `Host` header is passed through, because tenants are identified by domain.
 - Database and redis are external on staging and production (managed or separate host, in India). Local compose runs its own.
 
+## PostgreSQL version
+
+The one major version for CI, local compose, staging and production is the number in `deploy/postgres-version` (now 18). Every `postgres:` image tag in `.github/workflows`, `deploy/compose` and the READMEs must match it; `deploy/tests/validate.sh` fails when one does not.
+
+The 18 image stores data in `/var/lib/postgresql/<major>/docker` and declares `/var/lib/postgresql` as its volume. Mount the data volume at `/var/lib/postgresql`, not `/var/lib/postgresql/data`. With the old path the image refuses to start on existing data, and on a fresh volume the data lands in an anonymous volume and is lost when the container is recreated.
+
+### Major upgrade (by hand, never automatic)
+
+Raising the major version is a manual change on each server, in this order: staging first, production after.
+
+1. Take a full backup (`pg_dumpall`) and check that it restores.
+2. Stop the api and rates services so nothing writes.
+3. Upgrade the data with `pg_upgrade` (or dump and restore into a new volume). Never start a newer image on an older data directory.
+4. Start the new image, run `ANALYZE` on every database, and check the api health endpoint.
+5. Change `deploy/postgres-version` and every image tag in one pull request.
+
+Keep the old volume until production has run on the new version for a full day. A managed database follows the provider's own upgrade procedure, with the same backup first.
+
 ## Certificates
 
 - `PLATFORM_DOMAIN` and `*.PLATFORM_DOMAIN`: normal automatic certificates. Wildcard needs a DNS challenge, so subdomains are served per name until a DNS provider module is chosen.

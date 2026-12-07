@@ -38,7 +38,7 @@ npm run sqlc            # from the repository root; or scripts/sqlc.sh
 Tests that need PostgreSQL create a throwaway database per test. Point them at any server:
 
 ```
-docker run -d -p 5432:5432 -e POSTGRES_PASSWORD=postgres postgres:16
+docker run -d -p 5432:5432 -e POSTGRES_PASSWORD=postgres postgres:18
 TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable go test ./...
 ```
 

@@ -31,7 +31,7 @@ jobs:
         working-directory: apps/api
     services:
       postgres:
-        image: postgres:16
+        image: postgres:18
         env:
           POSTGRES_PASSWORD: postgres
         ports:
@@ -43,7 +43,7 @@ jobs:
           --health-retries 10
       # A cluster nothing else migrates: the role-creation race test needs digigold_app to not exist yet.
       postgres-fresh:
-        image: postgres:16
+        image: postgres:18
         env:
           POSTGRES_PASSWORD: postgres
         ports:
