@@ -76,6 +76,9 @@ func run(args []string) error {
 			return err
 		}
 		deps.Auth = svc
+		if err := wireLedgerFlows(&deps, cfg, pool, deps.Pricing, log); err != nil {
+			return err
+		}
 	} else {
 		log.Warn("AUTH_SECRET is not set: authentication routes are disabled")
 	}

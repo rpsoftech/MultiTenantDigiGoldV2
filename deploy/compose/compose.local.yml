@@ -17,6 +17,14 @@ services:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
 
+  vendor:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/vendor.Dockerfile
+    depends_on:
+      postgres: { condition: service_healthy }
+    ports: ["8082:8082"]
+
   web:
     build:
       context: ../..

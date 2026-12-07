@@ -4,7 +4,7 @@
 
 Every service runs as a container. Caddy is the only public entry point.
 
-- `api`, `rates`, `web`: images built from `deploy/docker/*.Dockerfile`, published to GHCR as `digigold-<service>:<tag>`.
+- `api`, `rates`, `vendor`, `web`: images built from `deploy/docker/*.Dockerfile`, published to GHCR as `digigold-<service>:<tag>`.
 - `caddy`: terminates TLS and routes `/api/*` to the api and everything else to the web SSR server. The `Host` header is passed through, because tenants are identified by domain.
 - Database and redis are external on staging and production (managed or separate host, in India). Local compose runs its own.
 
