@@ -649,6 +649,9 @@ func payoutLabel(t string) string {
 
 // truncate cuts s to at most n bytes without splitting a multi-byte character.
 func truncate(s string, n int) string {
+	if n <= 0 {
+		return ""
+	}
 	if len(s) <= n {
 		return s
 	}

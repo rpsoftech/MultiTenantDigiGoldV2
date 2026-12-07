@@ -134,37 +134,18 @@ func Post(ctx context.Context, tx pgx.Tx, p Posting) (Posted, error) {
 	if err := p.validate(); err != nil {
 		return Posted{}, err
 	}
+	// A key already used is answered before any wallet is created or locked, so a conflicting retry leaves no trace.
+	if prev, found, err := findByKey(ctx, tx, tenantID, p); err != nil || found {
+		return prev, err
+	}
 	walletID, err := WalletFor(ctx, tx, p.CustomerID, p.Metal)
 	if err != nil {
 		return Posted{}, err
 	}
-
-	// The wallet lock is held, so a concurrent posting with the same key either finished before this point
+	// The wallet lock is held now, so a concurrent posting with the same key either finished before this point
 	// (and is found here) or waits behind it.
-	var (
-		prev     Posted
-		prevCus  int64
-		prevQty  int64
-		prevTyp  string
-		prevAmt  int64
-		prevRate int64
-		prevDis  int64
-	)
-	err = tx.QueryRow(ctx, queries.Q("GetTransactionByKey"), tenantID, p.IdempotencyKey).
-		Scan(&prev.TransactionID, &prev.TransactionUUID, &prev.WalletID, &prevCus, &prevTyp, &prevQty, &prevAmt, &prevRate, &prevDis, &prev.CreatedAt)
-	switch {
-	case err == nil:
-		if prevCus != p.CustomerID || prev.WalletID != walletID || prevQty != p.QuantityMg || prevTyp != p.Type ||
-			prevAmt != p.PaidPaise || prevRate != p.RatePaiseG || prevDis != p.DiscountPaise {
-			return Posted{}, ErrKeyConflict
-		}
-		prev.Replayed = true
-		if prev.BalanceMg, err = Balance(ctx, tx, prev.WalletID); err != nil {
-			return Posted{}, err
-		}
-		return prev, nil
-	case !errors.Is(err, pgx.ErrNoRows):
-		return Posted{}, fmt.Errorf("ledger: find transaction: %w", err)
+	if prev, found, err := findByKey(ctx, tx, tenantID, p); err != nil || found {
+		return prev, err
 	}
 
 	bal, err := Balance(ctx, tx, walletID)
@@ -197,4 +178,36 @@ func Post(ctx context.Context, tx pgx.Tx, p Posting) (Posted, error) {
 		return Posted{}, fmt.Errorf("ledger: insert entry: %w", err)
 	}
 	return out, nil
+}
+
+// findByKey returns the first posting made with the key, marked as a replay, when the new posting is the same one.
+// A key reused for anything different is ErrKeyConflict.
+func findByKey(ctx context.Context, tx pgx.Tx, tenantID int64, p Posting) (Posted, bool, error) {
+	var (
+		prev                                     Posted
+		cus, qty, amt, rate, dis, value, quoteID int64
+		metal, typ, mode                         string
+	)
+	err := tx.QueryRow(ctx, queries.Q("GetTransactionByKey"), tenantID, p.IdempotencyKey).
+		Scan(&prev.TransactionID, &prev.TransactionUUID, &prev.WalletID, &cus, &metal, &typ, &mode, &quoteID, &qty, &amt,
+			&rate, &dis, &value, &prev.CreatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Posted{}, false, nil
+	}
+	if err != nil {
+		return Posted{}, false, fmt.Errorf("ledger: find transaction: %w", err)
+	}
+	want := p.ValuePaise
+	if p.QuantityMg < 0 {
+		want = -want
+	}
+	if cus != p.CustomerID || metal != p.Metal || typ != p.Type || mode != p.PaymentMode || quoteID != p.QuoteID ||
+		qty != p.QuantityMg || amt != p.PaidPaise || rate != p.RatePaiseG || dis != p.DiscountPaise || value != want {
+		return Posted{}, false, ErrKeyConflict
+	}
+	prev.Replayed = true
+	if prev.BalanceMg, err = Balance(ctx, tx, prev.WalletID); err != nil {
+		return Posted{}, false, err
+	}
+	return prev, true, nil
 }

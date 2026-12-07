@@ -25,6 +25,11 @@ func TestTruncateKeepsWholeCharacters(t *testing.T) {
 	if got := truncate("🪙🪙", 5); got != "🪙" {
 		t.Fatalf("got %q", got)
 	}
+	for _, n := range []int{0, -1, -100} {
+		if got := truncate("abc", n); got != "" {
+			t.Fatalf("truncate(abc, %d) = %q", n, got)
+		}
+	}
 	if truncate("é", 1) != "" {
 		t.Fatal("cut inside the only character must give an empty string")
 	}

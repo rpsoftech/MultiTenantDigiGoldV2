@@ -1,6 +1,7 @@
 package flowtest
 
 import (
+	"fmt"
 	"sync"
 	"testing"
 	"time"
@@ -169,5 +170,112 @@ func TestDailyCashLimitIsCheckedAgainAtConfirm(t *testing.T) {
 	}
 	if got := e.BalanceMg(t, cust.UUID, "gold"); got != 10_000 {
 		t.Fatalf("balance %d", got)
+	}
+}
+
+func TestDailyCashLimitIgnoresAnExpiredPendingRequest(t *testing.T) {
+	e := New(t)
+	staff := e.Staff(t, e.A, "s@a.test", "owner")
+	cust := e.Customer(t, e.A, "9876520010")
+	first := e.Call(t, staff, "POST", "/v1/counter/credits", Key("cash"), credit(cust, "gold", 15_000_000, 0))
+	if first.Status != 201 {
+		t.Fatalf("%d %v", first.Status, first.Body)
+	}
+	// While its code is alive the request holds cash.
+	if r := e.Call(t, staff, "POST", "/v1/counter/credits", Key("cash"), credit(cust, "gold", 6_000_000, 0)); r.Status != 422 || r.ErrCode() != "daily_cash_limit" {
+		t.Fatalf("live request: %d %v", r.Status, r.Body)
+	}
+	// Once the code has expired the request can never be confirmed, so it frees the limit at Create.
+	e.Clock.Advance(time.Hour)
+	if e.Count(t, `SELECT count(*) FROM counter_credit_requests WHERE status = 'pending' AND otp_expires_at <= $1`, e.Clock.Now()) != 1 {
+		t.Fatal("setup: the first request should be pending with an expired code")
+	}
+	if r := e.Call(t, staff, "POST", "/v1/counter/credits", Key("cash"), credit(cust, "gold", 6_000_000, 0)); r.Status != 201 {
+		t.Fatalf("after expiry: %d %v", r.Status, r.Body)
+	}
+}
+
+func TestConcurrentCreateWithOneKeyReplaysInsteadOfHittingTheLimit(t *testing.T) {
+	e := New(t)
+	staff := e.Staff(t, e.A, "s@a.test", "owner")
+	for round := 0; round < 4; round++ {
+		cust := e.Customer(t, e.A, fmt.Sprintf("98765300%02d", round))
+		key := Key("same")
+		// 15,000,000 alone fits; two of them would not, so a loser that counted the winner would be refused.
+		body := credit(cust, "gold", 15_000_000, 0)
+		const n = 6
+		statuses := make([]int, n)
+		var wg sync.WaitGroup
+		for i := 0; i < n; i++ {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				r := e.Call(t, staff, "POST", "/v1/counter/credits", key, body)
+				statuses[i] = r.Status
+			}()
+		}
+		wg.Wait()
+		created := 0
+		for _, s := range statuses {
+			switch s {
+			case 201:
+				created++
+			case 200:
+			default:
+				t.Fatalf("round %d: statuses %v", round, statuses)
+			}
+		}
+		if created != 1 {
+			t.Fatalf("round %d: %d created, want 1: %v", round, created, statuses)
+		}
+		if n := e.Count(t, `SELECT count(*) FROM counter_credit_requests WHERE idempotency_key = $1`, key); n != 1 {
+			t.Fatalf("round %d: %d rows", round, n)
+		}
+	}
+}
+
+// Counter confirmation locks the customer, withdrawals lock the wallet and then take a key share lock on the
+// customer through their foreign key. Those two orders must not deadlock.
+func TestConfirmAndWithdrawalsOnOneCustomerNeverDeadlock(t *testing.T) {
+	e := New(t)
+	staff := e.Staff(t, e.A, "s@a.test", "owner")
+	cust := e.Customer(t, e.A, "9876520011")
+	if q := e.Fund(t, staff, cust, "gold", 6_000_000); q != 10_000 {
+		t.Fatalf("funded %d mg", q)
+	}
+	for round := 0; round < 25; round++ {
+		cr := e.Call(t, staff, "POST", "/v1/counter/credits", Key("dl"), credit(cust, "gold", 60_000, 0))
+		code, _ := e.Notify.LastCode()
+		old := e.Call(t, cust, "POST", "/v1/withdrawals", Key("dl"), wd("gold", 10, "cash"))
+		if cr.Status != 201 || old.Status != 201 {
+			t.Fatalf("setup: %d %v / %d %v", cr.Status, cr.Body, old.Status, old.Body)
+		}
+		oldBase := "/v1/withdrawals/" + old.Str("uuid")
+		e.Call(t, staff, "POST", oldBase+"/accept", "", nil)
+
+		var wg sync.WaitGroup
+		results := make([]Resp, 6)
+		run := func(i int, f func() Resp) {
+			wg.Add(1)
+			go func() { defer wg.Done(); results[i] = f() }()
+		}
+		run(0, func() Resp {
+			return e.Call(t, staff, "POST", "/v1/counter/credits/"+cr.Str("uuid")+"/confirm", "", map[string]any{"otp": code.OTP})
+		})
+		run(1, func() Resp {
+			return e.Call(t, staff, "POST", oldBase+"/complete", "", map[string]any{"otp": old.Str("otp")})
+		})
+		for i := 2; i < 6; i++ {
+			run(i, func() Resp { return e.Call(t, cust, "POST", "/v1/withdrawals", Key("dl"), wd("gold", 10, "cash")) })
+		}
+		wg.Wait()
+		for i, r := range results {
+			if r.Status >= 500 {
+				t.Fatalf("round %d call %d: %d %v", round, i, r.Status, r.Body)
+			}
+		}
+		if results[0].Status != 200 || results[1].Status != 200 {
+			t.Fatalf("round %d: confirm %d %v, complete %d %v", round, results[0].Status, results[0].Body, results[1].Status, results[1].Body)
+		}
 	}
 }

@@ -675,6 +675,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CounterCredit"
+        "400":
+          description: "The body has no code or cannot be read (`bad_body`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
           description: "No such request in this tenant (`not_found`)."
           content:
@@ -1049,6 +1055,12 @@ paths:
                 $ref: "#/components/schemas/Withdrawal"
         "410":
           description: "The request expired (`expired`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "400":
+          description: "The body cannot be read (`bad_body`)."
           content:
             application/json:
               schema:
@@ -1500,8 +1512,7 @@ components:
           type: string
         note:
           type: string
-          maxLength: 300
-          description: Free text kept with the debit, for example the coin weight handed over.
+          description: Free text kept with the debit, for example the coin weight handed over. At most 300 bytes; longer text is cut at a character boundary.
     WithdrawalRejectRequest:
       type: object
       properties:

@@ -2662,6 +2662,49 @@
               "_postman_previewlanguage": "json"
             },
             {
+              "name": "400 The body has no code or cannot be read (`bad_body`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/credits/:uuid/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "credits",
+                    ":uuid",
+                    "confirm"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Enter the customer code and credit the wallet (staff)\n\nChecks the code the customer reads out and writes one ledger entry, a completed `buy_counter` transaction and an\naudit row in one database transaction. The receipt is sent through the notification interface.\n\nConfirming an already confirmed request with the right code returns the first result and writes nothing, so a retry is\nsafe. A wrong code counts against five attempts; the fifth cancels the request. An expired code marks the request\n`expired`."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
               "name": "401",
               "originalRequest": {
                 "method": "POST",
@@ -4597,6 +4640,48 @@
               },
               "status": "OK",
               "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 The body cannot be read (`bad_body`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/withdrawals/:uuid/reject",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "withdrawals",
+                    ":uuid",
+                    "reject"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Turn a withdrawal request down (staff)\n\nCloses the request. The wallet is untouched and the metal it held is free again."
+              },
+              "status": "Bad Request",
+              "code": 400,
               "header": [
                 {
                   "key": "Content-Type",

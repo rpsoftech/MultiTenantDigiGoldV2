@@ -270,6 +270,9 @@ func TestKeyReusedForADifferentPostingIsAConflict(t *testing.T) {
 		"other rate":     func(p *ledger.Posting) { p.RatePaiseG++ },
 		"other discount": func(p *ledger.Posting) { p.DiscountPaise = 5 },
 		"other quantity": func(p *ledger.Posting) { p.QuantityMg++ },
+		"other value":    func(p *ledger.Posting) { p.ValuePaise++ },
+		"other mode":     func(p *ledger.Posting) { p.PaymentMode = "" },
+		"other quote":    func(p *ledger.Posting) { p.QuoteID = 7 },
 	} {
 		p := base
 		mutate(&p)
@@ -315,5 +318,53 @@ func TestBalanceForReadsWithoutAWallet(t *testing.T) {
 	}
 	if read() != 750 {
 		t.Fatal("balance wrong")
+	}
+}
+
+func countWallets(t *testing.T, d *testutil.DB) int {
+	t.Helper()
+	var n int
+	if err := d.Admin.QueryRow(context.Background(), `SELECT count(*) FROM wallets`).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+func TestKeyConflictCreatesNoWallet(t *testing.T) {
+	d := testutil.NewDB(t)
+	tn := d.SeedTenant(t, "A", "a.test", "active")
+	one := d.SeedCustomer(t, tn.ID, "9876500001")
+	two := d.SeedCustomer(t, tn.ID, "9876500002")
+	if _, err := post(t, d, tn, credit(one, "wallet-key-1", 1000)); err != nil {
+		t.Fatal(err)
+	}
+	if countWallets(t, d) != 1 {
+		t.Fatalf("%d wallets after the first posting", countWallets(t, d))
+	}
+	// The same key for another customer, and for the other metal of the same customer, is refused without
+	// leaving an empty wallet behind.
+	// The caller commits even though the posting failed, so anything the posting wrote would stay.
+	postAndCommit := func(p ledger.Posting) error {
+		var perr error
+		err := d.App.WithTenantTx(db.WithTenantID(context.Background(), tn.ID), func(ctx context.Context, tx pgx.Tx) error {
+			_, perr = ledger.Post(ctx, tx, p)
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return perr
+	}
+	other := credit(two, "wallet-key-1", 1000)
+	if err := postAndCommit(other); !errors.Is(err, ledger.ErrKeyConflict) {
+		t.Fatalf("other customer: %v", err)
+	}
+	silver := credit(one, "wallet-key-1", 1000)
+	silver.Metal = "silver"
+	if err := postAndCommit(silver); !errors.Is(err, ledger.ErrKeyConflict) {
+		t.Fatalf("other metal: %v", err)
+	}
+	if n := countWallets(t, d); n != 1 {
+		t.Fatalf("%d wallets, a conflicting retry created one", n)
 	}
 }

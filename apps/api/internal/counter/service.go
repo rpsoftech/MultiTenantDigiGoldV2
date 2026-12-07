@@ -273,6 +273,16 @@ func (s *Service) Create(ctx context.Context, p auth.Principal, in CreateInput, 
 		out     Credit
 	)
 	err = s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		// Serialize this customer's requests first, then look for the key: a concurrent request with the same key
+		// has committed by the time the lock is ours, and must be replayed, not refused by the daily limit.
+		if err := s.lockCustomer(ctx, tx, customerID); err != nil {
+			return err
+		}
+		if _, err := scanCredit(tx.QueryRow(ctx, queries.Q("GetCreditByKey"), tenantID, in.Key)); err == nil {
+			return nil // replayed below
+		} else if !errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf("counter: load by key: %w", err)
+		}
 		// Fail early: confirmed credits today plus requests still waiting for a code.
 		if err := s.checkCashLimit(ctx, tx, customerID, now, in.AmountPaise-in.DiscountPaise, true); err != nil {
 			return err
@@ -496,12 +506,21 @@ func (s *Service) Confirm(ctx context.Context, p auth.Principal, requestUUID, ot
 	return out, nil
 }
 
+// lockCustomer takes the per customer lock that makes cash limit checks run one after another. It is a NO KEY
+// lock, so it does not block the key share lock a wallet or transaction insert takes on the same customer row.
+func (s *Service) lockCustomer(ctx context.Context, tx pgx.Tx, customerID int64) error {
+	if _, err := tx.Exec(ctx, queries.Q("LockCustomer"), customerID); err != nil {
+		return fmt.Errorf("counter: lock customer: %w", err)
+	}
+	return nil
+}
+
 // checkCashLimit refuses a credit that would take the customer's cash for the current IST day to the limit or above.
 // It locks the customer row first, so concurrent checks for one customer run one after another.
 // withPending also counts requests that still wait for their code.
 func (s *Service) checkCashLimit(ctx context.Context, tx pgx.Tx, customerID int64, now time.Time, payable int64, withPending bool) error {
-	if _, err := tx.Exec(ctx, queries.Q("LockCustomer"), customerID); err != nil {
-		return fmt.Errorf("counter: lock customer: %w", err)
+	if err := s.lockCustomer(ctx, tx, customerID); err != nil {
+		return err
 	}
 	var today int64
 	if err := tx.QueryRow(ctx, queries.Q("CashToday"), customerID, now, withPending).Scan(&today); err != nil {
