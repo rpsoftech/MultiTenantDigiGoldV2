@@ -79,6 +79,16 @@ for t in v1 v1.0 1.0.0 v1.0.0.0 v1.0.0- v1.0.0-rc_1 v1.0.0+build "v1.0.0 x" vx.y
 done
 if grep -q 'check-tag.sh' .github/workflows/release.yml; then ok "release verifies tag"; else bad "release does not verify tag"; fi
 
+# Merging into a phase staging branch deploys to staging, as AGENTS.md says. Docs are on in staging only.
+if grep -qF 'branches: [main, "staging/**"]' .github/workflows/staging.yml; then
+  ok "staging deploys from main and staging/**"; else bad "staging.yml must trigger on staging/**"; fi
+for env in staging production; do
+  docs=$(docker compose --project-directory deploy/compose -f deploy/compose/compose.yml     -f "deploy/compose/compose.$env.yml" config 2>/dev/null | grep -c 'API_DOCS_ENABLED' || true)
+  if [ "$env" = staging ] && [ "$docs" -eq 1 ]; then ok "api docs on in staging"
+  elif [ "$env" = production ] && [ "$docs" -eq 0 ]; then ok "api docs off in production"
+  else bad "api docs flag wrong in $env"; fi
+done
+
 # Policy: no tool or assistant names in repo files.
 name_re='cla''ude|anthr''opic|cop''ilot|chat''gpt'
 if grep -rIiE "$name_re" .dockerignore deploy .github docs cliff.toml 2>/dev/null; then

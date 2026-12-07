@@ -8,7 +8,7 @@ on:
       - "cliff.toml"
       - ".dockerignore"
   push:
-    branches: [main]
+    branches: [main, "staging/**"]
     paths:
       - "deploy/**"
       - ".github/workflows/**"

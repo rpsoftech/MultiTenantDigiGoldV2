@@ -1,0 +1,256 @@
+openapi: 3.0.3
+info:
+  title: Multitenant Digital Gold API
+  version: 0.1.0
+  description: |
+    HTTP API of the platform. One deployment serves every tenant.
+
+    The tenant is taken from the request `Host` header. Routes under `/v1` are tenant scoped:
+    an unknown domain is 404, a suspended tenant is 403, and a lapsed tenant is read only.
+    Operational routes (`/healthz`, `/readyz`, `/version`) answer for any host.
+
+    This file is the contract. Every new or changed endpoint updates it in the same pull request.
+    The Postman collection in `api/postman/collection.json` is generated from it.
+servers:
+  - url: http://localhost:8080
+    description: Local development
+  - url: https://{platformDomain}/api
+    description: Staging and production behind the reverse proxy
+    variables:
+      platformDomain:
+        default: platform.example.com
+tags:
+  - name: Operations
+    description: Liveness, readiness and build information.
+  - name: Tenant
+    description: Routes scoped to the tenant that owns the request domain.
+  - name: Internal
+    description: Routes for the edge proxy only. Never publish them to the internet.
+paths:
+  /healthz:
+    get:
+      tags: [Operations]
+      operationId: getHealth
+      summary: Liveness check
+      description: Answers 200 while the process runs. It does not touch the database.
+      responses:
+        "200":
+          description: The process is alive.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+              example:
+                status: ok
+  /readyz:
+    get:
+      tags: [Operations]
+      operationId: getReadiness
+      summary: Readiness check
+      description: |
+        Checks the database. The cache is optional: when it is down the check reports `degraded`
+        and the service stays ready.
+      responses:
+        "200":
+          description: The service can take traffic.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Readiness"
+              example:
+                status: ready
+                checks:
+                  database: up
+                  cache: up
+        "503":
+          description: The database is not reachable.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Readiness"
+              example:
+                status: not_ready
+                checks:
+                  database: down
+  /version:
+    get:
+      tags: [Operations]
+      operationId: getVersion
+      summary: Build information
+      responses:
+        "200":
+          description: Version, commit and build time set when the binary was linked.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Version"
+              example:
+                version: v0.1.0
+                commit: e9657b1
+                built_at: "2026-01-01T00:00:00Z"
+  /v1/tenant:
+    get:
+      tags: [Tenant]
+      operationId: getCurrentTenant
+      summary: Current tenant
+      description: |
+        Public view of the tenant that owns the request domain. Only the public uuid is returned.
+        The tenant is resolved from the `Host` header.
+      responses:
+        "200":
+          description: The tenant.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Tenant"
+              example:
+                uuid: 3f2b8c1e-7a4d-4e9b-9c55-1d2f6a8b0c11
+                name: Example Jewellers
+                status: active
+        "403":
+          description: The tenant is suspended (`tenant_suspended`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: tenant_suspended
+                  message: this shop is suspended
+        "404":
+          description: No tenant owns the domain (`tenant_not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: tenant_not_found
+                  message: unknown domain
+        "503":
+          description: The tenant could not be looked up right now (`tenant_unavailable`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: tenant_unavailable
+                  message: try again shortly
+  /internal/tls/ask:
+    get:
+      tags: [Internal]
+      operationId: askTlsCertificate
+      summary: May a certificate be issued for a domain
+      description: |
+        Called by the edge proxy before it issues an on-demand certificate. It answers 200 when the
+        domain belongs to a tenant and 404 when it does not. A suspended or lapsed tenant keeps its
+        certificate, so the tenant status is not checked.
+
+        The route exists only when the server has `TLS_ASK_TOKEN` set. The caller sends the same
+        secret in the `X-Internal-Token` header or in the `token` query parameter. A missing or wrong
+        secret gets a plain 404, so the route does not reveal which domains exist.
+      security:
+        - internalTokenHeader: []
+        - internalTokenQuery: []
+      parameters:
+        - name: domain
+          in: query
+          required: true
+          description: Host name the proxy wants a certificate for.
+          schema:
+            type: string
+            example: shop.example.com
+      responses:
+        "200":
+          description: The domain belongs to a tenant.
+        "400":
+          description: The `domain` parameter is missing (`domain_required`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: domain_required
+                  message: domain is required
+        "404":
+          description: Unknown domain, wrong secret, or the route is not enabled. The body is empty.
+        "503":
+          description: The tenant lookup failed. The body is empty.
+components:
+  securitySchemes:
+    internalTokenHeader:
+      type: apiKey
+      in: header
+      name: X-Internal-Token
+      description: Shared secret between the edge proxy and the API.
+    internalTokenQuery:
+      type: apiKey
+      in: query
+      name: token
+      description: Same secret as a query parameter, for proxies that cannot set headers.
+  schemas:
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+    Readiness:
+      type: object
+      required: [status, checks]
+      properties:
+        status:
+          type: string
+          enum: [ready, not_ready]
+        checks:
+          type: object
+          properties:
+            database:
+              type: string
+              enum: [up, down]
+            cache:
+              type: string
+              enum: [up, degraded]
+              description: Present only when a cache is configured.
+    Version:
+      type: object
+      required: [version, commit, built_at]
+      properties:
+        version:
+          type: string
+        commit:
+          type: string
+        built_at:
+          type: string
+    Tenant:
+      type: object
+      required: [uuid, name, status]
+      properties:
+        uuid:
+          type: string
+          format: uuid
+        name:
+          type: string
+        status:
+          type: string
+          enum: [active, suspended, lapsed]
+        export_until:
+          type: string
+          format: date-time
+          description: Present for a lapsed tenant. Data can be exported until this time.
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              description: Stable machine readable code.
+            message:
+              type: string

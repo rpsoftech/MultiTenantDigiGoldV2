@@ -1,10 +1,10 @@
 name: Staging
 
-# Every merge to main builds images and deploys them to staging.
+# Every merge to a phase staging branch or to main builds images and deploys them to staging.
 # This is also the server update hook: deploy files are synced on each run.
 on:
   push:
-    branches: [main]
+    branches: [main, "staging/**"]
 
 permissions:
   contents: read
