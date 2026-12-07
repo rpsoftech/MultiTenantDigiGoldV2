@@ -5,8 +5,8 @@ import (
 	"log/slog"
 	"testing"
 
-	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/config"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
 )
 
 func TestNewOTPSender(t *testing.T) {
@@ -29,7 +29,7 @@ func TestNewOTPSender(t *testing.T) {
 			continue
 		}
 		if c.wantOK {
-			if _, ok := s.(auth.LogSender); !ok {
+			if _, ok := s.(notify.LogSender); !ok {
 				t.Errorf("%s: got %T", c.name, s)
 			}
 		}

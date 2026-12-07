@@ -19,8 +19,10 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/audit"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/events"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/ledger"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/otpdelivery"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/otpgate"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pricing"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/sqlq"
@@ -63,7 +65,10 @@ type Quoter interface {
 type Service struct {
 	DB     *db.Pool
 	Quotes Quoter
+	// Notify delivers receipts. One time codes go through OTP, not through it.
 	Notify notify.Sender
+	// OTP queues the delivery of confirmation codes.
+	OTP *otpdelivery.Dispatcher
 	// Secret keys the code hash. It must be at least 32 bytes.
 	Secret []byte
 	Log    *slog.Logger
@@ -97,14 +102,14 @@ func (s *Service) maxAttempts() int16 {
 }
 
 // New checks the collaborators and returns a service.
-func New(pool *db.Pool, quotes Quoter, sender notify.Sender, secret []byte, log *slog.Logger) (*Service, error) {
-	if pool == nil || quotes == nil || sender == nil || log == nil {
-		return nil, errors.New("counter: pool, quoter, sender and logger are required")
+func New(pool *db.Pool, quotes Quoter, sender notify.Sender, otp *otpdelivery.Dispatcher, secret []byte, log *slog.Logger) (*Service, error) {
+	if pool == nil || quotes == nil || sender == nil || otp == nil || log == nil {
+		return nil, errors.New("counter: pool, quoter, sender, otp dispatcher and logger are required")
 	}
 	if len(secret) < 32 {
 		return nil, errors.New("counter: secret must be at least 32 bytes")
 	}
-	return &Service{DB: pool, Quotes: quotes, Notify: sender, Secret: secret, Log: log}, nil
+	return &Service{DB: pool, Quotes: quotes, Notify: sender, OTP: otp, Secret: secret, Log: log}, nil
 }
 
 func (s *Service) now() time.Time {
@@ -217,8 +222,9 @@ func scanCredit(row pgx.Row) (Credit, error) {
 	return c, nil
 }
 
-// Create starts a counter credit: it locks the price, stores the request and sends a code to the customer.
-// Calling it again with the same idempotency key and the same input returns the first request and sends nothing.
+// Create starts a counter credit: it locks the price, stores the request and queues the code for the customer. The
+// code is held in Redis and the event that delivers it commits with the request; nothing is sent inside the call.
+// Calling it again with the same idempotency key and the same input returns the first request and queues nothing.
 func (s *Service) Create(ctx context.Context, p auth.Principal, in CreateInput, ip string) (Credit, error) {
 	if err := in.validate(); err != nil {
 		return Credit{}, err
@@ -268,9 +274,15 @@ func (s *Service) Create(ctx context.Context, p auth.Principal, in CreateInput, 
 		expires = q.ExpiresAt // the code must not outlive the locked rate
 	}
 
+	// The code is held before the transaction, so the event can never outrun it. The request uuid is the challenge id.
+	if err := s.OTP.Hold(ctx, otpdelivery.Challenge{ID: requestUUID, Phone: phone, Code: otp, Purpose: notify.PurposeCounterCredit}, expires.Sub(now)); err != nil {
+		s.Log.ErrorContext(ctx, "counter credit code hold failed", "error", err)
+		return Credit{}, ErrSendFailed
+	}
 	var (
 		created bool
 		out     Credit
+		ref     events.Ref
 	)
 	err = s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		// Serialize this customer's requests first, then look for the key: a concurrent request with the same key
@@ -298,6 +310,9 @@ func (s *Service) Create(ctx context.Context, p auth.Principal, in CreateInput, 
 			return fmt.Errorf("counter: insert request: %w", err)
 		}
 		created = true
+		if ref, err = s.OTP.Enqueue(ctx, tx, tenantID, notify.PurposeCounterCredit, requestUUID); err != nil {
+			return err
+		}
 		if err := audit.Append(ctx, tx, tenantID, now, audit.Entry{
 			ActorType: "staff", ActorID: p.StaffID, Action: "counter_credit_requested", Entity: "counter_credit_request",
 			EntityID: id, IP: ip, Detail: map[string]any{"metal": in.Metal, "amount_paise": in.AmountPaise, "discount_paise": in.DiscountPaise},
@@ -308,9 +323,11 @@ func (s *Service) Create(ctx context.Context, p auth.Principal, in CreateInput, 
 		return err
 	})
 	if err != nil {
+		s.OTP.Drop(ctx, requestUUID)
 		return Credit{}, err
 	}
 	if !created {
+		s.OTP.Drop(ctx, requestUUID) // nothing will deliver it
 		c, found, err := s.byKey(ctx, tenantID, in.Key)
 		if err != nil {
 			return Credit{}, err
@@ -321,23 +338,7 @@ func (s *Service) Create(ctx context.Context, p auth.Principal, in CreateInput, 
 		return replay(c, in)
 	}
 
-	if err := s.Notify.SendOTP(ctx, phone, notify.PurposeCounterCredit, otp); err != nil {
-		s.Log.ErrorContext(ctx, "counter credit code send failed", "error", err)
-		// The customer never got the code: cancel, so the request cannot linger.
-		cerr := s.DB.WithTenantTx(context.WithoutCancel(ctx), func(ctx context.Context, tx pgx.Tx) error {
-			if _, err := tx.Exec(ctx, queries.Q("SetCreditStatus"), out.id, StatusCancelled); err != nil {
-				return err
-			}
-			return audit.Append(ctx, tx, tenantID, s.now(), audit.Entry{
-				ActorType: "staff", ActorID: p.StaffID, Action: "counter_credit_send_failed",
-				Entity: "counter_credit_request", EntityID: out.id, IP: ip,
-			})
-		})
-		if cerr != nil {
-			s.Log.ErrorContext(ctx, "counter credit cleanup failed", "error", cerr)
-		}
-		return Credit{}, ErrSendFailed
-	}
+	s.OTP.Publish(ctx, ref)
 	return out, nil
 }
 

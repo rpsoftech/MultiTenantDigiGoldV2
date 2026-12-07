@@ -19,6 +19,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/counter"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/eventstest"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pricing"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/server"
@@ -86,19 +87,6 @@ func (r *Rates) Market(context.Context) (pricing.MarketState, bool, error) {
 // SetAbsent makes the rate service look down.
 func (r *Rates) SetAbsent(v bool) { r.mu.Lock(); r.Absent = v; r.mu.Unlock() }
 
-// codeSender captures sign in codes.
-type codeSender struct {
-	mu   sync.Mutex
-	last map[string]string
-}
-
-func (s *codeSender) SendOTP(_ context.Context, phone, otp string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.last[phone] = otp
-	return nil
-}
-
 // Env is one running test world with two tenants, A and B.
 type Env struct {
 	DB         *testutil.DB
@@ -111,14 +99,15 @@ type Env struct {
 	Counter    *counter.Service
 	Withdrawal *withdrawal.Service
 	App        *fiber.App
-	login      *codeSender
+	Events     *eventstest.World
+	tokens     []string
 }
 
 // New builds the world. The test is skipped without TEST_DATABASE_URL.
 func New(t *testing.T) *Env {
 	t.Helper()
 	d := testutil.NewDB(t)
-	e := &Env{DB: d, Notify: &notify.Recorder{}, login: &codeSender{last: map[string]string{}}}
+	e := &Env{DB: d, Notify: &notify.Recorder{}}
 	e.Clock = &Clock{t: time.Now().UTC().Truncate(time.Second)}
 	e.Rates = &Rates{Clock: e.Clock, Rate: RatePaiseG, Open: true}
 	e.A = d.SeedTenant(t, "Shop A", "a.test", "active")
@@ -132,17 +121,28 @@ func New(t *testing.T) *Env {
 		}
 	}
 
+	e.Events = eventstest.New(t, d.App, d.Admin, e.Notify)
+	e.Notify.Flush = func() { e.Events.Settle(t) }
+	// Whatever a flow test does, no event it produced may hold a code, a token or a password.
+	t.Cleanup(func() {
+		secrets := append([]string{Password}, e.tokens...)
+		for _, c := range e.Notify.Codes {
+			secrets = append(secrets, c.OTP)
+		}
+		eventstest.AssertNoSecrets(t, d.Admin, secrets...)
+	})
+
 	var err error
-	if e.Auth, err = auth.NewService(d.App, e.login, auth.Config{Secret: Secret, AccessTTL: 24 * time.Hour}, Quiet); err != nil {
+	if e.Auth, err = auth.NewService(d.App, e.Events.Dispatcher, auth.Config{Secret: Secret, AccessTTL: 24 * time.Hour}, Quiet); err != nil {
 		t.Fatal(err)
 	}
 	e.Auth.Now = e.Clock.Now
 	e.Pricing = &pricing.Service{Store: pricing.PGStore{Pool: d.App}, Rates: e.Rates, Now: e.Clock.Now}
-	if e.Counter, err = counter.New(d.App, e.Pricing, e.Notify, Secret, Quiet); err != nil {
+	if e.Counter, err = counter.New(d.App, e.Pricing, e.Notify, e.Events.Dispatcher, Secret, Quiet); err != nil {
 		t.Fatal(err)
 	}
 	e.Counter.Now = e.Clock.Now
-	if e.Withdrawal, err = withdrawal.New(d.App, withdrawal.PricingRates{Svc: e.Pricing}, e.Notify, Secret, Quiet); err != nil {
+	if e.Withdrawal, err = withdrawal.New(d.App, withdrawal.PricingRates{Svc: e.Pricing}, e.Notify, e.Events.Dispatcher, Secret, Quiet); err != nil {
 		t.Fatal(err)
 	}
 	e.Withdrawal.Now = e.Clock.Now
@@ -195,10 +195,11 @@ func (e *Env) Customer(t *testing.T, tn testutil.Tenant, phone string) Session {
 	if _, err := e.Auth.RequestOTP(ctx, phone, auth.Meta{IP: "10.0.0.1"}); err != nil {
 		t.Fatal(err)
 	}
-	e.login.mu.Lock()
-	otp := e.login.last[phone]
-	e.login.mu.Unlock()
-	tok, err := e.Auth.VerifyOTP(ctx, phone, otp, auth.Meta{IP: "10.0.0.1"})
+	sent, ok := e.Notify.LastCodeFor(phone)
+	if !ok {
+		t.Fatal("no login code was delivered")
+	}
+	tok, err := e.Auth.VerifyOTP(ctx, phone, sent.OTP, auth.Meta{IP: "10.0.0.1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -212,6 +213,7 @@ func (e *Env) Customer(t *testing.T, tn testutil.Tenant, phone string) Session {
 
 func (e *Env) session(t *testing.T, tn testutil.Tenant, tok auth.Tokens) Session {
 	t.Helper()
+	e.tokens = append(e.tokens, tok.AccessToken, tok.RefreshToken)
 	p, err := e.Auth.Authenticate(e.Ctx(tn), tok.AccessToken)
 	if err != nil {
 		t.Fatal(err)

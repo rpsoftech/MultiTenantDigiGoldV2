@@ -17,6 +17,8 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/eventstest"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/server"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenancy"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/testutil"
@@ -44,11 +46,31 @@ type captureSender struct {
 	mu   sync.Mutex
 	sent []sentOTP
 	err  error
+	// flush lets the event consumer deliver what the requests queued before a read.
+	flush func()
 }
 
 type sentOTP struct{ Phone, OTP string }
 
-func (s *captureSender) SendOTP(_ context.Context, phone, otp string) error {
+func (s *captureSender) SendReceipt(context.Context, string, notify.Receipt) error { return nil }
+
+// count is how many codes were delivered so far.
+func (s *captureSender) count() int {
+	if s.flush != nil {
+		s.flush()
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.sent)
+}
+
+func (s *captureSender) setErr(err error) {
+	s.mu.Lock()
+	s.err = err
+	s.mu.Unlock()
+}
+
+func (s *captureSender) SendOTP(_ context.Context, phone string, _ notify.Purpose, otp string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.err != nil {
@@ -60,6 +82,9 @@ func (s *captureSender) SendOTP(_ context.Context, phone, otp string) error {
 
 func (s *captureSender) last(t *testing.T) sentOTP {
 	t.Helper()
+	if s.flush != nil {
+		s.flush()
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if len(s.sent) == 0 {
@@ -73,6 +98,7 @@ type env struct {
 	Svc    *auth.Service
 	Clock  *clock
 	Sender *captureSender
+	Events *eventstest.World
 	App    *fiber.App
 	A, B   testutil.Tenant
 }
@@ -88,7 +114,19 @@ func newEnv(t *testing.T, cfg auth.Config) *env {
 	e.A = d.SeedTenant(t, "Shop A", "a.test", "active")
 	e.B = d.SeedTenant(t, "Shop B", "b.test", "active")
 	cfg.Secret = []byte("0123456789abcdef0123456789abcdef")
-	svc, err := auth.NewService(d.App, e.Sender, cfg, quiet)
+	e.Events = eventstest.New(t, d.App, d.Admin, e.Sender)
+	e.Sender.flush = func() { e.Events.Settle(t) }
+	// No event a test produced may hold a code or a password.
+	t.Cleanup(func() {
+		secrets := []string{goodPassword}
+		e.Sender.mu.Lock()
+		for _, c := range e.Sender.sent {
+			secrets = append(secrets, c.OTP)
+		}
+		e.Sender.mu.Unlock()
+		eventstest.AssertNoSecrets(t, d.Admin, secrets...)
+	})
+	svc, err := auth.NewService(d.App, e.Events.Dispatcher, cfg, quiet)
 	if err != nil {
 		t.Fatal(err)
 	}

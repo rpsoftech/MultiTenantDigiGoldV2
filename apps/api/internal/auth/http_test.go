@@ -129,7 +129,7 @@ func TestHTTPRateLimitSendsRetryAfter(t *testing.T) {
 
 func TestHTTPOTPSendFailureIs502(t *testing.T) {
 	e := newEnv(t, auth.Config{})
-	e.Sender.err = errTest
+	e.Events.Redis.Close() // the code cannot be held, so it cannot be delivered
 	code, _, b := e.call(t, "POST", "a.test", "/v1/auth/customer/otp/request", "", map[string]string{"phone": "9876543210"})
 	if code != 502 || errCode(b) != "otp_send_failed" {
 		t.Fatalf("got %d %v", code, b)

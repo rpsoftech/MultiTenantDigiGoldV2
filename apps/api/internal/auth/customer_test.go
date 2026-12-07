@@ -221,8 +221,8 @@ func TestOTPRequestCooldown(t *testing.T) {
 	if !ok || rl.RetryAfter < 19*time.Second || rl.RetryAfter > 21*time.Second {
 		t.Fatalf("got %v %+v", err, rl)
 	}
-	if len(e.Sender.sent) != 1 {
-		t.Fatalf("sent %d codes", len(e.Sender.sent))
+	if e.Sender.count() != 1 {
+		t.Fatalf("sent %d codes", e.Sender.count())
 	}
 	e.Clock.Advance(21 * time.Second)
 	if _, err := e.Svc.RequestOTP(e.ctx(e.A), "9876543210", m1); err != nil {
@@ -242,8 +242,8 @@ func TestOTPRequestRateLimitPerPhone(t *testing.T) {
 	if _, ok := isRateLimited(err); !ok {
 		t.Fatalf("got %v", err)
 	}
-	if len(e.Sender.sent) != 5 {
-		t.Fatalf("sent %d codes", len(e.Sender.sent))
+	if e.Sender.count() != 5 {
+		t.Fatalf("sent %d codes", e.Sender.count())
 	}
 	// Another phone is fine.
 	if _, err := e.Svc.RequestOTP(e.ctx(e.A), "9876543299", auth.Meta{IP: "10.3.0.9"}); err != nil {
@@ -274,7 +274,8 @@ func TestOTPRequestRateLimitPerIP(t *testing.T) {
 
 func TestOTPSendFailureIsReported(t *testing.T) {
 	e := newEnv(t, auth.Config{})
-	e.Sender.err = errors.New("provider down")
+	// With the code held in Redis and delivered by an event, "could not send" is a failure to hold the code.
+	e.Events.Redis.Close()
 	if _, err := e.Svc.RequestOTP(e.ctx(e.A), "9876543210", m1); !errors.Is(err, auth.ErrSendFailed) {
 		t.Fatalf("got %v", err)
 	}
