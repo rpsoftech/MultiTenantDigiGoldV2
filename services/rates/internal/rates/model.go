@@ -26,6 +26,7 @@ func (m Metal) Valid() bool { return m == Gold || m == Silver }
 // Redis keys. The API reads the same keys, see apps/api/internal/pricing.
 const (
 	KeyRatePrefix = "rates:latest:"  // + metal, JSON Rate
+	KeyAsOfPrefix = "rates:asof:"    // + metal, as_of in unix microseconds, written with the rate so a compare and set is atomic
 	KeyMarket     = "rates:market"   // JSON Market, refreshed by the service with a short TTL
 	KeyHolidays   = "rates:holidays" // set of YYYY-MM-DD, added by operators at runtime
 )

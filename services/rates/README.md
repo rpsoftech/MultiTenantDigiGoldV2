@@ -51,8 +51,9 @@ Use `transports: ["websocket"]`.
 | `REDIS_URL` | required | |
 | `HTTP_ADDR` | `:8081` | |
 | `RATES_INGEST_TOKEN` | empty | shared secret for `POST /internal/rates` |
-| `RATE_MAX_AGE_SECONDS` | `30` | |
+| `RATE_MAX_AGE_SECONDS` | `30` | positive whole seconds. A bad value stops the service. |
 | `MARKET_HOLIDAYS` | empty | comma separated `YYYY-MM-DD` |
+| `TRUST_PROXY` | `false` | believe `X-Forwarded-Host` when the web client names its tenant by domain. Set only when every connection comes through a proxy that overwrites the header. |
 
 ## Test
 

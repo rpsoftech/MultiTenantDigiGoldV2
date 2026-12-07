@@ -46,19 +46,20 @@ func (i *Ingestor) Ingest(ctx context.Context, r Rate) error {
 	if err := r.Validate(now); err != nil {
 		return err
 	}
-	cur, ok, err := i.Store.Latest(ctx, r.Metal)
-	if err != nil {
-		return err
-	}
-	if ok && r.AsOf.Before(cur.AsOf) {
-		return fmt.Errorf("%w: %s < %s", ErrOlder, r.AsOf.Format(time.RFC3339), cur.AsOf.Format(time.RFC3339))
-	}
 	m, err := i.MarketNow(ctx)
 	if err != nil {
 		return err
 	}
-	if err := i.Store.Save(ctx, r); err != nil {
+	stored, err := i.Store.SaveIfNewer(ctx, r)
+	if err != nil {
 		return err
+	}
+	if !stored {
+		// Only the message needs the stored rate, so a failed read here is not worth failing on.
+		if cur, ok, _ := i.Store.Latest(ctx, r.Metal); ok {
+			return fmt.Errorf("%w: %s < %s", ErrOlder, r.AsOf.Format(time.RFC3339), cur.AsOf.Format(time.RFC3339))
+		}
+		return fmt.Errorf("%w: %s", ErrOlder, r.AsOf.Format(time.RFC3339))
 	}
 	if err := i.Store.SaveMarket(ctx, m); err != nil {
 		return err

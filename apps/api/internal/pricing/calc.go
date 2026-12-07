@@ -1,6 +1,9 @@
 package pricing
 
-import "fmt"
+import (
+	"fmt"
+	"math"
+)
 
 // Bounds that keep every multiplication below inside int64.
 const (
@@ -91,6 +94,10 @@ func AmountForQuantity(quantityMg, finalRatePaiseG int64) (int64, error) {
 		return 0, ErrBadRequest
 	}
 	if quantityMg > maxQuantityMg {
+		return 0, ErrTooLarge
+	}
+	// quantityMg * rate must fit in int64 before it is rounded up to a whole paisa.
+	if quantityMg > (math.MaxInt64-(mgPerGram-1))/finalRatePaiseG {
 		return 0, ErrTooLarge
 	}
 	return (quantityMg*finalRatePaiseG + mgPerGram - 1) / mgPerGram, nil

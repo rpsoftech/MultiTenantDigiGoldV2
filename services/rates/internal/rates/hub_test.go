@@ -1,9 +1,15 @@
 package rates
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
 	"net/http/httptest"
+	"net/http/httputil"
+	"net/url"
 	"strings"
 	"sync"
 	"testing"
@@ -71,14 +77,28 @@ type ev struct {
 
 func (e *env) connect(t *testing.T, tenant string) *client {
 	t.Helper()
+	return e.connectWith(t, tenant, nil)
+}
+
+// connectWith connects with extra handshake headers, as a browser or a proxy would send them.
+func (e *env) connectWith(t *testing.T, tenant string, headers http.Header) *client {
+	t.Helper()
+	return e.connectURL(t, e.url, tenant, headers)
+}
+
+func (e *env) connectURL(t *testing.T, target, tenant string, headers http.Header) *client {
+	t.Helper()
 	opts := sio.DefaultOptions()
+	if headers != nil {
+		opts.SetExtraHeaders(headers)
+	}
 	opts.SetForceNew(true)
 	opts.SetTransports(types.NewSet(transports.WebSocket))
 	opts.SetAutoConnect(false) // register handlers first so the snapshot cannot be missed
 	if tenant != "" {
 		opts.SetAuth(map[string]any{"tenant": tenant})
 	}
-	s, err := sio.Connect(e.url, opts)
+	s, err := sio.Connect(target, opts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -402,13 +422,138 @@ func TestHostOf(t *testing.T) {
 		{"origin fallback", map[string]any{"Origin": "https://shop-a.example.test"}, "shop-a.example.test"},
 		{"forwarded list takes first", map[string]any{"X-Forwarded-Host": "shop-a.example.test, proxy.local"}, "shop-a.example.test"},
 		{"none", map[string]any{}, ""},
+		{"forwarded ipv6 literal keeps its brackets", map[string]any{"X-Forwarded-Host": "[::1]:8443"}, "[::1]"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			hs := struct{ Headers map[string]any }{c.headers}
-			if got := hostOfHeaders(hs.Headers); got != c.want {
+			if got := hostOfHeaders(hs.Headers, "", true); got != c.want {
 				t.Fatalf("got %q want %q", got, c.want)
 			}
 		})
 	}
 }
+
+// Without a trusted proxy a client could name any tenant's domain in X-Forwarded-Host, so the header is ignored.
+func TestHostOfIgnoresForwardedHostUnlessProxyIsTrusted(t *testing.T) {
+	headers := map[string]any{"X-Forwarded-Host": "victim.example.test", "Host": "shop-a.example.test"}
+	if got := hostOfHeaders(headers, "", false); got != "shop-a.example.test" {
+		t.Fatalf("untrusted: got %q", got)
+	}
+	if got := hostOfHeaders(headers, "", true); got != "victim.example.test" {
+		t.Fatalf("trusted: got %q", got)
+	}
+	// The request's own Host is used when the header map has none, as Go never puts Host there.
+	if got := hostOfHeaders(map[string]any{}, "Shop-A.example.test:8443", false); got != "shop-a.example.test" {
+		t.Fatalf("request host: got %q", got)
+	}
+	if got := hostOfHeaders(map[string]any{"X-Forwarded-Host": "victim.example.test"}, "shop-a.example.test", false); got != "shop-a.example.test" {
+		t.Fatalf("untrusted forwarded with request host: got %q", got)
+	}
+	// Untrusted and no Host: fall back to Origin, never to the forwarded header.
+	if got := hostOfHeaders(map[string]any{"X-Forwarded-Host": "victim.example.test"}, "", false); got != "" {
+		t.Fatalf("untrusted, no host: got %q", got)
+	}
+}
+
+// A web client names no tenant: the hub resolves it from the Host the proxy forwards, end to end over a real socket.
+func TestWebClientIsIdentifiedByHost(t *testing.T) {
+	e := newEnv(t, "2026-12-07 12:00")
+	target, _ := url.Parse(e.url)
+	proxyFor := func(host string) string {
+		p := httptest.NewServer(&httputil.ReverseProxy{Director: func(r *http.Request) {
+			r.URL.Scheme, r.URL.Host, r.Host = target.Scheme, target.Host, host
+		}})
+		t.Cleanup(p.Close)
+		return p.URL
+	}
+	good := e.connectURL(t, proxyFor("shop-a.example.test:443"), "", nil)
+	good.expect(t, EventSnapshot)
+	waitRooms(t, e.hub, map[string]int{tenantA: 1})
+	bad := e.connectURL(t, proxyFor("nobody.example.test"), "", nil)
+	bad.expect(t, "connect_error")
+	waitRooms(t, e.hub, map[string]int{tenantA: 1})
+}
+
+func TestForwardedHostIsHonouredOnlyBehindATrustedProxy(t *testing.T) {
+	hdr := http.Header{"X-Forwarded-Host": {"shop-a.example.test"}}
+
+	e := newEnv(t, "2026-12-07 12:00")
+	spoof := e.connectWith(t, "", hdr)
+	spoof.expect(t, "connect_error")
+	if len(e.hub.Rooms()) != 0 {
+		t.Fatalf("spoofed header opened a room: %v", e.hub.Rooms())
+	}
+
+	e2 := newEnv(t, "2026-12-07 12:00")
+	e2.hub.TrustProxy = true
+	ok := e2.connectWith(t, "", hdr)
+	ok.expect(t, EventSnapshot)
+	waitRooms(t, e2.hub, map[string]int{tenantA: 1})
+}
+
+// A rate that went stale before the close must be flagged again after the next open.
+func TestStaleWatchdogRearmsAfterMarketCloseAndReopen(t *testing.T) {
+	e := newEnv(t, "2026-12-07 12:00")
+	ctx := context.Background()
+	a := e.connect(t, tenantA)
+	a.expect(t, EventSnapshot)
+	waitRooms(t, e.hub, map[string]int{tenantA: 1})
+	_ = e.ing.Ingest(ctx, Rate{Gold, 7_500_000, e.clk.Now()})
+	a.expect(t, EventTick)
+
+	e.clk.Set(e.clk.Now().Add(31 * time.Second))
+	e.hub.Maintain(ctx)
+	a.expect(t, EventStale)
+
+	// Market closes for the night with the rate still stale: nothing is flagged, the flag is cleared.
+	e.clk.Set(ist(t, "2026-12-07 23:45"))
+	e.hub.Maintain(ctx)
+	a.expect(t, EventMarket)
+	a.expectNone(t, EventStale, 150*time.Millisecond)
+
+	// Next morning the market opens and the overnight rate is stale: flagged again.
+	e.clk.Set(ist(t, "2026-12-08 09:05"))
+	e.hub.Maintain(ctx)
+	if m := a.expect(t, EventMarket); m["open"] != true {
+		t.Fatalf("open: %v", m)
+	}
+	if st := a.expect(t, EventStale); st["metal"] != "gold" {
+		t.Fatalf("stale after reopen: %v", st)
+	}
+}
+
+type failingMarketStore struct {
+	RedisStore
+	err error
+}
+
+func (f failingMarketStore) SaveMarket(context.Context, Market) error { return f.err }
+
+func TestMaintainLogsASaveMarketFailure(t *testing.T) {
+	store, _ := newStore(t)
+	var buf syncBuffer
+	hub := NewHub(&Hub{
+		Tenants: fakeTenants{}, Store: failingMarketStore{RedisStore: store, err: errors.New("redis down")},
+		Cal: DefaultCalendar(), Log: slog.New(slog.NewTextHandler(&buf, nil)),
+		Now: func() time.Time { return ist(t, "2026-12-07 12:00") },
+	})
+	t.Cleanup(hub.Close)
+	hub.Maintain(context.Background())
+	out := buf.String()
+	if !strings.Contains(out, "save market state") || !strings.Contains(out, "redis down") {
+		t.Fatalf("failure not logged: %q", out)
+	}
+}
+
+type syncBuffer struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (s *syncBuffer) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.Write(p)
+}
+func (s *syncBuffer) String() string { s.mu.Lock(); defer s.mu.Unlock(); return s.b.String() }

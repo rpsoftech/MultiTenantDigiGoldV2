@@ -390,3 +390,31 @@ func TestGetQuoteExpiredHelper(t *testing.T) {
 		t.Fatal("boundary")
 	}
 }
+
+// A dynamic setting with no margin must not record a stale margin value on the quote.
+func TestDynamicMarginNoneRecordsZeroMarginValue(t *testing.T) {
+	svc, st, _, _ := newSvc(t)
+	g := st.settings[Gold]
+	g.MarginType, g.MarginValue = MarginNone, 777
+	st.settings[Gold] = g
+	q, err := svc.CreateQuote(context.Background(), QuoteRequest{CustomerUUID: "cust-none", Metal: Gold, AmountPaise: 1_000_000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if q.MarginType != MarginNone || q.MarginValue != 0 || q.Breakdown.MarginPaiseG != 0 {
+		t.Fatalf("%+v", q)
+	}
+}
+
+// An enormous quantity at a high final rate is refused cleanly, not as a wrapped negative amount.
+func TestQuoteHugeQuantityIsTooLargeNotBelowMinimum(t *testing.T) {
+	svc, st, rt, _ := newSvc(t)
+	// Vendor rate at the cap, +1000% margin and +100% GST: a final rate of 2.2e9 paise a gram.
+	st.settings[Gold] = Settings{Metal: Gold, Mode: Dynamic, MarginType: MarginPercent, MarginValue: maxMarginBps,
+		GSTEnabled: true, GSTBps: 10_000}
+	rt.vendor[Gold] = VendorRate{maxRatePaiseG, t0.Add(-time.Second)}
+	_, err := svc.CreateQuote(context.Background(), QuoteRequest{CustomerUUID: "cust-none", Metal: Gold, QuantityMg: maxQuantityMg})
+	if !errors.Is(err, ErrTooLarge) {
+		t.Fatalf("got %v, want ErrTooLarge", err)
+	}
+}

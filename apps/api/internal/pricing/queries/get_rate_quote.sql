@@ -4,4 +4,4 @@ SELECT q.uuid::text, q.metal::text, q.price_mode::text, q.base_rate_paise_g, q.m
        q.margin_type::text, q.margin_value, q.created_at, q.expires_at, c.uuid::text
 FROM rate_quotes q
 JOIN customers c ON c.id = q.customer_id
-WHERE q.uuid::text = $1 AND q.customer_id = $2;
+WHERE q.uuid = $1::uuid AND q.customer_id = $2;

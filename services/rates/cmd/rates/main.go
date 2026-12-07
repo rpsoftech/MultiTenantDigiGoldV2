@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -61,14 +62,18 @@ func run() error {
 	} else {
 		cal.Holidays = h
 	}
-	maxAge := 30 * time.Second
-	if v, err := strconv.Atoi(env("RATE_MAX_AGE_SECONDS", "30")); err == nil && v > 0 {
-		maxAge = time.Duration(v) * time.Second
+	maxAge, err := parseMaxAge(env("RATE_MAX_AGE_SECONDS", "30"))
+	if err != nil {
+		return err
+	}
+	trustProxy, err := parseBool("TRUST_PROXY", os.Getenv("TRUST_PROXY"))
+	if err != nil {
+		return err
 	}
 
 	store := rates.RedisStore{Client: rc}
 	dir := &rates.PGDirectory{Pool: pool}
-	hub := rates.NewHub(&rates.Hub{Tenants: dir, Pricer: dir, Store: store, Cal: cal, MaxAge: maxAge, Log: log})
+	hub := rates.NewHub(&rates.Hub{Tenants: dir, Pricer: dir, Store: store, Cal: cal, MaxAge: maxAge, TrustProxy: trustProxy, Log: log})
 	defer hub.Close()
 	go hub.Run(ctx, 5*time.Second)
 
@@ -94,3 +99,25 @@ func run() error {
 type pinger struct{ c *redis.Client }
 
 func (p pinger) Ping(ctx context.Context) error { return p.c.Ping(ctx).Err() }
+
+// parseMaxAge reads RATE_MAX_AGE_SECONDS. A bad value stops the service: a silent default would hide a typo that
+// changes when rates count as stale.
+func parseMaxAge(v string) (time.Duration, error) {
+	n, err := strconv.Atoi(strings.TrimSpace(v))
+	if err != nil || n <= 0 {
+		return 0, fmt.Errorf("RATE_MAX_AGE_SECONDS: want a positive whole number of seconds, got %q", v)
+	}
+	return time.Duration(n) * time.Second, nil
+}
+
+// parseBool reads an optional boolean setting. Empty means false.
+func parseBool(name, v string) (bool, error) {
+	if strings.TrimSpace(v) == "" {
+		return false, nil
+	}
+	b, err := strconv.ParseBool(strings.TrimSpace(v))
+	if err != nil {
+		return false, fmt.Errorf("%s: want true or false, got %q", name, v)
+	}
+	return b, nil
+}

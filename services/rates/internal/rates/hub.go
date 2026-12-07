@@ -33,6 +33,9 @@ type Hub struct {
 	MaxAge  time.Duration // rate older than this while the market is open is stale
 	Log     *slog.Logger
 	Now     func() time.Time
+	// TrustProxy makes the hub believe X-Forwarded-Host. Set it only when every connection comes through a
+	// reverse proxy that overwrites that header; otherwise a client could name another tenant's domain.
+	TrustProxy bool
 
 	mu        sync.Mutex
 	rooms     map[string]map[socket.SocketId]struct{} // tenant uuid -> connected socket ids
@@ -87,7 +90,7 @@ func (h *Hub) authenticate(s *socket.Socket, next func(*socket.ExtendedError)) {
 	var err error
 	if id, ok := hs.Auth["tenant"].(string); ok && id != "" {
 		t, err = h.Tenants.ByUUID(ctx, id)
-	} else if host := hostOf(hs); host != "" {
+	} else if host := hostOfRequest(s, h.TrustProxy); host != "" {
 		t, err = h.Tenants.ByDomain(ctx, host)
 	} else {
 		err = ErrUnknownTenant
@@ -108,11 +111,27 @@ func (h *Hub) authenticate(s *socket.Socket, next func(*socket.ExtendedError)) {
 	next(nil)
 }
 
-func hostOf(hs *socket.Handshake) string { return hostOfHeaders(hs.Headers) }
+// hostOfRequest names the host the client asked for. Go keeps the Host header out of the header map, so it is
+// read from the request itself.
+func hostOfRequest(s *socket.Socket, trustProxy bool) string {
+	reqHost := ""
+	if r := s.Request().Request(); r != nil {
+		reqHost = r.Host
+	}
+	return hostOfHeaders(s.Handshake().Headers, reqHost, trustProxy)
+}
 
-func hostOfHeaders(headers map[string]any) string {
+// hostOfHeaders picks the host. X-Forwarded-Host counts only when trustProxy is set; then the request's own Host;
+// then Origin, which browsers send on a cross-origin socket and on websocket upgrades.
+func hostOfHeaders(headers map[string]any, reqHost string, trustProxy bool) string {
 	hd := types.IncomingHttpHeaders(headers).Header()
-	host := hd.Get("X-Forwarded-Host")
+	host := ""
+	if trustProxy {
+		host = hd.Get("X-Forwarded-Host")
+	}
+	if host == "" {
+		host = reqHost
+	}
 	if host == "" {
 		host = hd.Get("Host")
 	}
@@ -216,7 +235,10 @@ func (h *Hub) Publish(ctx context.Context, r Rate, m Market) {
 // Maintain runs one housekeeping pass: publish market open and close, and flag stale rates once per metal.
 func (h *Hub) Maintain(ctx context.Context) {
 	m := h.market(ctx)
-	_ = h.Store.SaveMarket(ctx, m)
+	if err := h.Store.SaveMarket(ctx, m); err != nil {
+		// The API stops dynamic quotes when this key expires, so a failure here must be visible.
+		h.Log.Error("save market state", "error", err)
+	}
 	h.mu.Lock()
 	changed := h.lastOpen == nil || *h.lastOpen != m.Open
 	first := h.lastOpen == nil
@@ -228,7 +250,14 @@ func (h *Hub) Maintain(ctx context.Context) {
 	}
 	for _, metal := range Metals {
 		r, ok, err := h.Store.Latest(ctx, metal)
-		if err != nil || !ok || !h.stale(r, m) {
+		if err != nil || !ok {
+			continue
+		}
+		if !h.stale(r, m) {
+			// Fresh again, or the market closed: re-arm so the next outage is flagged once more.
+			h.mu.Lock()
+			h.staleSent[metal] = false
+			h.mu.Unlock()
 			continue
 		}
 		h.mu.Lock()

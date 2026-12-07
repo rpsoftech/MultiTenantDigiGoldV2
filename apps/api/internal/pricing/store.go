@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
 )
@@ -98,6 +99,11 @@ func (p PGStore) AllSettings(ctx context.Context) ([]Settings, error) {
 // Customer implements Store.
 func (p PGStore) Customer(ctx context.Context, customerUUID string) (Customer, error) {
 	var c Customer
+	cu, perr := uuid.Parse(customerUUID)
+	if perr != nil {
+		return Customer{}, ErrCustomerNotFound // not a uuid, so no such customer; the query casts to uuid
+	}
+	customerUUID = cu.String()
 	err := p.Pool.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		var tier string
 		if err := tx.QueryRow(ctx, sqlGetCustomer, customerUUID).
@@ -135,6 +141,11 @@ func (p PGStore) SaveQuote(ctx context.Context, customerID int64, q Quote) (stri
 // Quote implements Store. A quote belongs to its customer: another customer's uuid finds nothing.
 func (p PGStore) Quote(ctx context.Context, customerID int64, quoteUUID string) (Quote, error) {
 	var q Quote
+	qu, perr := uuid.Parse(quoteUUID)
+	if perr != nil {
+		return Quote{}, ErrQuoteNotFound
+	}
+	quoteUUID = qu.String()
 	err := p.Pool.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		var metal, mode, mt string
 		var created, expires time.Time

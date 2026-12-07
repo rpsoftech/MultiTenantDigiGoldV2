@@ -219,7 +219,7 @@ func marginType(s Settings) MarginType {
 }
 
 func marginValue(s Settings) int64 {
-	if s.Mode == Fixed {
+	if s.Mode == Fixed || s.MarginType == MarginNone {
 		return 0
 	}
 	return s.MarginValue

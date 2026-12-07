@@ -2,6 +2,7 @@ package pricing
 
 import (
 	"errors"
+	"math"
 	"testing"
 )
 
@@ -207,10 +208,20 @@ func TestAmountForQuantity(t *testing.T) {
 		{"zero", 0, 100, 0, ErrBadRequest},
 		{"negative", -5, 100, 0, ErrBadRequest},
 		{"too large", maxQuantityMg + 1, 100, 0, ErrTooLarge},
+		// A final rate with margin and GST can exceed the vendor cap; the product must not wrap to a negative.
+		{"overflow max quantity at huge final rate", maxQuantityMg, 2_200_000_000, 0, ErrTooLarge},
+		{"overflow just above int64", math.MaxInt64/2_200_000_000 + 1, 2_200_000_000, 0, ErrTooLarge},
+		{"largest quantity that still fits", (math.MaxInt64 - (mgPerGram - 1)) / 2_200_000_000, 2_200_000_000, -1, nil},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			got, err := AmountForQuantity(c.mg, c.rate)
+			if c.want == -1 { // any positive amount
+				if err != nil || got <= 0 {
+					t.Fatalf("got %d, %v want a positive amount", got, err)
+				}
+				return
+			}
 			if !errors.Is(err, c.err) || got != c.want {
 				t.Fatalf("got %d, %v want %d, %v", got, err, c.want, c.err)
 			}

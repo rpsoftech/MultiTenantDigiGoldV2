@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -162,5 +163,97 @@ func TestMarketKeyExpires(t *testing.T) {
 	mr.FastForward(31 * time.Second)
 	if mr.Exists(KeyMarket) {
 		t.Fatal("market state must expire so a dead service stops dynamic trading")
+	}
+}
+
+func TestSaveIfNewer(t *testing.T) {
+	ctx := context.Background()
+	store, _ := newStore(t)
+	base := ist(t, "2026-12-07 12:00")
+	cases := []struct {
+		name   string
+		r      Rate
+		stored bool
+		want   int64
+	}{
+		{"first rate", Rate{Gold, 100, base}, true, 100},
+		{"older loses", Rate{Gold, 90, base.Add(-time.Microsecond)}, false, 100},
+		{"equal is a retry", Rate{Gold, 100, base}, true, 100},
+		{"newer wins", Rate{Gold, 110, base.Add(time.Second)}, true, 110},
+		{"other metal is independent", Rate{Silver, 5, base.Add(-time.Hour)}, true, 5},
+	}
+	for _, c := range cases {
+		ok, err := store.SaveIfNewer(ctx, c.r)
+		if err != nil || ok != c.stored {
+			t.Fatalf("%s: stored=%v err=%v", c.name, ok, err)
+		}
+		got, _, _ := store.Latest(ctx, c.r.Metal)
+		if got.RatePaiseG != c.want {
+			t.Fatalf("%s: latest %d, want %d", c.name, got.RatePaiseG, c.want)
+		}
+	}
+}
+
+// Many ingests of the same metal in any order must leave the newest rate in the store.
+func TestConcurrentIngestKeepsTheNewestRate(t *testing.T) {
+	ctx := context.Background()
+	store, _ := newStore(t)
+	now := ist(t, "2026-12-07 12:00")
+	cap := &capture{}
+	ing := &Ingestor{Store: store, Cal: DefaultCalendar(), Pub: cap, Now: func() time.Time { return now }}
+
+	const n = 60
+	var wg sync.WaitGroup
+	var older, accepted atomic.Int64
+	start := make(chan struct{})
+	for k := 0; k < n; k++ {
+		wg.Add(1)
+		go func(k int) {
+			defer wg.Done()
+			<-start
+			// Rate k is stamped k seconds before now, so k=0 is the newest.
+			err := ing.Ingest(ctx, Rate{Gold, int64(7_000_000 + 1000 - k), now.Add(-time.Duration(k) * time.Second)})
+			switch {
+			case err == nil:
+				accepted.Add(1)
+			case errors.Is(err, ErrOlder):
+				older.Add(1)
+			default:
+				t.Errorf("ingest %d: %v", k, err)
+			}
+		}(k)
+	}
+	close(start)
+	wg.Wait()
+	got, ok, err := store.Latest(ctx, Gold)
+	if err != nil || !ok {
+		t.Fatalf("latest: %v %v", ok, err)
+	}
+	if !got.AsOf.Equal(now) || got.RatePaiseG != 7_001_000 {
+		t.Fatalf("newest rate lost: %+v", got)
+	}
+	if accepted.Load()+older.Load() != n {
+		t.Fatalf("accepted %d + older %d != %d", accepted.Load(), older.Load(), n)
+	}
+	if int64(len(cap.rates)) != accepted.Load() {
+		t.Fatalf("published %d, accepted %d", len(cap.rates), accepted.Load())
+	}
+}
+
+// A refused rate is neither stored nor published.
+func TestOlderRateIsNotPublished(t *testing.T) {
+	ctx := context.Background()
+	store, _ := newStore(t)
+	now := ist(t, "2026-12-07 12:00")
+	cap := &capture{}
+	ing := &Ingestor{Store: store, Cal: DefaultCalendar(), Pub: cap, Now: func() time.Time { return now }}
+	if err := ing.Ingest(ctx, Rate{Gold, 7_500_000, now}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ing.Ingest(ctx, Rate{Gold, 7_400_000, now.Add(-time.Minute)}); !errors.Is(err, ErrOlder) {
+		t.Fatalf("got %v", err)
+	}
+	if len(cap.rates) != 1 {
+		t.Fatalf("published %d, want 1", len(cap.rates))
 	}
 }

@@ -3,6 +3,7 @@ package pricing_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -211,5 +212,28 @@ func TestPGMigrationConstraints(t *testing.T) {
 		gst_paise_g, final_rate_paise_g, amount_paise, quantity_mg, expires_at)
 		VALUES ($1, $2, 'gold', 'dynamic', 1000, 0, 0, 1000, 0, 1, now() + interval '150 seconds')`, f.a.ID, f.custA); err == nil {
 		t.Fatal("zero amount quote accepted")
+	}
+}
+
+// The queries compare the uuid column natively, so a malformed id is answered before it reaches the database.
+func TestPGMalformedUUIDIsNotFoundNotAnError(t *testing.T) {
+	f := newPG(t)
+	f.setting(t, f.a.ID, `INSERT INTO pricing_settings (tenant_id, metal) VALUES ($1, 'gold')`)
+	ctx := ctxFor(f.a)
+	for _, bad := range []string{"", "nope", "1' OR '1'='1", "123"} {
+		if _, err := f.svc.GetQuote(ctx, bad, bad); !errors.Is(err, pricing.ErrCustomerNotFound) {
+			t.Fatalf("customer %q: %v", bad, err)
+		}
+		if _, err := f.svc.GetQuote(ctx, f.custAUUID, bad); !errors.Is(err, pricing.ErrQuoteNotFound) {
+			t.Fatalf("quote %q: %v", bad, err)
+		}
+	}
+	// A well formed uuid in upper case still resolves.
+	q, err := f.svc.CreateQuote(ctx, pricing.QuoteRequest{CustomerUUID: f.custAUUID, Metal: pricing.Gold, AmountPaise: 1_000_000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.GetQuote(ctx, strings.ToUpper(f.custAUUID), strings.ToUpper(q.UUID)); err != nil {
+		t.Fatalf("upper case uuid: %v", err)
 	}
 }
