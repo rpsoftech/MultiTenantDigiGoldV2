@@ -1,4 +1,4 @@
 -- name: GetCustomerByUUID :one
-SELECT id, uuid::text, kyc_tier::text
+SELECT id, uuid::text AS uuid, kyc_tier::text AS kyc_tier
 FROM customers
-WHERE uuid = $1::uuid;
+WHERE uuid = sqlc.arg(customer_uuid)::uuid;

@@ -8,10 +8,34 @@ import (
 	"io/fs"
 	"sort"
 	"strings"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // Arbitrary constant: serialises concurrent migrators across instances.
 const migrationLockID int64 = 727_000_001
+
+// ensureAppRole creates the application role when the cluster does not have it yet.
+//
+// Roles belong to the cluster, not to one database, but advisory locks belong to one database. Migrations of
+// different databases on the same cluster (every test package has its own) are therefore not serialised by
+// migrationLockID, and two of them can both see "no role" in 0002_tenancy.sql and both create it. The loser fails
+// with a duplicate key on pg_authid_rolname_index.
+//
+// Creating the role here, in its own committed statement before any file runs, closes that race: the statement
+// that loses waits for the winner, then swallows the duplicate. 0002 finds the role and skips its own step, so the
+// applied file and its recorded checksum stay as they were. Keep the attributes the same as in 0002.
+func ensureAppRole(ctx context.Context, conn *pgx.Conn) error {
+	_, err := conn.Exec(ctx, `DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'digigold_app') THEN
+        CREATE ROLE digigold_app NOLOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT;
+    END IF;
+EXCEPTION WHEN duplicate_object OR unique_violation THEN
+    NULL; -- another migrator created it a moment ago
+END $$`)
+	return err
+}
 
 // Migrate applies every *.sql file in fsys that has not run yet, in filename order.
 // Each file runs in its own transaction. A file that changed after it was applied is an error.
@@ -35,6 +59,9 @@ func Migrate(ctx context.Context, p *Pool, fsys fs.FS) ([]string, error) {
 	if _, err := conn.Exec(ctx, "RESET ROLE"); err != nil {
 		return nil, fmt.Errorf("migrate: reset role: %w", err)
 	}
+	if err := ensureAppRole(ctx, conn); err != nil {
+		return nil, fmt.Errorf("migrate: app role: %w", err)
+	}
 	if _, err := conn.Exec(ctx, "SELECT pg_advisory_lock($1)", migrationLockID); err != nil {
 		return nil, fmt.Errorf("migrate: lock: %w", err)
 	}
@@ -42,6 +69,7 @@ func Migrate(ctx context.Context, p *Pool, fsys fs.FS) ([]string, error) {
 		_, _ = conn.Exec(context.WithoutCancel(ctx), "SELECT pg_advisory_unlock($1)", migrationLockID)
 	}()
 
+	// Hand written on purpose: schema_migrations is created here, so it is not in the schema sqlc reads.
 	if _, err := conn.Exec(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (
 		version    text PRIMARY KEY,
 		checksum   text NOT NULL,

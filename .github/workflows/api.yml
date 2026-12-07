@@ -5,12 +5,14 @@ on:
     paths:
       - "apps/api/**"
       - "db/migrations/**"
+      - "scripts/sqlc.sh"
       - ".github/workflows/api.yml"
   push:
     branches: [main, "staging/**"]
     paths:
       - "apps/api/**"
       - "db/migrations/**"
+      - "scripts/sqlc.sh"
       - ".github/workflows/api.yml"
 
 permissions:
@@ -39,9 +41,23 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      # A cluster nothing else migrates: the role-creation race test needs digigold_app to not exist yet.
+      postgres-fresh:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
       TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable
       REQUIRE_TEST_DB: "1"
+      TEST_FRESH_CLUSTER_URL: postgres://postgres:postgres@localhost:5433/postgres?sslmode=disable
+      REQUIRE_FRESH_CLUSTER: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
