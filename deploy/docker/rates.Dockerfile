@@ -1,6 +1,6 @@
 # Rates service (vendor rate ingestion). Same layout as the api image.
 # Build from the repository root: docker build -f deploy/docker/rates.Dockerfile .
-ARG GO_VERSION=1.25
+ARG GO_VERSION=1.26
 ARG ALPINE_VERSION=3.22
 
 FROM golang:${GO_VERSION}-alpine${ALPINE_VERSION} AS build
