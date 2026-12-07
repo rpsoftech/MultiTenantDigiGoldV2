@@ -88,9 +88,15 @@ Limits (per tenant, 15 minute window): 5 failed staff logins per email, 20 per I
 Codes are delivered by events, never inside a request: the code waits in Redis under a challenge id, the event carries only that id, and the consumer in the API process sends it through the `notify.Sender` interface (see `docs/events.md`). `REDIS_URL` is required with `AUTH_SECRET`. The built-in sender only logs codes, so it must not be used in production.
 Other routes protect themselves with `auth.Service.RequireAuth()` plus `RequireRole(...)` or `RequireCustomer()`.
 
-Related settings: `OTP_SENDER` (`log` writes codes to the log, refused when `APP_ENV=production`; with `AUTH_SECRET` set the API will not start without it),
+Related settings: `OTP_SENDER` (`log` writes codes to the log, refused when `APP_ENV=production`; `provider` sends them through the WhatsApp provider; with `AUTH_SECRET` set the API will not start without it),
 and `TRUSTED_PROXIES` (comma separated IPs or CIDRs whose `X-Forwarded-For` is believed; empty trusts loopback and private ranges, which covers the container network).
 A refresh token used again within 10 seconds of its rotation is refused without revoking the session (two racing requests); later reuse revokes it.
+
+## Notifications
+
+Receipts for counter credits and withdrawals, and purchase and SIP notices, are sent by the event consumer, never inside a request. The request saves a
+`notification.send` event in the same transaction as the money movement and the consumer sends it through the providers in `NOTIFY_WHATSAPP_PROVIDER`
+and `NOTIFY_EMAIL_PROVIDER` (see `docs/notifications.md` for providers, templates, delivery status and how to add a provider).
 
 ## Pricing
 

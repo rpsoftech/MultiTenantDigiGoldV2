@@ -19,6 +19,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/events"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notifydelivery"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/otpdelivery"
 )
 
@@ -44,6 +45,8 @@ type World struct {
 	Bus        *events.Bus
 	Store      otpdelivery.Store
 	Dispatcher *otpdelivery.Dispatcher
+	// Notifier queues customer messages (receipts and the like).
+	Notifier *notifydelivery.Notifier
 	Consumer   *events.Consumer
 	Admin      *pgxpool.Pool
 
@@ -53,7 +56,8 @@ type World struct {
 // Quiet is a logger that prints nothing.
 var Quiet = slog.New(slog.NewTextHandler(io.Discard, nil))
 
-// New builds a world on the given database. sender receives every delivered code.
+// New builds a world on the given database. sender receives every delivered code. When it is also a notify.Provider
+// it receives the customer messages (receipts) as well.
 func New(t testing.TB, pool *db.Pool, admin *pgxpool.Pool, sender notify.Sender) *World {
 	t.Helper()
 	url, _ := RedisURL(t)
@@ -83,6 +87,11 @@ func NewOn(t testing.TB, url string, pool *db.Pool, admin *pgxpool.Pool, sender 
 		Lease:        30 * time.Second,
 	}
 	otpdelivery.Register(w.Consumer, sender, w.Store, pool, Quiet)
+	w.Notifier = &notifydelivery.Notifier{Bus: w.Bus}
+	// A sender that is also a provider (the recorder) carries the customer messages too.
+	if p, ok := sender.(notify.Provider); ok {
+		notifydelivery.Register(w.Consumer, &notifydelivery.Handler{DB: pool, Providers: []notify.Provider{p}, Log: Quiet})
+	}
 	return w
 }
 

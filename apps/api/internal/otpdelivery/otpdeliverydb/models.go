@@ -767,6 +767,28 @@ type LedgerEntry struct {
 	CreatedAt       time.Time
 }
 
+type Notification struct {
+	ID                int64
+	Uuid              string
+	TenantID          int64
+	CustomerID        int64
+	EventUuid         string
+	Kind              string
+	Channel           string
+	Provider          string
+	ProviderMessageID *string
+	RecipientMasked   string
+	Status            string
+	Attempts          int32
+	LastError         *string
+	CreatedAt         time.Time
+	SentAt            *time.Time
+	DeliveredAt       *time.Time
+	ReadAt            *time.Time
+	FailedAt          *time.Time
+	UpdatedAt         time.Time
+}
+
 type OtpChallenge struct {
 	ID         int64
 	Uuid       string

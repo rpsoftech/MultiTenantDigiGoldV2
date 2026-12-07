@@ -23,7 +23,7 @@ func TestNewOTPSender(t *testing.T) {
 		{"unknown sender is refused", config.Config{OTPSender: "carrier-pigeon"}, false},
 	}
 	for _, c := range cases {
-		s, err := newOTPSender(c.cfg, quiet)
+		s, err := newOTPSender(c.cfg, notifyParts{}, quiet)
 		if (err == nil) != c.wantOK {
 			t.Errorf("%s: err = %v", c.name, err)
 			continue

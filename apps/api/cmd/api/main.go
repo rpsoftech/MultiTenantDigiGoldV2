@@ -69,20 +69,25 @@ func run(args []string) error {
 	deps.TLSAskToken = cfg.TLSAskToken
 	deps.TrustedProxies = cfg.TrustedProxies
 	if cfg.AuthSecret != "" {
-		sender, err := newOTPSender(cfg, log)
+		np, err := newNotifyParts(cfg, log)
+		if err != nil {
+			return err
+		}
+		sender, err := newOTPSender(cfg, np, log)
 		if err != nil {
 			return err
 		}
 		if rc == nil {
 			return errors.New("AUTH_SECRET is set but REDIS_URL is not: one time codes are held in Redis until they are delivered")
 		}
-		ev := newEventParts(pool, rc, sender, log)
+		ev := newEventParts(pool, rc, sender, np, log)
 		svc, err := auth.NewService(pool, ev.Dispatcher, auth.Config{Secret: []byte(cfg.AuthSecret)}, log)
 		if err != nil {
 			return err
 		}
 		deps.Auth = svc
-		if err := wireLedgerFlows(&deps, cfg, pool, deps.Pricing, sender, ev.Dispatcher, log); err != nil {
+		deps.Notifications = ev.Ingestor
+		if err := wireLedgerFlows(&deps, cfg, pool, deps.Pricing, ev, log); err != nil {
 			return err
 		}
 		// The consumer runs in this process. The same Consumer can run in a separate worker later.
@@ -138,7 +143,7 @@ func migrate(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 
 // newOTPSender picks the code delivery. The log sender prints codes, so it needs an explicit OTP_SENDER=log
 // and is refused in production. Until a real provider exists, production cannot enable authentication.
-func newOTPSender(cfg config.Config, log *slog.Logger) (notify.Sender, error) {
+func newOTPSender(cfg config.Config, np notifyParts, log *slog.Logger) (notify.Sender, error) {
 	switch cfg.OTPSender {
 	case "log":
 		if cfg.Env == "production" {
@@ -146,8 +151,13 @@ func newOTPSender(cfg config.Config, log *slog.Logger) (notify.Sender, error) {
 		}
 		log.Warn("OTP_SENDER=log: one time codes are written to the log, for local and staging use only")
 		return notify.LogSender{Log: log}, nil
+	case "provider":
+		if np.WhatsApp == nil {
+			return nil, errors.New("OTP_SENDER=provider needs NOTIFY_WHATSAPP_PROVIDER")
+		}
+		return notify.ProviderSender{Provider: np.WhatsApp}, nil
 	case "":
-		return nil, errors.New("AUTH_SECRET is set but OTP_SENDER is not: configure a sender (OTP_SENDER=log for local use)")
+		return nil, errors.New("AUTH_SECRET is set but OTP_SENDER is not: configure a sender (OTP_SENDER=log for local use, or provider)")
 	}
 	return nil, fmt.Errorf("OTP_SENDER %q is not supported", cfg.OTPSender)
 }

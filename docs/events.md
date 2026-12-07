@@ -38,6 +38,7 @@ use public UUIDs.
 | `otp.login` | `{"challenge_id": "<uuid>"}` | customer login code request | sends the code through `notify.Sender`, deletes it |
 | `otp.counter_credit` | `{"challenge_id": "<uuid>"}` | counter credit created | same |
 | `otp.withdrawal` | `{"challenge_id": "<uuid>"}` | withdrawal request created | same |
+| `notification.send` | `{"kind": "receipt.withdrawal", "reference": "<transaction uuid>"}` or `{"kind": "sip.failed", "customer_uuid": "<uuid>", "params": {...}}` | counter credit confirmed, withdrawal completed, and later purchases and SIPs | writes one `notifications` row per channel and sends it through the providers (see `docs/notifications.md`) |
 
 ### One time code delivery
 
@@ -66,7 +67,8 @@ customer action) a year fits comfortably in one table; revisit partitioning if t
 tenants, so a second policy lets the transaction read rows when `app.events_scan` is `on`. The job reads only the tenant id
 and the event uuid, then hands the work to normal tenant scoped transactions.
 
-## Not yet on events
+## Receipts and other customer messages
 
-Receipts after a counter credit or withdrawal are still sent by a direct call after the commit (they are logged and
-never fail the money movement). They are the next candidate for an event.
+Receipts, purchase and SIP notices are events too (`notification.send`). The money movement and its event commit in one
+transaction, so a receipt exists exactly when the movement does, and a receipt that cannot be sent never undoes the
+movement. See `docs/notifications.md`.

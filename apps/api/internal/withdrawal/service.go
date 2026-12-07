@@ -23,6 +23,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/events"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/ledger"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notifydelivery"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/otpdelivery"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/otpgate"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pricing"
@@ -95,8 +96,8 @@ func (p PricingRates) RedemptionRatePaiseG(ctx context.Context, metal string) (i
 type Service struct {
 	DB    *db.Pool
 	Rates Rates
-	// Notify delivers receipts. One time codes go through OTP, not through it.
-	Notify notify.Sender
+	// Notify queues receipts for delivery by the event consumer. One time codes go through OTP, not through it.
+	Notify *notifydelivery.Notifier
 	// OTP queues the delivery of the code to the customer's phone.
 	OTP *otpdelivery.Dispatcher
 	// Secret keys the code hash. It must be at least 32 bytes.
@@ -111,14 +112,14 @@ type Service struct {
 }
 
 // New checks the collaborators and returns a service.
-func New(pool *db.Pool, rates Rates, sender notify.Sender, otp *otpdelivery.Dispatcher, secret []byte, log *slog.Logger) (*Service, error) {
-	if pool == nil || rates == nil || sender == nil || otp == nil || log == nil {
-		return nil, errors.New("withdrawal: pool, rates, sender, otp dispatcher and logger are required")
+func New(pool *db.Pool, rates Rates, notifier *notifydelivery.Notifier, otp *otpdelivery.Dispatcher, secret []byte, log *slog.Logger) (*Service, error) {
+	if pool == nil || rates == nil || notifier == nil || otp == nil || log == nil {
+		return nil, errors.New("withdrawal: pool, rates, notifier, otp dispatcher and logger are required")
 	}
 	if len(secret) < 32 {
 		return nil, errors.New("withdrawal: secret must be at least 32 bytes")
 	}
-	return &Service{DB: pool, Rates: rates, Notify: sender, OTP: otp, Secret: secret, Log: log}, nil
+	return &Service{DB: pool, Rates: rates, Notify: notifier, OTP: otp, Secret: secret, Log: log}, nil
 }
 
 func (s *Service) now() time.Time {
@@ -597,6 +598,7 @@ func (s *Service) Complete(ctx context.Context, p auth.Principal, requestUUID st
 	var (
 		out    Withdrawal
 		result error
+		ref    events.Ref
 	)
 	err = s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		now := s.now()
@@ -646,7 +648,9 @@ func (s *Service) Complete(ctx context.Context, p auth.Principal, requestUUID st
 		out = w
 		out.Status, out.CompletedAt, out.TransactionUUID = StatusCompleted, &now, posted.TransactionUUID
 		out.RatePaiseG, out.ValuePaise, out.BalanceMg, out.Note = &rate, &value, &posted.BalanceMg, note
-		return nil
+		// The receipt is an event in this transaction: it exists exactly when the withdrawal does.
+		ref, err = s.Notify.Enqueue(ctx, tx, tenantID, s.receiptRequest(out))
+		return err
 	})
 	if err != nil {
 		return Withdrawal{}, err
@@ -655,20 +659,15 @@ func (s *Service) Complete(ctx context.Context, p auth.Principal, requestUUID st
 		return Withdrawal{}, result
 	}
 	if !out.Replayed {
-		s.sendReceipt(ctx, out)
+		s.Notify.Publish(ctx, ref)
 	}
 	return out, nil
 }
 
-func (s *Service) sendReceipt(ctx context.Context, w Withdrawal) {
-	r := notify.Receipt{
-		Kind: "withdrawal", Reference: w.TransactionUUID, IssuedAt: *w.CompletedAt, Metal: w.Metal,
-		QuantityMg: -w.QuantityMg, RatePaiseG: *w.RatePaiseG, ValuePaise: -*w.ValuePaise, PaidPaise: *w.ValuePaise,
-		BalanceMg: *w.BalanceMg, Note: w.Note,
-	}
-	if err := s.Notify.SendReceipt(context.WithoutCancel(ctx), w.phone, r); err != nil {
-		s.Log.ErrorContext(ctx, "withdrawal receipt failed", "error", err, "transaction", w.TransactionUUID)
-	}
+// receiptRequest is the notification of a completed withdrawal. The event holds only the transaction uuid: the consumer reads
+// the amounts, the balance and the customer from the ledger when it sends.
+func (s *Service) receiptRequest(w Withdrawal) notifydelivery.Request {
+	return notifydelivery.Request{Kind: notify.KindReceiptWithdrawal, Reference: w.TransactionUUID}
 }
 
 func payoutLabel(t string) string {
