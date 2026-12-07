@@ -1,3 +1,6 @@
 -- name: RotateSession :exec
-UPDATE auth_sessions SET access_hash = $2, access_expires_at = $3, refresh_hash = $4, prev_refresh_hash = $5,
-refresh_expires_at = $6, last_used_at = $7 WHERE id = $1;
+UPDATE auth_sessions
+SET access_hash = sqlc.arg(access_hash), access_expires_at = sqlc.arg(access_expires_at),
+    refresh_hash = sqlc.arg(refresh_hash), prev_refresh_hash = sqlc.arg(prev_refresh_hash),
+    refresh_expires_at = sqlc.arg(refresh_expires_at), last_used_at = sqlc.arg(last_used_at)
+WHERE id = sqlc.arg(id);

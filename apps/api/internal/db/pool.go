@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db/dbgen"
 )
 
 // Querier is the read and write surface shared by a pool and a transaction.
@@ -84,7 +85,7 @@ func (p *Pool) run(ctx context.Context, tenantID int64, fn func(ctx context.Cont
 		}
 	}()
 	if tenantID > 0 {
-		if _, err = tx.Exec(ctx, "SELECT set_config('app.tenant_id', $1, true)", strconv.FormatInt(tenantID, 10)); err != nil {
+		if err = dbgen.New(tx).SetTenant(ctx, strconv.FormatInt(tenantID, 10)); err != nil {
 			return fmt.Errorf("db: set tenant: %w", err)
 		}
 	}

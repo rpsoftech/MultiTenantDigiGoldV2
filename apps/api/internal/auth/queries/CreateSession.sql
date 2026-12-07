@@ -1,4 +1,7 @@
 -- name: CreateSession :exec
 INSERT INTO auth_sessions (tenant_id, subject_type, staff_id, customer_id, access_hash, access_expires_at,
        refresh_hash, refresh_expires_at, ip, user_agent, created_at, last_used_at)
-VALUES ($1, $2, NULLIF($3::bigint, 0), NULLIF($4::bigint, 0), $5, $6, $7, $8, NULLIF($9::text, '')::inet, $10, $11, $11);
+VALUES (sqlc.arg(tenant_id), sqlc.arg(subject_type), NULLIF(sqlc.arg(staff_id)::bigint, 0),
+        NULLIF(sqlc.arg(customer_id)::bigint, 0), sqlc.arg(access_hash), sqlc.arg(access_expires_at),
+        sqlc.arg(refresh_hash), sqlc.arg(refresh_expires_at), NULLIF(sqlc.arg(ip)::text, '')::inet,
+        sqlc.arg(user_agent), sqlc.arg(now)::timestamptz, sqlc.arg(now)::timestamptz);

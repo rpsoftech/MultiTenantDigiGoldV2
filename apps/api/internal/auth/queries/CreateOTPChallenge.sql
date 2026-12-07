@@ -1,4 +1,5 @@
 -- name: CreateOTPChallenge :one
 INSERT INTO otp_challenges (tenant_id, phone, otp_hash, expires_at, ip, created_at)
-VALUES ($1, $2, $3, $4, NULLIF($5::text, '')::inet, $6)
+VALUES (sqlc.arg(tenant_id), sqlc.arg(phone), sqlc.arg(otp_hash), sqlc.arg(expires_at),
+        NULLIF(sqlc.arg(ip)::text, '')::inet, sqlc.arg(created_at))
 RETURNING id;

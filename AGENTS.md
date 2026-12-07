@@ -69,6 +69,9 @@ A multitenant digital gold and e-commerce platform. One codebase serves every te
 - The server is the source of truth for prices. Recalculate on every rate lock and purchase. Client-side prices are display only.
 - Every write that moves money or metal carries an idempotency key.
 - Expose public UUIDs only. Internal numeric ids never leave the server.
+- New queries go through sqlc. Write them as named `.sql` files next to the area (`apps/api/internal/<area>/queries/`), run `npm run sqlc` (or `scripts/sqlc.sh`) and commit the generated code. Never edit generated files: change the SQL and regenerate. CI regenerates with the pinned sqlc and fails on any difference.
+- A query sqlc cannot express (dynamic SQL, DDL, a table the migrations do not create) may stay hand-written. Say why in a comment next to it, and still run it through the tenant transaction.
+- Run generated queries on the transaction `WithTenantTx` gives you (`authdb.New(tx)`), never on the bare pool, so row-level security applies.
 - Every tenant-owned table has `tenant_id` and row-level security. Set `app.tenant_id` at the start of each request.
 
 ## Security and privacy

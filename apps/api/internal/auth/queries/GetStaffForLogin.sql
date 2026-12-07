@@ -1,3 +1,3 @@
 -- name: GetStaffForLogin :one
-SELECT id, uuid::text, password_hash, role::text, active FROM staff_users
-WHERE tenant_id = $1 AND email = $2 AND role IS NOT NULL;
+SELECT id, uuid::text AS uuid, password_hash, role::text AS role, active FROM staff_users
+WHERE tenant_id = sqlc.arg(tenant_id)::bigint AND email = sqlc.arg(email) AND role IS NOT NULL;
