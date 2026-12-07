@@ -7,6 +7,10 @@ on:
       - ".github/workflows/**"
       - "cliff.toml"
       - ".dockerignore"
+      - "**/go.mod"
+      - "**/go.sum"
+      - "apps/web/package.json"
+      - "package-lock.json"
   push:
     branches: [main, "staging/**"]
     paths:
@@ -14,6 +18,10 @@ on:
       - ".github/workflows/**"
       - "cliff.toml"
       - ".dockerignore"
+      - "**/go.mod"
+      - "**/go.sum"
+      - "apps/web/package.json"
+      - "package-lock.json"
 
 permissions:
   contents: read
@@ -30,6 +38,60 @@ jobs:
       - uses: actions/checkout@v4
       - name: Compose, Caddy, scripts, secrets guard
         run: deploy/tests/validate.sh
+
+  go-version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Image Go version satisfies every go.mod
+        run: deploy/tests/check-go-version.sh
+
+  image-build:
+    # Pull requests only. Pushes to main and staging build and push images in staging.yml.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: api
+            dockerfile: deploy/docker/api.Dockerfile
+            marker: apps/api/go.mod
+          - service: rates
+            dockerfile: deploy/docker/rates.Dockerfile
+            marker: services/rates/go.mod
+          - service: vendor
+            dockerfile: deploy/docker/vendor.Dockerfile
+            marker: services/vendor/go.mod
+          - service: web
+            dockerfile: deploy/docker/web.Dockerfile
+            marker: apps/web/package.json
+    steps:
+      - uses: actions/checkout@v4
+      - name: Service present
+        id: present
+        run: |
+          if [ -f "${{ matrix.marker }}" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::${{ matrix.service }} not built yet, skipping image"
+          fi
+      - if: steps.present.outputs.present == 'true'
+        uses: docker/setup-buildx-action@v3
+      - name: Build image (no push)
+        if: steps.present.outputs.present == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          push: false
+          tags: digigold-${{ matrix.service }}:ci
+          cache-from: type=gha,scope=${{ matrix.service }}
+          # Fork pull requests cannot write the cache; that must not fail the build.
+          cache-to: type=gha,scope=${{ matrix.service }},mode=max,ignore-error=true
 
   workflows:
     runs-on: ubuntu-latest

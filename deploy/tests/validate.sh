@@ -150,4 +150,72 @@ if run_deploy "" v1.0.0 v2.0.0; then bad "passed"; else
   else bad "unhealthy rollback not reported"; fi
 fi
 
+# --- go version check (deploy/tests/check-go-version.sh) ---
+if deploy/tests/check-go-version.sh >/dev/null; then ok "image go versions satisfy go.mod"; else bad "image go versions"; fi
+
+# Fixture tree with one service; $1 go.mod body, $2 Dockerfile ARG lines, $3 extra go.mod dir.
+gofix() {
+  local d="$tmp/gofix"
+  rm -rf "$d"; mkdir -p "$d/deploy/docker" "$d/svc/a"
+  printf '%s
+' "$1" > "$d/svc/a/go.mod"
+  printf '%s
+FROM scratch
+' "$2" > "$d/deploy/docker/a.Dockerfile"
+  if [ -n "${3:-}" ]; then mkdir -p "$d/$3"; printf 'module x
+go 1.26.0
+' > "$d/$3/go.mod"; fi
+  deploy/tests/check-go-version.sh "$d" >"$tmp/gofix.out" 2>&1
+}
+good_df=$'ARG GO_VERSION=1.26
+ARG SERVICE_DIR=svc/a'
+if gofix $'module x
+go 1.26.0' "$good_df"; then ok "go check accepts matching versions"; else bad "go check rejects good tree"; fi
+if gofix $'module x
+go 1.26rc1' "$good_df"; then ok "go check accepts older prerelease"; else bad "go check prerelease go.mod"; fi
+if gofix $'module x
+go 1.26.0' $'ARG GO_VERSION=1.26.0
+ARG SERVICE_DIR=svc/a'; then ok "go check accepts patch GO_VERSION"; else bad "go check patch GO_VERSION"; fi
+gocase() { # name, go.mod, dockerfile args, extra dir
+  if gofix "$2" "$3" "${4:-}"; then bad "go check accepted $1"; else ok "go check rejects $1"; fi
+}
+gocase "newer patch in go.mod" $'module x
+go 1.26.1' "$good_df"
+gocase "newer minor in go.mod" $'module x
+go 1.27.0' "$good_df"
+gocase "newer toolchain line" $'module x
+go 1.26.0
+toolchain go1.26.3' "$good_df"
+gocase "prerelease GO_VERSION below release" $'module x
+go 1.26.0' $'ARG GO_VERSION=1.26rc1
+ARG SERVICE_DIR=svc/a'
+gocase "invalid GO_VERSION" $'module x
+go 1.26.0' $'ARG GO_VERSION=latest
+ARG SERVICE_DIR=svc/a'
+gocase "missing ARG GO_VERSION" $'module x
+go 1.26.0' 'ARG SERVICE_DIR=svc/a'
+gocase "missing ARG SERVICE_DIR" $'module x
+go 1.26.0' 'ARG GO_VERSION=1.26'
+gocase "SERVICE_DIR without go.mod" $'module x
+go 1.26.0' $'ARG GO_VERSION=1.26
+ARG SERVICE_DIR=svc/typo'
+gocase "go.mod without a Dockerfile" $'module x
+go 1.26.0' "$good_df" svc/orphan
+if gofix $'module x
+go 1.26.0
+toolchain default' "$good_df"; then ok "go check ignores toolchain default"; else bad "go check toolchain default"; fi
+# One bad Dockerfile must not hide ok lines for the others.
+gofix $'module x
+go 1.27.0' "$good_df" || true
+mkdir -p "$tmp/gofix/svc/b"; printf 'module y
+go 1.26.0
+' > "$tmp/gofix/svc/b/go.mod"
+printf '%s
+FROM scratch
+' $'ARG GO_VERSION=1.26
+ARG SERVICE_DIR=svc/b' > "$tmp/gofix/deploy/docker/b.Dockerfile"
+deploy/tests/check-go-version.sh "$tmp/gofix" >"$tmp/gofix.out" 2>&1 || true
+if ! grep -q 'ok   deploy/docker/b.Dockerfile' "$tmp/gofix.out"; then
+  bad "go check hides ok after a failure"; else ok "go check reports ok after a failure"; fi
+
 exit $fail
