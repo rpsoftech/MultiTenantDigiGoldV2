@@ -72,3 +72,17 @@ sql:
         <<: *go
         package: dbgen
         out: internal/db/dbgen
+  - <<: *area
+    queries: internal/events/queries
+    gen:
+      go:
+        <<: *go
+        package: eventsdb
+        out: internal/events/eventsdb
+  - <<: *area
+    queries: internal/otpdelivery/queries
+    gen:
+      go:
+        <<: *go
+        package: otpdeliverydb
+        out: internal/otpdelivery/otpdeliverydb

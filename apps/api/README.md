@@ -75,7 +75,7 @@ Routes under `/v1/auth` need `AUTH_SECRET` (at least 32 characters, keys the OTP
 | Route | Who | Purpose |
 |---|---|---|
 | `POST /v1/auth/staff/login` | staff | email and password, returns access and refresh tokens |
-| `POST /v1/auth/customer/otp/request` | customer | sends a six digit code to the phone |
+| `POST /v1/auth/customer/otp/request` | customer | queues a six digit code for delivery to the phone |
 | `POST /v1/auth/customer/otp/verify` | customer | checks the code, creates the account on first login |
 | `POST /v1/auth/refresh` | both | rotates the pair; reuse of an old refresh token revokes the session |
 | `GET /v1/auth/me` | both | the signed in subject |
@@ -85,7 +85,7 @@ Routes under `/v1/auth` need `AUTH_SECRET` (at least 32 characters, keys the OTP
 Tokens are opaque and only their hashes are stored. Access tokens last 15 minutes, refresh tokens 7 days for staff and 30 days for customers.
 Limits (per tenant, 15 minute window): 5 failed staff logins per email, 20 per IP; 5 OTP requests per phone, 20 per IP; 10 failed OTP checks per phone,
 30 per IP; 30 seconds between codes; a code dies after 5 wrong tries. Every login, failure, block and revoke writes an `audit_logs` row.
-Codes go through the `auth.OTPSender` interface. The built-in sender only logs them, so it must not be used in production.
+Codes are delivered by events, never inside a request: the code waits in Redis under a challenge id, the event carries only that id, and the consumer in the API process sends it through the `notify.Sender` interface (see `docs/events.md`). `REDIS_URL` is required with `AUTH_SECRET`. The built-in sender only logs codes, so it must not be used in production.
 Other routes protect themselves with `auth.Service.RequireAuth()` plus `RequireRole(...)` or `RequireCustomer()`.
 
 Related settings: `OTP_SENDER` (`log` writes codes to the log, refused when `APP_ENV=production`; with `AUTH_SECRET` set the API will not start without it),

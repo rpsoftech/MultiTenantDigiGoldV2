@@ -10,6 +10,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/otpdelivery"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/server"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenancy"
 )
@@ -78,7 +79,7 @@ func TestConcurrentRefreshWinnerKeepsWorkingSession(t *testing.T) {
 
 func TestNewServiceRejectsShortSecretAndMissingParts(t *testing.T) {
 	pool := &db.Pool{}
-	sender := &captureSender{}
+	sender := &otpdelivery.Dispatcher{}
 	for _, secret := range []string{"", "short", "0123456789abcdef0123456789abcde"} { // 31 bytes
 		if _, err := auth.NewService(pool, sender, auth.Config{Secret: []byte(secret)}, quiet); err == nil {
 			t.Errorf("secret %q accepted", secret)
@@ -154,19 +155,23 @@ func TestRequireCustomerAndRequireRole(t *testing.T) {
 // A failed send must not start the resend cooldown.
 func TestSendFailureReleasesCooldown(t *testing.T) {
 	e := newEnv(t, auth.Config{})
-	e.Sender.err = errTest
-	if _, err := e.Svc.RequestOTP(e.ctx(e.A), "9876543210", m1); !errors.Is(err, auth.ErrSendFailed) {
-		t.Fatalf("got %v", err)
+	e.Sender.setErr(errTest)
+	if _, err := e.Svc.RequestOTP(e.ctx(e.A), "9876543210", m1); err != nil {
+		t.Fatalf("the request is accepted, delivery happens afterwards: %v", err)
 	}
+	e.Events.Settle(t) // the consumer uses up its attempts and fails the event
 	if n := e.count(t, `SELECT count(*) FROM otp_challenges`); n != 0 {
 		t.Fatalf("%d challenges kept for a code nobody received", n)
 	}
 	if n := e.auditCount(t, e.A, "customer_otp_send_failed"); n != 1 {
 		t.Fatalf("send failed rows = %d", n)
 	}
-	e.Sender.err = nil
+	e.Sender.setErr(nil)
 	if _, err := e.Svc.RequestOTP(e.ctx(e.A), "9876543210", m1); err != nil {
 		t.Fatalf("immediate retry: %v", err)
+	}
+	if got := e.Sender.last(t).Phone; got != "9876543210" {
+		t.Fatalf("retry delivered to %q", got)
 	}
 }
 

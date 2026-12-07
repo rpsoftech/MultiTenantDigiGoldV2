@@ -20,8 +20,10 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/audit"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/events"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/ledger"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/otpdelivery"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/otpgate"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pricing"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/sqlq"
@@ -91,9 +93,12 @@ func (p PricingRates) RedemptionRatePaiseG(ctx context.Context, metal string) (i
 
 // Service runs withdrawals. Every method needs the tenant in its context (db.WithTenantID).
 type Service struct {
-	DB     *db.Pool
-	Rates  Rates
+	DB    *db.Pool
+	Rates Rates
+	// Notify delivers receipts. One time codes go through OTP, not through it.
 	Notify notify.Sender
+	// OTP queues the delivery of the code to the customer's phone.
+	OTP *otpdelivery.Dispatcher
 	// Secret keys the code hash. It must be at least 32 bytes.
 	Secret []byte
 	Log    *slog.Logger
@@ -106,14 +111,14 @@ type Service struct {
 }
 
 // New checks the collaborators and returns a service.
-func New(pool *db.Pool, rates Rates, sender notify.Sender, secret []byte, log *slog.Logger) (*Service, error) {
-	if pool == nil || rates == nil || sender == nil || log == nil {
-		return nil, errors.New("withdrawal: pool, rates, sender and logger are required")
+func New(pool *db.Pool, rates Rates, sender notify.Sender, otp *otpdelivery.Dispatcher, secret []byte, log *slog.Logger) (*Service, error) {
+	if pool == nil || rates == nil || sender == nil || otp == nil || log == nil {
+		return nil, errors.New("withdrawal: pool, rates, sender, otp dispatcher and logger are required")
 	}
 	if len(secret) < 32 {
 		return nil, errors.New("withdrawal: secret must be at least 32 bytes")
 	}
-	return &Service{DB: pool, Rates: rates, Notify: sender, Secret: secret, Log: log}, nil
+	return &Service{DB: pool, Rates: rates, Notify: sender, OTP: otp, Secret: secret, Log: log}, nil
 }
 
 func (s *Service) now() time.Time {
@@ -230,7 +235,30 @@ func (s *Service) Create(ctx context.Context, p auth.Principal, in CreateInput, 
 		return Withdrawal{}, err
 	}
 	requestUUID := uuid.NewString()
-	var out Withdrawal
+	var phone string
+	err = s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		var id int64
+		return tx.QueryRow(ctx, queries.Q("GetCustomer"), p.CustomerID).Scan(&id, &phone)
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Withdrawal{}, auth.ErrForbidden
+	}
+	if err != nil {
+		return Withdrawal{}, fmt.Errorf("withdrawal: load customer: %w", err)
+	}
+	// The code is held before the transaction, so the event can never outrun it. The request uuid is the challenge
+	// id. The customer also gets the code in the response, so when it cannot be held the request goes on without a
+	// delivery event: that costs the message, never the withdrawal.
+	codeHeld := true
+	if err := s.OTP.Hold(ctx, otpdelivery.Challenge{ID: requestUUID, Phone: phone, Code: otp, Purpose: notify.PurposeWithdrawal}, s.ttl()); err != nil {
+		codeHeld = false
+		s.Log.ErrorContext(ctx, "withdrawal code hold failed, the code is not delivered by message", "error", err)
+	}
+	var (
+		out    Withdrawal
+		ref    events.Ref
+		queued bool
+	)
 	err = s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		now := s.now()
 		// The wallet lock serialises this customer's requests: the balance check below cannot race another one.
@@ -277,16 +305,24 @@ func (s *Service) Create(ctx context.Context, p auth.Principal, in CreateInput, 
 			return fmt.Errorf("withdrawal: reload: %w", err)
 		}
 		out.OTP = otp
+		if codeHeld {
+			if ref, err = s.OTP.Enqueue(ctx, tx, tenantID, notify.PurposeWithdrawal, requestUUID); err != nil {
+				return err
+			}
+			queued = true
+		}
 		return nil
 	})
 	if err != nil {
+		if codeHeld {
+			s.OTP.Drop(ctx, requestUUID)
+		}
 		return Withdrawal{}, err
 	}
-	if out.OTP != "" {
-		// The customer already has the code in this response. Delivery to their phone is best effort.
-		if err := s.Notify.SendOTP(ctx, out.phone, notify.PurposeWithdrawal, out.OTP); err != nil {
-			s.Log.ErrorContext(ctx, "withdrawal code send failed", "error", err)
-		}
+	if queued {
+		s.OTP.Publish(ctx, ref)
+	} else if codeHeld {
+		s.OTP.Drop(ctx, requestUUID) // a replay: nothing will deliver it
 	}
 	return out, nil
 }

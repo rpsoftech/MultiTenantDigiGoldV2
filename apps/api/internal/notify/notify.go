@@ -13,6 +13,7 @@ import (
 type Purpose string
 
 const (
+	PurposeLogin         Purpose = "login"
 	PurposeCounterCredit Purpose = "counter_credit"
 	PurposeWithdrawal    Purpose = "withdrawal"
 )
@@ -77,6 +78,15 @@ type Recorder struct {
 	// FailOTP and FailReceipt make the next calls fail with the given error.
 	FailOTP     error
 	FailReceipt error
+	// Flush, when set, runs before the recorded codes are read. Tests use it to let the event consumer deliver
+	// what a request queued, so a read always sees every code that was asked for.
+	Flush func()
+}
+
+func (r *Recorder) flush() {
+	if r.Flush != nil {
+		r.Flush()
+	}
 }
 
 // SendOTP records the code.
@@ -103,12 +113,40 @@ func (r *Recorder) SendReceipt(_ context.Context, _ string, rc Receipt) error {
 
 // LastCode returns the newest recorded code.
 func (r *Recorder) LastCode() (Sent, bool) {
+	r.flush()
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if len(r.Codes) == 0 {
 		return Sent{}, false
 	}
 	return r.Codes[len(r.Codes)-1], true
+}
+
+// LastCodeFor returns the newest recorded code sent to the phone.
+func (r *Recorder) LastCodeFor(phone string) (Sent, bool) {
+	r.flush()
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for i := len(r.Codes) - 1; i >= 0; i-- {
+		if r.Codes[i].Phone == phone {
+			return r.Codes[i], true
+		}
+	}
+	return Sent{}, false
+}
+
+// CodeCount is how many codes were recorded for the purpose.
+func (r *Recorder) CodeCount(p Purpose) int {
+	r.flush()
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	n := 0
+	for _, c := range r.Codes {
+		if c.Purpose == p {
+			n++
+		}
+	}
+	return n
 }
 
 // ReceiptCount is how many receipts were recorded.

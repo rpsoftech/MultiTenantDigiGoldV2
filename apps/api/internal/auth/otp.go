@@ -1,24 +1,5 @@
 package auth
 
-import (
-	"context"
-	"log/slog"
-)
-
-// OTPSender delivers a one time code to a customer. The real WhatsApp provider plugs in here later.
-type OTPSender interface {
-	SendOTP(ctx context.Context, phone, otp string) error
-}
-
-// LogSender writes the code to the log. For local work and staging only, never production.
-type LogSender struct{ Log *slog.Logger }
-
-// SendOTP logs the code.
-func (s LogSender) SendOTP(ctx context.Context, phone, otp string) error {
-	s.Log.InfoContext(ctx, "otp (log sender, not for production)", "phone", maskPhone(phone), "otp", otp)
-	return nil
-}
-
 func maskPhone(p string) string {
 	if len(p) < 4 {
 		return "****"

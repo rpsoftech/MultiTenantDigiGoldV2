@@ -11,13 +11,14 @@ import (
 )
 
 const createOTPChallenge = `-- name: CreateOTPChallenge :one
-INSERT INTO otp_challenges (tenant_id, phone, otp_hash, expires_at, ip, created_at)
-VALUES ($1, $2, $3, $4,
-        NULLIF($5::text, '')::inet, $6)
+INSERT INTO otp_challenges (uuid, tenant_id, phone, otp_hash, expires_at, ip, created_at)
+VALUES ($1, $2, $3, $4, $5,
+        NULLIF($6::text, '')::inet, $7)
 RETURNING id
 `
 
 type CreateOTPChallengeParams struct {
+	Uuid      string
 	TenantID  int64
 	Phone     string
 	OtpHash   string
@@ -28,6 +29,7 @@ type CreateOTPChallengeParams struct {
 
 func (q *Queries) CreateOTPChallenge(ctx context.Context, arg CreateOTPChallengeParams) (int64, error) {
 	row := q.db.QueryRow(ctx, createOTPChallenge,
+		arg.Uuid,
 		arg.TenantID,
 		arg.Phone,
 		arg.OtpHash,

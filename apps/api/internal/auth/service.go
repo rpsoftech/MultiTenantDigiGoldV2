@@ -12,6 +12,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/events"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/otpdelivery"
 )
 
 // Errors returned by the service. Handlers map them to HTTP statuses.
@@ -122,23 +125,23 @@ func (c Config) withDefaults() Config {
 
 // Service is the authentication core. Every method takes a context that carries the tenant (db.WithTenantID).
 type Service struct {
-	db     *db.Pool
-	sender OTPSender
-	cfg    Config
-	log    *slog.Logger
+	db  *db.Pool
+	otp *otpdelivery.Dispatcher
+	cfg Config
+	log *slog.Logger
 	// Now is the clock. Tests replace it.
 	Now func() time.Time
 }
 
 // NewService builds the service.
-func NewService(pool *db.Pool, sender OTPSender, cfg Config, log *slog.Logger) (*Service, error) {
-	if pool == nil || sender == nil || log == nil {
-		return nil, errors.New("auth: pool, sender and logger are required")
+func NewService(pool *db.Pool, otp *otpdelivery.Dispatcher, cfg Config, log *slog.Logger) (*Service, error) {
+	if pool == nil || otp == nil || log == nil {
+		return nil, errors.New("auth: pool, otp dispatcher and logger are required")
 	}
 	if len(cfg.Secret) < 32 {
 		return nil, errors.New("auth: secret must be at least 32 bytes")
 	}
-	return &Service{db: pool, sender: sender, cfg: cfg.withDefaults(), log: log, Now: time.Now}, nil
+	return &Service{db: pool, otp: otp, cfg: cfg.withDefaults(), log: log, Now: time.Now}, nil
 }
 
 // Meta describes the calling client, for sessions and audit rows.
@@ -256,7 +259,9 @@ type OTPIssued struct {
 	ResendAfter time.Duration
 }
 
-// RequestOTP creates a code for the phone and sends it. It answers the same way whether or not the customer exists.
+// RequestOTP creates a code for the phone and queues its delivery: the code waits in Redis under a challenge id and
+// the event that delivers it commits with the challenge. Nothing is sent inside the request. It answers the same way
+// whether or not the customer exists.
 func (s *Service) RequestOTP(ctx context.Context, phoneIn string, m Meta) (OTPIssued, error) {
 	phone, ok := NormalizePhone(phoneIn)
 	if !ok {
@@ -270,9 +275,15 @@ func (s *Service) RequestOTP(ctx context.Context, phoneIn string, m Meta) (OTPIs
 	if err != nil {
 		return OTPIssued{}, err
 	}
+	// The code is held before the transaction, so the event can never outrun it.
+	challengeID := otpdelivery.NewID()
+	if err := s.otp.Hold(ctx, otpdelivery.Challenge{ID: challengeID, Phone: phone, Code: otp, Purpose: notify.PurposeLogin}, s.cfg.OTPTTL); err != nil {
+		s.log.ErrorContext(ctx, "otp hold failed", "error", err)
+		return OTPIssued{}, ErrSendFailed
+	}
 	var (
-		result      error
-		challengeID int64
+		result error
+		ref    events.Ref
 	)
 	err = s.db.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		now := s.Now()
@@ -308,12 +319,14 @@ func (s *Service) RequestOTP(ctx context.Context, phoneIn string, m Meta) (OTPIs
 		if err := authdb.New(tx).RetireOTPChallenges(ctx, authdb.RetireOTPChallengesParams{TenantID: tenantID, Phone: phone, Now: now}); err != nil {
 			return fmt.Errorf("auth: retire challenges: %w", err)
 		}
-		var err2 error
-		challengeID, err2 = authdb.New(tx).CreateOTPChallenge(ctx, authdb.CreateOTPChallengeParams{
-			TenantID: tenantID, Phone: phone, OtpHash: otpHash(s.cfg.Secret, tenantID, phone, otp),
+		_, err2 := authdb.New(tx).CreateOTPChallenge(ctx, authdb.CreateOTPChallengeParams{
+			Uuid: challengeID, TenantID: tenantID, Phone: phone, OtpHash: otpHash(s.cfg.Secret, tenantID, phone, otp),
 			ExpiresAt: now.Add(s.cfg.OTPTTL), Ip: m.IP, CreatedAt: now})
 		if err2 != nil {
 			return fmt.Errorf("auth: create challenge: %w", err2)
+		}
+		if ref, err = s.otp.Enqueue(ctx, tx, tenantID, notify.PurposeLogin, challengeID); err != nil {
+			return err
 		}
 		if err := s.addEvent(ctx, tx, tenantID, now, "otp_request_phone", phone); err != nil {
 			return err
@@ -324,29 +337,14 @@ func (s *Service) RequestOTP(ctx context.Context, phoneIn string, m Meta) (OTPIs
 		return s.audit(ctx, tx, now, tenantID, SubjectCustomer, nil, "customer_otp_requested", nil, m.IP,
 			map[string]any{"phone": maskPhone(phone)})
 	})
-	if err != nil {
-		return OTPIssued{}, err
-	}
-	if result != nil {
+	if err != nil || result != nil {
+		s.otp.Drop(ctx, challengeID) // nothing will deliver it
+		if err != nil {
+			return OTPIssued{}, err
+		}
 		return OTPIssued{}, result
 	}
-	if err := s.sender.SendOTP(ctx, phone, otp); err != nil {
-		s.log.ErrorContext(ctx, "otp send failed", "error", err)
-		// The code never reached the customer, so drop it: the resend cooldown counts from the newest code
-		// and a failed send must not lock the customer out for 30 seconds. The request still counts toward
-		// the hourly limits.
-		cleanup := s.db.WithTenantTx(context.WithoutCancel(ctx), func(ctx context.Context, tx pgx.Tx) error {
-			if err := authdb.New(tx).DeleteOTPChallenge(ctx, authdb.DeleteOTPChallengeParams{TenantID: tenantID, ID: challengeID}); err != nil {
-				return fmt.Errorf("auth: drop challenge: %w", err)
-			}
-			return s.audit(ctx, tx, s.Now(), tenantID, SubjectCustomer, nil, "customer_otp_send_failed", nil, m.IP,
-				map[string]any{"phone": maskPhone(phone)})
-		})
-		if cleanup != nil {
-			s.log.ErrorContext(ctx, "otp cleanup failed", "error", cleanup)
-		}
-		return OTPIssued{}, ErrSendFailed
-	}
+	s.otp.Publish(ctx, ref)
 	return OTPIssued{ExpiresIn: s.cfg.OTPTTL, ResendAfter: s.cfg.OTPResendCooldown}, nil
 }
 

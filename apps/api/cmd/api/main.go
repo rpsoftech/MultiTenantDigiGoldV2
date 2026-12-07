@@ -14,6 +14,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/config"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/server"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenancy"
 )
@@ -64,6 +65,7 @@ func run(args []string) error {
 	deps.Resolver = resolver
 	deps.Pricing = newPricing(pool, rc)
 
+	var consumerDone chan struct{}
 	deps.TLSAskToken = cfg.TLSAskToken
 	deps.TrustedProxies = cfg.TrustedProxies
 	if cfg.AuthSecret != "" {
@@ -71,14 +73,24 @@ func run(args []string) error {
 		if err != nil {
 			return err
 		}
-		svc, err := auth.NewService(pool, sender, auth.Config{Secret: []byte(cfg.AuthSecret)}, log)
+		if rc == nil {
+			return errors.New("AUTH_SECRET is set but REDIS_URL is not: one time codes are held in Redis until they are delivered")
+		}
+		ev := newEventParts(pool, rc, sender, log)
+		svc, err := auth.NewService(pool, ev.Dispatcher, auth.Config{Secret: []byte(cfg.AuthSecret)}, log)
 		if err != nil {
 			return err
 		}
 		deps.Auth = svc
-		if err := wireLedgerFlows(&deps, cfg, pool, deps.Pricing, log); err != nil {
+		if err := wireLedgerFlows(&deps, cfg, pool, deps.Pricing, sender, ev.Dispatcher, log); err != nil {
 			return err
 		}
+		// The consumer runs in this process. The same Consumer can run in a separate worker later.
+		consumerDone = make(chan struct{})
+		go func() {
+			defer close(consumerDone)
+			_ = ev.Consumer.Run(ctx)
+		}()
 	} else {
 		log.Warn("AUTH_SECRET is not set: authentication routes are disabled")
 	}
@@ -101,6 +113,12 @@ func run(args []string) error {
 	if err := app.ShutdownWithContext(sctx); err != nil && !errors.Is(err, context.Canceled) {
 		return fmt.Errorf("shutdown: %w", err)
 	}
+	if consumerDone != nil { // ctx is done, so the consumer is finishing the events it holds
+		select {
+		case <-consumerDone:
+		case <-sctx.Done():
+		}
+	}
 	return nil
 }
 
@@ -120,14 +138,14 @@ func migrate(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 
 // newOTPSender picks the code delivery. The log sender prints codes, so it needs an explicit OTP_SENDER=log
 // and is refused in production. Until a real provider exists, production cannot enable authentication.
-func newOTPSender(cfg config.Config, log *slog.Logger) (auth.OTPSender, error) {
+func newOTPSender(cfg config.Config, log *slog.Logger) (notify.Sender, error) {
 	switch cfg.OTPSender {
 	case "log":
 		if cfg.Env == "production" {
 			return nil, errors.New("OTP_SENDER=log is not allowed when APP_ENV=production")
 		}
 		log.Warn("OTP_SENDER=log: one time codes are written to the log, for local and staging use only")
-		return auth.LogSender{Log: log}, nil
+		return notify.LogSender{Log: log}, nil
 	case "":
 		return nil, errors.New("AUTH_SECRET is set but OTP_SENDER is not: configure a sender (OTP_SENDER=log for local use)")
 	}
