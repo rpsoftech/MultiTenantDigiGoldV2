@@ -8,6 +8,11 @@
       "executor": "nx:run-commands",
       "options": { "command": "bash scripts/sqlc.sh", "cwd": "{workspaceRoot}" },
       "cache": false
+    },
+    "sqlc-check": {
+      "executor": "nx:run-commands",
+      "options": { "command": "bash scripts/sqlc.sh --check", "cwd": "{workspaceRoot}" },
+      "cache": false
     }
   }
 }

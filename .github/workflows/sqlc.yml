@@ -26,6 +26,7 @@ concurrency:
 
 jobs:
   drift:
+    name: sqlc-drift
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -38,15 +39,5 @@ jobs:
         run: |
           go install "github.com/sqlc-dev/sqlc/cmd/sqlc@v$(scripts/sqlc.sh --version)"
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
-      - name: Regenerate
-        run: scripts/sqlc.sh generate
       - name: Generated code is current
-        run: |
-          # --porcelain lists modified tracked files and new untracked ones (generated files are not ignored).
-          changes="$(git status --porcelain)"
-          if [ -n "$changes" ]; then
-            echo "::error::Generated query code is out of date. Run 'npm run sqlc' (or scripts/sqlc.sh) and commit the result."
-            echo "$changes"
-            git --no-pager diff --stat
-            exit 1
-          fi
+        run: scripts/sqlc.sh --check
