@@ -9,6 +9,8 @@ on:
       - ".dockerignore"
       - "**/go.mod"
       - "**/go.sum"
+      - "apps/web/package.json"
+      - "package-lock.json"
   push:
     branches: [main, "staging/**"]
     paths:
@@ -18,6 +20,8 @@ on:
       - ".dockerignore"
       - "**/go.mod"
       - "**/go.sum"
+      - "apps/web/package.json"
+      - "package-lock.json"
 
 permissions:
   contents: read
@@ -44,6 +48,8 @@ jobs:
         run: deploy/tests/check-go-version.sh
 
   image-build:
+    # Pull requests only. Pushes to main and staging build and push images in staging.yml.
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -84,7 +90,8 @@ jobs:
           push: false
           tags: digigold-${{ matrix.service }}:ci
           cache-from: type=gha,scope=${{ matrix.service }}
-          cache-to: type=gha,scope=${{ matrix.service }},mode=max
+          # Fork pull requests cannot write the cache; that must not fail the build.
+          cache-to: type=gha,scope=${{ matrix.service }},mode=max,ignore-error=true
 
   workflows:
     runs-on: ubuntu-latest
