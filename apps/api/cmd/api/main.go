@@ -11,6 +11,7 @@ import (
 	"syscall"
 
 	"github.com/redis/go-redis/v9"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/config"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/server"
@@ -64,6 +65,20 @@ func run(args []string) error {
 	deps.Pricing = newPricing(pool, rc)
 
 	deps.TLSAskToken = cfg.TLSAskToken
+	deps.TrustedProxies = cfg.TrustedProxies
+	if cfg.AuthSecret != "" {
+		sender, err := newOTPSender(cfg, log)
+		if err != nil {
+			return err
+		}
+		svc, err := auth.NewService(pool, sender, auth.Config{Secret: []byte(cfg.AuthSecret)}, log)
+		if err != nil {
+			return err
+		}
+		deps.Auth = svc
+	} else {
+		log.Warn("AUTH_SECRET is not set: authentication routes are disabled")
+	}
 	app, err := server.New(deps)
 	if err != nil {
 		return err
@@ -98,6 +113,22 @@ func migrate(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	}
 	log.Info("migrations applied", "count", len(done), "versions", done)
 	return nil
+}
+
+// newOTPSender picks the code delivery. The log sender prints codes, so it needs an explicit OTP_SENDER=log
+// and is refused in production. Until a real provider exists, production cannot enable authentication.
+func newOTPSender(cfg config.Config, log *slog.Logger) (auth.OTPSender, error) {
+	switch cfg.OTPSender {
+	case "log":
+		if cfg.Env == "production" {
+			return nil, errors.New("OTP_SENDER=log is not allowed when APP_ENV=production")
+		}
+		log.Warn("OTP_SENDER=log: one time codes are written to the log, for local and staging use only")
+		return auth.LogSender{Log: log}, nil
+	case "":
+		return nil, errors.New("AUTH_SECRET is set but OTP_SENDER is not: configure a sender (OTP_SENDER=log for local use)")
+	}
+	return nil, fmt.Errorf("OTP_SENDER %q is not supported", cfg.OTPSender)
 }
 
 func newLogger(cfg config.Config) *slog.Logger {

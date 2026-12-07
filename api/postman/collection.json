@@ -376,6 +376,1125 @@
       ]
     },
     {
+      "name": "Auth",
+      "description": "Staff login, customer login by mobile code, token refresh and sign out.",
+      "item": [
+        {
+          "name": "Staff login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/staff/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "staff",
+                "login"
+              ]
+            },
+            "description": "Staff login\n\nEmail and password of a staff member of the tenant that owns the request domain. Roles are `owner`,\n`counter_staff` and `accountant`. After 5 failed attempts per email (20 per client address) in 15 minutes\nthe route answers 429."
+          },
+          "response": [
+            {
+              "name": "200 Signed in.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/staff/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "staff",
+                    "login"
+                  ]
+                },
+                "description": "Staff login\n\nEmail and password of a staff member of the tenant that owns the request domain. Roles are `owner`,\n`counter_staff` and `accountant`. After 5 failed attempts per email (20 per client address) in 15 minutes\nthe route answers 429."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"token_type\": \"Bearer\",\n  \"access_token\": \"dga_Zm9vYmFy\",\n  \"access_expires_at\": \"2026-01-01T10:15:00Z\",\n  \"refresh_token\": \"dgr_YmFyYmF6\",\n  \"refresh_expires_at\": \"2026-01-08T10:00:00Z\",\n  \"subject\": {\n    \"type\": \"staff\",\n    \"uuid\": \"3f2b8c1e-7a4d-4e9b-9c55-1d2f6a8b0c11\",\n    \"role\": \"owner\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 The body is missing the email or password (`bad_request`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/staff/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "staff",
+                    "login"
+                  ]
+                },
+                "description": "Staff login\n\nEmail and password of a staff member of the tenant that owns the request domain. Roles are `owner`,\n`counter_staff` and `accountant`. After 5 failed attempts per email (20 per client address) in 15 minutes\nthe route answers 429."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"bad_request\",\n    \"message\": \"invalid request body\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401 Wrong email or password, or the account is inactive (`invalid_credentials`). The answer is the same for an unknown email.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/staff/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "staff",
+                    "login"
+                  ]
+                },
+                "description": "Staff login\n\nEmail and password of a staff member of the tenant that owns the request domain. Roles are `owner`,\n`counter_staff` and `accountant`. After 5 failed attempts per email (20 per client address) in 15 minutes\nthe route answers 429."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"invalid_credentials\",\n    \"message\": \"wrong email or password\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "429 Too many attempts (`rate_limited`). The `Retry-After` header says how many seconds to wait.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/staff/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "staff",
+                    "login"
+                  ]
+                },
+                "description": "Staff login\n\nEmail and password of a staff member of the tenant that owns the request domain. Roles are `owner`,\n`counter_staff` and `accountant`. After 5 failed attempts per email (20 per client address) in 15 minutes\nthe route answers 429."
+              },
+              "status": "Too Many Requests",
+              "code": 429,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"rate_limited\",\n    \"message\": \"too many attempts, try again later\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Send a login code",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/customer/otp/request",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "customer",
+                "otp",
+                "request"
+              ]
+            },
+            "description": "Send a login code\n\nSends a six digit code to the customer's mobile number. The answer is the same whether or not the customer\nexists. A new code replaces the previous one. Limits: 30 seconds between codes, 5 per phone and 20 per client\naddress in 15 minutes."
+          },
+          "response": [
+            {
+              "name": "202 The code was sent.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/customer/otp/request",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "customer",
+                    "otp",
+                    "request"
+                  ]
+                },
+                "description": "Send a login code\n\nSends a six digit code to the customer's mobile number. The answer is the same whether or not the customer\nexists. A new code replaces the previous one. Limits: 30 seconds between codes, 5 per phone and 20 per client\naddress in 15 minutes."
+              },
+              "status": "202",
+              "code": 202,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"expires_in_seconds\": 300,\n  \"resend_after_seconds\": 30\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 Not a valid Indian mobile number (`invalid_phone`) or the body is invalid (`bad_request`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/customer/otp/request",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "customer",
+                    "otp",
+                    "request"
+                  ]
+                },
+                "description": "Send a login code\n\nSends a six digit code to the customer's mobile number. The answer is the same whether or not the customer\nexists. A new code replaces the previous one. Limits: 30 seconds between codes, 5 per phone and 20 per client\naddress in 15 minutes."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"invalid_phone\",\n    \"message\": \"enter a valid 10 digit mobile number\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "429 Too many attempts (`rate_limited`). The `Retry-After` header says how many seconds to wait.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/customer/otp/request",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "customer",
+                    "otp",
+                    "request"
+                  ]
+                },
+                "description": "Send a login code\n\nSends a six digit code to the customer's mobile number. The answer is the same whether or not the customer\nexists. A new code replaces the previous one. Limits: 30 seconds between codes, 5 per phone and 20 per client\naddress in 15 minutes."
+              },
+              "status": "Too Many Requests",
+              "code": 429,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"rate_limited\",\n    \"message\": \"too many attempts, try again later\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "502 The code could not be delivered (`otp_send_failed`). The customer can try again at once.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/customer/otp/request",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "customer",
+                    "otp",
+                    "request"
+                  ]
+                },
+                "description": "Send a login code\n\nSends a six digit code to the customer's mobile number. The answer is the same whether or not the customer\nexists. A new code replaces the previous one. Limits: 30 seconds between codes, 5 per phone and 20 per client\naddress in 15 minutes."
+              },
+              "status": "502",
+              "code": 502,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"otp_send_failed\",\n    \"message\": \"could not send the code, try again\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Customer login with a code",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/customer/otp/verify",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "customer",
+                "otp",
+                "verify"
+              ]
+            },
+            "description": "Customer login with a code\n\nChecks the code and signs the customer in. The account is created on the first login. A code works once,\nexpires after 5 minutes and dies after 5 wrong tries. After 10 wrong codes per phone (30 per client address)\nin 15 minutes the route answers 429."
+          },
+          "response": [
+            {
+              "name": "200 Signed in. `is_new_customer` is true when this login created the account.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/customer/otp/verify",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "customer",
+                    "otp",
+                    "verify"
+                  ]
+                },
+                "description": "Customer login with a code\n\nChecks the code and signs the customer in. The account is created on the first login. A code works once,\nexpires after 5 minutes and dies after 5 wrong tries. After 10 wrong codes per phone (30 per client address)\nin 15 minutes the route answers 429."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"token_type\": \"Bearer\",\n  \"access_token\": \"dga_Zm9vYmFy\",\n  \"access_expires_at\": \"2026-01-01T10:15:00Z\",\n  \"refresh_token\": \"dgr_YmFyYmF6\",\n  \"refresh_expires_at\": \"2026-01-31T10:00:00Z\",\n  \"subject\": {\n    \"type\": \"customer\",\n    \"uuid\": \"9b1d3c52-0f8e-4a47-8f35-6c0e2d7a41aa\"\n  },\n  \"is_new_customer\": true\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 Invalid phone (`invalid_phone`) or body (`bad_request`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/customer/otp/verify",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "customer",
+                    "otp",
+                    "verify"
+                  ]
+                },
+                "description": "Customer login with a code\n\nChecks the code and signs the customer in. The account is created on the first login. A code works once,\nexpires after 5 minutes and dies after 5 wrong tries. After 10 wrong codes per phone (30 per client address)\nin 15 minutes the route answers 429."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"invalid_phone\",\n    \"message\": \"enter a valid 10 digit mobile number\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401 Wrong, expired or already used code (`invalid_otp`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/customer/otp/verify",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "customer",
+                    "otp",
+                    "verify"
+                  ]
+                },
+                "description": "Customer login with a code\n\nChecks the code and signs the customer in. The account is created on the first login. A code works once,\nexpires after 5 minutes and dies after 5 wrong tries. After 10 wrong codes per phone (30 per client address)\nin 15 minutes the route answers 429."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"invalid_otp\",\n    \"message\": \"wrong or expired code\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "429 Too many attempts (`rate_limited`). The `Retry-After` header says how many seconds to wait.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/customer/otp/verify",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "customer",
+                    "otp",
+                    "verify"
+                  ]
+                },
+                "description": "Customer login with a code\n\nChecks the code and signs the customer in. The account is created on the first login. A code works once,\nexpires after 5 minutes and dies after 5 wrong tries. After 10 wrong codes per phone (30 per client address)\nin 15 minutes the route answers 429."
+              },
+              "status": "Too Many Requests",
+              "code": 429,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"rate_limited\",\n    \"message\": \"too many attempts, try again later\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Rotate the tokens",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "refresh"
+              ]
+            },
+            "description": "Rotate the tokens\n\nSwaps a refresh token for a new access and refresh token. The old refresh token stops working. Presenting a\nrefresh token that was already rotated, more than 10 seconds after its rotation, revokes the whole session."
+          },
+          "response": [
+            {
+              "name": "200 New tokens.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/refresh",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "refresh"
+                  ]
+                },
+                "description": "Rotate the tokens\n\nSwaps a refresh token for a new access and refresh token. The old refresh token stops working. Presenting a\nrefresh token that was already rotated, more than 10 seconds after its rotation, revokes the whole session."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"token_type\": \"Bearer\",\n  \"access_token\": \"dga_Zm9vYmFy\",\n  \"access_expires_at\": \"2026-01-01T10:15:00Z\",\n  \"refresh_token\": \"dgr_YmFyYmF6\",\n  \"refresh_expires_at\": \"2026-01-08T10:00:00Z\",\n  \"subject\": {\n    \"type\": \"staff\",\n    \"uuid\": \"3f2b8c1e-7a4d-4e9b-9c55-1d2f6a8b0c11\",\n    \"role\": \"owner\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 The body is missing the refresh token (`bad_request`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/refresh",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "refresh"
+                  ]
+                },
+                "description": "Rotate the tokens\n\nSwaps a refresh token for a new access and refresh token. The old refresh token stops working. Presenting a\nrefresh token that was already rotated, more than 10 seconds after its rotation, revokes the whole session."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"bad_request\",\n    \"message\": \"invalid request body\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401 Unknown, expired or revoked refresh token (`unauthorized`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/refresh",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "refresh"
+                  ]
+                },
+                "description": "Rotate the tokens\n\nSwaps a refresh token for a new access and refresh token. The old refresh token stops working. Presenting a\nrefresh token that was already rotated, more than 10 seconds after its rotation, revokes the whole session."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"unauthorized\",\n    \"message\": \"sign in required\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Current session",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Current session\n\nThe signed in staff member or customer and the session the token belongs to."
+          },
+          "response": [
+            {
+              "name": "200 The session.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "me"
+                  ]
+                },
+                "description": "Current session\n\nThe signed in staff member or customer and the session the token belongs to."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"session\": \"5c0a9f10-2b6e-4d7a-8a31-0d9e6b1f7c22\",\n  \"subject\": {\n    \"type\": \"staff\",\n    \"uuid\": \"3f2b8c1e-7a4d-4e9b-9c55-1d2f6a8b0c11\",\n    \"role\": \"owner\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401 Missing, expired or revoked access token (`unauthorized`).",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "me"
+                  ]
+                },
+                "description": "Current session\n\nThe signed in staff member or customer and the session the token belongs to."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"unauthorized\",\n    \"message\": \"sign in required\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Sign out",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "logout"
+              ]
+            },
+            "description": "Sign out\n\nRevokes the session of the access token."
+          },
+          "response": [
+            {
+              "name": "204 Signed out.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/logout",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "logout"
+                  ]
+                },
+                "description": "Sign out\n\nRevokes the session of the access token."
+              },
+              "status": "No Content",
+              "code": 204,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "401 Missing, expired or revoked access token (`unauthorized`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/logout",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "logout"
+                  ]
+                },
+                "description": "Sign out\n\nRevokes the session of the access token."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"unauthorized\",\n    \"message\": \"sign in required\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Sign out everywhere",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/logout-all",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "logout-all"
+              ]
+            },
+            "description": "Sign out everywhere\n\nRevokes every session of the signed in staff member or customer, on every device."
+          },
+          "response": [
+            {
+              "name": "204 All sessions revoked.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/logout-all",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "logout-all"
+                  ]
+                },
+                "description": "Sign out everywhere\n\nRevokes every session of the signed in staff member or customer, on every device."
+              },
+              "status": "No Content",
+              "code": 204,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "401 Missing, expired or revoked access token (`unauthorized`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/logout-all",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "logout-all"
+                  ]
+                },
+                "description": "Sign out everywhere\n\nRevokes every session of the signed in staff member or customer, on every device."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"unauthorized\",\n    \"message\": \"sign in required\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Revoke a session (owner)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/sessions/:uuid/revoke",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "sessions",
+                ":uuid",
+                "revoke"
+              ],
+              "variable": [
+                {
+                  "key": "uuid",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Revoke a session (owner)\n\nLets an owner end any session of the tenant, for example a lost phone or a staff member who left."
+          },
+          "response": [
+            {
+              "name": "204 The session is revoked.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/sessions/:uuid/revoke",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "sessions",
+                    ":uuid",
+                    "revoke"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Revoke a session (owner)\n\nLets an owner end any session of the tenant, for example a lost phone or a staff member who left."
+              },
+              "status": "No Content",
+              "code": 204,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "401 Missing, expired or revoked access token (`unauthorized`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/sessions/:uuid/revoke",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "sessions",
+                    ":uuid",
+                    "revoke"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Revoke a session (owner)\n\nLets an owner end any session of the tenant, for example a lost phone or a staff member who left."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"unauthorized\",\n    \"message\": \"sign in required\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "403 Only an owner may do this (`forbidden`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/sessions/:uuid/revoke",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "sessions",
+                    ":uuid",
+                    "revoke"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Revoke a session (owner)\n\nLets an owner end any session of the tenant, for example a lost phone or a staff member who left."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"forbidden\",\n    \"message\": \"not allowed\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "404 No such session in this tenant (`not_found`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/sessions/:uuid/revoke",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "sessions",
+                    ":uuid",
+                    "revoke"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Revoke a session (owner)\n\nLets an owner end any session of the tenant, for example a lost phone or a staff member who left."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"not_found\",\n    \"message\": \"not found\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Internal",
       "description": "Routes for the edge proxy only. Never publish them to the internet.",
       "item": [

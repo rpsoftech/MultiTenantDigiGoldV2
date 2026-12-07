@@ -24,6 +24,8 @@ tags:
     description: Liveness, readiness and build information.
   - name: Tenant
     description: Routes scoped to the tenant that owns the request domain.
+  - name: Auth
+    description: Staff login, customer login by mobile code, token refresh and sign out.
   - name: Internal
     description: Routes for the edge proxy only. Never publish them to the internet.
 paths:
@@ -137,6 +139,331 @@ paths:
                 error:
                   code: tenant_unavailable
                   message: try again shortly
+  /v1/auth/staff/login:
+    post:
+        tags: [Auth]
+        operationId: staffLogin
+        summary: Staff login
+        description: |
+          Email and password of a staff member of the tenant that owns the request domain. Roles are `owner`,
+          `counter_staff` and `accountant`. After 5 failed attempts per email (20 per client address) in 15 minutes
+          the route answers 429.
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffLoginRequest"
+              example: {email: owner@example.com, password: correct horse battery}
+        responses:
+          "200":
+            description: Signed in.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Tokens"
+                example: {token_type: Bearer, access_token: dga_Zm9vYmFy, access_expires_at: "2026-01-01T10:15:00Z", refresh_token: dgr_YmFyYmF6, refresh_expires_at: "2026-01-08T10:00:00Z", subject: {type: staff, uuid: 3f2b8c1e-7a4d-4e9b-9c55-1d2f6a8b0c11, role: owner}}
+          "400":
+            description: The body is missing the email or password (`bad_request`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: bad_request
+                    message: invalid request body
+          "401":
+            description: Wrong email or password, or the account is inactive (`invalid_credentials`). The answer is the same for an unknown email.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: invalid_credentials
+                    message: wrong email or password
+          "429":
+            description: Too many attempts (`rate_limited`). The `Retry-After` header says how many seconds to wait.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: rate_limited
+                    message: too many attempts, try again later
+  /v1/auth/customer/otp/request:
+    post:
+        tags: [Auth]
+        operationId: requestCustomerOtp
+        summary: Send a login code
+        description: |
+          Sends a six digit code to the customer's mobile number. The answer is the same whether or not the customer
+          exists. A new code replaces the previous one. Limits: 30 seconds between codes, 5 per phone and 20 per client
+          address in 15 minutes.
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OtpRequest"
+              example: {phone: "9876543210"}
+        responses:
+          "202":
+            description: The code was sent.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/OtpIssued"
+                example: {expires_in_seconds: 300, resend_after_seconds: 30}
+          "400":
+            description: Not a valid Indian mobile number (`invalid_phone`) or the body is invalid (`bad_request`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: invalid_phone
+                    message: enter a valid 10 digit mobile number
+          "429":
+            description: Too many attempts (`rate_limited`). The `Retry-After` header says how many seconds to wait.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: rate_limited
+                    message: too many attempts, try again later
+          "502":
+            description: The code could not be delivered (`otp_send_failed`). The customer can try again at once.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: otp_send_failed
+                    message: could not send the code, try again
+  /v1/auth/customer/otp/verify:
+    post:
+        tags: [Auth]
+        operationId: verifyCustomerOtp
+        summary: Customer login with a code
+        description: |
+          Checks the code and signs the customer in. The account is created on the first login. A code works once,
+          expires after 5 minutes and dies after 5 wrong tries. After 10 wrong codes per phone (30 per client address)
+          in 15 minutes the route answers 429.
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OtpVerifyRequest"
+              example: {phone: "9876543210", otp: "482913"}
+        responses:
+          "200":
+            description: Signed in. `is_new_customer` is true when this login created the account.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Tokens"
+                example: {token_type: Bearer, access_token: dga_Zm9vYmFy, access_expires_at: "2026-01-01T10:15:00Z", refresh_token: dgr_YmFyYmF6, refresh_expires_at: "2026-01-31T10:00:00Z", subject: {type: customer, uuid: 9b1d3c52-0f8e-4a47-8f35-6c0e2d7a41aa}, is_new_customer: true}
+          "400":
+            description: Invalid phone (`invalid_phone`) or body (`bad_request`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: invalid_phone
+                    message: enter a valid 10 digit mobile number
+          "401":
+            description: Wrong, expired or already used code (`invalid_otp`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: invalid_otp
+                    message: wrong or expired code
+          "429":
+            description: Too many attempts (`rate_limited`). The `Retry-After` header says how many seconds to wait.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: rate_limited
+                    message: too many attempts, try again later
+  /v1/auth/refresh:
+    post:
+        tags: [Auth]
+        operationId: refreshTokens
+        summary: Rotate the tokens
+        description: |
+          Swaps a refresh token for a new access and refresh token. The old refresh token stops working. Presenting a
+          refresh token that was already rotated, more than 10 seconds after its rotation, revokes the whole session.
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RefreshRequest"
+              example: {refresh_token: dgr_YmFyYmF6}
+        responses:
+          "200":
+            description: New tokens.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Tokens"
+                example: {token_type: Bearer, access_token: dga_Zm9vYmFy, access_expires_at: "2026-01-01T10:15:00Z", refresh_token: dgr_YmFyYmF6, refresh_expires_at: "2026-01-08T10:00:00Z", subject: {type: staff, uuid: 3f2b8c1e-7a4d-4e9b-9c55-1d2f6a8b0c11, role: owner}}
+          "400":
+            description: The body is missing the refresh token (`bad_request`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: bad_request
+                    message: invalid request body
+          "401":
+            description: Unknown, expired or revoked refresh token (`unauthorized`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: unauthorized
+                    message: sign in required
+  /v1/auth/me:
+    get:
+        tags: [Auth]
+        operationId: getSession
+        summary: Current session
+        description: |
+          The signed in staff member or customer and the session the token belongs to.
+        security:
+          - bearerAuth: []
+        responses:
+          "200":
+            description: The session.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Me"
+                example: {session: 5c0a9f10-2b6e-4d7a-8a31-0d9e6b1f7c22, subject: {type: staff, uuid: 3f2b8c1e-7a4d-4e9b-9c55-1d2f6a8b0c11, role: owner}}
+          "401":
+            description: Missing, expired or revoked access token (`unauthorized`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: unauthorized
+                    message: sign in required
+  /v1/auth/logout:
+    post:
+        tags: [Auth]
+        operationId: logout
+        summary: Sign out
+        description: |
+          Revokes the session of the access token.
+        security:
+          - bearerAuth: []
+        responses:
+          "204":
+            description: Signed out.
+          "401":
+            description: Missing, expired or revoked access token (`unauthorized`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: unauthorized
+                    message: sign in required
+  /v1/auth/logout-all:
+    post:
+        tags: [Auth]
+        operationId: logoutAll
+        summary: Sign out everywhere
+        description: |
+          Revokes every session of the signed in staff member or customer, on every device.
+        security:
+          - bearerAuth: []
+        responses:
+          "204":
+            description: All sessions revoked.
+          "401":
+            description: Missing, expired or revoked access token (`unauthorized`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: unauthorized
+                    message: sign in required
+  /v1/auth/sessions/{uuid}/revoke:
+    post:
+        tags: [Auth]
+        operationId: revokeSession
+        parameters:
+          - name: uuid
+            in: path
+            required: true
+            schema:
+              type: string
+              format: uuid
+        summary: Revoke a session (owner)
+        description: |
+          Lets an owner end any session of the tenant, for example a lost phone or a staff member who left.
+        security:
+          - bearerAuth: []
+        responses:
+          "204":
+            description: The session is revoked.
+          "403":
+            description: Only an owner may do this (`forbidden`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: forbidden
+                    message: not allowed
+          "404":
+            description: No such session in this tenant (`not_found`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: not_found
+                    message: not found
+          "401":
+            description: Missing, expired or revoked access token (`unauthorized`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: unauthorized
+                    message: sign in required
   /internal/tls/ask:
     get:
       tags: [Internal]
@@ -180,6 +507,10 @@ paths:
           description: The tenant lookup failed. The body is empty.
 components:
   securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Opaque access token from a login or refresh call. It lives 15 minutes.
     internalTokenHeader:
       type: apiKey
       in: header
@@ -191,6 +522,90 @@ components:
       name: token
       description: Same secret as a query parameter, for proxies that cannot set headers.
   schemas:
+    StaffLoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+          format: password
+    OtpRequest:
+      type: object
+      required: [phone]
+      properties:
+        phone:
+          type: string
+          description: Indian mobile number. `+91`, `91` and `0` prefixes and spaces are accepted.
+    OtpVerifyRequest:
+      type: object
+      required: [phone, otp]
+      properties:
+        phone:
+          type: string
+        otp:
+          type: string
+          description: The six digit code.
+    RefreshRequest:
+      type: object
+      required: [refresh_token]
+      properties:
+        refresh_token:
+          type: string
+    OtpIssued:
+      type: object
+      required: [expires_in_seconds, resend_after_seconds]
+      properties:
+        expires_in_seconds:
+          type: integer
+        resend_after_seconds:
+          type: integer
+    Subject:
+      type: object
+      required: [type, uuid]
+      properties:
+        type:
+          type: string
+          enum: [staff, customer]
+        uuid:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum: [owner, counter_staff, accountant]
+          description: Staff only.
+    Tokens:
+      type: object
+      required: [token_type, access_token, access_expires_at, refresh_token, refresh_expires_at, subject]
+      properties:
+        token_type:
+          type: string
+          enum: [Bearer]
+        access_token:
+          type: string
+        access_expires_at:
+          type: string
+          format: date-time
+        refresh_token:
+          type: string
+        refresh_expires_at:
+          type: string
+          format: date-time
+        subject:
+          $ref: "#/components/schemas/Subject"
+        is_new_customer:
+          type: boolean
+          description: Customer login only. True when this login created the account.
+    Me:
+      type: object
+      required: [session, subject]
+      properties:
+        session:
+          type: string
+          format: uuid
+        subject:
+          $ref: "#/components/schemas/Subject"
     Health:
       type: object
       required: [status]

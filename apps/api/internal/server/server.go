@@ -12,6 +12,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/apidocs"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/httpx"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pricing"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenancy"
@@ -41,6 +42,11 @@ type Deps struct {
 	Customer pricing.CustomerFunc
 	// TLSAskToken is the shared secret required by /internal/tls/ask. Empty disables the endpoint.
 	TLSAskToken string
+	// Auth serves /v1/auth. Optional: without it the auth routes are not mounted.
+	Auth *auth.Service
+	// TrustedProxies lists the IPs or CIDRs of reverse proxies. Only requests from them may set the client
+	// address through X-Forwarded-For. Empty trusts loopback and private ranges (the container network).
+	TrustedProxies []string
 }
 
 // ErrBadDeps is returned by New when a required collaborator is missing.
@@ -64,10 +70,15 @@ func New(d Deps) (*fiber.App, error) {
 		return nil, err
 	}
 	app := fiber.New(fiber.Config{
-		ErrorHandler: errorHandler(d.Logger),
-		ReadTimeout:  15 * time.Second,
-		WriteTimeout: 30 * time.Second,
-		IdleTimeout:  60 * time.Second,
+		// Behind the edge proxy the peer address is the proxy. Believe X-Forwarded-For only from trusted
+		// proxies, so per-IP rate limits see the real client and a client cannot spoof its own address.
+		ProxyHeader:      fiber.HeaderXForwardedFor,
+		TrustProxy:       true,
+		TrustProxyConfig: trustProxyConfig(d.TrustedProxies),
+		ErrorHandler:     errorHandler(d.Logger),
+		ReadTimeout:      15 * time.Second,
+		WriteTimeout:     30 * time.Second,
+		IdleTimeout:      60 * time.Second,
 	})
 	app.Use(recoverer(d.Logger))
 	app.Use(accessLog(d.Logger))
@@ -86,8 +97,19 @@ func New(d Deps) (*fiber.App, error) {
 
 	v1 := app.Group("/v1", tenancy.Middleware(d.Resolver, d.Logger))
 	v1.Get("/tenant", currentTenant)
+	if d.Auth != nil {
+		auth.Register(v1, d.Auth)
+	}
+
 	registerPricing(v1, d)
 	return app, nil
+}
+
+func trustProxyConfig(proxies []string) fiber.TrustProxyConfig {
+	if len(proxies) == 0 {
+		return fiber.TrustProxyConfig{Loopback: true, Private: true}
+	}
+	return fiber.TrustProxyConfig{Proxies: proxies}
 }
 
 func health(c fiber.Ctx) error {

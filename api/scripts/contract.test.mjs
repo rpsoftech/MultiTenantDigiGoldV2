@@ -51,6 +51,11 @@ test("every route registered by the server is in the spec", () => {
     const prefix = m[0].startsWith("v1") ? "/v1" : "";
     routes.add(`${m[1].toLowerCase()} ${prefix}${m[2]}`);
   }
+  // Routes of the auth package are mounted on the /v1 group under /auth.
+  const authSrc = readFileSync(join(apiDir, "..", "apps", "api", "internal", "auth", "handler.go"), "utf8");
+  for (const m of authSrc.matchAll(/\b(?:g|authed)\.(Get|Post|Put|Patch|Delete)\("([^"]+)"/g)) {
+    routes.add(`${m[1].toLowerCase()} /v1/auth${m[2].replace(/:(\w+)/g, "{$1}")}`);
+  }
   assert.ok(routes.size >= 5, "route scan found too few routes");
   const documented = new Set();
   for (const [p, item] of Object.entries(parse(specText).paths)) {

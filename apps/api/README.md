@@ -49,6 +49,30 @@ on_demand_tls {
 
 Caddy appends `&domain=<host>` itself. Give the proxy and the API the same `TLS_ASK_TOKEN`.
 
+## Authentication
+
+Routes under `/v1/auth` need `AUTH_SECRET` (at least 32 characters, keys the OTP hash). Without it they are not mounted.
+
+| Route | Who | Purpose |
+|---|---|---|
+| `POST /v1/auth/staff/login` | staff | email and password, returns access and refresh tokens |
+| `POST /v1/auth/customer/otp/request` | customer | sends a six digit code to the phone |
+| `POST /v1/auth/customer/otp/verify` | customer | checks the code, creates the account on first login |
+| `POST /v1/auth/refresh` | both | rotates the pair; reuse of an old refresh token revokes the session |
+| `GET /v1/auth/me` | both | the signed in subject |
+| `POST /v1/auth/logout`, `/logout-all` | both | revoke this session, or every session of the subject |
+| `POST /v1/auth/sessions/{uuid}/revoke` | owner | end any session of the tenant |
+
+Tokens are opaque and only their hashes are stored. Access tokens last 15 minutes, refresh tokens 7 days for staff and 30 days for customers.
+Limits (per tenant, 15 minute window): 5 failed staff logins per email, 20 per IP; 5 OTP requests per phone, 20 per IP; 10 failed OTP checks per phone,
+30 per IP; 30 seconds between codes; a code dies after 5 wrong tries. Every login, failure, block and revoke writes an `audit_logs` row.
+Codes go through the `auth.OTPSender` interface. The built-in sender only logs them, so it must not be used in production.
+Other routes protect themselves with `auth.Service.RequireAuth()` plus `RequireRole(...)` or `RequireCustomer()`.
+
+Related settings: `OTP_SENDER` (`log` writes codes to the log, refused when `APP_ENV=production`; with `AUTH_SECRET` set the API will not start without it),
+and `TRUSTED_PROXIES` (comma separated IPs or CIDRs whose `X-Forwarded-For` is believed; empty trusts loopback and private ranges, which covers the container network).
+A refresh token used again within 10 seconds of its rotation is refused without revoking the session (two racing requests); later reuse revokes it.
+
 ## Pricing
 
 `internal/pricing` is the single source of truth for prices. The server recomputes on every quote; clients only display.
