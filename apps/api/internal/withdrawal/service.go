@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"log/slog"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -454,9 +455,73 @@ type CompleteInput struct {
 	Note string // free text, for example the coin weight handed over
 }
 
+// check locks the request and decides what Complete may do with it: hand back a finished result (replay), refuse,
+// or neither, which means the code is right and the wallet may be debited. Expiry and the code are decided here, so
+// they come before anything that needs a price. Wrong codes are counted and the last allowed one closes the request.
+func (s *Service) check(ctx context.Context, tx pgx.Tx, tenantID int64, now time.Time, p auth.Principal, requestUUID, otp, ip string) (w Withdrawal, replay bool, refuse error, err error) {
+	w, err = scanWithdrawal(tx.QueryRow(ctx, queries.Q("GetWithdrawalForUpdate"), requestUUID))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return w, false, ErrNotFound, nil
+	}
+	if err != nil {
+		return w, false, nil, fmt.Errorf("withdrawal: load: %w", err)
+	}
+	maxA := s.maxAttempts()
+	switch w.Status {
+	case StatusCompleted:
+		if !auth.EqualHash(w.otpHash, auth.HashOTP(s.Secret, tenantID, scope(w.UUID), otp)) {
+			return w, false, ErrInvalidOTP, nil
+		}
+		bal, err := ledger.Balance(ctx, tx, w.walletID)
+		if err != nil {
+			return w, false, nil, err
+		}
+		w.Replayed, w.BalanceMg = true, &bal
+		return w, true, nil, nil
+	case StatusRequested:
+		return w, false, ErrNotAccepted, nil
+	case StatusAccepted:
+	default:
+		if w.attempts >= maxA {
+			return w, false, ErrOTPLocked, nil // closed by too many wrong codes
+		}
+		return w, false, ErrNotOpen, nil
+	}
+	switch otpgate.Check(s.Secret, tenantID, scope(w.UUID), otp, w.otpHash, w.attempts, maxA, now, w.ExpiresAt) {
+	case otpgate.Locked:
+		return w, false, ErrOTPLocked, s.close(ctx, tx, tenantID, now, p, w, StatusRejected, "withdrawal_locked", ip)
+	case otpgate.Expired:
+		return w, false, ErrOTPExpired, s.close(ctx, tx, tenantID, now, p, w, StatusExpired, "withdrawal_expired", ip)
+	case otpgate.Wrong:
+		refuse, status := ErrInvalidOTP, w.Status
+		if otpgate.Exhausted(w.attempts, maxA) {
+			refuse, status = ErrOTPLocked, StatusRejected // that was the last try: the request is closed
+		}
+		if _, err := tx.Exec(ctx, queries.Q("CountWithdrawalAttempt"), w.id, w.attempts+1, status); err != nil {
+			return w, false, nil, fmt.Errorf("withdrawal: count attempt: %w", err)
+		}
+		return w, false, refuse, audit.Append(ctx, tx, tenantID, now, audit.Entry{
+			ActorType: "staff", ActorID: p.StaffID, Action: "withdrawal_wrong_code", Entity: "withdrawal_request",
+			EntityID: w.id, IP: ip, Detail: map[string]any{"attempts": w.attempts + 1},
+		})
+	}
+	return w, false, nil, nil
+}
+
+func (s *Service) maxAttempts() int16 {
+	if s.MaxAttempts > 0 {
+		return s.MaxAttempts
+	}
+	return otpgate.DefaultMaxAttempts
+}
+
 // Complete checks the customer's code and debits the wallet. The metal leaves the wallet through one negative
 // ledger entry, valued at the server's rate, with a timestamped note naming the payout. Completing a completed
 // request with the right code returns the first result and debits nothing.
+//
+// The order is: state, expiry and code first, then the price, then the debit. A request that is expired or has a
+// wrong code is told so even when no price is available. The price is fetched between two transactions because the
+// rate call needs its own connection and must not run under the wallet lock; the second transaction checks again.
 func (s *Service) Complete(ctx context.Context, p auth.Principal, requestUUID string, in CompleteInput, ip string) (Withdrawal, error) {
 	tenantID, ok := db.TenantID(ctx)
 	if !ok {
@@ -468,16 +533,29 @@ func (s *Service) Complete(ctx context.Context, p auth.Principal, requestUUID st
 	if p.Type != auth.SubjectStaff || p.StaffID <= 0 {
 		return Withdrawal{}, auth.ErrForbidden
 	}
-	// Price before the transaction opens: the rate call needs its own connection and must not run under the wallet lock.
-	probe, err := s.Get(ctx, p, requestUUID)
+
+	var (
+		first  Withdrawal
+		replay bool
+		refuse error
+	)
+	err := s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		var err error
+		first, replay, refuse, err = s.check(ctx, tx, tenantID, s.now(), p, requestUUID, in.OTP, ip)
+		return err
+	})
 	if err != nil {
 		return Withdrawal{}, err
 	}
-	var rate int64
-	if probe.Status == StatusAccepted {
-		if rate, err = s.Rates.RedemptionRatePaiseG(ctx, probe.Metal); err != nil {
-			return Withdrawal{}, err
-		}
+	if refuse != nil {
+		return Withdrawal{}, refuse
+	}
+	if replay {
+		return first, nil
+	}
+	rate, err := s.Rates.RedemptionRatePaiseG(ctx, first.Metal)
+	if err != nil {
+		return Withdrawal{}, err
 	}
 
 	var (
@@ -486,60 +564,17 @@ func (s *Service) Complete(ctx context.Context, p auth.Principal, requestUUID st
 	)
 	err = s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		now := s.now()
-		w, err := scanWithdrawal(tx.QueryRow(ctx, queries.Q("GetWithdrawalForUpdate"), requestUUID))
-		if errors.Is(err, pgx.ErrNoRows) {
-			result = ErrNotFound
-			return nil
-		}
+		w, again, refuse, err := s.check(ctx, tx, tenantID, now, p, requestUUID, in.OTP, ip)
 		if err != nil {
-			return fmt.Errorf("withdrawal: load: %w", err)
+			return err
 		}
-		switch w.Status {
-		case StatusCompleted:
-			if !auth.EqualHash(w.otpHash, auth.HashOTP(s.Secret, tenantID, scope(w.UUID), in.OTP)) {
-				result = ErrInvalidOTP
-				return nil
-			}
-			bal, err := ledger.Balance(ctx, tx, w.walletID)
-			if err != nil {
-				return err
-			}
-			out, out.Replayed, out.BalanceMg = w, true, &bal
-			return nil
-		case StatusRequested:
-			result = ErrNotAccepted
-			return nil
-		case StatusAccepted:
-		default:
-			result = ErrNotOpen
+		if refuse != nil {
+			result = refuse
 			return nil
 		}
-		if rate <= 0 {
-			// The request was accepted between the probe and now. The caller retries and prices it then.
-			result = ErrNotAccepted
+		if again { // finished by a concurrent call between the two transactions
+			out = w
 			return nil
-		}
-
-		switch otpgate.Check(s.Secret, tenantID, scope(w.UUID), in.OTP, w.otpHash, w.attempts, s.MaxAttempts, now, w.ExpiresAt) {
-		case otpgate.Locked:
-			result = ErrOTPLocked
-			return s.close(ctx, tx, tenantID, now, p, w, StatusRejected, "withdrawal_locked", ip)
-		case otpgate.Expired:
-			result = ErrOTPExpired
-			return s.close(ctx, tx, tenantID, now, p, w, StatusExpired, "withdrawal_expired", ip)
-		case otpgate.Wrong:
-			result = ErrInvalidOTP
-			status := w.Status
-			if otpgate.Exhausted(w.attempts, s.MaxAttempts) {
-				status = StatusRejected
-			}
-			if _, err := tx.Exec(ctx, queries.Q("CountWithdrawalAttempt"), w.id, w.attempts+1, status); err != nil {
-				return fmt.Errorf("withdrawal: count attempt: %w", err)
-			}
-			return audit.Append(ctx, tx, tenantID, now, audit.Entry{
-				ActorType: "staff", ActorID: p.StaffID, Action: "withdrawal_wrong_code", Entity: "withdrawal_request",
-				EntityID: w.id, IP: ip, Detail: map[string]any{"attempts": w.attempts + 1},
-			})
 		}
 
 		value := w.QuantityMg * rate / 1000 // whole paise, rounded down: the platform never pays out a fraction it does not hold
@@ -612,9 +647,13 @@ func payoutLabel(t string) string {
 	return t
 }
 
+// truncate cuts s to at most n bytes without splitting a multi-byte character.
 func truncate(s string, n int) string {
-	if len(s) > n {
-		return s[:n]
+	if len(s) <= n {
+		return s
 	}
-	return s
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n]
 }

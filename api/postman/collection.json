@@ -1495,6 +1495,490 @@
       ]
     },
     {
+      "name": "Pricing",
+      "description": "Display prices and locked quotes. The server decides every price.",
+      "item": [
+        {
+          "name": "Display prices",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/rates",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "rates"
+              ]
+            },
+            "description": "Display prices\n\nCurrent price per gram of every metal the tenant has configured. For display only: a purchase needs a locked\nquote. A metal that cannot be priced right now (for example a closed market) is listed with `available: false`\nand a `reason`. No sign in needed."
+          },
+          "response": [
+            {
+              "name": "200 Prices.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/rates",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "rates"
+                  ]
+                },
+                "description": "Display prices\n\nCurrent price per gram of every metal the tenant has configured. For display only: a purchase needs a locked\nquote. A metal that cannot be priced right now (for example a closed market) is listed with `available: false`\nand a `reason`. No sign in needed."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Lock a price for the signed in customer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/quotes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "quotes"
+              ]
+            },
+            "description": "Lock a price for the signed in customer\n\nThe server recomputes the price from the vendor rate or the tenant's fixed rate, the margin and GST, checks the\nminimum purchase and the per-transaction limit for the customer's KYC tier, and locks the result for two to\nthree minutes. Give exactly one of `amount_paise` (spend this much) or `quantity_mg` (buy this much)."
+          },
+          "response": [
+            {
+              "name": "201 The locked quote.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/quotes",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "quotes"
+                  ]
+                },
+                "description": "Lock a price for the signed in customer\n\nThe server recomputes the price from the vendor rate or the tenant's fixed rate, the margin and GST, checks the\nminimum purchase and the per-transaction limit for the customer's KYC tier, and locks the result for two to\nthree minutes. Give exactly one of `amount_paise` (spend this much) or `quantity_mg` (buy this much)."
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 Invalid input (`bad_body`, `bad_request`, `bad_metal`, `too_large`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/quotes",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "quotes"
+                  ]
+                },
+                "description": "Lock a price for the signed in customer\n\nThe server recomputes the price from the vendor rate or the tenant's fixed rate, the margin and GST, checks the\nminimum purchase and the per-transaction limit for the customer's KYC tier, and locks the result for two to\nthree minutes. Give exactly one of `amount_paise` (spend this much) or `quantity_mg` (buy this much)."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401 Not signed in as a customer (`unauthorized`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/quotes",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "quotes"
+                  ]
+                },
+                "description": "Lock a price for the signed in customer\n\nThe server recomputes the price from the vendor rate or the tenant's fixed rate, the margin and GST, checks the\nminimum purchase and the per-transaction limit for the customer's KYC tier, and locks the result for two to\nthree minutes. Give exactly one of `amount_paise` (spend this much) or `quantity_mg` (buy this much)."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "404 No such customer, or the metal is not priced (`customer_not_found`, `not_configured`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/quotes",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "quotes"
+                  ]
+                },
+                "description": "Lock a price for the signed in customer\n\nThe server recomputes the price from the vendor rate or the tenant's fixed rate, the margin and GST, checks the\nminimum purchase and the per-transaction limit for the customer's KYC tier, and locks the result for two to\nthree minutes. Give exactly one of `amount_paise` (spend this much) or `quantity_mg` (buy this much)."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "422 Refused by the limits (`below_minimum`, `kyc_required`, `over_limit`, `too_small`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/quotes",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "quotes"
+                  ]
+                },
+                "description": "Lock a price for the signed in customer\n\nThe server recomputes the price from the vendor rate or the tenant's fixed rate, the margin and GST, checks the\nminimum purchase and the per-transaction limit for the customer's KYC tier, and locks the result for two to\nthree minutes. Give exactly one of `amount_paise` (spend this much) or `quantity_mg` (buy this much)."
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "503 Prices are paused (`market_closed`, `stale_rate`, `rates_unavailable`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/quotes",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "quotes"
+                  ]
+                },
+                "description": "Lock a price for the signed in customer\n\nThe server recomputes the price from the vendor rate or the tenant's fixed rate, the margin and GST, checks the\nminimum purchase and the per-transaction limit for the customer's KYC tier, and locks the result for two to\nthree minutes. Give exactly one of `amount_paise` (spend this much) or `quantity_mg` (buy this much)."
+              },
+              "status": "Service Unavailable",
+              "code": 503,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Read one of the customer's quotes",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/quotes/:uuid",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "quotes",
+                ":uuid"
+              ],
+              "variable": [
+                {
+                  "key": "uuid",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Read one of the customer's quotes"
+          },
+          "response": [
+            {
+              "name": "200 The quote.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/quotes/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "quotes",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Read one of the customer's quotes"
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401 Not signed in as a customer (`unauthorized`).",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/quotes/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "quotes",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Read one of the customer's quotes"
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "404 No such quote for this customer (`quote_not_found`).",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/quotes/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "quotes",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Read one of the customer's quotes"
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "410 The lock has run out. The body is the quote that lapsed, with `expired: true`.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/quotes/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "quotes",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Read one of the customer's quotes"
+              },
+              "status": "Gone",
+              "code": 410,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Counter",
       "description": "Counter credits. Staff credit metal a customer paid for at the shop, confirmed by a customer code.",
       "item": [
@@ -1524,7 +2008,7 @@
                 "credits"
               ]
             },
-            "description": "Start a counter credit (staff)\n\nStaff credit gold or silver to a customer who paid at the counter. The server locks the price through the pricing\nengine, stores the request and sends a six digit code to the customer's phone. The code is never in the response.\n\n`amount_paise` is the value of the metal at the shop price, GST included. `discount_paise` is an optional counter\ndiscount: the customer pays `amount_paise - discount_paise` and receives the metal for the full `amount_paise`.\nThe quantity and rate in the answer come from the server; any quantity or rate in the body is ignored.\nThe code stops working when the rate lock ends, two to three minutes after the request.\n\nOwners and counter staff only."
+            "description": "Start a counter credit (staff)\n\nStaff credit gold or silver to a customer who paid at the counter. The server locks the price through the pricing\nengine, stores the request and sends a six digit code to the customer's phone. The code is never in the response.\n\n`amount_paise` is the value of the metal at the shop price, GST included. `discount_paise` is an optional counter\ndiscount: the customer pays `amount_paise - discount_paise` and receives the metal for the full `amount_paise`.\nThe quantity and rate in the answer come from the server; any quantity or rate in the body is ignored.\nThe code stops working when the rate lock ends, two to three minutes after the request.\n\nA customer may hand over less than Rs 2,00,000 in cash per Indian day (IST), counting confirmed credits and requests\nstill waiting for their code; discounts are not cash. A request that would reach the limit is refused with\n`daily_cash_limit` (section 269ST of the Income-tax Act).\n\nOwners and counter staff only."
           },
           "response": [
             {
@@ -1553,7 +2037,7 @@
                     "credits"
                   ]
                 },
-                "description": "Start a counter credit (staff)\n\nStaff credit gold or silver to a customer who paid at the counter. The server locks the price through the pricing\nengine, stores the request and sends a six digit code to the customer's phone. The code is never in the response.\n\n`amount_paise` is the value of the metal at the shop price, GST included. `discount_paise` is an optional counter\ndiscount: the customer pays `amount_paise - discount_paise` and receives the metal for the full `amount_paise`.\nThe quantity and rate in the answer come from the server; any quantity or rate in the body is ignored.\nThe code stops working when the rate lock ends, two to three minutes after the request.\n\nOwners and counter staff only."
+                "description": "Start a counter credit (staff)\n\nStaff credit gold or silver to a customer who paid at the counter. The server locks the price through the pricing\nengine, stores the request and sends a six digit code to the customer's phone. The code is never in the response.\n\n`amount_paise` is the value of the metal at the shop price, GST included. `discount_paise` is an optional counter\ndiscount: the customer pays `amount_paise - discount_paise` and receives the metal for the full `amount_paise`.\nThe quantity and rate in the answer come from the server; any quantity or rate in the body is ignored.\nThe code stops working when the rate lock ends, two to three minutes after the request.\n\nA customer may hand over less than Rs 2,00,000 in cash per Indian day (IST), counting confirmed credits and requests\nstill waiting for their code; discounts are not cash. A request that would reach the limit is refused with\n`daily_cash_limit` (section 269ST of the Income-tax Act).\n\nOwners and counter staff only."
               },
               "status": "OK",
               "code": 200,
@@ -1592,7 +2076,7 @@
                     "credits"
                   ]
                 },
-                "description": "Start a counter credit (staff)\n\nStaff credit gold or silver to a customer who paid at the counter. The server locks the price through the pricing\nengine, stores the request and sends a six digit code to the customer's phone. The code is never in the response.\n\n`amount_paise` is the value of the metal at the shop price, GST included. `discount_paise` is an optional counter\ndiscount: the customer pays `amount_paise - discount_paise` and receives the metal for the full `amount_paise`.\nThe quantity and rate in the answer come from the server; any quantity or rate in the body is ignored.\nThe code stops working when the rate lock ends, two to three minutes after the request.\n\nOwners and counter staff only."
+                "description": "Start a counter credit (staff)\n\nStaff credit gold or silver to a customer who paid at the counter. The server locks the price through the pricing\nengine, stores the request and sends a six digit code to the customer's phone. The code is never in the response.\n\n`amount_paise` is the value of the metal at the shop price, GST included. `discount_paise` is an optional counter\ndiscount: the customer pays `amount_paise - discount_paise` and receives the metal for the full `amount_paise`.\nThe quantity and rate in the answer come from the server; any quantity or rate in the body is ignored.\nThe code stops working when the rate lock ends, two to three minutes after the request.\n\nA customer may hand over less than Rs 2,00,000 in cash per Indian day (IST), counting confirmed credits and requests\nstill waiting for their code; discounts are not cash. A request that would reach the limit is refused with\n`daily_cash_limit` (section 269ST of the Income-tax Act).\n\nOwners and counter staff only."
               },
               "status": "Created",
               "code": 201,
@@ -1631,7 +2115,7 @@
                     "credits"
                   ]
                 },
-                "description": "Start a counter credit (staff)\n\nStaff credit gold or silver to a customer who paid at the counter. The server locks the price through the pricing\nengine, stores the request and sends a six digit code to the customer's phone. The code is never in the response.\n\n`amount_paise` is the value of the metal at the shop price, GST included. `discount_paise` is an optional counter\ndiscount: the customer pays `amount_paise - discount_paise` and receives the metal for the full `amount_paise`.\nThe quantity and rate in the answer come from the server; any quantity or rate in the body is ignored.\nThe code stops working when the rate lock ends, two to three minutes after the request.\n\nOwners and counter staff only."
+                "description": "Start a counter credit (staff)\n\nStaff credit gold or silver to a customer who paid at the counter. The server locks the price through the pricing\nengine, stores the request and sends a six digit code to the customer's phone. The code is never in the response.\n\n`amount_paise` is the value of the metal at the shop price, GST included. `discount_paise` is an optional counter\ndiscount: the customer pays `amount_paise - discount_paise` and receives the metal for the full `amount_paise`.\nThe quantity and rate in the answer come from the server; any quantity or rate in the body is ignored.\nThe code stops working when the rate lock ends, two to three minutes after the request.\n\nA customer may hand over less than Rs 2,00,000 in cash per Indian day (IST), counting confirmed credits and requests\nstill waiting for their code; discounts are not cash. A request that would reach the limit is refused with\n`daily_cash_limit` (section 269ST of the Income-tax Act).\n\nOwners and counter staff only."
               },
               "status": "Bad Request",
               "code": 400,
@@ -1670,7 +2154,7 @@
                     "credits"
                   ]
                 },
-                "description": "Start a counter credit (staff)\n\nStaff credit gold or silver to a customer who paid at the counter. The server locks the price through the pricing\nengine, stores the request and sends a six digit code to the customer's phone. The code is never in the response.\n\n`amount_paise` is the value of the metal at the shop price, GST included. `discount_paise` is an optional counter\ndiscount: the customer pays `amount_paise - discount_paise` and receives the metal for the full `amount_paise`.\nThe quantity and rate in the answer come from the server; any quantity or rate in the body is ignored.\nThe code stops working when the rate lock ends, two to three minutes after the request.\n\nOwners and counter staff only."
+                "description": "Start a counter credit (staff)\n\nStaff credit gold or silver to a customer who paid at the counter. The server locks the price through the pricing\nengine, stores the request and sends a six digit code to the customer's phone. The code is never in the response.\n\n`amount_paise` is the value of the metal at the shop price, GST included. `discount_paise` is an optional counter\ndiscount: the customer pays `amount_paise - discount_paise` and receives the metal for the full `amount_paise`.\nThe quantity and rate in the answer come from the server; any quantity or rate in the body is ignored.\nThe code stops working when the rate lock ends, two to three minutes after the request.\n\nA customer may hand over less than Rs 2,00,000 in cash per Indian day (IST), counting confirmed credits and requests\nstill waiting for their code; discounts are not cash. A request that would reach the limit is refused with\n`daily_cash_limit` (section 269ST of the Income-tax Act).\n\nOwners and counter staff only."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -1704,7 +2188,7 @@
                     "credits"
                   ]
                 },
-                "description": "Start a counter credit (staff)\n\nStaff credit gold or silver to a customer who paid at the counter. The server locks the price through the pricing\nengine, stores the request and sends a six digit code to the customer's phone. The code is never in the response.\n\n`amount_paise` is the value of the metal at the shop price, GST included. `discount_paise` is an optional counter\ndiscount: the customer pays `amount_paise - discount_paise` and receives the metal for the full `amount_paise`.\nThe quantity and rate in the answer come from the server; any quantity or rate in the body is ignored.\nThe code stops working when the rate lock ends, two to three minutes after the request.\n\nOwners and counter staff only."
+                "description": "Start a counter credit (staff)\n\nStaff credit gold or silver to a customer who paid at the counter. The server locks the price through the pricing\nengine, stores the request and sends a six digit code to the customer's phone. The code is never in the response.\n\n`amount_paise` is the value of the metal at the shop price, GST included. `discount_paise` is an optional counter\ndiscount: the customer pays `amount_paise - discount_paise` and receives the metal for the full `amount_paise`.\nThe quantity and rate in the answer come from the server; any quantity or rate in the body is ignored.\nThe code stops working when the rate lock ends, two to three minutes after the request.\n\nA customer may hand over less than Rs 2,00,000 in cash per Indian day (IST), counting confirmed credits and requests\nstill waiting for their code; discounts are not cash. A request that would reach the limit is refused with\n`daily_cash_limit` (section 269ST of the Income-tax Act).\n\nOwners and counter staff only."
               },
               "status": "Forbidden",
               "code": 403,
@@ -1738,7 +2222,7 @@
                     "credits"
                   ]
                 },
-                "description": "Start a counter credit (staff)\n\nStaff credit gold or silver to a customer who paid at the counter. The server locks the price through the pricing\nengine, stores the request and sends a six digit code to the customer's phone. The code is never in the response.\n\n`amount_paise` is the value of the metal at the shop price, GST included. `discount_paise` is an optional counter\ndiscount: the customer pays `amount_paise - discount_paise` and receives the metal for the full `amount_paise`.\nThe quantity and rate in the answer come from the server; any quantity or rate in the body is ignored.\nThe code stops working when the rate lock ends, two to three minutes after the request.\n\nOwners and counter staff only."
+                "description": "Start a counter credit (staff)\n\nStaff credit gold or silver to a customer who paid at the counter. The server locks the price through the pricing\nengine, stores the request and sends a six digit code to the customer's phone. The code is never in the response.\n\n`amount_paise` is the value of the metal at the shop price, GST included. `discount_paise` is an optional counter\ndiscount: the customer pays `amount_paise - discount_paise` and receives the metal for the full `amount_paise`.\nThe quantity and rate in the answer come from the server; any quantity or rate in the body is ignored.\nThe code stops working when the rate lock ends, two to three minutes after the request.\n\nA customer may hand over less than Rs 2,00,000 in cash per Indian day (IST), counting confirmed credits and requests\nstill waiting for their code; discounts are not cash. A request that would reach the limit is refused with\n`daily_cash_limit` (section 269ST of the Income-tax Act).\n\nOwners and counter staff only."
               },
               "status": "Not Found",
               "code": 404,
@@ -1777,7 +2261,7 @@
                     "credits"
                   ]
                 },
-                "description": "Start a counter credit (staff)\n\nStaff credit gold or silver to a customer who paid at the counter. The server locks the price through the pricing\nengine, stores the request and sends a six digit code to the customer's phone. The code is never in the response.\n\n`amount_paise` is the value of the metal at the shop price, GST included. `discount_paise` is an optional counter\ndiscount: the customer pays `amount_paise - discount_paise` and receives the metal for the full `amount_paise`.\nThe quantity and rate in the answer come from the server; any quantity or rate in the body is ignored.\nThe code stops working when the rate lock ends, two to three minutes after the request.\n\nOwners and counter staff only."
+                "description": "Start a counter credit (staff)\n\nStaff credit gold or silver to a customer who paid at the counter. The server locks the price through the pricing\nengine, stores the request and sends a six digit code to the customer's phone. The code is never in the response.\n\n`amount_paise` is the value of the metal at the shop price, GST included. `discount_paise` is an optional counter\ndiscount: the customer pays `amount_paise - discount_paise` and receives the metal for the full `amount_paise`.\nThe quantity and rate in the answer come from the server; any quantity or rate in the body is ignored.\nThe code stops working when the rate lock ends, two to three minutes after the request.\n\nA customer may hand over less than Rs 2,00,000 in cash per Indian day (IST), counting confirmed credits and requests\nstill waiting for their code; discounts are not cash. A request that would reach the limit is refused with\n`daily_cash_limit` (section 269ST of the Income-tax Act).\n\nOwners and counter staff only."
               },
               "status": "Conflict",
               "code": 409,
@@ -1791,7 +2275,7 @@
               "_postman_previewlanguage": "json"
             },
             {
-              "name": "422 Pricing refused: `kyc_required`, `over_limit`, `below_minimum`, `too_small`.",
+              "name": "422 Pricing refused (`kyc_required`, `over_limit`, `below_minimum`, `too_small`), or the customer reached the daily cash limit (`daily_cash_limit`).",
               "originalRequest": {
                 "method": "POST",
                 "header": [
@@ -1816,7 +2300,7 @@
                     "credits"
                   ]
                 },
-                "description": "Start a counter credit (staff)\n\nStaff credit gold or silver to a customer who paid at the counter. The server locks the price through the pricing\nengine, stores the request and sends a six digit code to the customer's phone. The code is never in the response.\n\n`amount_paise` is the value of the metal at the shop price, GST included. `discount_paise` is an optional counter\ndiscount: the customer pays `amount_paise - discount_paise` and receives the metal for the full `amount_paise`.\nThe quantity and rate in the answer come from the server; any quantity or rate in the body is ignored.\nThe code stops working when the rate lock ends, two to three minutes after the request.\n\nOwners and counter staff only."
+                "description": "Start a counter credit (staff)\n\nStaff credit gold or silver to a customer who paid at the counter. The server locks the price through the pricing\nengine, stores the request and sends a six digit code to the customer's phone. The code is never in the response.\n\n`amount_paise` is the value of the metal at the shop price, GST included. `discount_paise` is an optional counter\ndiscount: the customer pays `amount_paise - discount_paise` and receives the metal for the full `amount_paise`.\nThe quantity and rate in the answer come from the server; any quantity or rate in the body is ignored.\nThe code stops working when the rate lock ends, two to three minutes after the request.\n\nA customer may hand over less than Rs 2,00,000 in cash per Indian day (IST), counting confirmed credits and requests\nstill waiting for their code; discounts are not cash. A request that would reach the limit is refused with\n`daily_cash_limit` (section 269ST of the Income-tax Act).\n\nOwners and counter staff only."
               },
               "status": "Unprocessable Entity",
               "code": 422,
@@ -1855,7 +2339,7 @@
                     "credits"
                   ]
                 },
-                "description": "Start a counter credit (staff)\n\nStaff credit gold or silver to a customer who paid at the counter. The server locks the price through the pricing\nengine, stores the request and sends a six digit code to the customer's phone. The code is never in the response.\n\n`amount_paise` is the value of the metal at the shop price, GST included. `discount_paise` is an optional counter\ndiscount: the customer pays `amount_paise - discount_paise` and receives the metal for the full `amount_paise`.\nThe quantity and rate in the answer come from the server; any quantity or rate in the body is ignored.\nThe code stops working when the rate lock ends, two to three minutes after the request.\n\nOwners and counter staff only."
+                "description": "Start a counter credit (staff)\n\nStaff credit gold or silver to a customer who paid at the counter. The server locks the price through the pricing\nengine, stores the request and sends a six digit code to the customer's phone. The code is never in the response.\n\n`amount_paise` is the value of the metal at the shop price, GST included. `discount_paise` is an optional counter\ndiscount: the customer pays `amount_paise - discount_paise` and receives the metal for the full `amount_paise`.\nThe quantity and rate in the answer come from the server; any quantity or rate in the body is ignored.\nThe code stops working when the rate lock ends, two to three minutes after the request.\n\nA customer may hand over less than Rs 2,00,000 in cash per Indian day (IST), counting confirmed credits and requests\nstill waiting for their code; discounts are not cash. A request that would reach the limit is refused with\n`daily_cash_limit` (section 269ST of the Income-tax Act).\n\nOwners and counter staff only."
               },
               "status": "502",
               "code": 502,
@@ -1894,7 +2378,7 @@
                     "credits"
                   ]
                 },
-                "description": "Start a counter credit (staff)\n\nStaff credit gold or silver to a customer who paid at the counter. The server locks the price through the pricing\nengine, stores the request and sends a six digit code to the customer's phone. The code is never in the response.\n\n`amount_paise` is the value of the metal at the shop price, GST included. `discount_paise` is an optional counter\ndiscount: the customer pays `amount_paise - discount_paise` and receives the metal for the full `amount_paise`.\nThe quantity and rate in the answer come from the server; any quantity or rate in the body is ignored.\nThe code stops working when the rate lock ends, two to three minutes after the request.\n\nOwners and counter staff only."
+                "description": "Start a counter credit (staff)\n\nStaff credit gold or silver to a customer who paid at the counter. The server locks the price through the pricing\nengine, stores the request and sends a six digit code to the customer's phone. The code is never in the response.\n\n`amount_paise` is the value of the metal at the shop price, GST included. `discount_paise` is an optional counter\ndiscount: the customer pays `amount_paise - discount_paise` and receives the metal for the full `amount_paise`.\nThe quantity and rate in the answer come from the server; any quantity or rate in the body is ignored.\nThe code stops working when the rate lock ends, two to three minutes after the request.\n\nA customer may hand over less than Rs 2,00,000 in cash per Indian day (IST), counting confirmed credits and requests\nstill waiting for their code; discounts are not cash. A request that would reach the limit is refused with\n`daily_cash_limit` (section 269ST of the Income-tax Act).\n\nOwners and counter staff only."
               },
               "status": "Service Unavailable",
               "code": 503,
@@ -2371,7 +2855,7 @@
                 },
                 "description": "Enter the customer code and credit the wallet (staff)\n\nChecks the code the customer reads out and writes one ledger entry, a completed `buy_counter` transaction and an\naudit row in one database transaction. The receipt is sent through the notification interface.\n\nConfirming an already confirmed request with the right code returns the first result and writes nothing, so a retry is\nsafe. A wrong code counts against five attempts; the fifth cancels the request. An expired code marks the request\n`expired`."
               },
-              "status": "410",
+              "status": "Gone",
               "code": 410,
               "header": [
                 {
@@ -2383,7 +2867,7 @@
               "_postman_previewlanguage": "json"
             },
             {
-              "name": "422 Wrong code (`invalid_otp`).",
+              "name": "422 Wrong code (`invalid_otp`), or the daily cash limit was reached meanwhile (`daily_cash_limit`).",
               "originalRequest": {
                 "method": "POST",
                 "header": [
@@ -2426,7 +2910,7 @@
               "_postman_previewlanguage": "json"
             },
             {
-              "name": "429 Too many wrong codes; the request was cancelled (`otp_locked`).",
+              "name": "429 Too many wrong codes (`otp_locked`). The fifth wrong code cancels the request and answers 429, and so does every later call.",
               "originalRequest": {
                 "method": "POST",
                 "header": [
@@ -3591,7 +4075,7 @@
                 },
                 "description": "Take a withdrawal request at the counter (staff)\n\nMarks the request as accepted by the signed in staff member. Accepting an accepted request succeeds.\nOwners and counter staff only."
               },
-              "status": "410",
+              "status": "Gone",
               "code": 410,
               "header": [
                 {
@@ -3669,6 +4153,48 @@
               },
               "status": "OK",
               "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 The body has no code or cannot be read (`bad_body`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/withdrawals/:uuid/complete",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "withdrawals",
+                    ":uuid",
+                    "complete"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). The metal is valued at the server's rate: the vendor rate\nin dynamic mode or the fixed rate in fixed mode, before margin and GST, rounded down to a whole paisa. The shop hands\nover the payout itself; the platform never pays anything out.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request. Without a current price (market closed or rates down) the call\nfails with 503 and nothing is debited."
+              },
+              "status": "Bad Request",
+              "code": 400,
               "header": [
                 {
                   "key": "Content-Type",
@@ -3867,7 +4393,7 @@
                 },
                 "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). The metal is valued at the server's rate: the vendor rate\nin dynamic mode or the fixed rate in fixed mode, before margin and GST, rounded down to a whole paisa. The shop hands\nover the payout itself; the platform never pays anything out.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request. Without a current price (market closed or rates down) the call\nfails with 503 and nothing is debited."
               },
-              "status": "410",
+              "status": "Gone",
               "code": 410,
               "header": [
                 {
@@ -3921,7 +4447,7 @@
               "_postman_previewlanguage": "json"
             },
             {
-              "name": "429 Too many wrong codes; the request was closed (`otp_locked`).",
+              "name": "429 Too many wrong codes (`otp_locked`). The fifth wrong code closes the request and answers 429, and so does every later call.",
               "originalRequest": {
                 "method": "POST",
                 "header": [
@@ -4229,6 +4755,48 @@
               },
               "status": "Conflict",
               "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "410 The request expired (`expired`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/withdrawals/:uuid/reject",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "withdrawals",
+                    ":uuid",
+                    "reject"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Turn a withdrawal request down (staff)\n\nCloses the request. The wallet is untouched and the metal it held is free again."
+              },
+              "status": "Gone",
+              "code": 410,
               "header": [
                 {
                   "key": "Content-Type",

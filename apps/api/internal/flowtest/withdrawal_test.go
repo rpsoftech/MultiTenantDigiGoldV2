@@ -2,10 +2,14 @@ package flowtest
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+	"unicode/utf8"
+
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
 )
 
 func wd(metal string, qty int64, payout string) map[string]any {
@@ -269,11 +273,19 @@ func TestWithdrawalWrongExpiredAndLockedCodes(t *testing.T) {
 		if cr.Str("otp") == bad {
 			bad = "111111"
 		}
-		for i := 0; i < 5; i++ {
-			e.Call(t, staff, "POST", base+"/complete", "", map[string]any{"otp": bad})
+		for i := 0; i < 4; i++ {
+			if r := e.Call(t, staff, "POST", base+"/complete", "", map[string]any{"otp": bad}); r.Status != 422 {
+				t.Fatalf("wrong %d: %d %v", i, r.Status, r.Body)
+			}
 		}
-		if r := e.Call(t, staff, "POST", base+"/complete", "", map[string]any{"otp": cr.Str("otp")}); r.Status != 409 || r.ErrCode() != "not_open" {
-			t.Fatalf("right code after lock: %d %v", r.Status, r.Body)
+		// The fifth wrong code is the lockout: 429 on that call and on every call after it, even with the right code.
+		if r := e.Call(t, staff, "POST", base+"/complete", "", map[string]any{"otp": bad}); r.Status != 429 || r.ErrCode() != "otp_locked" {
+			t.Fatalf("locking attempt: %d %v", r.Status, r.Body)
+		}
+		for _, otp := range []string{cr.Str("otp"), bad} {
+			if r := e.Call(t, staff, "POST", base+"/complete", "", map[string]any{"otp": otp}); r.Status != 429 || r.ErrCode() != "otp_locked" {
+				t.Fatalf("after lockout: %d %v", r.Status, r.Body)
+			}
 		}
 		if g := e.Call(t, staff, "GET", base, "", nil); g.Str("status") != "rejected" {
 			t.Fatalf("status %v", g.Body)
@@ -531,5 +543,136 @@ func TestLedgerIsNeverMutated(t *testing.T) {
 	}
 	if n := e.Count(t, `SELECT count(*) FROM ledger_entries`); n != 2 {
 		t.Fatalf("%d entries", n)
+	}
+}
+
+func TestWithdrawalNoteIsTheSameEverywhere(t *testing.T) {
+	e, staff, cust := fundedWorld(t, "9876530001")
+	cr := e.Call(t, cust, "POST", "/v1/withdrawals", Key("w"), wd("gold", 1000, "coin"))
+	base := "/v1/withdrawals/" + cr.Str("uuid")
+	e.Call(t, staff, "POST", base+"/accept", "", nil)
+	done := e.Call(t, staff, "POST", base+"/complete", "", map[string]any{"otp": cr.Str("otp"), "note": "5 g coin"})
+	if done.Status != 200 || !strings.Contains(done.Str("note"), "5 g coin") || !strings.Contains(done.Str("note"), "coin") {
+		t.Fatalf("complete: %d %v", done.Status, done.Body)
+	}
+	want := done.Str("note")
+	replay := e.Call(t, staff, "POST", base+"/complete", "", map[string]any{"otp": cr.Str("otp")})
+	get := e.Call(t, cust, "GET", base, "", nil)
+	list := e.Call(t, staff, "GET", "/v1/withdrawals?status=completed", "", nil)
+	items, _ := list.Body["withdrawals"].([]any)
+	if replay.Str("note") != want || get.Str("note") != want || len(items) != 1 || items[0].(map[string]any)["note"] != want {
+		t.Fatalf("notes differ:\ncomplete %q\nreplay   %q\nget      %q\nlist     %v", want, replay.Str("note"), get.Str("note"), items)
+	}
+	// An unfinished request has no debit note.
+	open := e.Call(t, cust, "POST", "/v1/withdrawals", Key("w"), wd("gold", 1000, "coin"))
+	if g := e.Call(t, cust, "GET", "/v1/withdrawals/"+open.Str("uuid"), "", nil); g.Str("note") != "" {
+		t.Fatalf("note on an open request: %v", g.Body)
+	}
+}
+
+func TestWithdrawalLongMultibyteNoteIsStored(t *testing.T) {
+	e, staff, cust := fundedWorld(t, "9876530002")
+	cr := e.Call(t, cust, "POST", "/v1/withdrawals", Key("w"), wd("gold", 1000, "cash"))
+	base := "/v1/withdrawals/" + cr.Str("uuid")
+	e.Call(t, staff, "POST", base+"/accept", "", nil)
+	// 299 ASCII bytes then a 3 byte character straddling the 300 byte cut.
+	note := strings.Repeat("a", 299) + "₹₹₹"
+	r := e.Call(t, staff, "POST", base+"/complete", "", map[string]any{"otp": cr.Str("otp"), "note": note})
+	if r.Status != 200 {
+		t.Fatalf("%d %v", r.Status, r.Body)
+	}
+	if !utf8.ValidString(r.Str("note")) {
+		t.Fatal("note is not valid UTF-8")
+	}
+}
+
+func TestWithdrawalExpiryAndCodeComeBeforeThePrice(t *testing.T) {
+	e, staff, cust := fundedWorld(t, "9876530003")
+	cr := e.Call(t, cust, "POST", "/v1/withdrawals", Key("w"), wd("gold", 1000, "cash"))
+	base := "/v1/withdrawals/" + cr.Str("uuid")
+	e.Call(t, staff, "POST", base+"/accept", "", nil)
+	e.Rates.SetAbsent(true)
+
+	bad := "000000"
+	if cr.Str("otp") == bad {
+		bad = "111111"
+	}
+	// Wrong code with no price: still a wrong code, and it is counted.
+	if r := e.Call(t, staff, "POST", base+"/complete", "", map[string]any{"otp": bad}); r.Status != 422 || r.ErrCode() != "invalid_otp" {
+		t.Fatalf("wrong code, no price: %d %v", r.Status, r.Body)
+	}
+	if n := e.Count(t, `SELECT otp_attempts FROM withdrawal_requests WHERE uuid = $1::uuid`, cr.Str("uuid")); n != 1 {
+		t.Fatalf("attempts %d", n)
+	}
+	// Right code with no price: only now the price is the problem.
+	if r := e.Call(t, staff, "POST", base+"/complete", "", map[string]any{"otp": cr.Str("otp")}); r.Status != 503 {
+		t.Fatalf("right code, no price: %d %v", r.Status, r.Body)
+	}
+	// Expired with no price: gone, not unavailable.
+	e.Clock.Advance(31 * time.Minute)
+	if r := e.Call(t, staff, "POST", base+"/complete", "", map[string]any{"otp": cr.Str("otp")}); r.Status != 410 {
+		t.Fatalf("expired, no price: %d %v", r.Status, r.Body)
+	}
+	if e.BalanceMg(t, cust.UUID, "gold") != 10_000 {
+		t.Fatal("debited")
+	}
+}
+
+func TestWithdrawalOwnerCanRunEveryStaffStep(t *testing.T) {
+	e, _, cust := fundedWorld(t, "9876530004")
+	owner := e.Staff(t, e.A, "o@a.test", "owner")
+	first := e.Call(t, cust, "POST", "/v1/withdrawals", Key("w"), wd("gold", 1000, "ornament_rebate"))
+	base := "/v1/withdrawals/" + first.Str("uuid")
+	if r := e.Call(t, owner, "POST", base+"/accept", "", nil); r.Status != 200 || r.Str("status") != "accepted" {
+		t.Fatalf("accept: %d %v", r.Status, r.Body)
+	}
+	if r := e.Call(t, owner, "POST", base+"/complete", "", map[string]any{"otp": first.Str("otp")}); r.Status != 200 || r.Str("status") != "completed" {
+		t.Fatalf("complete: %d %v", r.Status, r.Body)
+	}
+	second := e.Call(t, cust, "POST", "/v1/withdrawals", Key("w"), wd("gold", 1000, "cash"))
+	if r := e.Call(t, owner, "POST", "/v1/withdrawals/"+second.Str("uuid")+"/reject", "", nil); r.Status != 200 || r.Str("status") != "rejected" {
+		t.Fatalf("reject with no body: %d %v", r.Status, r.Body)
+	}
+	if got := e.BalanceMg(t, cust.UUID, "gold"); got != 9000 {
+		t.Fatalf("balance %d", got)
+	}
+}
+
+func TestWithdrawalAcceptAndRejectOnAnExpiredRequestAreGone(t *testing.T) {
+	for _, step := range []string{"accept", "reject"} {
+		e, staff, cust := fundedWorld(t, "9876530005")
+		cr := e.Call(t, cust, "POST", "/v1/withdrawals", Key("w"), wd("gold", 1000, "cash"))
+		base := "/v1/withdrawals/" + cr.Str("uuid")
+		e.Clock.Advance(31 * time.Minute)
+		if r := e.Call(t, staff, "POST", base+"/"+step, "", nil); r.Status != 410 || r.ErrCode() != "expired" {
+			t.Fatalf("%s: %d %v", step, r.Status, r.Body)
+		}
+		if g := e.Call(t, staff, "GET", base, "", nil); g.Str("status") != "expired" {
+			t.Fatalf("%s: status %v", step, g.Body)
+		}
+		// Once expired it is simply closed.
+		if r := e.Call(t, staff, "POST", base+"/"+step, "", nil); r.Status != 409 {
+			t.Fatalf("%s again: %d", step, r.Status)
+		}
+	}
+}
+
+func TestCounterCancelNeedsAStaffPrincipal(t *testing.T) {
+	e := New(t)
+	staff := e.Staff(t, e.A, "s@a.test", "owner")
+	cust := e.Customer(t, e.A, "9876530006")
+	cr := e.Call(t, staff, "POST", "/v1/counter/credits", Key("k"), credit(cust, "gold", 600_000, 0))
+	// The HTTP layer already keeps customers out; this is the service guard for direct callers.
+	if _, err := e.Counter.Cancel(e.Ctx(e.A), cust.Principal, cr.Str("uuid"), "10.0.0.9"); !errors.Is(err, auth.ErrForbidden) {
+		t.Fatalf("customer principal: %v", err)
+	}
+	if _, err := e.Counter.Cancel(e.Ctx(e.A), auth.Principal{Type: auth.SubjectStaff}, cr.Str("uuid"), "10.0.0.9"); !errors.Is(err, auth.ErrForbidden) {
+		t.Fatalf("staff principal without id: %v", err)
+	}
+	if g := e.Call(t, staff, "GET", "/v1/counter/credits/"+cr.Str("uuid"), "", nil); g.Str("status") != "pending" {
+		t.Fatalf("status %v", g.Body)
+	}
+	if e.Count(t, `SELECT count(*) FROM audit_logs WHERE action = 'counter_credit_cancelled' AND actor_id IS NULL`) != 0 {
+		t.Fatal("audit row without an actor")
 	}
 }

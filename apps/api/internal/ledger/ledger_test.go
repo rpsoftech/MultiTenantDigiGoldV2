@@ -255,3 +255,65 @@ func TestWalletsAreSeparatePerMetalAndTenant(t *testing.T) {
 		t.Fatalf("B: %v", err)
 	}
 }
+
+func TestKeyReusedForADifferentPostingIsAConflict(t *testing.T) {
+	d := testutil.NewDB(t)
+	tn := d.SeedTenant(t, "A", "a.test", "active")
+	cust := d.SeedCustomer(t, tn.ID, "9876500001")
+	base := credit(cust, "one-key-1", 1000)
+	if _, err := post(t, d, tn, base); err != nil {
+		t.Fatal(err)
+	}
+	for name, mutate := range map[string]func(p *ledger.Posting){
+		"other metal":    func(p *ledger.Posting) { p.Metal = "silver" },
+		"other paid":     func(p *ledger.Posting) { p.PaidPaise++ },
+		"other rate":     func(p *ledger.Posting) { p.RatePaiseG++ },
+		"other discount": func(p *ledger.Posting) { p.DiscountPaise = 5 },
+		"other quantity": func(p *ledger.Posting) { p.QuantityMg++ },
+	} {
+		p := base
+		mutate(&p)
+		if _, err := post(t, d, tn, p); !errors.Is(err, ledger.ErrKeyConflict) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	// The identical posting still replays.
+	if p, err := post(t, d, tn, base); err != nil || !p.Replayed {
+		t.Fatalf("%+v %v", p, err)
+	}
+	if n := countEntries(t, d); n != 1 {
+		t.Fatalf("%d entries", n)
+	}
+}
+
+func TestBalanceForReadsWithoutAWallet(t *testing.T) {
+	d := testutil.NewDB(t)
+	tn := d.SeedTenant(t, "A", "a.test", "active")
+	cust := d.SeedCustomer(t, tn.ID, "9876500001")
+	read := func() int64 {
+		var n int64
+		err := d.App.WithTenantTx(db.WithTenantID(context.Background(), tn.ID), func(ctx context.Context, tx pgx.Tx) error {
+			var err error
+			n, err = ledger.BalanceFor(ctx, tx, cust, "gold")
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if read() != 0 {
+		t.Fatal("empty balance not zero")
+	}
+	var wallets int
+	_ = d.Admin.QueryRow(context.Background(), `SELECT count(*) FROM wallets`).Scan(&wallets)
+	if wallets != 0 {
+		t.Fatal("reading a balance created a wallet")
+	}
+	if _, err := post(t, d, tn, credit(cust, "k-credit-1", 750)); err != nil {
+		t.Fatal(err)
+	}
+	if read() != 750 {
+		t.Fatal("balance wrong")
+	}
+}

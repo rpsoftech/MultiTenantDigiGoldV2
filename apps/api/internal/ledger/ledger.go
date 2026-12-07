@@ -105,6 +105,17 @@ func WalletFor(ctx context.Context, tx pgx.Tx, customerID int64, metal string) (
 	return id, nil
 }
 
+// BalanceFor reads a customer's balance for a metal without locking anything. Use it to report a balance; use
+// WalletFor before deciding anything from it.
+func BalanceFor(ctx context.Context, tx pgx.Tx, customerID int64, metal string) (int64, error) {
+	var n int64
+	err := tx.QueryRow(ctx, queries.Q("BalanceFor"), customerID, metal).Scan(&n)
+	if err != nil {
+		return 0, fmt.Errorf("ledger: balance: %w", err)
+	}
+	return n, nil
+}
+
 // Balance is the sum of the wallet's entries in milligrams.
 func Balance(ctx context.Context, tx pgx.Tx, walletID int64) (int64, error) {
 	var n int64
@@ -131,17 +142,20 @@ func Post(ctx context.Context, tx pgx.Tx, p Posting) (Posted, error) {
 	// The wallet lock is held, so a concurrent posting with the same key either finished before this point
 	// (and is found here) or waits behind it.
 	var (
-		prev    Posted
-		prevCus int64
-		prevQty int64
-		prevTyp string
-		skip    [3]int64 // amount, rate and discount are not compared on a replay
+		prev     Posted
+		prevCus  int64
+		prevQty  int64
+		prevTyp  string
+		prevAmt  int64
+		prevRate int64
+		prevDis  int64
 	)
 	err = tx.QueryRow(ctx, queries.Q("GetTransactionByKey"), tenantID, p.IdempotencyKey).
-		Scan(&prev.TransactionID, &prev.TransactionUUID, &prev.WalletID, &prevCus, &prevTyp, &prevQty, &skip[0], &skip[1], &skip[2], &prev.CreatedAt)
+		Scan(&prev.TransactionID, &prev.TransactionUUID, &prev.WalletID, &prevCus, &prevTyp, &prevQty, &prevAmt, &prevRate, &prevDis, &prev.CreatedAt)
 	switch {
 	case err == nil:
-		if prevCus != p.CustomerID || prevQty != p.QuantityMg || prevTyp != p.Type {
+		if prevCus != p.CustomerID || prev.WalletID != walletID || prevQty != p.QuantityMg || prevTyp != p.Type ||
+			prevAmt != p.PaidPaise || prevRate != p.RatePaiseG || prevDis != p.DiscountPaise {
 			return Posted{}, ErrKeyConflict
 		}
 		prev.Replayed = true

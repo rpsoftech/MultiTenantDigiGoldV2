@@ -157,6 +157,8 @@ func (h handlers) fail(c fiber.Ctx, err error) error {
 		return httpx.Error(c, fiber.StatusGone, "otp_expired", "the code expired, start a new request")
 	case errors.Is(err, ErrOTPLocked):
 		return httpx.Error(c, fiber.StatusTooManyRequests, "otp_locked", "too many wrong codes, start a new request")
+	case errors.Is(err, ErrDailyCashLimit):
+		return httpx.Error(c, fiber.StatusUnprocessableEntity, "daily_cash_limit", "this customer has reached the daily cash limit at the counter")
 	case errors.Is(err, ErrSendFailed):
 		return httpx.Error(c, fiber.StatusBadGateway, "otp_send_failed", "could not send the code, try again")
 	case errors.Is(err, auth.ErrForbidden):

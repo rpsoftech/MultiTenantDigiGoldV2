@@ -24,6 +24,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/otpgate"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pricing"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/sqlq"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/txhttp"
 )
 
 //go:embed queries/*.sql
@@ -50,6 +51,7 @@ var (
 	ErrOTPExpired       = errors.New("counter: code expired")
 	ErrOTPLocked        = errors.New("counter: too many wrong codes")
 	ErrSendFailed       = errors.New("counter: could not send the code")
+	ErrDailyCashLimit   = errors.New("counter: daily cash limit reached")
 )
 
 // Quoter locks prices. *pricing.Service implements it.
@@ -71,6 +73,27 @@ type Service struct {
 	OTPTTL time.Duration
 	// MaxAttempts is the number of wrong codes tolerated. Zero means five.
 	MaxAttempts int16
+	// DailyCashLimitPaise is the most cash one customer may hand over at the counter in one Indian day (IST).
+	// The total must stay below it. Zero means DefaultDailyCashLimitPaise.
+	DailyCashLimitPaise int64
+}
+
+// DefaultDailyCashLimitPaise is Rs 2,00,000. Section 269ST of the Income-tax Act bars receiving Rs 2 lakh or more
+// in cash from one person in a day, so a customer's cash credits per IST day must stay below this amount.
+const DefaultDailyCashLimitPaise int64 = 20_000_000
+
+func (s *Service) cashLimit() int64 {
+	if s.DailyCashLimitPaise > 0 {
+		return s.DailyCashLimitPaise
+	}
+	return DefaultDailyCashLimitPaise
+}
+
+func (s *Service) maxAttempts() int16 {
+	if s.MaxAttempts > 0 {
+		return s.MaxAttempts
+	}
+	return otpgate.DefaultMaxAttempts
 }
 
 // New checks the collaborators and returns a service.
@@ -115,7 +138,7 @@ func (in CreateInput) validate() error {
 	switch {
 	case in.Key == "":
 		return fmt.Errorf("%w: idempotency key", ErrBadRequest)
-	case !validUUID(in.CustomerUUID):
+	case !txhttp.ValidUUID(in.CustomerUUID):
 		return fmt.Errorf("%w: customer", ErrBadRequest)
 	case in.Metal != "gold" && in.Metal != "silver":
 		return fmt.Errorf("%w: metal", ErrBadRequest)
@@ -126,8 +149,6 @@ func (in CreateInput) validate() error {
 	}
 	return nil
 }
-
-func validUUID(s string) bool { _, err := uuid.Parse(s); return err == nil }
 
 // Credit is a counter credit request as the API shows it.
 type Credit struct {
@@ -252,6 +273,10 @@ func (s *Service) Create(ctx context.Context, p auth.Principal, in CreateInput, 
 		out     Credit
 	)
 	err = s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		// Fail early: confirmed credits today plus requests still waiting for a code.
+		if err := s.checkCashLimit(ctx, tx, customerID, now, in.AmountPaise-in.DiscountPaise, true); err != nil {
+			return err
+		}
 		var id int64
 		err := tx.QueryRow(ctx, queries.Q("InsertCredit"),
 			requestUUID, tenantID, customerID, p.StaffID, in.Metal, in.AmountPaise, in.DiscountPaise, q.UUID,
@@ -333,7 +358,7 @@ func (s *Service) byKey(ctx context.Context, tenantID int64, key string) (Credit
 
 // Get returns one request.
 func (s *Service) Get(ctx context.Context, requestUUID string) (Credit, error) {
-	if !validUUID(requestUUID) {
+	if !txhttp.ValidUUID(requestUUID) {
 		return Credit{}, ErrNotFound
 	}
 	var c Credit
@@ -359,7 +384,7 @@ func (s *Service) Confirm(ctx context.Context, p auth.Principal, requestUUID, ot
 	if !ok {
 		return Credit{}, db.ErrNoTenant
 	}
-	if !validUUID(requestUUID) {
+	if !txhttp.ValidUUID(requestUUID) {
 		return Credit{}, ErrNotFound
 	}
 	if p.Type != auth.SubjectStaff || p.StaffID <= 0 {
@@ -380,10 +405,13 @@ func (s *Service) Confirm(ctx context.Context, p auth.Principal, requestUUID, ot
 		if err != nil {
 			return fmt.Errorf("counter: load request: %w", err)
 		}
-		maxA := s.MaxAttempts
+		maxA := s.maxAttempts()
 		switch c.Status {
 		case StatusCancelled, StatusExpired:
 			result = ErrNotPending
+			if c.attempts >= maxA {
+				result = ErrOTPLocked // closed by too many wrong codes
+			}
 			return nil
 		case StatusConfirmed:
 			// Replay of a finished confirmation: the code must still be right, but nothing is counted or written.
@@ -393,7 +421,7 @@ func (s *Service) Confirm(ctx context.Context, p auth.Principal, requestUUID, ot
 			}
 			out = c
 			out.Replayed = true
-			bal, err := s.balance(ctx, tx, c)
+			bal, err := ledger.BalanceFor(ctx, tx, c.customerID, c.Metal)
 			if err != nil {
 				return err
 			}
@@ -413,7 +441,7 @@ func (s *Service) Confirm(ctx context.Context, p auth.Principal, requestUUID, ot
 			result = ErrInvalidOTP
 			status := StatusPending
 			if otpgate.Exhausted(c.attempts, maxA) {
-				status = StatusCancelled
+				status, result = StatusCancelled, ErrOTPLocked // this was the last try: the request is closed
 			}
 			if _, err := tx.Exec(ctx, queries.Q("CountCreditAttempt"), c.id, c.attempts+1, status); err != nil {
 				return fmt.Errorf("counter: count attempt: %w", err)
@@ -424,6 +452,14 @@ func (s *Service) Confirm(ctx context.Context, p auth.Principal, requestUUID, ot
 			})
 		}
 
+		// The cash limit is decided under a lock on the customer, so two confirmations cannot both slip under it.
+		if err := s.checkCashLimit(ctx, tx, c.customerID, now, c.PayablePaise, false); err != nil {
+			if errors.Is(err, ErrDailyCashLimit) {
+				result = err
+				return nil
+			}
+			return err
+		}
 		posted, err = ledger.Post(ctx, tx, ledger.Posting{
 			CustomerID: c.customerID, StaffID: p.StaffID, Metal: c.Metal, Type: ledger.TypeBuyCounter, PaymentMode: "counter",
 			QuoteID: c.quoteID, QuantityMg: c.QuantityMg, ValuePaise: c.AmountPaise, PaidPaise: c.PayablePaise,
@@ -460,12 +496,21 @@ func (s *Service) Confirm(ctx context.Context, p auth.Principal, requestUUID, ot
 	return out, nil
 }
 
-func (s *Service) balance(ctx context.Context, tx pgx.Tx, c Credit) (int64, error) {
-	id, err := ledger.WalletFor(ctx, tx, c.customerID, c.Metal)
-	if err != nil {
-		return 0, err
+// checkCashLimit refuses a credit that would take the customer's cash for the current IST day to the limit or above.
+// It locks the customer row first, so concurrent checks for one customer run one after another.
+// withPending also counts requests that still wait for their code.
+func (s *Service) checkCashLimit(ctx context.Context, tx pgx.Tx, customerID int64, now time.Time, payable int64, withPending bool) error {
+	if _, err := tx.Exec(ctx, queries.Q("LockCustomer"), customerID); err != nil {
+		return fmt.Errorf("counter: lock customer: %w", err)
 	}
-	return ledger.Balance(ctx, tx, id)
+	var today int64
+	if err := tx.QueryRow(ctx, queries.Q("CashToday"), customerID, now, withPending).Scan(&today); err != nil {
+		return fmt.Errorf("counter: cash today: %w", err)
+	}
+	if today+payable >= s.cashLimit() {
+		return ErrDailyCashLimit
+	}
+	return nil
 }
 
 // finish moves a pending request to a final status and records why.
@@ -495,8 +540,11 @@ func (s *Service) Cancel(ctx context.Context, p auth.Principal, requestUUID, ip 
 	if !ok {
 		return Credit{}, db.ErrNoTenant
 	}
-	if !validUUID(requestUUID) {
+	if !txhttp.ValidUUID(requestUUID) {
 		return Credit{}, ErrNotFound
+	}
+	if p.Type != auth.SubjectStaff || p.StaffID <= 0 {
+		return Credit{}, auth.ErrForbidden
 	}
 	var (
 		out    Credit

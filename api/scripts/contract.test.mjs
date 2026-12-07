@@ -63,6 +63,11 @@ test("every route registered by the server is in the spec", () => {
       routes.add(`${m[1].toLowerCase()} ${prefix}${m[2].replace(/:(\w+)/g, "{$1}")}`);
     }
   }
+  // Pricing registers its routes on the /v1 router it is handed, as r.
+  const pricingSrc = readFileSync(join(apiDir, "..", "apps", "api", "internal", "pricing", "http.go"), "utf8");
+  for (const m of pricingSrc.matchAll(/\br\.(Get|Post|Put|Patch|Delete)\("([^"]+)"/g)) {
+    routes.add(`${m[1].toLowerCase()} /v1${m[2].replace(/:(\w+)/g, "{$1}")}`);
+  }
   assert.ok(routes.size >= 5, "route scan found too few routes");
   const documented = new Set();
   for (const [p, item] of Object.entries(parse(specText).paths)) {

@@ -26,6 +26,8 @@ tags:
     description: Routes scoped to the tenant that owns the request domain.
   - name: Auth
     description: Staff login, customer login by mobile code, token refresh and sign out.
+  - name: Pricing
+    description: Display prices and locked quotes. The server decides every price.
   - name: Counter
     description: Counter credits. Staff credit metal a customer paid for at the shop, confirmed by a customer code.
   - name: Withdrawals
@@ -523,6 +525,10 @@ paths:
         The quantity and rate in the answer come from the server; any quantity or rate in the body is ignored.
         The code stops working when the rate lock ends, two to three minutes after the request.
 
+        A customer may hand over less than Rs 2,00,000 in cash per Indian day (IST), counting confirmed credits and requests
+        still waiting for their code; discounts are not cash. A request that would reach the limit is refused with
+        `daily_cash_limit` (section 269ST of the Income-tax Act).
+
         Owners and counter staff only.
       parameters:
         - name: Idempotency-Key
@@ -579,7 +585,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "422":
-          description: "Pricing refused: `kyc_required`, `over_limit`, `below_minimum`, `too_small`."
+          description: "Pricing refused (`kyc_required`, `over_limit`, `below_minimum`, `too_small`), or the customer reached the daily cash limit (`daily_cash_limit`)."
           content:
             application/json:
               schema:
@@ -688,13 +694,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "422":
-          description: "Wrong code (`invalid_otp`)."
+          description: "Wrong code (`invalid_otp`), or the daily cash limit was reached meanwhile (`daily_cash_limit`)."
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
         "429":
-          description: "Too many wrong codes; the request was cancelled (`otp_locked`)."
+          description: "Too many wrong codes (`otp_locked`). The fifth wrong code cancels the request and answers 429, and so does every later call."
           content:
             application/json:
               schema:
@@ -964,6 +970,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Withdrawal"
+        "400":
+          description: "The body has no code or cannot be read (`bad_body`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
           description: "No such request in this tenant (`not_found`)."
           content:
@@ -989,7 +1001,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "429":
-          description: "Too many wrong codes; the request was closed (`otp_locked`)."
+          description: "Too many wrong codes (`otp_locked`). The fifth wrong code closes the request and answers 429, and so does every later call."
           content:
             application/json:
               schema:
@@ -1021,7 +1033,7 @@ paths:
       security:
         - bearerAuth: []
       requestBody:
-        required: true
+        required: false
         content:
           application/json:
             schema:
@@ -1035,6 +1047,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Withdrawal"
+        "410":
+          description: "The request expired (`expired`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
           description: "No such request in this tenant (`not_found`)."
           content:
@@ -1051,6 +1069,118 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /v1/rates:
+    get:
+      tags: [Pricing]
+      operationId: getRates
+      summary: Display prices
+      description: |
+        Current price per gram of every metal the tenant has configured. For display only: a purchase needs a locked
+        quote. A metal that cannot be priced right now (for example a closed market) is listed with `available: false`
+        and a `reason`. No sign in needed.
+      responses:
+        "200":
+          description: "Prices."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateList"
+  /v1/quotes:
+    post:
+      tags: [Pricing]
+      operationId: createQuote
+      summary: Lock a price for the signed in customer
+      description: |
+        The server recomputes the price from the vendor rate or the tenant's fixed rate, the margin and GST, checks the
+        minimum purchase and the per-transaction limit for the customer's KYC tier, and locks the result for two to
+        three minutes. Give exactly one of `amount_paise` (spend this much) or `quantity_mg` (buy this much).
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuoteRequest"
+            example:
+              metal: gold
+              amount_paise: 500000
+      responses:
+        "201":
+          description: "The locked quote."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Quote"
+        "400":
+          description: "Invalid input (`bad_body`, `bad_request`, `bad_metal`, `too_large`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: "Not signed in as a customer (`unauthorized`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: "No such customer, or the metal is not priced (`customer_not_found`, `not_configured`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: "Refused by the limits (`below_minimum`, `kyc_required`, `over_limit`, `too_small`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: "Prices are paused (`market_closed`, `stale_rate`, `rates_unavailable`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/quotes/{uuid}:
+    get:
+      tags: [Pricing]
+      operationId: getQuote
+      summary: Read one of the customer's quotes
+      parameters:
+        - name: uuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "The quote."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Quote"
+        "410":
+          description: "The lock has run out. The body is the quote that lapsed, with `expired: true`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Quote"
+        "401":
+          description: "Not signed in as a customer (`unauthorized`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: "No such quote for this customer (`quote_not_found`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 components:
   securitySchemes:
     bearerAuth:
@@ -1424,7 +1554,7 @@ components:
           format: uuid
         note:
           type: string
-          description: The timestamped note kept with the wallet debit.
+          description: The timestamped note kept with the wallet debit. Present once completed, and the same on complete, replay, read and list.
         balance_mg:
           type: integer
           format: int64
@@ -1440,3 +1570,95 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Withdrawal"
+    RateList:
+      type: object
+      required: [rates]
+      properties:
+        rates:
+          type: array
+          items:
+            $ref: "#/components/schemas/Rate"
+    Rate:
+      type: object
+      required: [metal, available]
+      properties:
+        metal:
+          type: string
+          enum: [gold, silver]
+        available:
+          type: boolean
+        reason:
+          type: string
+          description: Why no price is given, for example `market_closed`.
+        mode:
+          type: string
+          enum: [dynamic, fixed]
+        base_rate_paise_g:
+          type: integer
+          format: int64
+        margin_paise_g:
+          type: integer
+          format: int64
+        gst_paise_g:
+          type: integer
+          format: int64
+        final_rate_paise_g:
+          type: integer
+          format: int64
+    QuoteRequest:
+      type: object
+      required: [metal]
+      properties:
+        metal:
+          type: string
+          enum: [gold, silver]
+        amount_paise:
+          type: integer
+          format: int64
+          description: Spend this much. Give this or `quantity_mg`, not both.
+        quantity_mg:
+          type: integer
+          format: int64
+          description: Buy this much. Give this or `amount_paise`, not both.
+    Quote:
+      type: object
+      required: [uuid, metal, mode, base_rate_paise_g, margin_paise_g, gst_paise_g, final_rate_paise_g, gst_bps, amount_paise, quantity_mg, created_at, expires_at, expired]
+      properties:
+        uuid:
+          type: string
+          format: uuid
+        metal:
+          type: string
+          enum: [gold, silver]
+        mode:
+          type: string
+          enum: [dynamic, fixed]
+        base_rate_paise_g:
+          type: integer
+          format: int64
+        margin_paise_g:
+          type: integer
+          format: int64
+        gst_paise_g:
+          type: integer
+          format: int64
+        final_rate_paise_g:
+          type: integer
+          format: int64
+        gst_bps:
+          type: integer
+          format: int64
+        amount_paise:
+          type: integer
+          format: int64
+        quantity_mg:
+          type: integer
+          format: int64
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+        expired:
+          type: boolean

@@ -316,10 +316,14 @@ func TestCounterWrongAndLockedCode(t *testing.T) {
 	if n := e.Count(t, `SELECT count(*) FROM ledger_entries`); n != 0 {
 		t.Fatal("ledger written after wrong codes")
 	}
-	// The fifth wrong code kills the request: even the right code no longer works.
-	e.Call(t, staff, "POST", path, "", map[string]any{"otp": bad})
-	if r := e.Call(t, staff, "POST", path, "", map[string]any{"otp": good.OTP}); r.Status != 409 || r.ErrCode() != "not_pending" {
-		t.Fatalf("right code after lock: %d %v", r.Status, r.Body)
+	// The fifth wrong code is the lockout: 429 on that call, and on every call after it, even with the right code.
+	if r := e.Call(t, staff, "POST", path, "", map[string]any{"otp": bad}); r.Status != 429 || r.ErrCode() != "otp_locked" {
+		t.Fatalf("locking attempt: %d %v", r.Status, r.Body)
+	}
+	for _, otp := range []string{good.OTP, bad} {
+		if r := e.Call(t, staff, "POST", path, "", map[string]any{"otp": otp}); r.Status != 429 || r.ErrCode() != "otp_locked" {
+			t.Fatalf("after lockout: %d %v", r.Status, r.Body)
+		}
 	}
 	if g := e.Call(t, staff, "GET", "/v1/counter/credits/"+cr.Str("uuid"), "", nil); g.Str("status") != "cancelled" {
 		t.Fatalf("status %v", g.Body)
