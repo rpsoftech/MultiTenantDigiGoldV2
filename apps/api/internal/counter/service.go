@@ -1,0 +1,535 @@
+// Package counter implements counter credits: a staff member credits gold or silver to a customer who paid at the
+// shop counter. The customer confirms with a one time code sent to their phone, an optional counter discount is
+// applied, and one ledger entry is written.
+//
+// The metal quantity always comes from a rate quote the server locked through the pricing package. The request
+// body never carries a price or a quantity.
+package counter
+
+import (
+	"context"
+	"embed"
+	"errors"
+	"fmt"
+	"log/slog"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/audit"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/ledger"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/otpgate"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pricing"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/sqlq"
+)
+
+//go:embed queries/*.sql
+var queryFS embed.FS
+
+var queries = sqlq.Load(queryFS, "queries")
+
+// Request states, matching the check constraint on counter_credit_requests.
+const (
+	StatusPending   = "pending"
+	StatusConfirmed = "confirmed"
+	StatusCancelled = "cancelled"
+	StatusExpired   = "expired"
+)
+
+// Errors returned by the service.
+var (
+	ErrNotFound         = errors.New("counter: credit request not found")
+	ErrCustomerNotFound = errors.New("counter: customer not found")
+	ErrBadRequest       = errors.New("counter: invalid request")
+	ErrKeyConflict      = errors.New("counter: idempotency key was used for a different request")
+	ErrNotPending       = errors.New("counter: request is no longer pending")
+	ErrInvalidOTP       = errors.New("counter: wrong code")
+	ErrOTPExpired       = errors.New("counter: code expired")
+	ErrOTPLocked        = errors.New("counter: too many wrong codes")
+	ErrSendFailed       = errors.New("counter: could not send the code")
+)
+
+// Quoter locks prices. *pricing.Service implements it.
+type Quoter interface {
+	CreateQuote(ctx context.Context, req pricing.QuoteRequest) (pricing.Quote, error)
+}
+
+// Service runs counter credits. Every method needs the tenant in its context (db.WithTenantID).
+type Service struct {
+	DB     *db.Pool
+	Quotes Quoter
+	Notify notify.Sender
+	// Secret keys the code hash. It must be at least 32 bytes.
+	Secret []byte
+	Log    *slog.Logger
+	// Now is the clock. Nil means time.Now.
+	Now func() time.Time
+	// OTPTTL caps how long a code lives. It never outlives the rate lock. Zero means five minutes.
+	OTPTTL time.Duration
+	// MaxAttempts is the number of wrong codes tolerated. Zero means five.
+	MaxAttempts int16
+}
+
+// New checks the collaborators and returns a service.
+func New(pool *db.Pool, quotes Quoter, sender notify.Sender, secret []byte, log *slog.Logger) (*Service, error) {
+	if pool == nil || quotes == nil || sender == nil || log == nil {
+		return nil, errors.New("counter: pool, quoter, sender and logger are required")
+	}
+	if len(secret) < 32 {
+		return nil, errors.New("counter: secret must be at least 32 bytes")
+	}
+	return &Service{DB: pool, Quotes: quotes, Notify: sender, Secret: secret, Log: log}, nil
+}
+
+func (s *Service) now() time.Time {
+	if s.Now != nil {
+		return s.Now().UTC()
+	}
+	return time.Now().UTC()
+}
+
+func (s *Service) otpTTL() time.Duration {
+	if s.OTPTTL > 0 {
+		return s.OTPTTL
+	}
+	return 5 * time.Minute
+}
+
+func scope(requestUUID string) string { return "counter_credit:" + requestUUID }
+
+// CreateInput is what staff supply. Prices and quantities are never taken from the caller.
+type CreateInput struct {
+	CustomerUUID  string
+	Metal         string
+	AmountPaise   int64 // value of the metal to credit at the shop price, GST included
+	DiscountPaise int64 // given off at the counter; the customer pays AmountPaise - DiscountPaise
+	Key           string
+}
+
+const maxAmountPaise = 1_000_000_000_000
+
+func (in CreateInput) validate() error {
+	switch {
+	case in.Key == "":
+		return fmt.Errorf("%w: idempotency key", ErrBadRequest)
+	case !validUUID(in.CustomerUUID):
+		return fmt.Errorf("%w: customer", ErrBadRequest)
+	case in.Metal != "gold" && in.Metal != "silver":
+		return fmt.Errorf("%w: metal", ErrBadRequest)
+	case in.AmountPaise <= 0 || in.AmountPaise > maxAmountPaise:
+		return fmt.Errorf("%w: amount_paise", ErrBadRequest)
+	case in.DiscountPaise < 0 || in.DiscountPaise >= in.AmountPaise:
+		return fmt.Errorf("%w: discount_paise must be at least 0 and below the amount", ErrBadRequest)
+	}
+	return nil
+}
+
+func validUUID(s string) bool { _, err := uuid.Parse(s); return err == nil }
+
+// Credit is a counter credit request as the API shows it.
+type Credit struct {
+	UUID            string
+	Status          string
+	CustomerUUID    string
+	Metal           string
+	AmountPaise     int64
+	DiscountPaise   int64
+	PayablePaise    int64
+	QuantityMg      int64
+	RatePaiseG      int64
+	ExpiresAt       time.Time // when the code and the locked rate stop being usable
+	CreatedAt       time.Time
+	ConfirmedAt     *time.Time
+	TransactionUUID string
+	// Replayed is true when an earlier call with the same idempotency key already did the work.
+	Replayed bool
+	// BalanceMg is the wallet balance after the credit. Set by Confirm only.
+	BalanceMg *int64
+
+	// Server side only.
+	id         int64
+	customerID int64
+	phone      string
+	otpHash    string
+	attempts   int16
+	staffID    int64
+	quoteID    int64
+	key        string
+}
+
+// Receipt builds the receipt of a confirmed credit.
+func (c Credit) Receipt() (notify.Receipt, bool) {
+	if c.Status != StatusConfirmed || c.ConfirmedAt == nil {
+		return notify.Receipt{}, false
+	}
+	r := notify.Receipt{
+		Kind: "counter_credit", Reference: c.TransactionUUID, IssuedAt: *c.ConfirmedAt, Metal: c.Metal,
+		QuantityMg: c.QuantityMg, RatePaiseG: c.RatePaiseG, ValuePaise: c.AmountPaise, DiscountPaise: c.DiscountPaise,
+		PaidPaise: c.PayablePaise,
+	}
+	if c.BalanceMg != nil {
+		r.BalanceMg = *c.BalanceMg
+	}
+	return r, true
+}
+
+func scanCredit(row pgx.Row) (Credit, error) {
+	var (
+		c    Credit
+		txn  *string
+		conf *time.Time
+	)
+	err := row.Scan(&c.id, &c.UUID, &c.CustomerUUID, &c.Metal, &c.AmountPaise, &c.DiscountPaise, &c.Status, &c.otpHash,
+		&c.ExpiresAt, &c.attempts, &c.staffID, &c.CreatedAt, &conf, &c.customerID, &c.phone,
+		&c.quoteID, &c.QuantityMg, &c.RatePaiseG, new(time.Time), &txn, &c.key)
+	if err != nil {
+		return Credit{}, err
+	}
+	c.ConfirmedAt = conf
+	if txn != nil {
+		c.TransactionUUID = *txn
+	}
+	c.PayablePaise = c.AmountPaise - c.DiscountPaise
+	return c, nil
+}
+
+// Create starts a counter credit: it locks the price, stores the request and sends a code to the customer.
+// Calling it again with the same idempotency key and the same input returns the first request and sends nothing.
+func (s *Service) Create(ctx context.Context, p auth.Principal, in CreateInput, ip string) (Credit, error) {
+	if err := in.validate(); err != nil {
+		return Credit{}, err
+	}
+	tenantID, ok := db.TenantID(ctx)
+	if !ok {
+		return Credit{}, db.ErrNoTenant
+	}
+	if p.Type != auth.SubjectStaff || p.StaffID <= 0 {
+		return Credit{}, auth.ErrForbidden
+	}
+	in.CustomerUUID = uuid.MustParse(in.CustomerUUID).String()
+
+	// A retry finds the first request and does not lock a new price.
+	if c, found, err := s.byKey(ctx, tenantID, in.Key); err != nil {
+		return Credit{}, err
+	} else if found {
+		return replay(c, in)
+	}
+
+	var customerID int64
+	var phone string
+	err := s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, queries.Q("GetCustomer"), in.CustomerUUID).Scan(&customerID, &phone)
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Credit{}, ErrCustomerNotFound
+	}
+	if err != nil {
+		return Credit{}, fmt.Errorf("counter: load customer: %w", err)
+	}
+
+	q, err := s.Quotes.CreateQuote(ctx, pricing.QuoteRequest{
+		CustomerUUID: in.CustomerUUID, Metal: pricing.Metal(in.Metal), AmountPaise: in.AmountPaise,
+	})
+	if err != nil {
+		return Credit{}, err
+	}
+	otp, err := auth.NewOTP()
+	if err != nil {
+		return Credit{}, err
+	}
+	now := s.now()
+	requestUUID := uuid.NewString()
+	expires := now.Add(s.otpTTL())
+	if q.ExpiresAt.Before(expires) {
+		expires = q.ExpiresAt // the code must not outlive the locked rate
+	}
+
+	var (
+		created bool
+		out     Credit
+	)
+	err = s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		var id int64
+		err := tx.QueryRow(ctx, queries.Q("InsertCredit"),
+			requestUUID, tenantID, customerID, p.StaffID, in.Metal, in.AmountPaise, in.DiscountPaise, q.UUID,
+			auth.HashOTP(s.Secret, tenantID, scope(requestUUID), otp), expires, in.Key, now).Scan(&id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil // lost a race with the same key, or the quote vanished: reloaded below
+		}
+		if err != nil {
+			return fmt.Errorf("counter: insert request: %w", err)
+		}
+		created = true
+		if err := audit.Append(ctx, tx, tenantID, now, audit.Entry{
+			ActorType: "staff", ActorID: p.StaffID, Action: "counter_credit_requested", Entity: "counter_credit_request",
+			EntityID: id, IP: ip, Detail: map[string]any{"metal": in.Metal, "amount_paise": in.AmountPaise, "discount_paise": in.DiscountPaise},
+		}); err != nil {
+			return err
+		}
+		out, err = scanCredit(tx.QueryRow(ctx, queries.Q("GetCredit"), requestUUID))
+		return err
+	})
+	if err != nil {
+		return Credit{}, err
+	}
+	if !created {
+		c, found, err := s.byKey(ctx, tenantID, in.Key)
+		if err != nil {
+			return Credit{}, err
+		}
+		if !found {
+			return Credit{}, fmt.Errorf("counter: request not stored")
+		}
+		return replay(c, in)
+	}
+
+	if err := s.Notify.SendOTP(ctx, phone, notify.PurposeCounterCredit, otp); err != nil {
+		s.Log.ErrorContext(ctx, "counter credit code send failed", "error", err)
+		// The customer never got the code: cancel, so the request cannot linger.
+		cerr := s.DB.WithTenantTx(context.WithoutCancel(ctx), func(ctx context.Context, tx pgx.Tx) error {
+			if _, err := tx.Exec(ctx, queries.Q("SetCreditStatus"), out.id, StatusCancelled); err != nil {
+				return err
+			}
+			return audit.Append(ctx, tx, tenantID, s.now(), audit.Entry{
+				ActorType: "staff", ActorID: p.StaffID, Action: "counter_credit_send_failed",
+				Entity: "counter_credit_request", EntityID: out.id, IP: ip,
+			})
+		})
+		if cerr != nil {
+			s.Log.ErrorContext(ctx, "counter credit cleanup failed", "error", cerr)
+		}
+		return Credit{}, ErrSendFailed
+	}
+	return out, nil
+}
+
+// replay returns a stored request when the retry matches it, and ErrKeyConflict when it does not.
+func replay(c Credit, in CreateInput) (Credit, error) {
+	if c.CustomerUUID != in.CustomerUUID || c.Metal != in.Metal || c.AmountPaise != in.AmountPaise || c.DiscountPaise != in.DiscountPaise {
+		return Credit{}, ErrKeyConflict
+	}
+	c.Replayed = true
+	return c, nil
+}
+
+func (s *Service) byKey(ctx context.Context, tenantID int64, key string) (Credit, bool, error) {
+	var c Credit
+	err := s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		var err error
+		c, err = scanCredit(tx.QueryRow(ctx, queries.Q("GetCreditByKey"), tenantID, key))
+		return err
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Credit{}, false, nil
+	}
+	if err != nil {
+		return Credit{}, false, fmt.Errorf("counter: load by key: %w", err)
+	}
+	return c, true, nil
+}
+
+// Get returns one request.
+func (s *Service) Get(ctx context.Context, requestUUID string) (Credit, error) {
+	if !validUUID(requestUUID) {
+		return Credit{}, ErrNotFound
+	}
+	var c Credit
+	err := s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		var err error
+		c, err = scanCredit(tx.QueryRow(ctx, queries.Q("GetCredit"), requestUUID))
+		return err
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Credit{}, ErrNotFound
+	}
+	if err != nil {
+		return Credit{}, fmt.Errorf("counter: load request: %w", err)
+	}
+	return c, nil
+}
+
+// Confirm checks the customer's code and writes the ledger entry. Confirming a request that is already confirmed
+// with the right code returns the first result and writes nothing. A wrong code counts against the attempts and
+// the request is cancelled when they run out.
+func (s *Service) Confirm(ctx context.Context, p auth.Principal, requestUUID, otp, ip string) (Credit, error) {
+	tenantID, ok := db.TenantID(ctx)
+	if !ok {
+		return Credit{}, db.ErrNoTenant
+	}
+	if !validUUID(requestUUID) {
+		return Credit{}, ErrNotFound
+	}
+	if p.Type != auth.SubjectStaff || p.StaffID <= 0 {
+		return Credit{}, auth.ErrForbidden
+	}
+	var (
+		out    Credit
+		result error
+		posted ledger.Posted
+	)
+	err := s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		now := s.now()
+		c, err := scanCredit(tx.QueryRow(ctx, queries.Q("GetCreditForUpdate"), requestUUID))
+		if errors.Is(err, pgx.ErrNoRows) {
+			result = ErrNotFound
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("counter: load request: %w", err)
+		}
+		maxA := s.MaxAttempts
+		switch c.Status {
+		case StatusCancelled, StatusExpired:
+			result = ErrNotPending
+			return nil
+		case StatusConfirmed:
+			// Replay of a finished confirmation: the code must still be right, but nothing is counted or written.
+			if !auth.EqualHash(c.otpHash, auth.HashOTP(s.Secret, tenantID, scope(c.UUID), otp)) {
+				result = ErrInvalidOTP
+				return nil
+			}
+			out = c
+			out.Replayed = true
+			bal, err := s.balance(ctx, tx, c)
+			if err != nil {
+				return err
+			}
+			out.BalanceMg = &bal
+			return nil
+		}
+
+		verdict := otpgate.Check(s.Secret, tenantID, scope(c.UUID), otp, c.otpHash, c.attempts, maxA, now, c.ExpiresAt)
+		switch verdict {
+		case otpgate.Locked:
+			result = ErrOTPLocked
+			return s.finish(ctx, tx, tenantID, now, p, c, StatusCancelled, "counter_credit_locked", ip)
+		case otpgate.Expired:
+			result = ErrOTPExpired
+			return s.finish(ctx, tx, tenantID, now, p, c, StatusExpired, "counter_credit_expired", ip)
+		case otpgate.Wrong:
+			result = ErrInvalidOTP
+			status := StatusPending
+			if otpgate.Exhausted(c.attempts, maxA) {
+				status = StatusCancelled
+			}
+			if _, err := tx.Exec(ctx, queries.Q("CountCreditAttempt"), c.id, c.attempts+1, status); err != nil {
+				return fmt.Errorf("counter: count attempt: %w", err)
+			}
+			return audit.Append(ctx, tx, tenantID, now, audit.Entry{
+				ActorType: "staff", ActorID: p.StaffID, Action: "counter_credit_wrong_code",
+				Entity: "counter_credit_request", EntityID: c.id, IP: ip, Detail: map[string]any{"attempts": c.attempts + 1},
+			})
+		}
+
+		posted, err = ledger.Post(ctx, tx, ledger.Posting{
+			CustomerID: c.customerID, StaffID: p.StaffID, Metal: c.Metal, Type: ledger.TypeBuyCounter, PaymentMode: "counter",
+			QuoteID: c.quoteID, QuantityMg: c.QuantityMg, ValuePaise: c.AmountPaise, PaidPaise: c.PayablePaise,
+			DiscountPaise: c.DiscountPaise, RatePaiseG: c.RatePaiseG, IP: ip, IdempotencyKey: "counter_credit:" + c.UUID,
+			Note: fmt.Sprintf("Counter credit confirmed by customer code on %s", now.Format(time.RFC3339)), Now: now,
+		})
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, queries.Q("ConfirmCredit"), c.id, posted.TransactionID, now); err != nil {
+			return fmt.Errorf("counter: confirm request: %w", err)
+		}
+		if err := audit.Append(ctx, tx, tenantID, now, audit.Entry{
+			ActorType: "staff", ActorID: p.StaffID, Action: "counter_credit_confirmed", Entity: "counter_credit_request",
+			EntityID: c.id, IP: ip,
+			Detail: map[string]any{"transaction": posted.TransactionUUID, "quantity_mg": c.QuantityMg, "discount_paise": c.DiscountPaise},
+		}); err != nil {
+			return err
+		}
+		out = c
+		out.Status, out.ConfirmedAt, out.TransactionUUID = StatusConfirmed, &now, posted.TransactionUUID
+		out.BalanceMg = &posted.BalanceMg
+		return nil
+	})
+	if err != nil {
+		return Credit{}, err
+	}
+	if result != nil {
+		return Credit{}, result
+	}
+	if !out.Replayed {
+		s.sendReceipt(ctx, out)
+	}
+	return out, nil
+}
+
+func (s *Service) balance(ctx context.Context, tx pgx.Tx, c Credit) (int64, error) {
+	id, err := ledger.WalletFor(ctx, tx, c.customerID, c.Metal)
+	if err != nil {
+		return 0, err
+	}
+	return ledger.Balance(ctx, tx, id)
+}
+
+// finish moves a pending request to a final status and records why.
+func (s *Service) finish(ctx context.Context, tx pgx.Tx, tenantID int64, now time.Time, p auth.Principal, c Credit, status, action, ip string) error {
+	if _, err := tx.Exec(ctx, queries.Q("SetCreditStatus"), c.id, status); err != nil {
+		return fmt.Errorf("counter: set status: %w", err)
+	}
+	return audit.Append(ctx, tx, tenantID, now, audit.Entry{
+		ActorType: "staff", ActorID: p.StaffID, Action: action, Entity: "counter_credit_request", EntityID: c.id, IP: ip,
+	})
+}
+
+func (s *Service) sendReceipt(ctx context.Context, c Credit) {
+	r, ok := c.Receipt()
+	if !ok {
+		return
+	}
+	// The credit is done. A receipt that cannot be delivered is logged and retried by the notification work.
+	if err := s.Notify.SendReceipt(context.WithoutCancel(ctx), c.phone, r); err != nil {
+		s.Log.ErrorContext(ctx, "counter credit receipt failed", "error", err, "transaction", c.TransactionUUID)
+	}
+}
+
+// Cancel withdraws a pending request. Cancelling an already cancelled request succeeds.
+func (s *Service) Cancel(ctx context.Context, p auth.Principal, requestUUID, ip string) (Credit, error) {
+	tenantID, ok := db.TenantID(ctx)
+	if !ok {
+		return Credit{}, db.ErrNoTenant
+	}
+	if !validUUID(requestUUID) {
+		return Credit{}, ErrNotFound
+	}
+	var (
+		out    Credit
+		result error
+	)
+	err := s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		c, err := scanCredit(tx.QueryRow(ctx, queries.Q("GetCreditForUpdate"), requestUUID))
+		if errors.Is(err, pgx.ErrNoRows) {
+			result = ErrNotFound
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("counter: load request: %w", err)
+		}
+		switch c.Status {
+		case StatusPending:
+			if err := s.finish(ctx, tx, tenantID, s.now(), p, c, StatusCancelled, "counter_credit_cancelled", ip); err != nil {
+				return err
+			}
+			c.Status = StatusCancelled
+		case StatusCancelled:
+		default:
+			result = ErrNotPending
+			return nil
+		}
+		out = c
+		return nil
+	})
+	if err != nil {
+		return Credit{}, err
+	}
+	if result != nil {
+		return Credit{}, result
+	}
+	return out, nil
+}

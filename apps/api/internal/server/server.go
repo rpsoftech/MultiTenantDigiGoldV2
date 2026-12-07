@@ -13,9 +13,11 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/apidocs"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/counter"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/httpx"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pricing"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenancy"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/withdrawal"
 )
 
 // Build information, set at link time.
@@ -44,6 +46,9 @@ type Deps struct {
 	TLSAskToken string
 	// Auth serves /v1/auth. Optional: without it the auth routes are not mounted.
 	Auth *auth.Service
+	// Counter serves /v1/counter/credits and Withdrawal serves /v1/withdrawals. Both need Auth and are optional.
+	Counter    *counter.Service
+	Withdrawal *withdrawal.Service
 	// TrustedProxies lists the IPs or CIDRs of reverse proxies. Only requests from them may set the client
 	// address through X-Forwarded-For. Empty trusts loopback and private ranges (the container network).
 	TrustedProxies []string
@@ -102,6 +107,7 @@ func New(d Deps) (*fiber.App, error) {
 	}
 
 	registerPricing(v1, d)
+	registerLedgerFlows(v1, d)
 	return app, nil
 }
 

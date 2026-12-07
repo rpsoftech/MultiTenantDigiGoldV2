@@ -1495,6 +1495,2754 @@
       ]
     },
     {
+      "name": "Counter",
+      "description": "Counter credits. Staff credit metal a customer paid for at the shop, confirmed by a customer code.",
+      "item": [
+        {
+          "name": "Start a counter credit (staff)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "7f3c2a10-5b1e-4c55-9d0e-1a2b3c4d5e6f",
+                "description": "8 to 100 visible characters. A retry with the same key and body returns the first result and changes nothing."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/counter/credits",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "counter",
+                "credits"
+              ]
+            },
+            "description": "Start a counter credit (staff)\n\nStaff credit gold or silver to a customer who paid at the counter. The server locks the price through the pricing\nengine, stores the request and sends a six digit code to the customer's phone. The code is never in the response.\n\n`amount_paise` is the value of the metal at the shop price, GST included. `discount_paise` is an optional counter\ndiscount: the customer pays `amount_paise - discount_paise` and receives the metal for the full `amount_paise`.\nThe quantity and rate in the answer come from the server; any quantity or rate in the body is ignored.\nThe code stops working when the rate lock ends, two to three minutes after the request.\n\nOwners and counter staff only."
+          },
+          "response": [
+            {
+              "name": "200 Same Idempotency-Key as an earlier call: the first request, nothing sent again.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "7f3c2a10-5b1e-4c55-9d0e-1a2b3c4d5e6f",
+                    "description": "8 to 100 visible characters. A retry with the same key and body returns the first result and changes nothing."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/credits",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "credits"
+                  ]
+                },
+                "description": "Start a counter credit (staff)\n\nStaff credit gold or silver to a customer who paid at the counter. The server locks the price through the pricing\nengine, stores the request and sends a six digit code to the customer's phone. The code is never in the response.\n\n`amount_paise` is the value of the metal at the shop price, GST included. `discount_paise` is an optional counter\ndiscount: the customer pays `amount_paise - discount_paise` and receives the metal for the full `amount_paise`.\nThe quantity and rate in the answer come from the server; any quantity or rate in the body is ignored.\nThe code stops working when the rate lock ends, two to three minutes after the request.\n\nOwners and counter staff only."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "201 Request created and the code sent.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "7f3c2a10-5b1e-4c55-9d0e-1a2b3c4d5e6f",
+                    "description": "8 to 100 visible characters. A retry with the same key and body returns the first result and changes nothing."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/credits",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "credits"
+                  ]
+                },
+                "description": "Start a counter credit (staff)\n\nStaff credit gold or silver to a customer who paid at the counter. The server locks the price through the pricing\nengine, stores the request and sends a six digit code to the customer's phone. The code is never in the response.\n\n`amount_paise` is the value of the metal at the shop price, GST included. `discount_paise` is an optional counter\ndiscount: the customer pays `amount_paise - discount_paise` and receives the metal for the full `amount_paise`.\nThe quantity and rate in the answer come from the server; any quantity or rate in the body is ignored.\nThe code stops working when the rate lock ends, two to three minutes after the request.\n\nOwners and counter staff only."
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 Invalid input, or no Idempotency-Key (`bad_request`, `bad_body`, `idempotency_key_required`, `bad_metal`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "7f3c2a10-5b1e-4c55-9d0e-1a2b3c4d5e6f",
+                    "description": "8 to 100 visible characters. A retry with the same key and body returns the first result and changes nothing."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/credits",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "credits"
+                  ]
+                },
+                "description": "Start a counter credit (staff)\n\nStaff credit gold or silver to a customer who paid at the counter. The server locks the price through the pricing\nengine, stores the request and sends a six digit code to the customer's phone. The code is never in the response.\n\n`amount_paise` is the value of the metal at the shop price, GST included. `discount_paise` is an optional counter\ndiscount: the customer pays `amount_paise - discount_paise` and receives the metal for the full `amount_paise`.\nThe quantity and rate in the answer come from the server; any quantity or rate in the body is ignored.\nThe code stops working when the rate lock ends, two to three minutes after the request.\n\nOwners and counter staff only."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "7f3c2a10-5b1e-4c55-9d0e-1a2b3c4d5e6f",
+                    "description": "8 to 100 visible characters. A retry with the same key and body returns the first result and changes nothing."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/credits",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "credits"
+                  ]
+                },
+                "description": "Start a counter credit (staff)\n\nStaff credit gold or silver to a customer who paid at the counter. The server locks the price through the pricing\nengine, stores the request and sends a six digit code to the customer's phone. The code is never in the response.\n\n`amount_paise` is the value of the metal at the shop price, GST included. `discount_paise` is an optional counter\ndiscount: the customer pays `amount_paise - discount_paise` and receives the metal for the full `amount_paise`.\nThe quantity and rate in the answer come from the server; any quantity or rate in the body is ignored.\nThe code stops working when the rate lock ends, two to three minutes after the request.\n\nOwners and counter staff only."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "7f3c2a10-5b1e-4c55-9d0e-1a2b3c4d5e6f",
+                    "description": "8 to 100 visible characters. A retry with the same key and body returns the first result and changes nothing."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/credits",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "credits"
+                  ]
+                },
+                "description": "Start a counter credit (staff)\n\nStaff credit gold or silver to a customer who paid at the counter. The server locks the price through the pricing\nengine, stores the request and sends a six digit code to the customer's phone. The code is never in the response.\n\n`amount_paise` is the value of the metal at the shop price, GST included. `discount_paise` is an optional counter\ndiscount: the customer pays `amount_paise - discount_paise` and receives the metal for the full `amount_paise`.\nThe quantity and rate in the answer come from the server; any quantity or rate in the body is ignored.\nThe code stops working when the rate lock ends, two to three minutes after the request.\n\nOwners and counter staff only."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 Customer not found in this tenant (`customer_not_found`), or the metal is not priced (`not_configured`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "7f3c2a10-5b1e-4c55-9d0e-1a2b3c4d5e6f",
+                    "description": "8 to 100 visible characters. A retry with the same key and body returns the first result and changes nothing."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/credits",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "credits"
+                  ]
+                },
+                "description": "Start a counter credit (staff)\n\nStaff credit gold or silver to a customer who paid at the counter. The server locks the price through the pricing\nengine, stores the request and sends a six digit code to the customer's phone. The code is never in the response.\n\n`amount_paise` is the value of the metal at the shop price, GST included. `discount_paise` is an optional counter\ndiscount: the customer pays `amount_paise - discount_paise` and receives the metal for the full `amount_paise`.\nThe quantity and rate in the answer come from the server; any quantity or rate in the body is ignored.\nThe code stops working when the rate lock ends, two to three minutes after the request.\n\nOwners and counter staff only."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "409 The key was used for a different request (`idempotency_key_reused`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "7f3c2a10-5b1e-4c55-9d0e-1a2b3c4d5e6f",
+                    "description": "8 to 100 visible characters. A retry with the same key and body returns the first result and changes nothing."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/credits",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "credits"
+                  ]
+                },
+                "description": "Start a counter credit (staff)\n\nStaff credit gold or silver to a customer who paid at the counter. The server locks the price through the pricing\nengine, stores the request and sends a six digit code to the customer's phone. The code is never in the response.\n\n`amount_paise` is the value of the metal at the shop price, GST included. `discount_paise` is an optional counter\ndiscount: the customer pays `amount_paise - discount_paise` and receives the metal for the full `amount_paise`.\nThe quantity and rate in the answer come from the server; any quantity or rate in the body is ignored.\nThe code stops working when the rate lock ends, two to three minutes after the request.\n\nOwners and counter staff only."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "422 Pricing refused: `kyc_required`, `over_limit`, `below_minimum`, `too_small`.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "7f3c2a10-5b1e-4c55-9d0e-1a2b3c4d5e6f",
+                    "description": "8 to 100 visible characters. A retry with the same key and body returns the first result and changes nothing."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/credits",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "credits"
+                  ]
+                },
+                "description": "Start a counter credit (staff)\n\nStaff credit gold or silver to a customer who paid at the counter. The server locks the price through the pricing\nengine, stores the request and sends a six digit code to the customer's phone. The code is never in the response.\n\n`amount_paise` is the value of the metal at the shop price, GST included. `discount_paise` is an optional counter\ndiscount: the customer pays `amount_paise - discount_paise` and receives the metal for the full `amount_paise`.\nThe quantity and rate in the answer come from the server; any quantity or rate in the body is ignored.\nThe code stops working when the rate lock ends, two to three minutes after the request.\n\nOwners and counter staff only."
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "502 The code could not be sent; the request was cancelled (`otp_send_failed`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "7f3c2a10-5b1e-4c55-9d0e-1a2b3c4d5e6f",
+                    "description": "8 to 100 visible characters. A retry with the same key and body returns the first result and changes nothing."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/credits",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "credits"
+                  ]
+                },
+                "description": "Start a counter credit (staff)\n\nStaff credit gold or silver to a customer who paid at the counter. The server locks the price through the pricing\nengine, stores the request and sends a six digit code to the customer's phone. The code is never in the response.\n\n`amount_paise` is the value of the metal at the shop price, GST included. `discount_paise` is an optional counter\ndiscount: the customer pays `amount_paise - discount_paise` and receives the metal for the full `amount_paise`.\nThe quantity and rate in the answer come from the server; any quantity or rate in the body is ignored.\nThe code stops working when the rate lock ends, two to three minutes after the request.\n\nOwners and counter staff only."
+              },
+              "status": "502",
+              "code": 502,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "503 Prices are paused: market closed or rate stale (`market_closed`, `stale_rate`, `rates_unavailable`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "7f3c2a10-5b1e-4c55-9d0e-1a2b3c4d5e6f",
+                    "description": "8 to 100 visible characters. A retry with the same key and body returns the first result and changes nothing."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/credits",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "credits"
+                  ]
+                },
+                "description": "Start a counter credit (staff)\n\nStaff credit gold or silver to a customer who paid at the counter. The server locks the price through the pricing\nengine, stores the request and sends a six digit code to the customer's phone. The code is never in the response.\n\n`amount_paise` is the value of the metal at the shop price, GST included. `discount_paise` is an optional counter\ndiscount: the customer pays `amount_paise - discount_paise` and receives the metal for the full `amount_paise`.\nThe quantity and rate in the answer come from the server; any quantity or rate in the body is ignored.\nThe code stops working when the rate lock ends, two to three minutes after the request.\n\nOwners and counter staff only."
+              },
+              "status": "Service Unavailable",
+              "code": 503,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Read a counter credit (staff)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/counter/credits/:uuid",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "counter",
+                "credits",
+                ":uuid"
+              ],
+              "variable": [
+                {
+                  "key": "uuid",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Read a counter credit (staff)\n\nReturns the request. Once confirmed it carries the receipt."
+          },
+          "response": [
+            {
+              "name": "200 The request.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/credits/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "credits",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Read a counter credit (staff)\n\nReturns the request. Once confirmed it carries the receipt."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/credits/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "credits",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Read a counter credit (staff)\n\nReturns the request. Once confirmed it carries the receipt."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/credits/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "credits",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Read a counter credit (staff)\n\nReturns the request. Once confirmed it carries the receipt."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 No such request in this tenant (`not_found`).",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/credits/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "credits",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Read a counter credit (staff)\n\nReturns the request. Once confirmed it carries the receipt."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Enter the customer code and credit the wallet (staff)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/counter/credits/:uuid/confirm",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "counter",
+                "credits",
+                ":uuid",
+                "confirm"
+              ],
+              "variable": [
+                {
+                  "key": "uuid",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Enter the customer code and credit the wallet (staff)\n\nChecks the code the customer reads out and writes one ledger entry, a completed `buy_counter` transaction and an\naudit row in one database transaction. The receipt is sent through the notification interface.\n\nConfirming an already confirmed request with the right code returns the first result and writes nothing, so a retry is\nsafe. A wrong code counts against five attempts; the fifth cancels the request. An expired code marks the request\n`expired`."
+          },
+          "response": [
+            {
+              "name": "200 Confirmed (or already confirmed). `balance_mg` is the wallet balance after the credit.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/credits/:uuid/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "credits",
+                    ":uuid",
+                    "confirm"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Enter the customer code and credit the wallet (staff)\n\nChecks the code the customer reads out and writes one ledger entry, a completed `buy_counter` transaction and an\naudit row in one database transaction. The receipt is sent through the notification interface.\n\nConfirming an already confirmed request with the right code returns the first result and writes nothing, so a retry is\nsafe. A wrong code counts against five attempts; the fifth cancels the request. An expired code marks the request\n`expired`."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/credits/:uuid/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "credits",
+                    ":uuid",
+                    "confirm"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Enter the customer code and credit the wallet (staff)\n\nChecks the code the customer reads out and writes one ledger entry, a completed `buy_counter` transaction and an\naudit row in one database transaction. The receipt is sent through the notification interface.\n\nConfirming an already confirmed request with the right code returns the first result and writes nothing, so a retry is\nsafe. A wrong code counts against five attempts; the fifth cancels the request. An expired code marks the request\n`expired`."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/credits/:uuid/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "credits",
+                    ":uuid",
+                    "confirm"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Enter the customer code and credit the wallet (staff)\n\nChecks the code the customer reads out and writes one ledger entry, a completed `buy_counter` transaction and an\naudit row in one database transaction. The receipt is sent through the notification interface.\n\nConfirming an already confirmed request with the right code returns the first result and writes nothing, so a retry is\nsafe. A wrong code counts against five attempts; the fifth cancels the request. An expired code marks the request\n`expired`."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 No such request in this tenant (`not_found`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/credits/:uuid/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "credits",
+                    ":uuid",
+                    "confirm"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Enter the customer code and credit the wallet (staff)\n\nChecks the code the customer reads out and writes one ledger entry, a completed `buy_counter` transaction and an\naudit row in one database transaction. The receipt is sent through the notification interface.\n\nConfirming an already confirmed request with the right code returns the first result and writes nothing, so a retry is\nsafe. A wrong code counts against five attempts; the fifth cancels the request. An expired code marks the request\n`expired`."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "409 The request is cancelled or expired (`not_pending`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/credits/:uuid/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "credits",
+                    ":uuid",
+                    "confirm"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Enter the customer code and credit the wallet (staff)\n\nChecks the code the customer reads out and writes one ledger entry, a completed `buy_counter` transaction and an\naudit row in one database transaction. The receipt is sent through the notification interface.\n\nConfirming an already confirmed request with the right code returns the first result and writes nothing, so a retry is\nsafe. A wrong code counts against five attempts; the fifth cancels the request. An expired code marks the request\n`expired`."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "410 The code expired (`otp_expired`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/credits/:uuid/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "credits",
+                    ":uuid",
+                    "confirm"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Enter the customer code and credit the wallet (staff)\n\nChecks the code the customer reads out and writes one ledger entry, a completed `buy_counter` transaction and an\naudit row in one database transaction. The receipt is sent through the notification interface.\n\nConfirming an already confirmed request with the right code returns the first result and writes nothing, so a retry is\nsafe. A wrong code counts against five attempts; the fifth cancels the request. An expired code marks the request\n`expired`."
+              },
+              "status": "410",
+              "code": 410,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "422 Wrong code (`invalid_otp`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/credits/:uuid/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "credits",
+                    ":uuid",
+                    "confirm"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Enter the customer code and credit the wallet (staff)\n\nChecks the code the customer reads out and writes one ledger entry, a completed `buy_counter` transaction and an\naudit row in one database transaction. The receipt is sent through the notification interface.\n\nConfirming an already confirmed request with the right code returns the first result and writes nothing, so a retry is\nsafe. A wrong code counts against five attempts; the fifth cancels the request. An expired code marks the request\n`expired`."
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "429 Too many wrong codes; the request was cancelled (`otp_locked`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/credits/:uuid/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "credits",
+                    ":uuid",
+                    "confirm"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Enter the customer code and credit the wallet (staff)\n\nChecks the code the customer reads out and writes one ledger entry, a completed `buy_counter` transaction and an\naudit row in one database transaction. The receipt is sent through the notification interface.\n\nConfirming an already confirmed request with the right code returns the first result and writes nothing, so a retry is\nsafe. A wrong code counts against five attempts; the fifth cancels the request. An expired code marks the request\n`expired`."
+              },
+              "status": "Too Many Requests",
+              "code": 429,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Withdraw a pending counter credit (staff)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/counter/credits/:uuid/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "counter",
+                "credits",
+                ":uuid",
+                "cancel"
+              ],
+              "variable": [
+                {
+                  "key": "uuid",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Withdraw a pending counter credit (staff)\n\nCancelling a cancelled request succeeds. A confirmed request cannot be cancelled: reverse it with a new ledger entry."
+          },
+          "response": [
+            {
+              "name": "200 The cancelled request.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/credits/:uuid/cancel",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "credits",
+                    ":uuid",
+                    "cancel"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Withdraw a pending counter credit (staff)\n\nCancelling a cancelled request succeeds. A confirmed request cannot be cancelled: reverse it with a new ledger entry."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/credits/:uuid/cancel",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "credits",
+                    ":uuid",
+                    "cancel"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Withdraw a pending counter credit (staff)\n\nCancelling a cancelled request succeeds. A confirmed request cannot be cancelled: reverse it with a new ledger entry."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/credits/:uuid/cancel",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "credits",
+                    ":uuid",
+                    "cancel"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Withdraw a pending counter credit (staff)\n\nCancelling a cancelled request succeeds. A confirmed request cannot be cancelled: reverse it with a new ledger entry."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 No such request in this tenant (`not_found`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/credits/:uuid/cancel",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "credits",
+                    ":uuid",
+                    "cancel"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Withdraw a pending counter credit (staff)\n\nCancelling a cancelled request succeeds. A confirmed request cannot be cancelled: reverse it with a new ledger entry."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "409 The request is already confirmed or expired (`not_pending`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/credits/:uuid/cancel",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "credits",
+                    ":uuid",
+                    "cancel"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Withdraw a pending counter credit (staff)\n\nCancelling a cancelled request succeeds. A confirmed request cannot be cancelled: reverse it with a new ledger entry."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Withdrawals",
+      "description": "Redemption at the shop counter, by customer code. Nothing is sold online.",
+      "item": [
+        {
+          "name": "List withdrawal requests",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/withdrawals?status=&limit=",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "withdrawals"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "List withdrawal requests\n\nA customer gets their own requests. Staff get the tenant's requests, newest first."
+          },
+          "response": [
+            {
+              "name": "200 Requests.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/withdrawals?status=&limit=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "withdrawals"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "List withdrawal requests\n\nA customer gets their own requests. Staff get the tenant's requests, newest first."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 Unknown status filter.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/withdrawals?status=&limit=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "withdrawals"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "List withdrawal requests\n\nA customer gets their own requests. Staff get the tenant's requests, newest first."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/withdrawals?status=&limit=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "withdrawals"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "List withdrawal requests\n\nA customer gets their own requests. Staff get the tenant's requests, newest first."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "Ask to redeem metal (customer)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "7f3c2a10-5b1e-4c55-9d0e-1a2b3c4d5e6f",
+                "description": "8 to 100 visible characters. A retry with the same key and body returns the first result and changes nothing."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/withdrawals",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "withdrawals"
+              ]
+            },
+            "description": "Ask to redeem metal (customer)\n\nThe signed in customer asks to redeem metal at the shop counter. The response carries the six digit code once; it is\nstored as a hash only and is also sent to the customer's phone. The customer shows the code at the counter.\n\nOpen requests hold metal: the quantity requested, plus all open requests, can never exceed the wallet balance. Nothing\nis debited until staff complete the request. A request and its code are valid for 30 minutes."
+          },
+          "response": [
+            {
+              "name": "200 Same Idempotency-Key as an earlier call: the first request, without the code.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "7f3c2a10-5b1e-4c55-9d0e-1a2b3c4d5e6f",
+                    "description": "8 to 100 visible characters. A retry with the same key and body returns the first result and changes nothing."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/withdrawals",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "withdrawals"
+                  ]
+                },
+                "description": "Ask to redeem metal (customer)\n\nThe signed in customer asks to redeem metal at the shop counter. The response carries the six digit code once; it is\nstored as a hash only and is also sent to the customer's phone. The customer shows the code at the counter.\n\nOpen requests hold metal: the quantity requested, plus all open requests, can never exceed the wallet balance. Nothing\nis debited until staff complete the request. A request and its code are valid for 30 minutes."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "201 Request created. Includes `otp`.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "7f3c2a10-5b1e-4c55-9d0e-1a2b3c4d5e6f",
+                    "description": "8 to 100 visible characters. A retry with the same key and body returns the first result and changes nothing."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/withdrawals",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "withdrawals"
+                  ]
+                },
+                "description": "Ask to redeem metal (customer)\n\nThe signed in customer asks to redeem metal at the shop counter. The response carries the six digit code once; it is\nstored as a hash only and is also sent to the customer's phone. The customer shows the code at the counter.\n\nOpen requests hold metal: the quantity requested, plus all open requests, can never exceed the wallet balance. Nothing\nis debited until staff complete the request. A request and its code are valid for 30 minutes."
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 Invalid input, or no Idempotency-Key.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "7f3c2a10-5b1e-4c55-9d0e-1a2b3c4d5e6f",
+                    "description": "8 to 100 visible characters. A retry with the same key and body returns the first result and changes nothing."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/withdrawals",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "withdrawals"
+                  ]
+                },
+                "description": "Ask to redeem metal (customer)\n\nThe signed in customer asks to redeem metal at the shop counter. The response carries the six digit code once; it is\nstored as a hash only and is also sent to the customer's phone. The customer shows the code at the counter.\n\nOpen requests hold metal: the quantity requested, plus all open requests, can never exceed the wallet balance. Nothing\nis debited until staff complete the request. A request and its code are valid for 30 minutes."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "7f3c2a10-5b1e-4c55-9d0e-1a2b3c4d5e6f",
+                    "description": "8 to 100 visible characters. A retry with the same key and body returns the first result and changes nothing."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/withdrawals",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "withdrawals"
+                  ]
+                },
+                "description": "Ask to redeem metal (customer)\n\nThe signed in customer asks to redeem metal at the shop counter. The response carries the six digit code once; it is\nstored as a hash only and is also sent to the customer's phone. The customer shows the code at the counter.\n\nOpen requests hold metal: the quantity requested, plus all open requests, can never exceed the wallet balance. Nothing\nis debited until staff complete the request. A request and its code are valid for 30 minutes."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "7f3c2a10-5b1e-4c55-9d0e-1a2b3c4d5e6f",
+                    "description": "8 to 100 visible characters. A retry with the same key and body returns the first result and changes nothing."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/withdrawals",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "withdrawals"
+                  ]
+                },
+                "description": "Ask to redeem metal (customer)\n\nThe signed in customer asks to redeem metal at the shop counter. The response carries the six digit code once; it is\nstored as a hash only and is also sent to the customer's phone. The customer shows the code at the counter.\n\nOpen requests hold metal: the quantity requested, plus all open requests, can never exceed the wallet balance. Nothing\nis debited until staff complete the request. A request and its code are valid for 30 minutes."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "409 The key was used for a different request (`idempotency_key_reused`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "7f3c2a10-5b1e-4c55-9d0e-1a2b3c4d5e6f",
+                    "description": "8 to 100 visible characters. A retry with the same key and body returns the first result and changes nothing."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/withdrawals",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "withdrawals"
+                  ]
+                },
+                "description": "Ask to redeem metal (customer)\n\nThe signed in customer asks to redeem metal at the shop counter. The response carries the six digit code once; it is\nstored as a hash only and is also sent to the customer's phone. The customer shows the code at the counter.\n\nOpen requests hold metal: the quantity requested, plus all open requests, can never exceed the wallet balance. Nothing\nis debited until staff complete the request. A request and its code are valid for 30 minutes."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "422 Not enough free balance (`insufficient_balance`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "7f3c2a10-5b1e-4c55-9d0e-1a2b3c4d5e6f",
+                    "description": "8 to 100 visible characters. A retry with the same key and body returns the first result and changes nothing."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/withdrawals",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "withdrawals"
+                  ]
+                },
+                "description": "Ask to redeem metal (customer)\n\nThe signed in customer asks to redeem metal at the shop counter. The response carries the six digit code once; it is\nstored as a hash only and is also sent to the customer's phone. The customer shows the code at the counter.\n\nOpen requests hold metal: the quantity requested, plus all open requests, can never exceed the wallet balance. Nothing\nis debited until staff complete the request. A request and its code are valid for 30 minutes."
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Read a withdrawal request",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/withdrawals/:uuid",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "withdrawals",
+                ":uuid"
+              ],
+              "variable": [
+                {
+                  "key": "uuid",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Read a withdrawal request\n\nA customer can read only their own requests; any other request is `not_found`."
+          },
+          "response": [
+            {
+              "name": "200 The request.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/withdrawals/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "withdrawals",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Read a withdrawal request\n\nA customer can read only their own requests; any other request is `not_found`."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/withdrawals/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "withdrawals",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Read a withdrawal request\n\nA customer can read only their own requests; any other request is `not_found`."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 No such request (`not_found`).",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/withdrawals/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "withdrawals",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Read a withdrawal request\n\nA customer can read only their own requests; any other request is `not_found`."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Take a withdrawal request at the counter (staff)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/withdrawals/:uuid/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "withdrawals",
+                ":uuid",
+                "accept"
+              ],
+              "variable": [
+                {
+                  "key": "uuid",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Take a withdrawal request at the counter (staff)\n\nMarks the request as accepted by the signed in staff member. Accepting an accepted request succeeds.\nOwners and counter staff only."
+          },
+          "response": [
+            {
+              "name": "200 The accepted request.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/withdrawals/:uuid/accept",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "withdrawals",
+                    ":uuid",
+                    "accept"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Take a withdrawal request at the counter (staff)\n\nMarks the request as accepted by the signed in staff member. Accepting an accepted request succeeds.\nOwners and counter staff only."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/withdrawals/:uuid/accept",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "withdrawals",
+                    ":uuid",
+                    "accept"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Take a withdrawal request at the counter (staff)\n\nMarks the request as accepted by the signed in staff member. Accepting an accepted request succeeds.\nOwners and counter staff only."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/withdrawals/:uuid/accept",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "withdrawals",
+                    ":uuid",
+                    "accept"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Take a withdrawal request at the counter (staff)\n\nMarks the request as accepted by the signed in staff member. Accepting an accepted request succeeds.\nOwners and counter staff only."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 No such request in this tenant (`not_found`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/withdrawals/:uuid/accept",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "withdrawals",
+                    ":uuid",
+                    "accept"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Take a withdrawal request at the counter (staff)\n\nMarks the request as accepted by the signed in staff member. Accepting an accepted request succeeds.\nOwners and counter staff only."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "409 The request is closed (`not_open`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/withdrawals/:uuid/accept",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "withdrawals",
+                    ":uuid",
+                    "accept"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Take a withdrawal request at the counter (staff)\n\nMarks the request as accepted by the signed in staff member. Accepting an accepted request succeeds.\nOwners and counter staff only."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "410 The request expired (`expired`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/withdrawals/:uuid/accept",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "withdrawals",
+                    ":uuid",
+                    "accept"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Take a withdrawal request at the counter (staff)\n\nMarks the request as accepted by the signed in staff member. Accepting an accepted request succeeds.\nOwners and counter staff only."
+              },
+              "status": "410",
+              "code": 410,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Enter the customer code and debit the wallet (staff)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/withdrawals/:uuid/complete",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "withdrawals",
+                ":uuid",
+                "complete"
+              ],
+              "variable": [
+                {
+                  "key": "uuid",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). The metal is valued at the server's rate: the vendor rate\nin dynamic mode or the fixed rate in fixed mode, before margin and GST, rounded down to a whole paisa. The shop hands\nover the payout itself; the platform never pays anything out.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request. Without a current price (market closed or rates down) the call\nfails with 503 and nothing is debited."
+          },
+          "response": [
+            {
+              "name": "200 Completed (or already completed). `balance_mg` is the wallet balance after the debit.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/withdrawals/:uuid/complete",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "withdrawals",
+                    ":uuid",
+                    "complete"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). The metal is valued at the server's rate: the vendor rate\nin dynamic mode or the fixed rate in fixed mode, before margin and GST, rounded down to a whole paisa. The shop hands\nover the payout itself; the platform never pays anything out.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request. Without a current price (market closed or rates down) the call\nfails with 503 and nothing is debited."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/withdrawals/:uuid/complete",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "withdrawals",
+                    ":uuid",
+                    "complete"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). The metal is valued at the server's rate: the vendor rate\nin dynamic mode or the fixed rate in fixed mode, before margin and GST, rounded down to a whole paisa. The shop hands\nover the payout itself; the platform never pays anything out.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request. Without a current price (market closed or rates down) the call\nfails with 503 and nothing is debited."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/withdrawals/:uuid/complete",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "withdrawals",
+                    ":uuid",
+                    "complete"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). The metal is valued at the server's rate: the vendor rate\nin dynamic mode or the fixed rate in fixed mode, before margin and GST, rounded down to a whole paisa. The shop hands\nover the payout itself; the platform never pays anything out.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request. Without a current price (market closed or rates down) the call\nfails with 503 and nothing is debited."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 No such request in this tenant (`not_found`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/withdrawals/:uuid/complete",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "withdrawals",
+                    ":uuid",
+                    "complete"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). The metal is valued at the server's rate: the vendor rate\nin dynamic mode or the fixed rate in fixed mode, before margin and GST, rounded down to a whole paisa. The shop hands\nover the payout itself; the platform never pays anything out.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request. Without a current price (market closed or rates down) the call\nfails with 503 and nothing is debited."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "409 Not accepted yet (`not_accepted`) or already closed (`not_open`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/withdrawals/:uuid/complete",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "withdrawals",
+                    ":uuid",
+                    "complete"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). The metal is valued at the server's rate: the vendor rate\nin dynamic mode or the fixed rate in fixed mode, before margin and GST, rounded down to a whole paisa. The shop hands\nover the payout itself; the platform never pays anything out.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request. Without a current price (market closed or rates down) the call\nfails with 503 and nothing is debited."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "410 The request expired (`expired`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/withdrawals/:uuid/complete",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "withdrawals",
+                    ":uuid",
+                    "complete"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). The metal is valued at the server's rate: the vendor rate\nin dynamic mode or the fixed rate in fixed mode, before margin and GST, rounded down to a whole paisa. The shop hands\nover the payout itself; the platform never pays anything out.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request. Without a current price (market closed or rates down) the call\nfails with 503 and nothing is debited."
+              },
+              "status": "410",
+              "code": 410,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "422 Wrong code (`invalid_otp`) or not enough balance (`insufficient_balance`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/withdrawals/:uuid/complete",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "withdrawals",
+                    ":uuid",
+                    "complete"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). The metal is valued at the server's rate: the vendor rate\nin dynamic mode or the fixed rate in fixed mode, before margin and GST, rounded down to a whole paisa. The shop hands\nover the payout itself; the platform never pays anything out.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request. Without a current price (market closed or rates down) the call\nfails with 503 and nothing is debited."
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "429 Too many wrong codes; the request was closed (`otp_locked`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/withdrawals/:uuid/complete",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "withdrawals",
+                    ":uuid",
+                    "complete"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). The metal is valued at the server's rate: the vendor rate\nin dynamic mode or the fixed rate in fixed mode, before margin and GST, rounded down to a whole paisa. The shop hands\nover the payout itself; the platform never pays anything out.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request. Without a current price (market closed or rates down) the call\nfails with 503 and nothing is debited."
+              },
+              "status": "Too Many Requests",
+              "code": 429,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "503 No current price (`market_closed`, `stale_rate`, `rates_unavailable`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/withdrawals/:uuid/complete",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "withdrawals",
+                    ":uuid",
+                    "complete"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). The metal is valued at the server's rate: the vendor rate\nin dynamic mode or the fixed rate in fixed mode, before margin and GST, rounded down to a whole paisa. The shop hands\nover the payout itself; the platform never pays anything out.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request. Without a current price (market closed or rates down) the call\nfails with 503 and nothing is debited."
+              },
+              "status": "Service Unavailable",
+              "code": 503,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Turn a withdrawal request down (staff)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/withdrawals/:uuid/reject",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "withdrawals",
+                ":uuid",
+                "reject"
+              ],
+              "variable": [
+                {
+                  "key": "uuid",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Turn a withdrawal request down (staff)\n\nCloses the request. The wallet is untouched and the metal it held is free again."
+          },
+          "response": [
+            {
+              "name": "200 The rejected request.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/withdrawals/:uuid/reject",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "withdrawals",
+                    ":uuid",
+                    "reject"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Turn a withdrawal request down (staff)\n\nCloses the request. The wallet is untouched and the metal it held is free again."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/withdrawals/:uuid/reject",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "withdrawals",
+                    ":uuid",
+                    "reject"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Turn a withdrawal request down (staff)\n\nCloses the request. The wallet is untouched and the metal it held is free again."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/withdrawals/:uuid/reject",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "withdrawals",
+                    ":uuid",
+                    "reject"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Turn a withdrawal request down (staff)\n\nCloses the request. The wallet is untouched and the metal it held is free again."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 No such request in this tenant (`not_found`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/withdrawals/:uuid/reject",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "withdrawals",
+                    ":uuid",
+                    "reject"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Turn a withdrawal request down (staff)\n\nCloses the request. The wallet is untouched and the metal it held is free again."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "409 The request is already closed (`not_open`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/withdrawals/:uuid/reject",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "withdrawals",
+                    ":uuid",
+                    "reject"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Turn a withdrawal request down (staff)\n\nCloses the request. The wallet is untouched and the metal it held is free again."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Internal",
       "description": "Routes for the edge proxy only. Never publish them to the internet.",
       "item": [
