@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -198,8 +199,10 @@ func TestSettlementQueriesUseTheIndex(t *testing.T) {
 			plan.WriteString(line + "\n")
 		}
 		rows.Close()
-		if !strings.Contains(plan.String(), "vendor_purchases_unsettled") {
-			t.Errorf("%s does not use the unsettled index:\n%s", name, plan.String())
+		// Using the index is not enough: the date range itself must be an index condition, or the index is
+		// scanned in full and filtered row by row.
+		if !strings.Contains(plan.String(), "vendor_purchases_unsettled") || !regexp.MustCompile(`Index Cond:.*created_at >=`).MatchString(plan.String()) {
+			t.Errorf("%s does not range scan the unsettled index on created_at:\n%s", name, plan.String())
 		}
 	}
 }
