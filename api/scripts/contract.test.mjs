@@ -70,7 +70,7 @@ test("every route registered by the server is in the spec", () => {
   }
   // Provider callbacks are mounted on the app itself, outside /v1.
   const notifySrc = readFileSync(join(apiDir, "..", "apps", "api", "internal", "notifydelivery", "status.go"), "utf8");
-  for (const m of notifySrc.matchAll(/app\.(Get|Post|Put|Patch|Delete)\("([^"]+)"/g)) {
+  for (const m of notifySrc.matchAll(/\bapp\.(Get|Post|Put|Patch|Delete)\("([^"]+)"/g)) {
     routes.add(`${m[1].toLowerCase()} ${m[2].replace(/:(\w+)/g, "{$1}")}`);
   }
   assert.ok(routes.size >= 5, "route scan found too few routes");
