@@ -51,6 +51,7 @@ A multitenant digital gold and e-commerce platform. One codebase serves every te
 
 - Every service runs in a container. Use Docker with standard Dockerfiles and a compose file. The servers are plain VPS machines.
 - Caddy is the default reverse proxy (automatic certificates and on-demand domains). nginx remains an option.
+- PostgreSQL is one major version everywhere, set in `deploy/postgres-version`. Keep every Postgres image tag (CI services, compose, docs) equal to it; `deploy/tests/validate.sh` checks this.
 
 ## API documentation
 

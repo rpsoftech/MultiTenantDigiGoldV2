@@ -90,6 +90,16 @@ for env in staging production; do
   else bad "api docs flag wrong in $env"; fi
 done
 
+# One PostgreSQL major version everywhere: every postgres image tag equals deploy/postgres-version.
+pg_want="$(tr -d '[:space:]' < deploy/postgres-version)"
+pg_bad=$(grep -rhoE 'postgres:[0-9][0-9a-z.-]*' .github deploy/compose apps/api/README.md services/*/README.md README.md docs 2>/dev/null \
+  | grep -vE "^postgres:${pg_want}(-alpine)?$" || true)
+if [ -n "$pg_bad" ]; then bad "postgres tag differs from deploy/postgres-version ($pg_want): $pg_bad"
+else ok "postgres tags match $pg_want"; fi
+# The 18 image keeps data under /var/lib/postgresql/<major>; the volume must mount the parent.
+if grep -q 'postgres_data:/var/lib/postgresql$' deploy/compose/compose.local.yml; then ok "postgres volume mount path"
+else bad "postgres volume must mount /var/lib/postgresql"; fi
+
 # Policy: no tool or assistant names in repo files.
 name_re='cla''ude|anthr''opic|cop''ilot|chat''gpt'
 if grep -rIiE "$name_re" .dockerignore deploy .github docs cliff.toml 2>/dev/null; then
