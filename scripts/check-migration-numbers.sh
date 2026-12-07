@@ -31,13 +31,14 @@ declare -A seen=()
 status=0
 shopt -s nullglob
 for path in "$dir"/*.sql; do
+  [ -f "$path" ] || continue
   file="$(basename "$path")"
   if [[ ! "$file" =~ ^([0-9]{4})_[a-z0-9_]+\.sql$ ]]; then
     echo "::error::migration file name must look like 0007_short_name.sql (four digits): $file" >&2
     status=1
     continue
   fi
-  num="$((10#${BASH_REMATCH[1]}))"
+  num="${BASH_REMATCH[1]}" # always four digits, so the text is the number
   seen[$num]+="$file "
 done
 

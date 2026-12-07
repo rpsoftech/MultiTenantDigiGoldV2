@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "deploy/**"
+      - "scripts/**"
       - ".github/workflows/**"
       - "cliff.toml"
       - ".dockerignore"
@@ -11,6 +12,7 @@ on:
     branches: [main, "staging/**"]
     paths:
       - "deploy/**"
+      - "scripts/**"
       - ".github/workflows/**"
       - "cliff.toml"
       - ".dockerignore"

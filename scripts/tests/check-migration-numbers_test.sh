@@ -26,7 +26,10 @@ expect fail third-0005 0005_counter_withdrawal.sql 0005_vendor.sql 0005_other.sq
 expect fail one-allowed-one-new 0005_vendor.sql 0005_other.sql
 expect fail bad-name 0001_a.sql oops.sql
 expect fail short-number 0006_a.sql 6_b.sql
-expect fail padded-number-clash 0006_a.sql 00006_b.sql
+expect fail five-digit-number 0006_a.sql 00006_b.sql
+expect pass octal-looking-numbers 0008_a.sql 0009_b.sql
+mkdir -p "$tmp/directory-named-sql/0001_dir.sql"
+expect pass directory-named-sql 0001_a.sql
 expect fail three-digit-number 0006_a.sql 006_b.sql
 expect pass empty-dir
 bash "$script" "$tmp/does-not-exist" >/dev/null 2>&1
