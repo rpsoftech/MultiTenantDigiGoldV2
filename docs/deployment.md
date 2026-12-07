@@ -19,7 +19,7 @@ The 18 image stores data in `/var/lib/postgresql/<major>/docker` and declares `/
 Raising the major version is a manual change on each server, in this order: staging first, production after.
 
 1. Take a full backup (`pg_dumpall`) and check that it restores.
-2. Stop the api and rates services so nothing writes.
+2. Stop the api, rates and vendor services so nothing writes.
 3. Upgrade the data with `pg_upgrade` (or dump and restore into a new volume). Never start a newer image on an older data directory.
 4. Start the new image, run `ANALYZE` on every database, and check the api health endpoint.
 5. Change `deploy/postgres-version` and every image tag in one pull request.
