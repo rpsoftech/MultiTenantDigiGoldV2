@@ -45,7 +45,8 @@ func TestRefreshReuseRevokesTheSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// An attacker replays the stolen first token.
+	// An attacker replays the stolen first token, after the short grace for racing requests is over.
+	e.Clock.Advance(11 * time.Second)
 	if _, err := e.Svc.Refresh(e.ctx(e.A), first.RefreshToken, m1); !errors.Is(err, auth.ErrUnauthorized) {
 		t.Fatalf("replay: %v", err)
 	}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"os"
 	"strings"
 	"time"
@@ -17,6 +18,9 @@ type Config struct {
 	DatabaseRole    string // role assumed after connect so row-level security applies
 	RedisURL        string // empty disables the tenant cache
 	TLSAskToken     string // shared secret for /internal/tls/ask; empty disables the endpoint
+	TrustedProxies  []string // proxies whose X-Forwarded-For is believed; empty = loopback and private ranges
+	Env             string   // "production" turns on stricter startup checks
+	OTPSender       string   // "log" prints codes to the log (never in production); empty means none configured
 	AuthSecret      string // keys the OTP hash; at least 32 characters. Empty disables the auth routes
 	MigrationsDir   string
 	LogLevel        slog.Level
@@ -48,6 +52,8 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 		RedisURL:      get("REDIS_URL", ""),
 		TLSAskToken:   get("TLS_ASK_TOKEN", ""),
 		AuthSecret:    get("AUTH_SECRET", ""),
+		Env:           strings.ToLower(get("APP_ENV", "")),
+		OTPSender:     strings.ToLower(get("OTP_SENDER", "")),
 		MigrationsDir: get("MIGRATIONS_DIR", "db/migrations"),
 		LogJSON:       get("LOG_FORMAT", "json") != "text",
 		Version:       get("APP_VERSION", ""),
@@ -58,6 +64,18 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 
 	if cfg.AuthSecret != "" && len(cfg.AuthSecret) < 32 {
 		errs = append(errs, errors.New("AUTH_SECRET must be at least 32 characters"))
+	}
+
+	for _, p := range strings.Split(get("TRUSTED_PROXIES", ""), ",") {
+		p = strings.TrimSpace(p)
+		if p == "" {
+			continue
+		}
+		if _, _, err := net.ParseCIDR(p); err != nil && net.ParseIP(p) == nil {
+			errs = append(errs, fmt.Errorf("TRUSTED_PROXIES: %q is not an IP or CIDR", p))
+			continue
+		}
+		cfg.TrustedProxies = append(cfg.TrustedProxies, p)
 	}
 
 	var lvl slog.Level

@@ -68,3 +68,7 @@ Limits (per tenant, 15 minute window): 5 failed staff logins per email, 20 per I
 30 per IP; 30 seconds between codes; a code dies after 5 wrong tries. Every login, failure, block and revoke writes an `audit_logs` row.
 Codes go through the `auth.OTPSender` interface. The built-in sender only logs them, so it must not be used in production.
 Other routes protect themselves with `auth.Service.RequireAuth()` plus `RequireRole(...)` or `RequireCustomer()`.
+
+Related settings: `OTP_SENDER` (`log` writes codes to the log, refused when `APP_ENV=production`; with `AUTH_SECRET` set the API will not start without it),
+and `TRUSTED_PROXIES` (comma separated IPs or CIDRs whose `X-Forwarded-For` is believed; empty trusts loopback and private ranges, which covers the container network).
+A refresh token used again within 10 seconds of its rotation is refused without revoking the session (two racing requests); later reuse revokes it.

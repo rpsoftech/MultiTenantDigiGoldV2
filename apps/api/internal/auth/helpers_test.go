@@ -187,3 +187,8 @@ func sha(s string) string {
 var ctxBG = context.Background()
 
 var errTest = errors.New("provider down")
+
+func jsonBody(v any) io.Reader {
+	b, _ := json.Marshal(v)
+	return bytes.NewReader(b)
+}

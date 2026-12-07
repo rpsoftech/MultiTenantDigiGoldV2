@@ -37,6 +37,9 @@ type Deps struct {
 	TLSAskToken string
 	// Auth serves /v1/auth. Optional: without it the auth routes are not mounted.
 	Auth *auth.Service
+	// TrustedProxies lists the IPs or CIDRs of reverse proxies. Only requests from them may set the client
+	// address through X-Forwarded-For. Empty trusts loopback and private ranges (the container network).
+	TrustedProxies []string
 }
 
 // ErrBadDeps is returned by New when a required collaborator is missing.
@@ -60,6 +63,11 @@ func New(d Deps) (*fiber.App, error) {
 		return nil, err
 	}
 	app := fiber.New(fiber.Config{
+		// Behind the edge proxy the peer address is the proxy. Believe X-Forwarded-For only from trusted
+		// proxies, so per-IP rate limits see the real client and a client cannot spoof its own address.
+		ProxyHeader:      fiber.HeaderXForwardedFor,
+		TrustProxy:       true,
+		TrustProxyConfig: trustProxyConfig(d.TrustedProxies),
 		ErrorHandler: errorHandler(d.Logger),
 		ReadTimeout:  15 * time.Second,
 		WriteTimeout: 30 * time.Second,
@@ -83,6 +91,13 @@ func New(d Deps) (*fiber.App, error) {
 		auth.Register(v1, d.Auth)
 	}
 	return app, nil
+}
+
+func trustProxyConfig(proxies []string) fiber.TrustProxyConfig {
+	if len(proxies) == 0 {
+		return fiber.TrustProxyConfig{Loopback: true, Private: true}
+	}
+	return fiber.TrustProxyConfig{Proxies: proxies}
 }
 
 func health(c fiber.Ctx) error {

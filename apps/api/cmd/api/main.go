@@ -63,9 +63,13 @@ func run(args []string) error {
 	deps.Resolver = resolver
 
 	deps.TLSAskToken = cfg.TLSAskToken
+	deps.TrustedProxies = cfg.TrustedProxies
 	if cfg.AuthSecret != "" {
-		// The log sender is a stand-in until a real delivery provider replaces it.
-		svc, err := auth.NewService(pool, auth.LogSender{Log: log}, auth.Config{Secret: []byte(cfg.AuthSecret)}, log)
+		sender, err := newOTPSender(cfg, log)
+		if err != nil {
+			return err
+		}
+		svc, err := auth.NewService(pool, sender, auth.Config{Secret: []byte(cfg.AuthSecret)}, log)
 		if err != nil {
 			return err
 		}
@@ -107,6 +111,22 @@ func migrate(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	}
 	log.Info("migrations applied", "count", len(done), "versions", done)
 	return nil
+}
+
+// newOTPSender picks the code delivery. The log sender prints codes, so it needs an explicit OTP_SENDER=log
+// and is refused in production. Until a real provider exists, production cannot enable authentication.
+func newOTPSender(cfg config.Config, log *slog.Logger) (auth.OTPSender, error) {
+	switch cfg.OTPSender {
+	case "log":
+		if cfg.Env == "production" {
+			return nil, errors.New("OTP_SENDER=log is not allowed when APP_ENV=production")
+		}
+		log.Warn("OTP_SENDER=log: one time codes are written to the log, for local and staging use only")
+		return auth.LogSender{Log: log}, nil
+	case "":
+		return nil, errors.New("AUTH_SECRET is set but OTP_SENDER is not: configure a sender (OTP_SENDER=log for local use)")
+	}
+	return nil, fmt.Errorf("OTP_SENDER %q is not supported", cfg.OTPSender)
 }
 
 func newLogger(cfg config.Config) *slog.Logger {

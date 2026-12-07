@@ -52,6 +52,9 @@ type Config struct {
 	CustomerRefreshTTL time.Duration
 	OTPTTL             time.Duration
 	OTPMaxAttempts     int16
+	// RefreshGrace is how long after a rotation the previous refresh token is only refused. Two requests that
+	// race with the same token are not theft; a replay after the grace is, and revokes the session.
+	RefreshGrace time.Duration
 
 	RateWindow         time.Duration // window all limits below count in
 	OTPResendCooldown  time.Duration
@@ -71,6 +74,7 @@ func DefaultConfig() Config {
 		CustomerRefreshTTL: 30 * 24 * time.Hour,
 		OTPTTL:             5 * time.Minute,
 		OTPMaxAttempts:     5,
+		RefreshGrace:       10 * time.Second,
 		RateWindow:         15 * time.Minute,
 		OTPResendCooldown:  30 * time.Second,
 		OTPRequestPerPhone: 5,
@@ -101,6 +105,7 @@ func (c Config) withDefaults() Config {
 	c.CustomerRefreshTTL = pick(c.CustomerRefreshTTL, d.CustomerRefreshTTL)
 	c.OTPTTL = pick(c.OTPTTL, d.OTPTTL)
 	c.RateWindow = pick(c.RateWindow, d.RateWindow)
+	c.RefreshGrace = pick(c.RefreshGrace, d.RefreshGrace)
 	c.OTPResendCooldown = pick(c.OTPResendCooldown, d.OTPResendCooldown)
 	if c.OTPMaxAttempts <= 0 {
 		c.OTPMaxAttempts = d.OTPMaxAttempts
@@ -213,10 +218,14 @@ func (s *Service) StaffLogin(ctx context.Context, email, password string, m Meta
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return fmt.Errorf("auth: load staff: %w", err)
 		}
-		if !found {
+		// Always spend one password check, also for unknown and inactive accounts, so timing tells nothing.
+		valid := false
+		if found {
+			valid = VerifyPassword(password, hash)
+		} else {
 			burnPassword(password)
 		}
-		if !found || !active || !VerifyPassword(password, hash) {
+		if !valid || !active {
 			result = ErrInvalidCredentials
 			if err := s.addEvent(ctx, tx, tenantID, now, "staff_fail_email", email); err != nil {
 				return err
@@ -268,7 +277,10 @@ func (s *Service) RequestOTP(ctx context.Context, phoneIn string, m Meta) (OTPIs
 	if err != nil {
 		return OTPIssued{}, err
 	}
-	var result error
+	var (
+		result      error
+		challengeID int64
+	)
 	err = s.db.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		now := s.Now()
 		checks := []struct {
@@ -308,9 +320,9 @@ func (s *Service) RequestOTP(ctx context.Context, phoneIn string, m Meta) (OTPIs
 			tenantID, phone, now); err != nil {
 			return fmt.Errorf("auth: retire challenges: %w", err)
 		}
-		if _, err := tx.Exec(ctx,
+		if err := tx.QueryRow(ctx,
 			sqlText("CreateOTPChallenge"),
-			tenantID, phone, otpHash(s.cfg.Secret, tenantID, phone, otp), now.Add(s.cfg.OTPTTL), m.IP, now); err != nil {
+			tenantID, phone, otpHash(s.cfg.Secret, tenantID, phone, otp), now.Add(s.cfg.OTPTTL), m.IP, now).Scan(&challengeID); err != nil {
 			return fmt.Errorf("auth: create challenge: %w", err)
 		}
 		if err := s.addEvent(ctx, tx, tenantID, now, "otp_request_phone", phone); err != nil {
@@ -330,6 +342,19 @@ func (s *Service) RequestOTP(ctx context.Context, phoneIn string, m Meta) (OTPIs
 	}
 	if err := s.sender.SendOTP(ctx, phone, otp); err != nil {
 		s.log.ErrorContext(ctx, "otp send failed", "error", err)
+		// The code never reached the customer, so drop it: the resend cooldown counts from the newest code
+		// and a failed send must not lock the customer out for 30 seconds. The request still counts toward
+		// the hourly limits.
+		cleanup := s.db.WithTenantTx(context.WithoutCancel(ctx), func(ctx context.Context, tx pgx.Tx) error {
+			if _, err := tx.Exec(ctx, sqlText("DeleteOTPChallenge"), tenantID, challengeID); err != nil {
+				return fmt.Errorf("auth: drop challenge: %w", err)
+			}
+			return s.audit(ctx, tx, s.Now(), tenantID, SubjectCustomer, nil, "customer_otp_send_failed", nil, m.IP,
+				map[string]any{"phone": maskPhone(phone)})
+		})
+		if cleanup != nil {
+			s.log.ErrorContext(ctx, "otp cleanup failed", "error", cleanup)
+		}
 		return OTPIssued{}, ErrSendFailed
 	}
 	return OTPIssued{ExpiresIn: s.cfg.OTPTTL, ResendAfter: s.cfg.OTPResendCooldown}, nil
@@ -495,10 +520,11 @@ func (s *Service) Refresh(ctx context.Context, refreshToken string, m Meta) (Tok
 			refreshExp time.Time
 			revoked    *time.Time
 			current    string
+			lastUsed   time.Time
 		)
 		err := tx.QueryRow(ctx,
 			sqlText("GetSessionByRefreshHashForUpdate"), tenantID, h).
-			Scan(&id, &sessUUID, &typ, &staffID, &customerID, &refreshExp, &revoked, &current)
+			Scan(&id, &sessUUID, &typ, &staffID, &customerID, &refreshExp, &revoked, &current, &lastUsed)
 		if errors.Is(err, pgx.ErrNoRows) {
 			result = ErrUnauthorized
 			return nil
@@ -511,7 +537,13 @@ func (s *Service) Refresh(ctx context.Context, refreshToken string, m Meta) (Tok
 			return nil
 		}
 		if !equalHash(current, h) {
-			// An old token came back: treat the session as stolen.
+			if now.Sub(lastUsed) <= s.cfg.RefreshGrace {
+				// Two requests raced with the same token and the other one won. Refuse this one, leave the
+				// session alone: the winner holds the live tokens.
+				result = ErrUnauthorized
+				return nil
+			}
+			// An old token came back after the grace: treat the session as stolen.
 			result = ErrUnauthorized
 			if err := s.revokeByID(ctx, tx, now, id, "refresh_reuse"); err != nil {
 				return err
@@ -608,29 +640,27 @@ func (s *Service) Authenticate(ctx context.Context, accessToken string) (Princip
 		p          Principal
 		staffID    *int64
 		customerID *int64
-		exp        time.Time
-		revoked    *time.Time
+		sub        Subject
 	)
 	err := s.db.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		return tx.QueryRow(ctx,
-			sqlText("GetSessionByAccessHash"), tenantID, hashToken(accessToken)).
+		var (
+			exp     time.Time
+			revoked *time.Time
+		)
+		err := tx.QueryRow(ctx, sqlText("GetSessionByAccessHash"), tenantID, hashToken(accessToken)).
 			Scan(&p.SessionUUID, &p.Type, &staffID, &customerID, &exp, &revoked)
-	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return Principal{}, ErrUnauthorized
-	}
-	if err != nil {
-		return Principal{}, fmt.Errorf("auth: load session: %w", err)
-	}
-	if revoked != nil || !exp.After(s.Now()) {
-		return Principal{}, ErrUnauthorized
-	}
-	// Re-check the subject on every request, so deactivating a staff member takes effect at once.
-	var sub Subject
-	err = s.db.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		var e error
-		sub, e = s.loadSubject(ctx, tx, tenantID, p.Type, staffID, customerID)
-		return e
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrUnauthorized
+		}
+		if err != nil {
+			return fmt.Errorf("auth: load session: %w", err)
+		}
+		if revoked != nil || !exp.After(s.Now()) {
+			return ErrUnauthorized
+		}
+		// Re-check the subject on every request, so deactivating a staff member takes effect at once.
+		sub, err = s.loadSubject(ctx, tx, tenantID, p.Type, staffID, customerID)
+		return err
 	})
 	if err != nil {
 		return Principal{}, err
