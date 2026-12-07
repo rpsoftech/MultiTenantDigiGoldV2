@@ -47,8 +47,8 @@ type World struct {
 	Dispatcher *otpdelivery.Dispatcher
 	// Notifier queues customer messages (receipts and the like).
 	Notifier *notifydelivery.Notifier
-	Consumer   *events.Consumer
-	Admin      *pgxpool.Pool
+	Consumer *events.Consumer
+	Admin    *pgxpool.Pool
 
 	quiet bool
 }
