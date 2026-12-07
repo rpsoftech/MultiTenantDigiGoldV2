@@ -48,3 +48,34 @@ on_demand_tls {
 ```
 
 Caddy appends `&domain=<host>` itself. Give the proxy and the API the same `TLS_ASK_TOKEN`.
+
+## Pricing
+
+`internal/pricing` is the single source of truth for prices. The server recomputes on every quote; clients only display.
+
+Price per gram = base + margin + GST.
+
+- **Dynamic** (default): base is the vendor rate from the rate service cache. Margin is a fixed amount in paise per
+  gram or a percentage in basis points of the base, rounded half up. The tenant carries no rate risk.
+- **Fixed**: base is the tenant's own rate (`fixed_rate_paise_g`). No margin applies. The tenant bears the rate risk.
+- **GST**, when enabled, is charged on base plus margin, rounded half up.
+- Paying an amount buys `floor(amount * 1000 / rate)` milligrams. Asking for milligrams costs
+  `ceil(mg * rate / 1000)` paise. Rounding never favours the customer.
+- A customer without KYC may spend at most `max_txn_paise_no_kyc` in one transaction, a verified customer at most
+  `max_txn_paise_full_kyc`, and every purchase must reach `min_purchase_paise`. `0` means no limit.
+
+Dynamic prices are refused when the market is closed (unless the tenant enabled weekend trading, which sells at the
+last known rate for up to four days), when the vendor rate is older than 30 seconds while the market is open, or when
+the rate service has stopped reporting. Fixed prices keep working.
+
+A quote locks a price for 150 seconds (the database enforces 2 to 3 minutes). It has a public uuid and belongs to
+one customer.
+
+| Route | |
+|---|---|
+| `GET /v1/rates` | display prices per metal, no sign in needed |
+| `POST /v1/quotes` | `{"metal":"gold","amount_paise":1000000}` or `{"metal":"gold","quantity_mg":500}` |
+| `GET /v1/quotes/{uuid}` | 200 while locked, 410 once expired |
+
+The quote routes are registered only when `server.Deps.Customer` is set. It returns the signed in customer's uuid,
+and is wired when customer sign in lands.

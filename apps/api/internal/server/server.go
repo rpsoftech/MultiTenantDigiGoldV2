@@ -13,6 +13,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/apidocs"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/httpx"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pricing"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenancy"
 )
 
@@ -34,6 +35,10 @@ type Deps struct {
 	DB       Pinger
 	Redis    Pinger // optional
 	Resolver *tenancy.Resolver
+	// Pricing serves prices and quotes under /v1 when set.
+	Pricing *pricing.Service
+	// Customer returns the signed in customer's public uuid. Quote routes exist only when it is set.
+	Customer pricing.CustomerFunc
 	// TLSAskToken is the shared secret required by /internal/tls/ask. Empty disables the endpoint.
 	TLSAskToken string
 }
@@ -81,6 +86,7 @@ func New(d Deps) (*fiber.App, error) {
 
 	v1 := app.Group("/v1", tenancy.Middleware(d.Resolver, d.Logger))
 	v1.Get("/tenant", currentTenant)
+	registerPricing(v1, d)
 	return app, nil
 }
 

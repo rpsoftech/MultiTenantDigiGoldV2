@@ -37,6 +37,7 @@ services:
       APP_ENV: ${APP_ENV:?set APP_ENV}
       DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
       REDIS_URL: ${REDIS_URL:?set REDIS_URL}
+      RATES_INGEST_TOKEN: ${RATES_INGEST_TOKEN:-}
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8081/healthz"]
       interval: 15s
