@@ -558,8 +558,19 @@ func TestRedisDownThenRecovery(t *testing.T) {
 	if h.times(ref.UUID) != 1 {
 		t.Fatalf("handler ran %d times after Redis recovered", h.times(ref.UUID))
 	}
-	if _, p, _, _ := (&rig{d: d}).row(t, ref.UUID); !p {
+	// The handler runs before the consumer records the outcome, so wait for the row instead of reading it once.
+	rg := &rig{d: d}
+	var processed bool
+	for !processed && time.Now().Before(deadline) {
+		if _, processed, _, _ = rg.row(t, ref.UUID); !processed {
+			time.Sleep(20 * time.Millisecond)
+		}
+	}
+	if !processed {
 		t.Fatal("event not processed after recovery")
+	}
+	if h.times(ref.UUID) != 1 {
+		t.Fatalf("handler ran %d times in total", h.times(ref.UUID))
 	}
 }
 
