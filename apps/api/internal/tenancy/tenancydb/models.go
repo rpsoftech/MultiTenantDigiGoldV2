@@ -797,7 +797,7 @@ type RateQuote struct {
 type ReconciliationRun struct {
 	ID         int64
 	TenantID   *int64
-	RunDate    pgtype.Date
+	RunDate    time.Time
 	Kind       string
 	Matched    int32
 	Mismatched int32

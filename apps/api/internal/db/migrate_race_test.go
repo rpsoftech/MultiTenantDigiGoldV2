@@ -2,6 +2,7 @@ package db_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
@@ -101,7 +102,11 @@ func runParallelMigrations(t *testing.T, base string, n int, wantFresh bool) {
 			}
 			defer p.Close()
 			<-start // release every migration at the same moment
-			_, errs[i] = db.Migrate(ctx, p, osDirFS(t))
+			done, err := db.Migrate(ctx, p, osDirFS(t))
+			if err == nil && len(done) == 0 {
+				err = errors.New("migrate applied nothing on an empty database")
+			}
+			errs[i] = err
 		}()
 	}
 	close(start)
