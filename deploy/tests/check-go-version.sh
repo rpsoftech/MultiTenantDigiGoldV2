@@ -6,8 +6,10 @@ cd "$(dirname "$0")/../.."
 
 # Compare dotted versions: true when $1 > $2 (missing parts count as 0).
 newer() {
-  local IFS=. i
-  local -a a=($1) b=($2)
+  local i
+  local -a a b
+  IFS=. read -ra a <<< "$1"
+  IFS=. read -ra b <<< "$2"
   for i in 0 1 2; do
     if (( ${a[i]:-0} > ${b[i]:-0} )); then return 0; fi
     if (( ${a[i]:-0} < ${b[i]:-0} )); then return 1; fi
