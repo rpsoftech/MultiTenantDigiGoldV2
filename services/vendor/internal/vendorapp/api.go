@@ -2,13 +2,14 @@ package vendorapp
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strconv"
 	"time"
+
+	"github.com/gofiber/fiber/v3"
 )
 
 const maxBody = 16 << 10
@@ -22,244 +23,145 @@ type API struct {
 	Pinger interface{ Ping(context.Context) error }
 }
 
-// Route is one registered pattern, "METHOD /path". The OpenAPI test compares this list with the spec.
-type Route struct {
-	Pattern string
-	Handler http.Handler
+// Register mounts the routes on r.
+func (a *API) Register(r fiber.Router) {
+	r.Get("/healthz", func(c fiber.Ctx) error { return writeJSON(c, http.StatusOK, map[string]string{"status": "ok"}) })
+	r.Get("/readyz", a.ready)
+	r.Get("/v1/rates/latest", a.signed(a.latestRate))
+	r.Get("/v1/rates/history", a.signed(a.rateHistory))
+	r.Post("/v1/orders", a.signed(a.placeOrder))
+	r.Get("/v1/orders", a.signed(a.listOrders))
+	r.Get("/v1/orders/:id", a.signed(a.getOrder))
+	r.Get("/v1/settlements", a.signed(a.listSettlements))
+	r.Get("/v1/settlements/:id", a.signed(a.getSettlement))
 }
 
-// Routes lists every route the signed API serves.
-func (a *API) Routes() []Route {
-	return []Route{
-		{"GET /healthz", http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
-		})},
-		{"GET /readyz", http.HandlerFunc(a.ready)},
-		{"GET /v1/rates/latest", a.signed(a.latestRate)},
-		{"GET /v1/rates/history", a.signed(a.rateHistory)},
-		{"POST /v1/orders", a.signed(a.placeOrder)},
-		{"GET /v1/orders", a.signed(a.listOrders)},
-		{"GET /v1/orders/{id}", a.signed(a.getOrder)},
-		{"GET /v1/settlements", a.signed(a.listSettlements)},
-		{"GET /v1/settlements/{id}", a.signed(a.getSettlement)},
-	}
-}
-
-// Handler returns the routes.
-func (a *API) Handler() http.Handler {
-	mux := http.NewServeMux()
-	for _, r := range a.Routes() {
-		mux.Handle(r.Pattern, r.Handler)
-	}
-	return mux
-}
-
-func (a *API) ready(w http.ResponseWriter, r *http.Request) {
-	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+func (a *API) ready(c fiber.Ctx) error {
+	ctx, cancel := context.WithTimeout(c.Context(), 2*time.Second)
 	defer cancel()
 	if a.Pinger != nil {
 		if err := a.Pinger.Ping(ctx); err != nil {
-			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"status": "not_ready"})
-			return
+			return writeJSON(c, http.StatusServiceUnavailable, map[string]string{"status": "not_ready"})
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"status": "ready"})
+	return writeJSON(c, http.StatusOK, map[string]string{"status": "ready"})
 }
 
-type signedHandler func(w http.ResponseWriter, r *http.Request, p Principal, body []byte)
+type signedHandler func(c fiber.Ctx, p Principal, body []byte) error
 
-// signed reads the body, checks the timestamp window and the signature, and only then runs h.
-func (a *API) signed(h signedHandler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		r.Body = http.MaxBytesReader(w, r.Body, maxBody)
-		body, err := io.ReadAll(r.Body)
-		if err != nil {
-			writeErr(w, http.StatusRequestEntityTooLarge, "body_too_large", "request body is too large")
-			return
-		}
-		keyID := r.Header.Get(HeaderKey)
-		ts, terr := strconv.ParseInt(r.Header.Get(HeaderTimestamp), 10, 64)
-		sig := r.Header.Get(HeaderSignature)
+// signed checks the timestamp window and the signature, and only then runs h. The body is read once, so the
+// signature covers exactly the bytes the handler decodes.
+func (a *API) signed(h signedHandler) fiber.Handler {
+	return func(c fiber.Ctx) error {
+		body := c.Body()
+		keyID := c.Get(HeaderKey)
+		ts, terr := strconv.ParseInt(c.Get(HeaderTimestamp), 10, 64)
+		sig := c.Get(HeaderSignature)
 		if keyID == "" || sig == "" || terr != nil {
-			writeErr(w, http.StatusUnauthorized, "unauthorized", "missing or malformed signature headers")
-			return
+			return writeErr(c, http.StatusUnauthorized, "unauthorized", "missing or malformed signature headers")
 		}
 		skew := a.Svc.now().Sub(time.Unix(ts, 0))
 		if skew < 0 {
 			skew = -skew
 		}
 		if skew > a.Window {
-			writeErr(w, http.StatusUnauthorized, "timestamp_out_of_window", "request timestamp is outside the allowed window")
-			return
+			return writeErr(c, http.StatusUnauthorized, "timestamp_out_of_window", "request timestamp is outside the allowed window")
 		}
-		escaped, q := r.URL.EscapedPath(), r.URL.Query()
-		p, err := a.Svc.Authenticate(r.Context(), keyID, func(secret string) bool {
-			return Verify(secret, ts, r.Method, escaped, q, body, sig)
+		// The path as the client sent it, and the query with repeated keys kept, exactly what the client signed.
+		escaped := string(c.Request().URI().PathOriginal())
+		q, _ := url.ParseQuery(string(c.Request().URI().QueryString()))
+		method := c.Method()
+		p, err := a.Svc.Authenticate(c.Context(), keyID, func(secret string) bool {
+			return Verify(secret, ts, method, escaped, q, body, sig)
 		})
 		switch {
 		case err == nil:
 		case errors.Is(err, ErrUnauthorized):
-			writeErr(w, http.StatusUnauthorized, "unauthorized", "invalid signature")
-			return
+			return writeErr(c, http.StatusUnauthorized, "unauthorized", "invalid signature")
 		case errors.Is(err, ErrTenantNotActive):
-			writeErr(w, http.StatusForbidden, "tenant_suspended", "the tenant is suspended")
-			return
+			return writeErr(c, http.StatusForbidden, "tenant_suspended", "the tenant is suspended")
 		default:
-			a.fail(w, r, err)
-			return
+			return failResponse(c, a.Log, err)
 		}
-		h(w, r, p, body)
-	})
-}
-
-func (a *API) fail(w http.ResponseWriter, r *http.Request, err error) {
-	switch {
-	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
-		writeErr(w, http.StatusServiceUnavailable, "unavailable", "request was cancelled")
-	default:
-		if a.Log != nil {
-			a.Log.Error("request failed", "path", r.URL.Path, "err", err)
-		}
-		writeErr(w, http.StatusInternalServerError, "internal", "internal error")
+		return h(c, p, body)
 	}
 }
 
-// domainErr maps rule violations to responses. It reports false for anything else.
-func domainErr(w http.ResponseWriter, err error) bool {
-	type m struct {
-		status int
-		code   string
-	}
-	table := []struct {
-		err error
-		m   m
-	}{
-		{ErrBadMetal, m{400, "bad_metal"}}, {ErrBadRate, m{400, "bad_rate"}}, {ErrBadTime, m{400, "bad_time"}},
-		{ErrBadQuantity, m{400, "bad_quantity"}}, {ErrBadReference, m{400, "bad_reference"}},
-		{ErrBadIdemKey, m{400, "bad_idempotency_key"}}, {ErrBadPeriod, m{400, "bad_period"}},
-		{ErrIdemKeyReuse, m{422, "idempotency_key_reuse"}}, {ErrOlderRate, m{409, "older_rate"}},
-		{ErrNotFound, m{404, "not_found"}}, {ErrNoRate, m{503, "no_rate"}}, {ErrStaleRate, m{503, "stale_rate"}},
-		{ErrTenantNotActive, m{403, "tenant_not_active"}},
-	}
-	for _, t := range table {
-		if errors.Is(err, t.err) {
-			writeErr(w, t.m.status, t.m.code, err.Error())
-			return true
-		}
-	}
-	return false
-}
-
-func (a *API) latestRate(w http.ResponseWriter, r *http.Request, _ Principal, _ []byte) {
-	rate, err := a.Svc.LatestRate(r.Context(), r.URL.Query().Get("metal"))
+func (a *API) latestRate(c fiber.Ctx, _ Principal, _ []byte) error {
+	rate, err := a.Svc.LatestRate(c.Context(), c.Query("metal"))
 	if err != nil {
-		if !domainErr(w, err) {
-			a.fail(w, r, err)
-		}
-		return
+		return failResponse(c, a.Log, err)
 	}
-	writeJSON(w, http.StatusOK, rate)
+	return writeJSON(c, http.StatusOK, rate)
 }
 
-func (a *API) rateHistory(w http.ResponseWriter, r *http.Request, _ Principal, _ []byte) {
-	q := r.URL.Query()
+func (a *API) rateHistory(c fiber.Ctx, _ Principal, _ []byte) error {
 	from, to := time.Unix(0, 0), a.Svc.now().Add(time.Minute)
 	var err error
-	if v := q.Get("from"); v != "" {
+	if v := c.Query("from"); v != "" {
 		if from, err = time.Parse(time.RFC3339, v); err != nil {
-			writeErr(w, http.StatusBadRequest, "bad_time", "from must be RFC 3339")
-			return
+			return writeErr(c, http.StatusBadRequest, "bad_time", "from must be RFC 3339")
 		}
 	}
-	if v := q.Get("to"); v != "" {
+	if v := c.Query("to"); v != "" {
 		if to, err = time.Parse(time.RFC3339, v); err != nil {
-			writeErr(w, http.StatusBadRequest, "bad_time", "to must be RFC 3339")
-			return
+			return writeErr(c, http.StatusBadRequest, "bad_time", "to must be RFC 3339")
 		}
 	}
-	limit, _ := strconv.Atoi(q.Get("limit"))
-	rates, err := a.Svc.RateHistory(r.Context(), q.Get("metal"), from, to, limit)
+	limit, _ := strconv.Atoi(c.Query("limit"))
+	rates, err := a.Svc.RateHistory(c.Context(), c.Query("metal"), from, to, limit)
 	if err != nil {
-		if !domainErr(w, err) {
-			a.fail(w, r, err)
-		}
-		return
+		return failResponse(c, a.Log, err)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"rates": rates})
+	return writeJSON(c, http.StatusOK, map[string]any{"rates": rates})
 }
 
-func (a *API) placeOrder(w http.ResponseWriter, r *http.Request, p Principal, body []byte) {
+func (a *API) placeOrder(c fiber.Ctx, p Principal, body []byte) error {
 	var req OrderRequest
 	if err := decodeStrict(body, &req); err != nil {
-		writeErr(w, http.StatusBadRequest, "bad_body", "invalid JSON body")
-		return
+		return writeErr(c, http.StatusBadRequest, "bad_body", "invalid JSON body")
 	}
-	o, replayed, err := a.Svc.PlaceOrder(r.Context(), p, r.Header.Get("Idempotency-Key"), req)
+	o, replayed, err := a.Svc.PlaceOrder(c.Context(), p, c.Get("Idempotency-Key"), req)
 	if err != nil {
-		if !domainErr(w, err) {
-			a.fail(w, r, err)
-		}
-		return
+		return failResponse(c, a.Log, err)
 	}
 	if replayed {
-		w.Header().Set("Idempotent-Replay", "true")
-		writeJSON(w, http.StatusOK, o)
-		return
+		c.Set("Idempotent-Replay", "true")
+		return writeJSON(c, http.StatusOK, o)
 	}
-	writeJSON(w, http.StatusCreated, o)
+	return writeJSON(c, http.StatusCreated, o)
 }
 
-func (a *API) getOrder(w http.ResponseWriter, r *http.Request, p Principal, _ []byte) {
-	o, err := a.Svc.GetOrder(r.Context(), p.TenantID, r.PathValue("id"))
+func (a *API) getOrder(c fiber.Ctx, p Principal, _ []byte) error {
+	o, err := a.Svc.GetOrder(c.Context(), p.TenantID, c.Params("id"))
 	if err != nil {
-		if !domainErr(w, err) {
-			a.fail(w, r, err)
-		}
-		return
+		return failResponse(c, a.Log, err)
 	}
-	writeJSON(w, http.StatusOK, o)
+	return writeJSON(c, http.StatusOK, o)
 }
 
-func (a *API) listOrders(w http.ResponseWriter, r *http.Request, p Principal, _ []byte) {
-	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-	orders, err := a.Svc.ListOrders(r.Context(), p.TenantID, limit)
+func (a *API) listOrders(c fiber.Ctx, p Principal, _ []byte) error {
+	limit, _ := strconv.Atoi(c.Query("limit"))
+	orders, err := a.Svc.ListOrders(c.Context(), p.TenantID, limit)
 	if err != nil {
-		a.fail(w, r, err)
-		return
+		return failResponse(c, a.Log, err)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"orders": orders})
+	return writeJSON(c, http.StatusOK, map[string]any{"orders": orders})
 }
 
-func (a *API) listSettlements(w http.ResponseWriter, r *http.Request, p Principal, _ []byte) {
-	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-	list, err := a.Svc.ListSettlements(r.Context(), p.TenantID, limit)
+func (a *API) listSettlements(c fiber.Ctx, p Principal, _ []byte) error {
+	limit, _ := strconv.Atoi(c.Query("limit"))
+	list, err := a.Svc.ListSettlements(c.Context(), p.TenantID, limit)
 	if err != nil {
-		a.fail(w, r, err)
-		return
+		return failResponse(c, a.Log, err)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"settlements": list})
+	return writeJSON(c, http.StatusOK, map[string]any{"settlements": list})
 }
 
-func (a *API) getSettlement(w http.ResponseWriter, r *http.Request, p Principal, _ []byte) {
-	st, err := a.Svc.GetSettlement(r.Context(), p.TenantID, r.PathValue("id"))
+func (a *API) getSettlement(c fiber.Ctx, p Principal, _ []byte) error {
+	st, err := a.Svc.GetSettlement(c.Context(), p.TenantID, c.Params("id"))
 	if err != nil {
-		if !domainErr(w, err) {
-			a.fail(w, r, err)
-		}
-		return
+		return failResponse(c, a.Log, err)
 	}
-	writeJSON(w, http.StatusOK, st)
-}
-
-// decodeStrict rejects unknown fields and trailing data.
-func decodeStrict(b []byte, v any) error {
-	dec := json.NewDecoder(bytesReader(b))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(v); err != nil {
-		return err
-	}
-	if dec.More() {
-		return errors.New("trailing data")
-	}
-	return nil
+	return writeJSON(c, http.StatusOK, st)
 }

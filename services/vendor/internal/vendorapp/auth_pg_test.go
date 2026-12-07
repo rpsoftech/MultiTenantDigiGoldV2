@@ -50,7 +50,7 @@ func TestSignedRequestRules(t *testing.T) {
 	bad("replayed capture", h.callAt(a, captured, "GET", "/v1/orders", nil, nil), "timestamp_out_of_window")
 
 	// A valid signature with the timestamp header edited.
-	req, _ := http.NewRequest("GET", h.api.URL+"/v1/orders", nil)
+	req, _ := http.NewRequest("GET", h.url+"/v1/orders", nil)
 	SignRequest(req, a.KeyID, a.Secret, time.Now(), nil)
 	req.Header.Set(HeaderTimestamp, strconv.FormatInt(time.Now().Add(time.Second).Unix(), 10))
 	bad("edited timestamp", do(t, req), "unauthorized")
@@ -58,19 +58,19 @@ func TestSignedRequestRules(t *testing.T) {
 	// Body, path and query are covered by the signature.
 	signed := []byte(`{"metal":"gold","quantity_mg":10}`)
 	sent := `{"metal":"gold","quantity_mg":99}`
-	req, _ = http.NewRequest("POST", h.api.URL+"/v1/orders", strings.NewReader(sent))
+	req, _ = http.NewRequest("POST", h.url+"/v1/orders", strings.NewReader(sent))
 	SignRequest(req, a.KeyID, a.Secret, time.Now(), signed)
 	req.Header.Set("Idempotency-Key", "key-sig-0005")
 	bad("tampered body", do(t, req), "unauthorized")
-	req, _ = http.NewRequest("GET", h.api.URL+"/v1/rates/latest?metal=gold", nil)
+	req, _ = http.NewRequest("GET", h.url+"/v1/rates/latest?metal=gold", nil)
 	SignRequest(req, a.KeyID, a.Secret, time.Now(), nil)
 	req.URL.RawQuery = "metal=silver"
 	bad("tampered query", do(t, req), "unauthorized")
-	req, _ = http.NewRequest("GET", h.api.URL+"/v1/orders", nil)
+	req, _ = http.NewRequest("GET", h.url+"/v1/orders", nil)
 	SignRequest(req, a.KeyID, a.Secret, time.Now(), nil)
 	req.URL.Path = "/v1/settlements"
 	bad("tampered path", do(t, req), "unauthorized")
-	req, _ = http.NewRequest("GET", h.api.URL+"/v1/orders", nil)
+	req, _ = http.NewRequest("GET", h.url+"/v1/orders", nil)
 	SignRequest(req, a.KeyID, a.Secret, time.Now(), nil)
 	req.Method = "POST"
 	bad("tampered method", do(t, req), "unauthorized")
@@ -83,12 +83,12 @@ func TestSignedRequestRules(t *testing.T) {
 		"bad timestamp": func(r *http.Request) { r.Header.Set(HeaderTimestamp, "yesterday") },
 		"non hex sig":   func(r *http.Request) { r.Header.Set(HeaderSignature, "not hex") },
 	} {
-		req, _ = http.NewRequest("GET", h.api.URL+"/v1/orders", nil)
+		req, _ = http.NewRequest("GET", h.url+"/v1/orders", nil)
 		SignRequest(req, a.KeyID, a.Secret, time.Now(), nil)
 		mut(req)
 		bad(name, do(t, req), "unauthorized")
 	}
-	if r := do(t, mustReq("GET", h.api.URL+"/v1/orders")); r.Status != 401 {
+	if r := do(t, mustReq("GET", h.url+"/v1/orders")); r.Status != 401 {
 		t.Errorf("unsigned: %d", r.Status)
 	}
 	if n := h.count("vendor_purchases", "true"); n != 1 {
@@ -148,7 +148,7 @@ func TestSecretsAreEncryptedAtRest(t *testing.T) {
 func TestOperationalRoutesNeedNoSignature(t *testing.T) {
 	h := newHarness(t)
 	for _, p := range []string{"/healthz", "/readyz"} {
-		if r := do(t, mustReq("GET", h.api.URL+p)); r.Status != 200 {
+		if r := do(t, mustReq("GET", h.url+p)); r.Status != 200 {
 			t.Errorf("%s %d", p, r.Status)
 		}
 	}

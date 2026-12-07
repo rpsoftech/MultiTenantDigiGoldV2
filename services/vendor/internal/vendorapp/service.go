@@ -490,7 +490,7 @@ func (s *Service) existingOrder(ctx context.Context, tx pgx.Tx, tenantID int64, 
 	var stored []byte
 	var ref *string
 	err := tx.QueryRow(ctx, sqlText("GetPurchaseByKey"), tenantID, key).
-		Scan(&o.UUID, &stored, &ref, &o.Metal, &o.QuantityMg, &o.RatePaiseG, &o.RateAsOf, &o.AmountPaise, &o.CreatedAt)
+		Scan(&o.UUID, &stored, &ref, &o.Metal, &o.QuantityMg, &o.RatePaiseG, &o.RateAsOf, &o.AmountPaise, &o.CreatedAt, &o.SettlementID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Order{}, false, nil
 	}
@@ -588,6 +588,7 @@ func scanSettlement(row pgx.Row) (settlementRow, error) {
 	var r settlementRow
 	err := row.Scan(&r.id, &r.UUID, &r.start, &r.end, &r.OrderCount, &r.TotalAmountPaise, &r.GeneratedAt)
 	r.PeriodStart, r.PeriodEnd = r.start.Format(dateLayout), r.end.Format(dateLayout)
+	r.Lines = []SettlementLine{} // JSON [] and never null, also where lines are not loaded
 	return r, err
 }
 
@@ -690,6 +691,51 @@ func (s *Service) ListSettlements(ctx context.Context, tenantID int64, limit int
 			out = append(out, r.Settlement)
 		}
 		return rows.Err()
+	})
+	return out, err
+}
+
+// ListSettlementsWithLines returns a tenant's newest statements with their lines, using two queries in one
+// transaction however many statements there are.
+func (s *Service) ListSettlementsWithLines(ctx context.Context, tenantID int64, limit int) ([]Settlement, error) {
+	out := []Settlement{}
+	err := s.Store.inTenant(ctx, tenantID, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, sqlText("ListSettlements"), tenantID, clampLimit(limit))
+		if err != nil {
+			return err
+		}
+		var ids []int64
+		for rows.Next() {
+			r, err := scanSettlement(rows)
+			if err != nil {
+				rows.Close()
+				return err
+			}
+			out = append(out, r.Settlement)
+			ids = append(ids, r.id)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil || len(ids) == 0 {
+			return err
+		}
+		index := make(map[int64]int, len(ids))
+		for i, id := range ids {
+			index[id] = i
+		}
+		lrows, err := tx.Query(ctx, sqlText("ListSettlementLinesByIDs"), tenantID, ids)
+		if err != nil {
+			return err
+		}
+		defer lrows.Close()
+		for lrows.Next() {
+			var sid int64
+			var l SettlementLine
+			if err := lrows.Scan(&sid, &l.Metal, &l.OrderCount, &l.QuantityMg, &l.AmountPaise); err != nil {
+				return err
+			}
+			out[index[sid]].Lines = append(out[index[sid]].Lines, l)
+		}
+		return lrows.Err()
 	})
 	return out, err
 }

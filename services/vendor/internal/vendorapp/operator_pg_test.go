@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 )
 
 func (h *harness) opCall(method, path string, body any, mut func(*http.Request)) resp {
@@ -14,7 +15,7 @@ func (h *harness) opCall(method, path string, body any, mut func(*http.Request))
 	if body != nil {
 		raw, _ = json.Marshal(body)
 	}
-	req, _ := http.NewRequest(method, h.op.URL+path, bytes.NewReader(raw))
+	req, _ := http.NewRequest(method, h.url+path, bytes.NewReader(raw))
 	req.SetBasicAuth("operator", opPassword)
 	req.Header.Set("Content-Type", "application/json")
 	if method != "GET" {
@@ -45,14 +46,13 @@ func TestOperatorNeedsLogin(t *testing.T) {
 			}
 		}
 	}
-	// A server with no password configured refuses everyone.
-	off := &Operator{Svc: h.svc, User: "operator"}
+	// A server with no password configured refuses everyone, even an empty guess.
+	off := NewApp(&API{Svc: h.svc, Window: time.Minute}, &Operator{Svc: h.svc, User: "operator"}, nil)
 	req := mustReq("GET", "/operator/api/tenants")
 	req.SetBasicAuth("operator", "")
-	rec := newRecorder()
-	off.Handler().ServeHTTP(rec, req)
-	if rec.Code != 401 {
-		t.Fatalf("empty configured password: %d", rec.Code)
+	res, err := off.Test(req)
+	if err != nil || res.StatusCode != 401 {
+		t.Fatalf("empty configured password: %v %v", res, err)
 	}
 }
 

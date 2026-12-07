@@ -113,20 +113,26 @@ func TestConcurrentOrdersWithOneKeyMakeOneOrder(t *testing.T) {
 	h.rate(Gold, 7_500_000)
 	const n = 24
 	var wg sync.WaitGroup
-	ids := make([]string, n)
-	statuses := make([]int, n)
+	results := make([]resp, n)
+	errs := make([]error, n)
 	for i := 0; i < n; i++ {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			r := h.call(a, "POST", "/v1/orders", OrderRequest{Metal: Gold, QuantityMg: 700}, idem("key-race-0001"))
-			statuses[i] = r.Status
-			var o Order
-			r.json(t, &o)
-			ids[i] = o.UUID
+			// Only collect here. t.Fatal must not be called from a goroutine, so decoding happens below.
+			results[i], errs[i] = h.tryCall(a, time.Now(), "POST", "/v1/orders", OrderRequest{Metal: Gold, QuantityMg: 700}, idem("key-race-0001"))
 		}()
 	}
 	wg.Wait()
+	ids := make([]string, n)
+	statuses := make([]int, n)
+	for i, r := range results {
+		if errs[i] != nil {
+			t.Fatalf("request %d: %v", i, errs[i])
+		}
+		statuses[i] = r.Status
+		ids[i] = order(t, r).UUID
+	}
 	created := 0
 	for i := range ids {
 		if ids[i] == "" || ids[i] != ids[0] {

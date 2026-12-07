@@ -15,7 +15,7 @@ func TestDatabaseDownIsAnErrorNotAnAnswer(t *testing.T) {
 		t.Fatalf("ready: %d", r.Status)
 	}
 	h.app.Close()
-	if r := do(t, mustReq("GET", h.api.URL+"/readyz")); r.Status != 503 {
+	if r := do(t, mustReq("GET", h.url+"/readyz")); r.Status != 503 {
 		t.Errorf("readyz with the database down: %d", r.Status)
 	}
 	for _, c := range []struct{ method, path string }{{"GET", "/v1/orders"}, {"GET", "/v1/settlements"}, {"GET", "/v1/rates/latest?metal=gold"}} {

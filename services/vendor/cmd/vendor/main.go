@@ -4,8 +4,8 @@ package main
 import (
 	"context"
 	"fmt"
+	"github.com/gofiber/fiber/v3"
 	"log/slog"
-	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
@@ -44,25 +44,22 @@ func run() error {
 	}
 
 	api := &vendorapp.API{Svc: svc, Window: cfg.ReplayWindow, Log: log, Pinger: svc.Store}
-	mux := http.NewServeMux()
-	mux.Handle("/", api.Handler())
+	var op *vendorapp.Operator
 	if cfg.OperatorPassword != "" {
-		op := &vendorapp.Operator{Svc: svc, User: cfg.OperatorUser, Password: cfg.OperatorPassword, Log: log}
-		mux.Handle("/operator", op.Handler())
-		mux.Handle("/operator/", op.Handler())
+		op = &vendorapp.Operator{Svc: svc, User: cfg.OperatorUser, Password: cfg.OperatorPassword, Log: log}
 	} else {
 		log.Warn("VENDOR_OPERATOR_PASSWORD is empty: the operator panel is off")
 	}
-	srv := &http.Server{Addr: cfg.HTTPAddr, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+	app := vendorapp.NewApp(api, op, log)
 	errc := make(chan error, 1)
-	go func() { errc <- srv.ListenAndServe() }()
-	log.Info("vendor listening", "addr", srv.Addr, "version", version)
+	go func() {
+		errc <- app.Listen(cfg.HTTPAddr, fiber.ListenConfig{DisableStartupMessage: true})
+	}()
+	log.Info("vendor listening", "addr", cfg.HTTPAddr, "version", version)
 	select {
 	case err := <-errc:
 		return err
 	case <-ctx.Done():
 	}
-	sctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	return srv.Shutdown(sctx)
+	return app.ShutdownWithTimeout(10 * time.Second)
 }

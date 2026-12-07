@@ -400,6 +400,7 @@ paths:
                     required: [secret]
                     properties:
                       secret: { type: string }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/OperatorUnauthorized" }
         "403": { $ref: "#/components/responses/OperatorGuardMissing" }
         "404": { $ref: "#/components/responses/NotFound" }

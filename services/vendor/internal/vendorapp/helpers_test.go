@@ -7,8 +7,8 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"io"
+	"net"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -27,8 +28,8 @@ type harness struct {
 	admin *pgxpool.Pool // owner: seeds data and bypasses row-level security
 	app   *pgxpool.Pool // the role the service runs as
 	svc   *Service
-	api   *httptest.Server
-	op    *httptest.Server
+	url   string // base URL of the running Fiber app
+	app2  *fiber.App
 	log   *bytes.Buffer
 }
 
@@ -112,10 +113,15 @@ func newHarness(t *testing.T) *harness {
 	h := &harness{t: t, admin: admin, app: app, log: &bytes.Buffer{}}
 	h.svc = &Service{Store: NewStore(app), Box: box, RateMaxAge: 5 * time.Minute}
 	api := &API{Svc: h.svc, Window: 5 * time.Minute, Pinger: h.svc.Store}
-	h.api = httptest.NewServer(api.Handler())
 	op := &Operator{Svc: h.svc, User: "operator", Password: opPassword}
-	h.op = httptest.NewServer(op.Handler())
-	t.Cleanup(func() { h.api.Close(); h.op.Close() })
+	h.app2 = NewApp(api, op, nil)
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.url = "http://" + ln.Addr().String()
+	go func() { _ = h.app2.Listener(ln, fiber.ListenConfig{DisableStartupMessage: true}) }()
+	t.Cleanup(func() { _ = h.app2.Shutdown() })
 	return h
 }
 
@@ -179,6 +185,15 @@ func (h *harness) call(f tenantFx, method, path string, body any, hdr map[string
 
 func (h *harness) callAt(f tenantFx, at time.Time, method, path string, body any, hdr map[string]string) resp {
 	h.t.Helper()
+	r, err := h.tryCall(f, at, method, path, body, hdr)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	return r
+}
+
+// tryCall never touches t, so it is safe to run in a goroutine. The caller asserts on the test goroutine.
+func (h *harness) tryCall(f tenantFx, at time.Time, method, path string, body any, hdr map[string]string) (resp, error) {
 	var raw []byte
 	switch b := body.(type) {
 	case nil:
@@ -187,26 +202,34 @@ func (h *harness) callAt(f tenantFx, at time.Time, method, path string, body any
 	default:
 		raw, _ = json.Marshal(b)
 	}
-	req, err := http.NewRequest(method, h.api.URL+path, bytes.NewReader(raw))
+	req, err := http.NewRequest(method, h.url+path, bytes.NewReader(raw))
 	if err != nil {
-		h.t.Fatal(err)
+		return resp{}, err
 	}
 	SignRequest(req, f.KeyID, f.Secret, at, raw)
 	for k, v := range hdr {
 		req.Header.Set(k, v)
 	}
-	return do(h.t, req)
+	return doErr(req)
 }
 
 func do(t *testing.T, req *http.Request) resp {
 	t.Helper()
-	res, err := http.DefaultClient.Do(req)
+	r, err := doErr(req)
 	if err != nil {
 		t.Fatal(err)
 	}
+	return r
+}
+
+func doErr(req *http.Request) (resp, error) {
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return resp{}, err
+	}
 	defer res.Body.Close()
-	b, _ := io.ReadAll(res.Body)
-	return resp{Status: res.StatusCode, Header: res.Header, Body: b}
+	b, err := io.ReadAll(res.Body)
+	return resp{Status: res.StatusCode, Header: res.Header, Body: b}, err
 }
 
 func idem(k string) map[string]string { return map[string]string{"Idempotency-Key": k} }
@@ -238,4 +261,22 @@ func mustClientUUID(t *testing.T, h *harness, f tenantFx) string {
 	return list[0].UUID
 }
 
-func newRecorder() *httptest.ResponseRecorder { return httptest.NewRecorder() }
+func nopBody(s string) io.ReadCloser { return io.NopCloser(strings.NewReader(s)) }
+
+// seedPurchaseAt inserts a purchase at an exact instant, for boundary tests.
+func (h *harness) seedPurchaseAt(f tenantFx, ts string, mg int64) {
+	h.t.Helper()
+	ctx := context.Background()
+	var rateID, clientID int64
+	if err := h.admin.QueryRow(ctx, "INSERT INTO vendor_rates (metal, rate_paise_g, as_of, published_by) VALUES ('gold', 7500000, now(), 'seed') RETURNING id").Scan(&rateID); err != nil {
+		h.t.Fatal(err)
+	}
+	if err := h.admin.QueryRow(ctx, "SELECT id FROM vendor_clients WHERE key_id = $1", f.KeyID).Scan(&clientID); err != nil {
+		h.t.Fatal(err)
+	}
+	if _, err := h.admin.Exec(ctx, `INSERT INTO vendor_purchases (tenant_id, client_id, idempotency_key, request_hash, metal, quantity_mg,
+		rate_id, rate_paise_g, amount_paise, created_at) VALUES ($1,$2,$3,$4,'gold',$5,$6,7500000,$7,$8::timestamptz)`,
+		f.ID, clientID, "seed-at-"+ts, make([]byte, 32), mg, rateID, AmountPaise(mg, 7_500_000), ts); err != nil {
+		h.t.Fatal(err)
+	}
+}

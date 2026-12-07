@@ -4,12 +4,14 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	_ "embed"
-	"errors"
-	"io"
+	"encoding/base64"
 	"log/slog"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
+
+	"github.com/gofiber/fiber/v3"
 )
 
 //go:embed panel.html
@@ -25,120 +27,102 @@ type Operator struct {
 	Log      *slog.Logger
 }
 
-// Routes lists every route of the panel, all under /operator.
-func (o *Operator) Routes() []Route {
-	return []Route{
-		{"GET /operator", o.auth(http.HandlerFunc(o.panel))},
-		{"GET /operator/api/tenants", o.auth(o.read(o.tenants))},
-		{"GET /operator/api/rates", o.auth(o.read(o.rates))},
-		{"POST /operator/api/rates", o.auth(o.write(o.publish))},
-		{"GET /operator/api/tenants/{t}/clients", o.auth(o.read(o.clients))},
-		{"POST /operator/api/tenants/{t}/clients", o.auth(o.write(o.newClient))},
-		{"POST /operator/api/tenants/{t}/clients/{c}/revoke", o.auth(o.write(o.revoke))},
-		{"GET /operator/api/tenants/{t}/orders", o.auth(o.read(o.orders))},
-		{"GET /operator/api/tenants/{t}/settlements", o.auth(o.read(o.settlements))},
-		{"POST /operator/api/tenants/{t}/settlements", o.auth(o.write(o.settle))},
+// Register mounts the routes on r, all under /operator.
+func (o *Operator) Register(r fiber.Router) {
+	g := r.Group("/operator", o.auth)
+	g.Get("", o.panel)
+	g.Get("/api/tenants", o.read(o.tenants))
+	g.Get("/api/rates", o.read(o.rates))
+	g.Post("/api/rates", o.write(o.publish))
+	g.Get("/api/tenants/:t/clients", o.read(o.clients))
+	g.Post("/api/tenants/:t/clients", o.write(o.newClient))
+	g.Post("/api/tenants/:t/clients/:c/revoke", o.write(o.revoke))
+	g.Get("/api/tenants/:t/orders", o.read(o.orders))
+	g.Get("/api/tenants/:t/settlements", o.read(o.settlements))
+	g.Post("/api/tenants/:t/settlements", o.write(o.settle))
+}
+
+// basicCreds reads an Authorization header of the form "Basic base64(user:password)".
+func basicCreds(h string) (user, pass string, ok bool) {
+	b64, found := strings.CutPrefix(h, "Basic ")
+	if !found {
+		return "", "", false
 	}
-}
-
-// Handler returns the routes.
-func (o *Operator) Handler() http.Handler {
-	mux := http.NewServeMux()
-	for _, r := range o.Routes() {
-		mux.Handle(r.Pattern, r.Handler)
+	raw, err := base64.StdEncoding.DecodeString(b64)
+	if err != nil {
+		return "", "", false
 	}
-	return mux
+	return strings.Cut(string(raw), ":")
 }
 
-func (o *Operator) auth(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		u, p, ok := r.BasicAuth()
-		// Hash both sides so the comparison time does not depend on the length of the guess.
-		uh, ph := sha256.Sum256([]byte(u)), sha256.Sum256([]byte(p))
-		wu, wp := sha256.Sum256([]byte(o.User)), sha256.Sum256([]byte(o.Password))
-		good := subtle.ConstantTimeCompare(uh[:], wu[:]) & subtle.ConstantTimeCompare(ph[:], wp[:])
-		if !ok || good != 1 || o.Password == "" {
-			w.Header().Set("WWW-Authenticate", `Basic realm="vendor operator", charset="UTF-8"`)
-			writeErr(w, http.StatusUnauthorized, "unauthorized", "operator login required")
-			return
-		}
-		next.ServeHTTP(w, r)
-	})
+func (o *Operator) auth(c fiber.Ctx) error {
+	u, p, ok := basicCreds(c.Get(fiber.HeaderAuthorization))
+	// Hash both sides so the comparison time does not depend on the length of the guess.
+	uh, ph := sha256.Sum256([]byte(u)), sha256.Sum256([]byte(p))
+	wu, wp := sha256.Sum256([]byte(o.User)), sha256.Sum256([]byte(o.Password))
+	good := subtle.ConstantTimeCompare(uh[:], wu[:]) & subtle.ConstantTimeCompare(ph[:], wp[:])
+	if !ok || good != 1 || o.Password == "" {
+		c.Set(fiber.HeaderWWWAuthenticate, `Basic realm="vendor operator", charset="UTF-8"`)
+		return writeErr(c, http.StatusUnauthorized, "unauthorized", "operator login required")
+	}
+	return c.Next()
 }
 
-func (o *Operator) panel(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
-	_, _ = w.Write(panelHTML)
+func (o *Operator) panel(c fiber.Ctx) error {
+	c.Set(fiber.HeaderCacheControl, "no-store")
+	c.Set(fiber.HeaderContentSecurityPolicy, "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+	c.Set(fiber.HeaderContentType, "text/html; charset=utf-8")
+	return c.Send(panelHTML)
 }
 
-// opHandler gets the tenant already resolved from the {t} path value when the route has one.
-type opHandler func(w http.ResponseWriter, r *http.Request, t Tenant)
+// opHandler gets the tenant already resolved from the :t path value when the route has one.
+type opHandler func(c fiber.Ctx, t Tenant) error
 
-func (o *Operator) read(h opHandler) http.Handler { return o.withTenant(h) }
+func (o *Operator) read(h opHandler) fiber.Handler { return o.withTenant(h) }
 
-// write adds the cross site guard: changes must be JSON and carry X-Operator-Request.
-func (o *Operator) write(h opHandler) http.Handler {
+// write adds the cross site guard: changes must carry X-Operator-Request, which a plain form cannot send.
+func (o *Operator) write(h opHandler) fiber.Handler {
 	inner := o.withTenant(h)
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("X-Operator-Request") != "1" {
-			writeErr(w, http.StatusForbidden, "forbidden", "missing X-Operator-Request header")
-			return
+	return func(c fiber.Ctx) error {
+		if c.Get("X-Operator-Request") != "1" {
+			return writeErr(c, http.StatusForbidden, "forbidden", "missing X-Operator-Request header")
 		}
-		inner.ServeHTTP(w, r)
-	})
+		return inner(c)
+	}
 }
 
-func (o *Operator) withTenant(h opHandler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+func (o *Operator) withTenant(h opHandler) fiber.Handler {
+	return func(c fiber.Ctx) error {
 		var t Tenant
-		if id := r.PathValue("t"); id != "" {
+		if id := c.Params("t"); id != "" {
 			var err error
-			if t, err = o.Svc.TenantByUUID(r.Context(), id); err != nil {
-				if errors.Is(err, ErrNotFound) {
-					writeErr(w, http.StatusNotFound, "not_found", "unknown tenant")
-					return
-				}
-				o.fail(w, r, err)
-				return
+			if t, err = o.Svc.TenantByUUID(c.Context(), id); err != nil {
+				return failResponse(c, o.Log, err)
 			}
 		}
-		h(w, r, t)
-	})
+		return h(c, t)
+	}
 }
 
-func (o *Operator) fail(w http.ResponseWriter, r *http.Request, err error) {
-	if domainErr(w, err) {
-		return
-	}
-	if o.Log != nil {
-		o.Log.Error("operator request failed", "path", r.URL.Path, "err", err)
-	}
-	writeErr(w, http.StatusInternalServerError, "internal", "internal error")
-}
-
-func (o *Operator) tenants(w http.ResponseWriter, r *http.Request, _ Tenant) {
-	list, err := o.Svc.Tenants(r.Context())
+func (o *Operator) tenants(c fiber.Ctx, _ Tenant) error {
+	list, err := o.Svc.Tenants(c.Context())
 	if err != nil {
-		o.fail(w, r, err)
-		return
+		return failResponse(c, o.Log, err)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"tenants": list})
+	return writeJSON(c, http.StatusOK, map[string]any{"tenants": list})
 }
 
-func (o *Operator) rates(w http.ResponseWriter, r *http.Request, _ Tenant) {
-	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+func (o *Operator) rates(c fiber.Ctx, _ Tenant) error {
+	limit, _ := strconv.Atoi(c.Query("limit"))
 	out := map[string]any{}
 	for _, m := range []string{Gold, Silver} {
-		list, err := o.Svc.RateHistory(r.Context(), m, time.Unix(0, 0), o.Svc.now().Add(time.Minute), limit)
+		list, err := o.Svc.RateHistory(c.Context(), m, time.Unix(0, 0), o.Svc.now().Add(time.Minute), limit)
 		if err != nil {
-			o.fail(w, r, err)
-			return
+			return failResponse(c, o.Log, err)
 		}
 		out[m] = list
 	}
-	writeJSON(w, http.StatusOK, out)
+	return writeJSON(c, http.StatusOK, out)
 }
 
 type publishBody struct {
@@ -147,15 +131,14 @@ type publishBody struct {
 	AsOf       *time.Time `json:"as_of"`
 }
 
-func (o *Operator) publish(w http.ResponseWriter, r *http.Request, _ Tenant) {
+func (o *Operator) publish(c fiber.Ctx, _ Tenant) error {
 	var b publishBody
-	if !o.body(w, r, &b) {
-		return
+	if !o.body(c, &b) {
+		return nil
 	}
-	rate, fwdErr, err := o.Svc.PublishRate(r.Context(), "operator", b.Metal, b.RatePaiseG, b.AsOf)
+	rate, fwdErr, err := o.Svc.PublishRate(c.Context(), "operator", b.Metal, b.RatePaiseG, b.AsOf)
 	if err != nil {
-		o.fail(w, r, err)
-		return
+		return failResponse(c, o.Log, err)
 	}
 	resp := map[string]any{"rate": rate, "forwarded": fwdErr == nil && o.Svc.Forwarder != nil}
 	if fwdErr != nil {
@@ -164,99 +147,82 @@ func (o *Operator) publish(w http.ResponseWriter, r *http.Request, _ Tenant) {
 		}
 		resp["forward_error"] = "the rate service did not accept the rate"
 	}
-	writeJSON(w, http.StatusCreated, resp)
+	return writeJSON(c, http.StatusCreated, resp)
 }
 
-func (o *Operator) clients(w http.ResponseWriter, r *http.Request, t Tenant) {
-	list, err := o.Svc.ListClients(r.Context(), t.ID)
+func (o *Operator) clients(c fiber.Ctx, t Tenant) error {
+	list, err := o.Svc.ListClients(c.Context(), t.ID)
 	if err != nil {
-		o.fail(w, r, err)
-		return
+		return failResponse(c, o.Log, err)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"clients": list})
+	return writeJSON(c, http.StatusOK, map[string]any{"clients": list})
 }
 
-func (o *Operator) newClient(w http.ResponseWriter, r *http.Request, t Tenant) {
+func (o *Operator) newClient(c fiber.Ctx, t Tenant) error {
 	var b struct {
 		Label string `json:"label"`
 	}
-	if !o.body(w, r, &b) {
-		return
+	if !o.body(c, &b) {
+		return nil
 	}
-	c, err := o.Svc.CreateClient(r.Context(), "operator", t.ID, b.Label)
+	nc, err := o.Svc.CreateClient(c.Context(), "operator", t.ID, b.Label)
 	if err != nil {
-		o.fail(w, r, err)
-		return
+		return failResponse(c, o.Log, err)
 	}
-	writeJSON(w, http.StatusCreated, c)
+	return writeJSON(c, http.StatusCreated, nc)
 }
 
-func (o *Operator) revoke(w http.ResponseWriter, r *http.Request, t Tenant) {
-	c, err := o.Svc.RevokeClient(r.Context(), "operator", t.ID, r.PathValue("c"))
+func (o *Operator) revoke(c fiber.Ctx, t Tenant) error {
+	cl, err := o.Svc.RevokeClient(c.Context(), "operator", t.ID, c.Params("c"))
 	if err != nil {
-		o.fail(w, r, err)
-		return
+		return failResponse(c, o.Log, err)
 	}
-	writeJSON(w, http.StatusOK, c)
+	return writeJSON(c, http.StatusOK, cl)
 }
 
-func (o *Operator) orders(w http.ResponseWriter, r *http.Request, t Tenant) {
-	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-	list, err := o.Svc.ListOrders(r.Context(), t.ID, limit)
+func (o *Operator) orders(c fiber.Ctx, t Tenant) error {
+	limit, _ := strconv.Atoi(c.Query("limit"))
+	list, err := o.Svc.ListOrders(c.Context(), t.ID, limit)
 	if err != nil {
-		o.fail(w, r, err)
-		return
+		return failResponse(c, o.Log, err)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"orders": list})
+	return writeJSON(c, http.StatusOK, map[string]any{"orders": list})
 }
 
-func (o *Operator) settlements(w http.ResponseWriter, r *http.Request, t Tenant) {
-	list, err := o.Svc.ListSettlements(r.Context(), t.ID, 100)
+func (o *Operator) settlements(c fiber.Ctx, t Tenant) error {
+	list, err := o.Svc.ListSettlementsWithLines(c.Context(), t.ID, 100)
 	if err != nil {
-		o.fail(w, r, err)
-		return
+		return failResponse(c, o.Log, err)
 	}
-	out := make([]Settlement, 0, len(list))
-	for _, s := range list {
-		full, err := o.Svc.GetSettlement(r.Context(), t.ID, s.UUID)
-		if err != nil {
-			o.fail(w, r, err)
-			return
-		}
-		out = append(out, full)
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"settlements": out})
+	return writeJSON(c, http.StatusOK, map[string]any{"settlements": list})
 }
 
-func (o *Operator) settle(w http.ResponseWriter, r *http.Request, t Tenant) {
+func (o *Operator) settle(c fiber.Ctx, t Tenant) error {
 	var b struct {
 		PeriodStart string `json:"period_start"`
 		PeriodEnd   string `json:"period_end"`
 	}
-	if !o.body(w, r, &b) {
-		return
+	if !o.body(c, &b) {
+		return nil
 	}
-	st, created, err := o.Svc.GenerateSettlement(r.Context(), "operator", t.ID, b.PeriodStart, b.PeriodEnd)
+	st, created, err := o.Svc.GenerateSettlement(c.Context(), "operator", t.ID, b.PeriodStart, b.PeriodEnd)
 	if err != nil {
-		o.fail(w, r, err)
-		return
+		return failResponse(c, o.Log, err)
 	}
 	status := http.StatusOK
 	if created {
 		status = http.StatusCreated
 	}
-	writeJSON(w, status, st)
+	return writeJSON(c, status, st)
 }
 
-// body decodes a JSON request body of at most 4 KiB.
-func (o *Operator) body(w http.ResponseWriter, r *http.Request, v any) bool {
-	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
-	buf, err := io.ReadAll(r.Body)
-	if err == nil {
-		err = decodeStrict(buf, v)
-	}
-	if err != nil {
-		writeErr(w, http.StatusBadRequest, "bad_body", "invalid JSON body")
+const maxOperatorBody = 4 << 10
+
+// body decodes a JSON request body of at most 4 KiB. On failure it has already answered and returns false.
+func (o *Operator) body(c fiber.Ctx, v any) bool {
+	b := c.Body()
+	if len(b) > maxOperatorBody || decodeStrict(b, v) != nil {
+		_ = writeErr(c, http.StatusBadRequest, "bad_body", "invalid JSON body")
 		return false
 	}
 	return true
