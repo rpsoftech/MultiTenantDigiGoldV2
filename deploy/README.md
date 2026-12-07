@@ -4,7 +4,7 @@ Container and deployment files. Full guide: [docs/deployment.md](../docs/deploym
 
 | Path | What |
 | --- | --- |
-| `docker/` | One Dockerfile per service: `api`, `rates`, `web` |
+| `docker/` | One Dockerfile per service: `api`, `rates`, `vendor`, `web` |
 | `compose/` | `compose.yml` plus `compose.local.yml`, `compose.staging.yml`, `compose.production.yml` |
 | `caddy/` | `Caddyfile` (certificates, on-demand tenant domains), `Caddyfile.local` |
 | `scripts/` | `deploy.sh`, `rollback.sh`, run on the server |

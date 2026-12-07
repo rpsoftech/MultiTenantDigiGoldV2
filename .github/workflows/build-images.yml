@@ -35,6 +35,9 @@ jobs:
           - service: rates
             dockerfile: deploy/docker/rates.Dockerfile
             marker: services/rates/go.mod
+          - service: vendor
+            dockerfile: deploy/docker/vendor.Dockerfile
+            marker: services/vendor/go.mod
           - service: web
             dockerfile: deploy/docker/web.Dockerfile
             marker: apps/web/package.json

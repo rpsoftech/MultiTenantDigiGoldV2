@@ -9,6 +9,9 @@ services:
   rates:
     image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/digigold-rates:${IMAGE_TAG:?set IMAGE_TAG}
     pull_policy: always
+  vendor:
+    image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/digigold-vendor:${IMAGE_TAG:?set IMAGE_TAG}
+    pull_policy: always
   web:
     image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/digigold-web:${IMAGE_TAG:?set IMAGE_TAG}
     pull_policy: always
