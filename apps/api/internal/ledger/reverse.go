@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/ledger/ledgerdb"
 )
 
 // Errors of Reverse.
@@ -28,6 +29,9 @@ type Reversal struct {
 	BalanceMg int64
 }
 
+// The reversing entry reuses the original's transaction, so the sum of a transaction's entries is zero once it is
+// reversed. Callers that compare a transaction to its posting (GetTransactionByKey) ignore reversing entries.
+//
 // Reverse corrects an entry by appending its mirror image: same wallet, metal and transaction, opposite signs,
 // reverses_entry_id pointing at the original. The original is never touched.
 //
@@ -45,13 +49,8 @@ func Reverse(ctx context.Context, tx pgx.Tx, entryUUID string, now time.Time) (R
 	if now.IsZero() {
 		return Reversal{}, fmt.Errorf("%w: time", ErrBadPosting)
 	}
-	var (
-		id, walletID, txnID, qty, amount int64
-		uuid, metal                      string
-		isReversal                       bool
-	)
-	err := tx.QueryRow(ctx, queries.Q("GetEntryForReversal"), entryUUID).
-		Scan(&id, &uuid, &walletID, &txnID, &metal, &qty, &amount, &isReversal)
+	q := ledgerdb.New(tx)
+	e, err := q.GetEntryForReversal(ctx, entryUUID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Reversal{}, ErrEntryNotFound
 	}
@@ -63,15 +62,15 @@ func Reverse(ctx context.Context, tx pgx.Tx, entryUUID string, now time.Time) (R
 		}
 		return Reversal{}, fmt.Errorf("ledger: find entry: %w", err)
 	}
-	if isReversal {
+	if e.IsReversal {
 		return Reversal{}, ErrNotReversible
 	}
-	if err := tx.QueryRow(ctx, queries.Q("LockWalletByID"), walletID).Scan(&walletID); err != nil {
+	walletID, err := q.LockWalletByID(ctx, e.WalletID)
+	if err != nil {
 		return Reversal{}, fmt.Errorf("ledger: lock wallet: %w", err)
 	}
 	// Under the wallet lock a concurrent reversal has either committed (found here) or waits behind this one.
-	var prior string
-	switch err := tx.QueryRow(ctx, queries.Q("FindReversalOf"), id).Scan(&prior); {
+	switch _, err := q.FindReversalOf(ctx, &e.ID); {
 	case err == nil:
 		return Reversal{}, ErrAlreadyReversed
 	case !errors.Is(err, pgx.ErrNoRows):
@@ -81,12 +80,14 @@ func Reverse(ctx context.Context, tx pgx.Tx, entryUUID string, now time.Time) (R
 	if err != nil {
 		return Reversal{}, err
 	}
-	if bal-qty < 0 {
+	if bal-e.QuantityMg < 0 {
 		return Reversal{}, ErrInsufficientBalance
 	}
 	var out Reversal
-	err = tx.QueryRow(ctx, queries.Q("InsertReversalEntry"), tenantID, walletID, txnID, metal, -qty, -amount, id, now).
-		Scan(&out.EntryUUID)
+	out.EntryUUID, err = q.InsertReversalEntry(ctx, ledgerdb.InsertReversalEntryParams{
+		TenantID: tenantID, WalletID: walletID, TransactionID: e.TransactionID, Metal: ledgerdb.MetalT(e.Metal),
+		QuantityMg: -e.QuantityMg, AmountPaise: -e.AmountPaise, ReversesEntryID: &e.ID, CreatedAt: now,
+	})
 	if err != nil {
 		var pe *pgconn.PgError
 		if errors.As(err, &pe) && pe.Code == "23505" && pe.ConstraintName == reversesOnceIndex {
@@ -94,6 +95,6 @@ func Reverse(ctx context.Context, tx pgx.Tx, entryUUID string, now time.Time) (R
 		}
 		return Reversal{}, fmt.Errorf("ledger: insert reversal: %w", err)
 	}
-	out.WalletID, out.BalanceMg = walletID, bal-qty
+	out.WalletID, out.BalanceMg = walletID, bal-e.QuantityMg
 	return out, nil
 }

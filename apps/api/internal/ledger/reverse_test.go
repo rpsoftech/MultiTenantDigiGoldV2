@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/ledger"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/testutil"
@@ -142,8 +143,9 @@ func TestUniqueIndexRejectsSecondReversalWithoutLedgerCode(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err := d.Admin.Exec(context.Background(), ins, c.EntryUUID)
-	if err == nil {
-		t.Fatal("second raw reversal accepted")
+	var pe *pgconn.PgError
+	if !errors.As(err, &pe) || pe.Code != "23505" || pe.ConstraintName != "ledger_entries_reverses_once" {
+		t.Fatalf("second raw reversal: %v", err)
 	}
 	// Plain entries (reverses_entry_id NULL) are not limited by the partial index.
 	if _, err := post(t, d, tn, credit(cust, "credit-2", 100)); err != nil {
@@ -151,5 +153,50 @@ func TestUniqueIndexRejectsSecondReversalWithoutLedgerCode(t *testing.T) {
 	}
 	if _, err := post(t, d, tn, credit(cust, "credit-3", 100)); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// A retry of the original posting after it was reversed must still replay, not report a key conflict.
+func TestPostReplayStillWorksAfterReversal(t *testing.T) {
+	d := testutil.NewDB(t)
+	tn := d.SeedTenant(t, "A", "a.test", "active")
+	cust := d.SeedCustomer(t, tn.ID, "9876500001")
+	first, err := post(t, d, tn, credit(cust, "credit-1", 5000))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := reverse(d, tn, first.EntryUUID); err != nil {
+		t.Fatal(err)
+	}
+	again, err := post(t, d, tn, credit(cust, "credit-1", 5000))
+	if err != nil || !again.Replayed || again.TransactionUUID != first.TransactionUUID || again.BalanceMg != 0 {
+		t.Fatalf("%+v %v", again, err)
+	}
+	if n := countEntries(t, d); n != 2 {
+		t.Fatalf("%d entries", n)
+	}
+}
+
+func TestReverseNeedsATenantAndATime(t *testing.T) {
+	d := testutil.NewDB(t)
+	tn := d.SeedTenant(t, "A", "a.test", "active")
+	cust := d.SeedCustomer(t, tn.ID, "9876500001")
+	c, _ := post(t, d, tn, credit(cust, "credit-1", 5000))
+	err := d.App.WithTx(context.Background(), func(ctx context.Context, tx pgx.Tx) error {
+		_, err := ledger.Reverse(ctx, tx, c.EntryUUID, time.Now())
+		return err
+	})
+	if !errors.Is(err, db.ErrNoTenant) {
+		t.Fatalf("no tenant: %v", err)
+	}
+	err = d.App.WithTenantTx(db.WithTenantID(context.Background(), tn.ID), func(ctx context.Context, tx pgx.Tx) error {
+		_, err := ledger.Reverse(ctx, tx, c.EntryUUID, time.Time{})
+		return err
+	})
+	if !errors.Is(err, ledger.ErrBadPosting) {
+		t.Fatalf("zero time: %v", err)
+	}
+	if n := countEntries(t, d); n != 1 {
+		t.Fatalf("%d entries", n)
 	}
 }

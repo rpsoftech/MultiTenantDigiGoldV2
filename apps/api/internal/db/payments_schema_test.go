@@ -2,6 +2,7 @@ package db_test
 
 import (
 	"context"
+	"errors"
 	"net/url"
 	"os"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/testutil"
@@ -93,7 +95,7 @@ func TestPaymentsBackfillKeepsExistingRowsAsRazorpay(t *testing.T) {
 		got = append(got, r)
 	}
 	if len(got) != 2 || got[0].provider != "razorpay" || got[0].order == nil || *got[0].order != "order_1" ||
-		*got[0].payment != "pay_1" || got[0].amount != 5000 || got[1].provider != "razorpay" || got[1].order != nil {
+		got[0].payment == nil || *got[0].payment != "pay_1" || got[1].payment != nil || got[0].amount != 5000 || got[1].provider != "razorpay" || got[1].order != nil {
 		t.Fatalf("%+v", got)
 	}
 }
@@ -123,18 +125,34 @@ func TestPaymentsReferencesAreUniquePerProvider(t *testing.T) {
 	if err := ins("otherpay", "o1", "p1"); err != nil {
 		t.Fatalf("same references under another provider must be allowed: %v", err)
 	}
-	if ins("razorpay", "o1", "p2") == nil {
-		t.Error("duplicate order within a provider accepted")
+	code := func(err error) (string, string) {
+		var pe *pgconn.PgError
+		if errors.As(err, &pe) {
+			return pe.Code, pe.ConstraintName
+		}
+		return "", ""
 	}
-	if ins("razorpay", "o2", "p1") == nil {
-		t.Error("duplicate payment within a provider accepted")
+	if c, n := code(ins("razorpay", "o1", "p2")); c != "23505" || n != "payments_provider_order_key" {
+		t.Errorf("duplicate order within a provider: %s %s", c, n)
 	}
-	if ins("", "o9", "p9") == nil {
-		t.Error("payment without a provider accepted")
+	if c, n := code(ins("razorpay", "o2", "p1")); c != "23505" || n != "payments_provider_payment_key" {
+		t.Errorf("duplicate payment within a provider: %s %s", c, n)
 	}
-	if _, err := d.Admin.Exec(ctx, `INSERT INTO payments (tenant_id, transaction_id, provider, status, amount_paise) VALUES ($1, $2, '', 'created', 1)`,
-		seed.ID, txn); err == nil {
-		t.Error("blank provider accepted")
+	if c, _ := code(ins("", "o9", "p9")); c != "23502" {
+		t.Errorf("payment without a provider: %s", c)
+	}
+	for _, blank := range []string{"", "  ", "	", "Razorpay", "bad name"} {
+		_, err := d.Admin.Exec(ctx, `INSERT INTO payments (tenant_id, transaction_id, provider, status, amount_paise) VALUES ($1, $2, $3, 'created', 1)`,
+			seed.ID, txn, blank)
+		if c, n := code(err); c != "23514" || n != "payments_provider_format" {
+			t.Errorf("blank provider %q: %s %s", blank, c, n)
+		}
+	}
+	// A reference is unique across tenants on purpose: a webhook carries only the provider id.
+	other := d.SeedTenant(t, "B", "b.test", "active")
+	if _, err := d.Admin.Exec(ctx, `INSERT INTO payments (tenant_id, transaction_id, provider, provider_order_id, status, amount_paise)
+		VALUES ($1, $2, 'razorpay', 'o1', 'created', 1)`, other.ID, txn); err == nil {
+		t.Error("same provider order id accepted for a second tenant")
 	}
 	// References not issued yet (NULL) never collide.
 	if err := ins("razorpay", "", ""); err != nil {

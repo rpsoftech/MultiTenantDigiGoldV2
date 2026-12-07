@@ -72,3 +72,10 @@ sql:
         <<: *go
         package: dbgen
         out: internal/db/dbgen
+  - <<: *area
+    queries: internal/ledger/reversal/queries
+    gen:
+      go:
+        <<: *go
+        package: ledgerdb
+        out: internal/ledger/ledgerdb
