@@ -93,3 +93,10 @@ sql:
         <<: *go
         package: ledgerdb
         out: internal/ledger/ledgerdb
+  - <<: *area
+    queries: internal/sip/queries
+    gen:
+      go:
+        <<: *go
+        package: sipdb
+        out: internal/sip/sipdb

@@ -37,6 +37,7 @@ var (
 // Transaction types, matching txn_type_t.
 const (
 	TypeBuyCounter = "buy_counter"
+	TypeSIPBuy     = "sip_buy"
 	TypeWithdrawal = "withdrawal"
 )
 
@@ -45,8 +46,8 @@ type Posting struct {
 	CustomerID     int64
 	StaffID        int64  // 0 when no staff member is involved
 	Metal          string // "gold" or "silver"
-	Type           string // TypeBuyCounter or TypeWithdrawal
-	PaymentMode    string // "counter", or empty
+	Type           string // TypeBuyCounter, TypeSIPBuy or TypeWithdrawal
+	PaymentMode    string // "counter", "online", or empty
 	QuoteID        int64  // 0 when no rate quote backs it
 	QuantityMg     int64
 	ValuePaise     int64 // value of the metal at RatePaiseG, always positive; the entry takes the sign of QuantityMg
@@ -76,9 +77,9 @@ func (p Posting) validate() error {
 		return fmt.Errorf("%w: amounts", ErrBadPosting)
 	case p.Metal != "gold" && p.Metal != "silver":
 		return fmt.Errorf("%w: metal %q", ErrBadPosting, p.Metal)
-	case p.Type != TypeBuyCounter && p.Type != TypeWithdrawal:
+	case p.Type != TypeBuyCounter && p.Type != TypeSIPBuy && p.Type != TypeWithdrawal:
 		return fmt.Errorf("%w: type %q", ErrBadPosting, p.Type)
-	case (p.Type == TypeBuyCounter) != (p.QuantityMg > 0):
+	case (p.Type != TypeWithdrawal) != (p.QuantityMg > 0):
 		return fmt.Errorf("%w: type and sign disagree", ErrBadPosting)
 	case p.IdempotencyKey == "" || len(p.IdempotencyKey) > 200:
 		return fmt.Errorf("%w: idempotency key", ErrBadPosting)

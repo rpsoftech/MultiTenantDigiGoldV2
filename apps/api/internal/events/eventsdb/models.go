@@ -855,19 +855,32 @@ type Sip struct {
 	Status             SipStatusT
 	FailureCount       int16
 	NextRunAt          *time.Time
-	RazorpayMandateRef *string
+	ProviderMandateRef *string
 	CreatedAt          time.Time
+	PaymentProvider    *string
+	IdempotencyKey     *string
+	UpdatedAt          time.Time
+	CancelledAt        *time.Time
+	CancelReason       *string
 }
 
 type SipRun struct {
-	ID             int64
-	TenantID       int64
-	SipID          int64
-	ScheduledFor   time.Time
-	TransactionID  *int64
-	Outcome        string
-	ReminderSentAt *time.Time
-	CreatedAt      time.Time
+	ID                int64
+	TenantID          int64
+	SipID             int64
+	ScheduledFor      time.Time
+	TransactionID     *int64
+	Outcome           string
+	ReminderSentAt    *time.Time
+	CreatedAt         time.Time
+	Uuid              string
+	AmountPaise       int64
+	Attempts          int32
+	FailureReason     *string
+	PaymentProvider   *string
+	ProviderPaymentID *string
+	CompletedAt       *time.Time
+	UpdatedAt         time.Time
 }
 
 type StaffUser struct {
