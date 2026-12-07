@@ -19,7 +19,7 @@ services:
       ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL}
       ACME_CA: ${ACME_CA:-https://acme-v02.api.letsencrypt.org/directory}
       PLATFORM_DOMAIN: ${PLATFORM_DOMAIN:?set PLATFORM_DOMAIN}
-      TLS_ASK_URL: ${TLS_ASK_URL:-http://api:8080/internal/tls/ask}
+      TLS_ASK_URL: ${TLS_ASK_URL:-http://api:8080/internal/tls/ask?token=${TLS_ASK_TOKEN:-}}
     volumes:
       - ../caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
