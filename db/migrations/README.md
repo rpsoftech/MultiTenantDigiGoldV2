@@ -10,3 +10,34 @@ PostgreSQL migrations, applied in filename order.
   migrations of different databases on one cluster cannot collide in `0002_tenancy.sql`.
 - sqlc reads these files as its schema. Keep them plain SQL that Postgres accepts statement by statement.
 
+
+## Numbering
+
+- Every file is `NNNN_short_name.sql` and takes the next free number. Two files must not share a number:
+  `scripts/check-migration-numbers.sh` runs in CI (`migration-numbers` workflow) and fails on a repeat.
+- `0005_counter_withdrawal.sql` and `0005_vendor.sql` were merged with the same number before the check existed.
+  They are the only allowed pair (listed in the script) and are never renamed: the runner records each applied file
+  by its full name and checksum, so a renamed file looks like a new migration and would run a second time on a
+  database that already has it. Renaming is only safe on a database that has never applied either file, which
+  cannot be assumed.
+- When two pull requests pick the same number, the one merged second renumbers its file after merging the base
+  branch (it has not been applied anywhere yet).
+
+## Public ids
+
+New tables give their public `uuid` column the default `uuidv7()` (PostgreSQL 18), not `gen_random_uuid()`:
+
+```sql
+uuid uuid NOT NULL UNIQUE DEFAULT uuidv7()
+```
+
+uuidv7 values sort by creation time, so the unique index on `uuid` fills in order and stays small. Tables created
+before `0006_schema_gaps.sql` keep `gen_random_uuid()`: changing a default is not needed and the existing values
+are untouched. The ids stay opaque to clients; do not rely on their order or timestamp in the API.
+
+## Ledger and payments (0006)
+
+- `ledger_entries_reverses_once`: a partial unique index, so an entry is reversed at most once. `ledger.Reverse`
+  returns `ErrAlreadyReversed` on a second attempt.
+- `payments` holds `provider` plus `provider_order_id` and `provider_payment_id`, unique per provider. Existing rows
+  were backfilled with `provider = 'razorpay'`. Provider specific fields live in the provider adapter, not in columns.
