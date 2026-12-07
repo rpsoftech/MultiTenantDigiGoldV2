@@ -1,2 +1,3 @@
 -- name: GetStaffSubject :one
-SELECT uuid::text, role::text, active FROM staff_users WHERE tenant_id = $1 AND id = $2 AND role IS NOT NULL;
+SELECT uuid::text AS uuid, role::text AS role, active FROM staff_users
+WHERE tenant_id = sqlc.arg(tenant_id)::bigint AND id = sqlc.arg(id) AND role IS NOT NULL;

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth/authdb"
 	"log/slog"
 	"strings"
 	"time"
@@ -204,17 +205,9 @@ func (s *Service) StaffLogin(ctx context.Context, email, password string, m Meta
 			return s.audit(ctx, tx, now, tenantID, SubjectStaff, nil, "staff_login_blocked", nil, m.IP, map[string]any{"reason": "rate_limited"})
 		}
 
-		var (
-			staffID int64
-			uuid    string
-			hash    string
-			role    string
-			active  bool
-		)
-		err := tx.QueryRow(ctx,
-			sqlText("GetStaffForLogin"), tenantID, email).
-			Scan(&staffID, &uuid, &hash, &role, &active)
+		staff, err := authdb.New(tx).GetStaffForLogin(ctx, authdb.GetStaffForLoginParams{TenantID: tenantID, Email: email})
 		found := err == nil
+		staffID, uuid, hash, role, active := staff.ID, staff.Uuid, staff.PasswordHash, staff.Role, staff.Active
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return fmt.Errorf("auth: load staff: %w", err)
 		}
@@ -302,10 +295,7 @@ func (s *Service) RequestOTP(ctx context.Context, phoneIn string, m Meta) (OTPIs
 			}
 		}
 		// Resend cooldown: the newest code for this phone must be old enough.
-		var last time.Time
-		err := tx.QueryRow(ctx,
-			sqlText("GetLatestOTPChallengeTime"),
-			tenantID, phone).Scan(&last)
+		last, err := authdb.New(tx).GetLatestOTPChallengeTime(ctx, authdb.GetLatestOTPChallengeTimeParams{TenantID: tenantID, Phone: phone})
 		if err == nil {
 			if wait := last.Add(s.cfg.OTPResendCooldown).Sub(now); wait > 0 {
 				result = &RateLimitedError{RetryAfter: wait}
@@ -315,15 +305,15 @@ func (s *Service) RequestOTP(ctx context.Context, phoneIn string, m Meta) (OTPIs
 			return fmt.Errorf("auth: last challenge: %w", err)
 		}
 		// Only the newest code is valid.
-		if _, err := tx.Exec(ctx,
-			sqlText("RetireOTPChallenges"),
-			tenantID, phone, now); err != nil {
+		if err := authdb.New(tx).RetireOTPChallenges(ctx, authdb.RetireOTPChallengesParams{TenantID: tenantID, Phone: phone, Now: now}); err != nil {
 			return fmt.Errorf("auth: retire challenges: %w", err)
 		}
-		if err := tx.QueryRow(ctx,
-			sqlText("CreateOTPChallenge"),
-			tenantID, phone, otpHash(s.cfg.Secret, tenantID, phone, otp), now.Add(s.cfg.OTPTTL), m.IP, now).Scan(&challengeID); err != nil {
-			return fmt.Errorf("auth: create challenge: %w", err)
+		var err2 error
+		challengeID, err2 = authdb.New(tx).CreateOTPChallenge(ctx, authdb.CreateOTPChallengeParams{
+			TenantID: tenantID, Phone: phone, OtpHash: otpHash(s.cfg.Secret, tenantID, phone, otp),
+			ExpiresAt: now.Add(s.cfg.OTPTTL), Ip: m.IP, CreatedAt: now})
+		if err2 != nil {
+			return fmt.Errorf("auth: create challenge: %w", err2)
 		}
 		if err := s.addEvent(ctx, tx, tenantID, now, "otp_request_phone", phone); err != nil {
 			return err
@@ -346,7 +336,7 @@ func (s *Service) RequestOTP(ctx context.Context, phoneIn string, m Meta) (OTPIs
 		// and a failed send must not lock the customer out for 30 seconds. The request still counts toward
 		// the hourly limits.
 		cleanup := s.db.WithTenantTx(context.WithoutCancel(ctx), func(ctx context.Context, tx pgx.Tx) error {
-			if _, err := tx.Exec(ctx, sqlText("DeleteOTPChallenge"), tenantID, challengeID); err != nil {
+			if err := authdb.New(tx).DeleteOTPChallenge(ctx, authdb.DeleteOTPChallengeParams{TenantID: tenantID, ID: challengeID}); err != nil {
 				return fmt.Errorf("auth: drop challenge: %w", err)
 			}
 			return s.audit(ctx, tx, s.Now(), tenantID, SubjectCustomer, nil, "customer_otp_send_failed", nil, m.IP,
@@ -406,13 +396,9 @@ func (s *Service) VerifyOTP(ctx context.Context, phoneIn, otp string, m Meta) (T
 				map[string]any{"phone": maskPhone(phone)})
 		}
 
-		var (
-			id       int64
-			hash     string
-			attempts int16
-		)
-		err := tx.QueryRow(ctx,
-			sqlText("GetActiveOTPChallengeForUpdate"), tenantID, phone, now).Scan(&id, &hash, &attempts)
+		q := authdb.New(tx)
+		ch, err := q.GetActiveOTPChallengeForUpdate(ctx, authdb.GetActiveOTPChallengeForUpdateParams{TenantID: tenantID, Phone: phone, Now: now})
+		id, hash, attempts := ch.ID, ch.OtpHash, ch.Attempts
 		if errors.Is(err, pgx.ErrNoRows) {
 			return fail()
 		}
@@ -421,30 +407,25 @@ func (s *Service) VerifyOTP(ctx context.Context, phoneIn, otp string, m Meta) (T
 		}
 		if !equalHash(hash, otpHash(s.cfg.Secret, tenantID, phone, strings.TrimSpace(otp))) {
 			attempts++
-			consumed := any(nil)
+			var consumed *time.Time
 			if attempts >= s.cfg.OTPMaxAttempts {
-				consumed = now // out of tries: the code is dead
+				consumed = &now // out of tries: the code is dead
 			}
-			if _, err := tx.Exec(ctx, sqlText("CountOTPAttempt"),
-				id, attempts, consumed); err != nil {
+			if err := q.CountOTPAttempt(ctx, authdb.CountOTPAttemptParams{ID: id, Attempts: attempts, ConsumedAt: consumed}); err != nil {
 				return fmt.Errorf("auth: count attempt: %w", err)
 			}
 			return fail()
 		}
-		if _, err := tx.Exec(ctx, sqlText("ConsumeOTPChallenge"), id, now); err != nil {
+		if err := q.ConsumeOTPChallenge(ctx, authdb.ConsumeOTPChallengeParams{ID: id, ConsumedAt: now}); err != nil {
 			return fmt.Errorf("auth: consume challenge: %w", err)
 		}
 
 		// The no-op update makes RETURNING work on conflict. xmax is 0 only for a freshly inserted row.
-		var (
-			customerID int64
-			uuid       string
-			created    bool
-		)
-		if err := tx.QueryRow(ctx,
-			sqlText("UpsertCustomerByPhone"), tenantID, phone).Scan(&customerID, &uuid, &created); err != nil {
+		cust, err := q.UpsertCustomerByPhone(ctx, authdb.UpsertCustomerByPhoneParams{TenantID: tenantID, Phone: phone})
+		if err != nil {
 			return fmt.Errorf("auth: upsert customer: %w", err)
 		}
+		customerID, uuid, created := cust.ID, cust.Uuid, cust.Created
 		out, err = s.openSession(ctx, tx, now, tenantID, Subject{Type: SubjectCustomer, UUID: uuid}, 0, customerID, s.cfg.CustomerRefreshTTL, m)
 		if err != nil {
 			return err
@@ -478,10 +459,11 @@ func (s *Service) openSession(ctx context.Context, tx pgx.Tx, now time.Time, ten
 		TokenType: "Bearer", AccessToken: access, AccessExpiresAt: now.Add(s.cfg.AccessTTL),
 		RefreshToken: refresh, RefreshExpiresAt: now.Add(refreshTTL), Subject: sub,
 	}
-	if _, err := tx.Exec(ctx,
-		sqlText("CreateSession"),
-		tenantID, sub.Type, staffID, customerID, accessHash, t.AccessExpiresAt, refreshHash, t.RefreshExpiresAt,
-		m.IP, truncate(m.UserAgent, 300), now); err != nil {
+	ua := truncate(m.UserAgent, 300)
+	if err := authdb.New(tx).CreateSession(ctx, authdb.CreateSessionParams{
+		TenantID: tenantID, SubjectType: sub.Type, StaffID: staffID, CustomerID: customerID,
+		AccessHash: accessHash, AccessExpiresAt: t.AccessExpiresAt, RefreshHash: refreshHash,
+		RefreshExpiresAt: t.RefreshExpiresAt, Ip: m.IP, UserAgent: &ua, Now: now}); err != nil {
 		return Tokens{}, fmt.Errorf("auth: create session: %w", err)
 	}
 	return t, nil
@@ -511,20 +493,10 @@ func (s *Service) Refresh(ctx context.Context, refreshToken string, m Meta) (Tok
 	)
 	err := s.db.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		now := s.Now()
-		var (
-			id         int64
-			sessUUID   string
-			typ        string
-			staffID    *int64
-			customerID *int64
-			refreshExp time.Time
-			revoked    *time.Time
-			current    string
-			lastUsed   time.Time
-		)
-		err := tx.QueryRow(ctx,
-			sqlText("GetSessionByRefreshHashForUpdate"), tenantID, h).
-			Scan(&id, &sessUUID, &typ, &staffID, &customerID, &refreshExp, &revoked, &current, &lastUsed)
+		sess, err := authdb.New(tx).GetSessionByRefreshHashForUpdate(ctx,
+			authdb.GetSessionByRefreshHashForUpdateParams{TenantID: tenantID, RefreshHash: h})
+		id, sessUUID, typ, staffID, customerID := sess.ID, sess.Uuid, sess.SubjectType, sess.StaffID, sess.CustomerID
+		refreshExp, revoked, current, lastUsed := sess.RefreshExpiresAt, sess.RevokedAt, sess.RefreshHash, sess.LastUsedAt
 		if errors.Is(err, pgx.ErrNoRows) {
 			result = ErrUnauthorized
 			return nil
@@ -575,9 +547,9 @@ func (s *Service) Refresh(ctx context.Context, refreshToken string, m Meta) (Tok
 		}
 		out = Tokens{TokenType: "Bearer", AccessToken: access, AccessExpiresAt: now.Add(s.cfg.AccessTTL),
 			RefreshToken: refresh, RefreshExpiresAt: now.Add(ttl), Subject: sub}
-		if _, err := tx.Exec(ctx,
-			sqlText("RotateSession"),
-			id, accessHash, out.AccessExpiresAt, refreshHash, h, out.RefreshExpiresAt, now); err != nil {
+		if err := authdb.New(tx).RotateSession(ctx, authdb.RotateSessionParams{
+			ID: id, AccessHash: accessHash, AccessExpiresAt: out.AccessExpiresAt, RefreshHash: refreshHash,
+			PrevRefreshHash: &h, RefreshExpiresAt: out.RefreshExpiresAt, LastUsedAt: now}); err != nil {
 			return fmt.Errorf("auth: rotate session: %w", err)
 		}
 		return nil
@@ -601,10 +573,8 @@ func firstNonNil(a, b *int64) *int64 {
 // loadSubject reads the subject of a session and fails with ErrUnauthorized when it is gone or inactive.
 func (s *Service) loadSubject(ctx context.Context, tx pgx.Tx, tenantID int64, typ string, staffID, customerID *int64) (Subject, error) {
 	if typ == SubjectStaff && staffID != nil {
-		var uuid, role string
-		var active bool
-		err := tx.QueryRow(ctx, sqlText("GetStaffSubject"),
-			tenantID, *staffID).Scan(&uuid, &role, &active)
+		st, err := authdb.New(tx).GetStaffSubject(ctx, authdb.GetStaffSubjectParams{TenantID: tenantID, ID: *staffID})
+		uuid, role, active := st.Uuid, st.Role, st.Active
 		if errors.Is(err, pgx.ErrNoRows) || (err == nil && !active) {
 			return Subject{}, ErrUnauthorized
 		}
@@ -614,8 +584,7 @@ func (s *Service) loadSubject(ctx context.Context, tx pgx.Tx, tenantID int64, ty
 		return Subject{Type: SubjectStaff, UUID: uuid, Role: &role}, nil
 	}
 	if typ == SubjectCustomer && customerID != nil {
-		var uuid string
-		err := tx.QueryRow(ctx, sqlText("GetCustomerSubject"), tenantID, *customerID).Scan(&uuid)
+		uuid, err := authdb.New(tx).GetCustomerSubject(ctx, authdb.GetCustomerSubjectParams{TenantID: tenantID, ID: *customerID})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return Subject{}, ErrUnauthorized
 		}
@@ -643,12 +612,10 @@ func (s *Service) Authenticate(ctx context.Context, accessToken string) (Princip
 		sub        Subject
 	)
 	err := s.db.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		var (
-			exp     time.Time
-			revoked *time.Time
-		)
-		err := tx.QueryRow(ctx, sqlText("GetSessionByAccessHash"), tenantID, hashToken(accessToken)).
-			Scan(&p.SessionUUID, &p.Type, &staffID, &customerID, &exp, &revoked)
+		sess, err := authdb.New(tx).GetSessionByAccessHash(ctx,
+			authdb.GetSessionByAccessHashParams{TenantID: tenantID, AccessHash: hashToken(accessToken)})
+		p.SessionUUID, p.Type, staffID, customerID = sess.Uuid, sess.SubjectType, sess.StaffID, sess.CustomerID
+		exp, revoked := sess.AccessExpiresAt, sess.RevokedAt
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrUnauthorized
 		}
@@ -680,31 +647,34 @@ func (s *Service) Authenticate(ctx context.Context, accessToken string) (Princip
 
 // Logout revokes the caller's own session.
 func (s *Service) Logout(ctx context.Context, p Principal, m Meta) error {
-	return s.revoke(ctx, p, m, "logout", "RevokeSessionByUUID", p.SessionUUID)
+	return s.revoke(ctx, p, m, "logout", func(q *authdb.Queries, tenantID int64, now time.Time) (int64, error) {
+		return q.RevokeSessionByUUID(ctx, authdb.RevokeSessionByUUIDParams{TenantID: tenantID, SessionUuid: p.SessionUUID, Now: now, Reason: "logout"})
+	})
 }
 
 // LogoutAll revokes every session of the caller, on every device.
 func (s *Service) LogoutAll(ctx context.Context, p Principal, m Meta) error {
-	if p.Type == SubjectStaff {
-		return s.revoke(ctx, p, m, "logout_all", "RevokeStaffSessions", p.StaffID)
-	}
-	return s.revoke(ctx, p, m, "logout_all", "RevokeCustomerSessions", p.CustomerID)
+	return s.revoke(ctx, p, m, "logout_all", func(q *authdb.Queries, tenantID int64, now time.Time) (int64, error) {
+		if p.Type == SubjectStaff {
+			return q.RevokeStaffSessions(ctx, authdb.RevokeStaffSessionsParams{TenantID: tenantID, StaffID: p.StaffID, Now: now, Reason: "logout_all"})
+		}
+		return q.RevokeCustomerSessions(ctx, authdb.RevokeCustomerSessionsParams{TenantID: tenantID, CustomerID: p.CustomerID, Now: now, Reason: "logout_all"})
+	})
 }
 
-func (s *Service) revoke(ctx context.Context, p Principal, m Meta, reason, query string, arg any) error {
+func (s *Service) revoke(ctx context.Context, p Principal, m Meta, reason string,
+	run func(q *authdb.Queries, tenantID int64, now time.Time) (int64, error)) error {
 	tenantID, ok := db.TenantID(ctx)
 	if !ok {
 		return db.ErrNoTenant
 	}
 	return s.db.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		now := s.Now()
-		tag, err := tx.Exec(ctx,
-			sqlText(query),
-			tenantID, arg, now, reason)
+		n, err := run(authdb.New(tx), tenantID, now)
 		if err != nil {
 			return fmt.Errorf("auth: revoke: %w", err)
 		}
-		return s.audit(ctx, tx, now, tenantID, p.Type, p.actorID(), reason, nil, m.IP, map[string]any{"sessions": tag.RowsAffected()})
+		return s.audit(ctx, tx, now, tenantID, p.Type, p.actorID(), reason, nil, m.IP, map[string]any{"sessions": n})
 	})
 }
 
@@ -726,9 +696,7 @@ func (s *Service) RevokeSession(ctx context.Context, p Principal, sessionUUID st
 	}
 	return s.db.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		now := s.Now()
-		var id int64
-		err := tx.QueryRow(ctx,
-			sqlText("OwnerRevokeSession"), tenantID, sessionUUID, now).Scan(&id)
+		id, err := authdb.New(tx).OwnerRevokeSession(ctx, authdb.OwnerRevokeSessionParams{TenantID: tenantID, SessionUuid: sessionUUID, Now: now})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}
@@ -741,8 +709,7 @@ func (s *Service) RevokeSession(ctx context.Context, p Principal, sessionUUID st
 }
 
 func (s *Service) revokeByID(ctx context.Context, tx pgx.Tx, now time.Time, id int64, reason string) error {
-	if _, err := tx.Exec(ctx, sqlText("RevokeSessionByID"),
-		id, now, reason); err != nil {
+	if err := authdb.New(tx).RevokeSessionByID(ctx, authdb.RevokeSessionByIDParams{ID: id, Now: now, Reason: reason}); err != nil {
 		return fmt.Errorf("auth: revoke: %w", err)
 	}
 	return nil
@@ -756,36 +723,32 @@ func (s *Service) limited(ctx context.Context, tx pgx.Tx, tenantID int64, now ti
 	if key == "" {
 		return 0, false, nil
 	}
-	if _, err := tx.Exec(ctx, sqlText("AcquireRateLock"),
-		fmt.Sprintf("%d|%s|%s", tenantID, bucket, key)); err != nil {
+	q := authdb.New(tx)
+	if err := q.AcquireRateLock(ctx, fmt.Sprintf("%d|%s|%s", tenantID, bucket, key)); err != nil {
 		return 0, false, fmt.Errorf("auth: lock: %w", err)
 	}
-	var n int
-	var oldest *time.Time
-	if err := tx.QueryRow(ctx,
-		sqlText("CountRateEvents"),
-		tenantID, bucket, key, now.Add(-s.cfg.RateWindow)).Scan(&n, &oldest); err != nil {
+	ev, err := q.CountRateEvents(ctx, authdb.CountRateEventsParams{
+		TenantID: tenantID, Bucket: bucket, Key: key, Since: now.Add(-s.cfg.RateWindow)})
+	if err != nil {
 		return 0, false, fmt.Errorf("auth: count events: %w", err)
 	}
-	if n < max || oldest == nil {
+	if ev.N == 0 || ev.N < int64(max) {
 		return 0, false, nil
 	}
-	return oldest.Add(s.cfg.RateWindow).Sub(now), true, nil
+	return ev.Oldest.Add(s.cfg.RateWindow).Sub(now), true, nil
 }
 
 func (s *Service) addEvent(ctx context.Context, tx pgx.Tx, tenantID int64, now time.Time, bucket, key string) error {
 	if key == "" {
 		return nil
 	}
-	if _, err := tx.Exec(ctx,
-		sqlText("AddRateEvent"),
-		tenantID, bucket, key, now); err != nil {
+	q := authdb.New(tx)
+	if err := q.AddRateEvent(ctx, authdb.AddRateEventParams{TenantID: tenantID, Bucket: bucket, Key: key, CreatedAt: now}); err != nil {
 		return fmt.Errorf("auth: record event: %w", err)
 	}
 	// Keep the table small: events outside the window can never matter again.
-	if _, err := tx.Exec(ctx,
-		sqlText("TrimRateEvents"),
-		tenantID, bucket, key, now.Add(-s.cfg.RateWindow)); err != nil {
+	if err := q.TrimRateEvents(ctx, authdb.TrimRateEventsParams{
+		TenantID: tenantID, Bucket: bucket, Key: key, Before: now.Add(-s.cfg.RateWindow)}); err != nil {
 		return fmt.Errorf("auth: trim events: %w", err)
 	}
 	return nil
@@ -798,13 +761,14 @@ func (s *Service) audit(ctx context.Context, tx pgx.Tx, now time.Time, tenantID 
 	if err != nil {
 		return fmt.Errorf("auth: audit detail: %w", err)
 	}
-	entity := any(nil)
+	var entity *string
 	if entityID != nil {
-		entity = "auth_session"
+		e := "auth_session"
+		entity = &e
 	}
-	if _, err := tx.Exec(ctx,
-		sqlText("InsertAuditLog"),
-		tenantID, actorType, actorID, action, entity, entityID, ip, raw, now); err != nil {
+	if err := authdb.New(tx).InsertAuditLog(ctx, authdb.InsertAuditLogParams{
+		TenantID: tenantID, ActorType: actorType, ActorID: actorID, Action: action, Entity: entity,
+		EntityID: entityID, Ip: ip, Detail: raw, CreatedAt: now}); err != nil {
 		return fmt.Errorf("auth: audit: %w", err)
 	}
 	return nil

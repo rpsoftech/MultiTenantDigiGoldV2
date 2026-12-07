@@ -18,6 +18,21 @@ Go backend (Fiber v3).
 - The API connects as `digigold_app` (no ownership, no BYPASSRLS). The ledger role cannot update or delete.
 - Only public UUIDs appear in responses. `Tenant.ID` is `json:"-"`.
 
+## Queries (sqlc)
+
+SQL lives in `internal/<area>/queries/*.sql`, one named query per file. `sqlc` turns it into typed Go next to it
+(`authdb`, `pricingdb`, `tenancydb`, `db/dbgen`). The schema sqlc checks against is `db/migrations`.
+
+```
+npm run sqlc            # from the repository root; or scripts/sqlc.sh
+```
+
+- The sqlc version is pinned in `scripts/sqlc.sh`. It uses a local binary of that exact version, else the container image.
+- Generated files are committed and never edited. CI regenerates and fails on any difference.
+- Paise and milligrams are `bigint`; `numeric` (for example from `sum()`) is read as `int64`. No floats, no decimal library.
+- Use them on a tenant transaction: `authdb.New(tx)` inside `Pool.WithTenantTx`.
+- Hand-written SQL is for what sqlc cannot express. The migration runner is one: it creates `schema_migrations` itself.
+
 ## Tests
 
 Tests that need PostgreSQL create a throwaway database per test. Point them at any server:
@@ -26,6 +41,10 @@ Tests that need PostgreSQL create a throwaway database per test. Point them at a
 docker run -d -p 5432:5432 -e POSTGRES_PASSWORD=postgres postgres:16
 TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable go test ./...
 ```
+
+Test packages run in parallel against one server, no `-p 1` needed. `TestParallelFirstMigrationsOnFreshCluster` also
+needs a server that has never been migrated (the role it checks must not exist yet): set `TEST_FRESH_CLUSTER_URL` to a
+second container, for example on port 5433. CI does, and sets `REQUIRE_FRESH_CLUSTER=1`.
 
 Without `TEST_DATABASE_URL` those tests skip. CI sets `REQUIRE_TEST_DB=1` so a missing database fails instead.
 
