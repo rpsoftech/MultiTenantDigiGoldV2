@@ -682,6 +682,26 @@ type CounterCreditOtp struct {
 	UsedAt      *time.Time
 }
 
+type CounterCreditRequest struct {
+	ID             int64
+	Uuid           string
+	TenantID       int64
+	CustomerID     int64
+	StaffID        int64
+	Metal          MetalT
+	AmountPaise    int64
+	DiscountPaise  int64
+	QuoteID        int64
+	OtpHash        string
+	OtpExpiresAt   time.Time
+	OtpAttempts    int16
+	Status         string
+	TransactionID  *int64
+	IdempotencyKey string
+	CreatedAt      time.Time
+	ConfirmedAt    *time.Time
+}
+
 type Customer struct {
 	ID              int64
 	Uuid            string
@@ -958,4 +978,10 @@ type WithdrawalRequest struct {
 	AcceptedByStaff *int64
 	TransactionID   *int64
 	CreatedAt       time.Time
+	IdempotencyKey  *string
+	AcceptedAt      *time.Time
+	CompletedAt     *time.Time
+	RatePaiseG      *int64
+	ValuePaise      *int64
+	PayoutNote      *string
 }
