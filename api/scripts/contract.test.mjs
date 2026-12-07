@@ -1,0 +1,66 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+import { parse } from "yaml";
+import { staleFiles, expectedOutputs } from "./build.mjs";
+import { validate } from "./validate.mjs";
+import { specPath, collectionPath, apiDir } from "./paths.mjs";
+
+const specText = readFileSync(specPath, "utf8").replace(/\r\n/g, "\n");
+
+test("the spec is valid OpenAPI", async () => {
+  await validate();
+});
+
+test("validation rejects a broken spec", async () => {
+  const bad = join(apiDir, "scripts", "fixtures", "broken.yaml");
+  await assert.rejects(() => validate(bad));
+});
+
+test("committed generated files are current", () => {
+  assert.deepEqual(staleFiles(specText), []);
+});
+
+test("check flags a changed collection", () => {
+  const files = new Map([...expectedOutputs(specText)]);
+  files.set(collectionPath, files.get(collectionPath).replace("Operations", "Changed"));
+  assert.deepEqual(staleFiles(specText, (p) => files.get(p)), [collectionPath]);
+});
+
+test("check flags a changed spec", () => {
+  const files = new Map([...expectedOutputs(specText)]);
+  const changed = specText.replace("version: 0.1.0", "version: 0.2.0");
+  assert.equal(staleFiles(changed, (p) => files.get(p)).length, 2);
+});
+
+test("check flags a missing file", () => {
+  assert.equal(staleFiles(specText, () => null).length, 2);
+});
+
+test("check command exits 0 when current", () => {
+  const r = spawnSync(process.execPath, [join(apiDir, "scripts", "build.mjs"), "--check"], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+});
+
+test("every route registered by the server is in the spec", () => {
+  const src = readFileSync(join(apiDir, "..", "apps", "api", "internal", "server", "server.go"), "utf8");
+  const routes = new Set();
+  for (const m of src.matchAll(/\b(?:app|v1)\.(Get|Post|Put|Patch|Delete)\("([^"]+)"/g)) {
+    const prefix = m[0].startsWith("v1") ? "/v1" : "";
+    routes.add(`${m[1].toLowerCase()} ${prefix}${m[2]}`);
+  }
+  // Routes of the auth package are mounted on the /v1 group under /auth.
+  const authSrc = readFileSync(join(apiDir, "..", "apps", "api", "internal", "auth", "handler.go"), "utf8");
+  for (const m of authSrc.matchAll(/\b(?:g|authed)\.(Get|Post|Put|Patch|Delete)\("([^"]+)"/g)) {
+    routes.add(`${m[1].toLowerCase()} /v1/auth${m[2].replace(/:(\w+)/g, "{$1}")}`);
+  }
+  assert.ok(routes.size >= 5, "route scan found too few routes");
+  const documented = new Set();
+  for (const [p, item] of Object.entries(parse(specText).paths)) {
+    for (const method of Object.keys(item)) documented.add(`${method} ${p}`);
+  }
+  for (const r of routes) assert.ok(documented.has(r), `route ${r} is not in api/openapi.yaml`);
+  for (const d of documented) assert.ok(routes.has(d), `spec path ${d} has no route`);
+});

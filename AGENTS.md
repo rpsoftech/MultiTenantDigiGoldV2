@@ -56,7 +56,9 @@ A multitenant digital gold and e-commerce platform. One codebase serves every te
 
 - Every new or changed endpoint updates `api/openapi.yaml` (OpenAPI 3) in the same pull request.
 - A Postman collection is generated from that file and committed as `api/postman/collection.json`.
-- CI validates the OpenAPI file and fails if the collection is out of date.
+- CI validates the OpenAPI file and fails if the collection is out of date. Run `npm run build` in `api/` to regenerate it, and `npm run check` to test locally.
+- The same command refreshes the copy of the spec that the server embeds for its docs page (`apps/api/internal/apidocs/openapi.yaml`). Commit it with the spec.
+- Staging serves the docs at `/docs` (`API_DOCS_ENABLED=true`). Production does not.
 
 ## Backend (Go)
 
