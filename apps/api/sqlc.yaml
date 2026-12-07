@@ -86,3 +86,10 @@ sql:
         <<: *go
         package: otpdeliverydb
         out: internal/otpdelivery/otpdeliverydb
+  - <<: *area
+    queries: internal/ledger/reversal/queries
+    gen:
+      go:
+        <<: *go
+        package: ledgerdb
+        out: internal/ledger/ledgerdb

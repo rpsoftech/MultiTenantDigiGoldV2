@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "deploy/**"
+      - "scripts/**"
       - ".github/workflows/**"
       - "cliff.toml"
       - ".dockerignore"
@@ -15,6 +16,7 @@ on:
     branches: [main, "staging/**"]
     paths:
       - "deploy/**"
+      - "scripts/**"
       - ".github/workflows/**"
       - "cliff.toml"
       - ".dockerignore"
@@ -118,7 +120,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Shellcheck
-        run: docker run --rm -v "$PWD:/mnt" koalaman/shellcheck:v0.10.0 deploy/scripts/*.sh deploy/tests/*.sh
+        run: docker run --rm -v "$PWD:/mnt" koalaman/shellcheck:v0.10.0 deploy/scripts/*.sh deploy/tests/*.sh scripts/*.sh scripts/tests/*.sh
 
   changelog:
     runs-on: ubuntu-latest

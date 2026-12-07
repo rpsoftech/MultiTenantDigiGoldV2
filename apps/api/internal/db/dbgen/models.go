@@ -784,11 +784,12 @@ type Payment struct {
 	ID                int64
 	TenantID          int64
 	TransactionID     int64
-	RazorpayOrderID   *string
-	RazorpayPaymentID *string
+	ProviderOrderID   *string
+	ProviderPaymentID *string
 	Status            string
 	AmountPaise       int64
 	CreatedAt         time.Time
+	Provider          string
 }
 
 type PricingSetting struct {
