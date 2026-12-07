@@ -68,10 +68,10 @@ func New(d Deps) (*fiber.App, error) {
 		ProxyHeader:      fiber.HeaderXForwardedFor,
 		TrustProxy:       true,
 		TrustProxyConfig: trustProxyConfig(d.TrustedProxies),
-		ErrorHandler: errorHandler(d.Logger),
-		ReadTimeout:  15 * time.Second,
-		WriteTimeout: 30 * time.Second,
-		IdleTimeout:  60 * time.Second,
+		ErrorHandler:     errorHandler(d.Logger),
+		ReadTimeout:      15 * time.Second,
+		WriteTimeout:     30 * time.Second,
+		IdleTimeout:      60 * time.Second,
 	})
 	app.Use(recoverer(d.Logger))
 	app.Use(accessLog(d.Logger))

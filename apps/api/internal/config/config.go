@@ -15,13 +15,13 @@ import (
 type Config struct {
 	HTTPAddr        string
 	DatabaseURL     string
-	DatabaseRole    string // role assumed after connect so row-level security applies
-	RedisURL        string // empty disables the tenant cache
-	TLSAskToken     string // shared secret for /internal/tls/ask; empty disables the endpoint
+	DatabaseRole    string   // role assumed after connect so row-level security applies
+	RedisURL        string   // empty disables the tenant cache
+	TLSAskToken     string   // shared secret for /internal/tls/ask; empty disables the endpoint
 	TrustedProxies  []string // proxies whose X-Forwarded-For is believed; empty = loopback and private ranges
 	Env             string   // "production" turns on stricter startup checks
 	OTPSender       string   // "log" prints codes to the log (never in production); empty means none configured
-	AuthSecret      string // keys the OTP hash; at least 32 characters. Empty disables the auth routes
+	AuthSecret      string   // keys the OTP hash; at least 32 characters. Empty disables the auth routes
 	MigrationsDir   string
 	LogLevel        slog.Level
 	LogJSON         bool
