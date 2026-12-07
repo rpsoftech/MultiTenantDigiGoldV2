@@ -46,7 +46,9 @@ fi
 # --check: the generated directories are the "out:" paths of sqlc.yaml.
 run_sqlc generate
 outs=()
-while IFS= read -r out; do outs+=("apps/api/$out"); done < <(sed -n 's/^[[:space:]]*out:[[:space:]]*\([^[:space:]#]*\).*$//p' "$root/apps/api/sqlc.yaml")
+while IFS= read -r out; do
+  [ -n "$out" ] && outs+=("apps/api/$out")
+done < <(sed -n -E 's/^[[:space:]]*out:[[:space:]]*([^[:space:]#]+).*$/\1/p' "$root/apps/api/sqlc.yaml")
 if [ ${#outs[@]} -eq 0 ]; then
   echo "sqlc check: no out: paths found in apps/api/sqlc.yaml" >&2
   exit 1
