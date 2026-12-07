@@ -43,7 +43,7 @@ are untouched. The ids stay opaque to clients; do not rely on their order or tim
 - `payments` holds `provider` plus `provider_order_id` and `provider_payment_id`, unique per provider. Existing rows
   were backfilled with `provider = 'razorpay'`. Provider specific fields live in the provider adapter, not in columns.
 
-## SIP (0008)
+## SIP (0009)
 
 - `sips` and `sip_runs` (from 0001) become usable: `provider_mandate_ref` plus `payment_provider` replace the Razorpay
   column, check constraints fix the shape of each frequency (daily: no day; weekly: Monday to Friday; monthly: day 1 to 28),

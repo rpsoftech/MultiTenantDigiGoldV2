@@ -1,4 +1,4 @@
--- 0008_sip.sql
+-- 0009_sip.sql
 -- SIP scheduler: recurring purchases on weekdays.
 --
 --   * sips and sip_runs exist since 0001. This file makes them usable: provider neutral mandate columns, shape

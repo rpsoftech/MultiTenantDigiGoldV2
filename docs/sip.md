@@ -1,6 +1,6 @@
 # SIP scheduler
 
-Code: `apps/api/internal/sip`. Schema: `db/migrations/0008_sip.sql`.
+Code: `apps/api/internal/sip`. Schema: `db/migrations/0009_sip.sql`.
 
 A SIP buys a fixed amount of gold or silver on a schedule: daily, weekly (Monday to Friday) or monthly (day 1 to 28).
 Every schedule runs on India time and on weekdays only. A monthly SIP whose day is a Saturday or Sunday debits on the
