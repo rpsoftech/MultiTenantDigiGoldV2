@@ -1,0 +1,13 @@
+{
+  "name": "api",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "sourceRoot": "apps/api",
+  "targets": {
+    "sqlc": {
+      "executor": "nx:run-commands",
+      "options": { "command": "bash scripts/sqlc.sh", "cwd": "{workspaceRoot}" },
+      "cache": false
+    }
+  }
+}

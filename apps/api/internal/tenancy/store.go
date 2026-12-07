@@ -5,10 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenancy/tenancydb"
 )
 
 // Store looks tenants up in the database.
@@ -24,23 +24,18 @@ type PGStore struct{ Pool *db.Pool }
 func (s PGStore) ByDomain(ctx context.Context, domain string) (Tenant, error) {
 	var t Tenant
 	err := s.Pool.WithTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, "SELECT set_config('app.lookup_domain', $1, true)", domain); err != nil {
+		q := tenancydb.New(tx)
+		if err := q.SetLookupDomain(ctx, domain); err != nil {
 			return err
 		}
-		var export *time.Time
-		var id int64
-		var status string
-		err := tx.QueryRow(ctx, `
-			SELECT t.id, t.uuid::text, t.name, t.status::text, t.export_until::timestamptz
-			FROM tenant_domains d JOIN tenants t ON t.id = d.tenant_id
-			WHERE d.domain = $1`, domain).Scan(&id, &t.UUID, &t.Name, &status, &export)
+		r, err := q.GetTenantByDomain(ctx, domain)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}
 		if err != nil {
 			return err
 		}
-		t.ID, t.Status, t.ExportUntil = id, Status(status), export
+		t.ID, t.UUID, t.Name, t.Status, t.ExportUntil = r.ID, r.Uuid, r.Name, Status(r.Status), r.ExportUntil
 		return nil
 	})
 	if err != nil {

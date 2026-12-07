@@ -2,14 +2,13 @@ package pricing
 
 import (
 	"context"
-	"embed"
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pricing/pricingdb"
 )
 
 // Customer is the part of a customer the engine needs.
@@ -31,43 +30,26 @@ type Store interface {
 // PGStore stores everything in Postgres under row-level security.
 type PGStore struct{ Pool *db.Pool }
 
-// Every statement lives in queries/ as a named .sql file, one per query.
-//
-//go:embed queries/*.sql
-var queryFS embed.FS
-
-func query(name string) string {
-	b, err := queryFS.ReadFile("queries/" + name + ".sql")
-	if err != nil {
-		panic("pricing: missing query " + name)
+func toSettings(metal, mode, mt string, fixed, margin int64, gstEnabled bool, gstBps int32, weekend bool,
+	minPurchase, maxNoKYC, maxFullKYC int64) Settings {
+	return Settings{
+		Metal: Metal(metal), Mode: Mode(mode), MarginType: MarginType(mt), FixedRatePaiseG: fixed, MarginValue: margin,
+		GSTEnabled: gstEnabled, GSTBps: int64(gstBps), WeekendTrading: weekend, MinPurchasePaise: minPurchase,
+		MaxTxnNoKYCPaise: maxNoKYC, MaxTxnFullKYCPaise: maxFullKYC,
 	}
-	return string(b)
-}
-
-var (
-	sqlGetSettings  = query("get_pricing_settings")
-	sqlListSettings = query("list_pricing_settings")
-	sqlGetCustomer  = query("get_customer")
-	sqlInsertQuote  = query("insert_rate_quote")
-	sqlGetQuote     = query("get_rate_quote")
-)
-
-func scanSettings(row pgx.Row) (Settings, error) {
-	var s Settings
-	var metal, mode, mt string
-	err := row.Scan(&metal, &mode, &s.FixedRatePaiseG, &mt, &s.MarginValue, &s.GSTEnabled, &s.GSTBps,
-		&s.WeekendTrading, &s.MinPurchasePaise, &s.MaxTxnNoKYCPaise, &s.MaxTxnFullKYCPaise)
-	s.Metal, s.Mode, s.MarginType = Metal(metal), Mode(mode), MarginType(mt)
-	return s, err
 }
 
 // Settings implements Store.
 func (p PGStore) Settings(ctx context.Context, m Metal) (Settings, error) {
 	var out Settings
 	err := p.Pool.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		var err error
-		out, err = scanSettings(tx.QueryRow(ctx, sqlGetSettings, string(m)))
-		return err
+		r, err := pricingdb.New(tx).GetPricingSettings(ctx, pricingdb.MetalT(m))
+		if err != nil {
+			return err
+		}
+		out = toSettings(r.Metal, r.PriceMode, r.MarginType, r.FixedRatePaiseG, r.MarginValue, r.GstEnabled, r.GstBps,
+			r.WeekendTrading, r.MinPurchasePaise, r.MaxTxnPaiseNoKyc, r.MaxTxnPaiseFullKyc)
+		return nil
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Settings{}, ErrNoSettings
@@ -79,19 +61,15 @@ func (p PGStore) Settings(ctx context.Context, m Metal) (Settings, error) {
 func (p PGStore) AllSettings(ctx context.Context) ([]Settings, error) {
 	var out []Settings
 	err := p.Pool.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, sqlListSettings)
+		rows, err := pricingdb.New(tx).ListPricingSettings(ctx)
 		if err != nil {
 			return err
 		}
-		defer rows.Close()
-		for rows.Next() {
-			s, err := scanSettings(rows)
-			if err != nil {
-				return err
-			}
-			out = append(out, s)
+		for _, r := range rows {
+			out = append(out, toSettings(r.Metal, r.PriceMode, r.MarginType, r.FixedRatePaiseG, r.MarginValue, r.GstEnabled,
+				r.GstBps, r.WeekendTrading, r.MinPurchasePaise, r.MaxTxnPaiseNoKyc, r.MaxTxnPaiseFullKyc))
 		}
-		return rows.Err()
+		return nil
 	})
 	return out, err
 }
@@ -105,12 +83,11 @@ func (p PGStore) Customer(ctx context.Context, customerUUID string) (Customer, e
 	}
 	customerUUID = cu.String()
 	err := p.Pool.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		var tier string
-		if err := tx.QueryRow(ctx, sqlGetCustomer, customerUUID).
-			Scan(&c.ID, &c.UUID, &tier); err != nil {
+		r, err := pricingdb.New(tx).GetCustomerByUUID(ctx, customerUUID)
+		if err != nil {
 			return err
 		}
-		c.KYC = KYCTier(tier)
+		c.ID, c.UUID, c.KYC = r.ID, r.Uuid, KYCTier(r.KycTier)
 		return nil
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -127,10 +104,15 @@ func (p PGStore) SaveQuote(ctx context.Context, customerID int64, q Quote) (stri
 	}
 	var id string
 	err := p.Pool.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		return tx.QueryRow(ctx, sqlInsertQuote,
-			tenantID, customerID, string(q.Metal), string(q.Breakdown.Mode), q.Breakdown.BaseRatePaiseG,
-			q.Breakdown.MarginPaiseG, q.Breakdown.GSTPaiseG, q.Breakdown.FinalRatePaiseG, q.AmountPaise, q.QuantityMg,
-			q.GSTBps, string(q.MarginType), q.MarginValue, q.CreatedAt, q.ExpiresAt).Scan(&id)
+		var err error
+		id, err = pricingdb.New(tx).InsertRateQuote(ctx, pricingdb.InsertRateQuoteParams{
+			TenantID: tenantID, CustomerID: customerID, Metal: pricingdb.MetalT(q.Metal),
+			PriceMode: pricingdb.PriceModeT(q.Breakdown.Mode), BaseRatePaiseG: q.Breakdown.BaseRatePaiseG,
+			MarginPaiseG: q.Breakdown.MarginPaiseG, GstPaiseG: q.Breakdown.GSTPaiseG,
+			FinalRatePaiseG: q.Breakdown.FinalRatePaiseG, AmountPaise: q.AmountPaise, QuantityMg: q.QuantityMg,
+			GstBps: int32(q.GSTBps), MarginType: pricingdb.MarginTypeT(q.MarginType), MarginValue: q.MarginValue,
+			CreatedAt: q.CreatedAt, ExpiresAt: q.ExpiresAt})
+		return err
 	})
 	if err != nil {
 		return "", fmt.Errorf("pricing: save quote: %w", err)
@@ -147,15 +129,16 @@ func (p PGStore) Quote(ctx context.Context, customerID int64, quoteUUID string) 
 	}
 	quoteUUID = qu.String()
 	err := p.Pool.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		var metal, mode, mt string
-		var created, expires time.Time
-		err := tx.QueryRow(ctx, sqlGetQuote, quoteUUID, customerID).
-			Scan(&q.UUID, &metal, &mode, &q.Breakdown.BaseRatePaiseG, &q.Breakdown.MarginPaiseG, &q.Breakdown.GSTPaiseG,
-				&q.Breakdown.FinalRatePaiseG, &q.AmountPaise, &q.QuantityMg, &q.GSTBps, &mt, &q.MarginValue,
-				&created, &expires, &q.CustomerUUID)
-		q.Metal, q.Breakdown.Mode, q.MarginType = Metal(metal), Mode(mode), MarginType(mt)
-		q.CreatedAt, q.ExpiresAt = created, expires
-		return err
+		r, err := pricingdb.New(tx).GetRateQuote(ctx, pricingdb.GetRateQuoteParams{QuoteUuid: quoteUUID, CustomerID: customerID})
+		if err != nil {
+			return err
+		}
+		q.UUID, q.CustomerUUID = r.Uuid, r.CustomerUuid
+		q.Metal, q.Breakdown.Mode, q.MarginType = Metal(r.Metal), Mode(r.PriceMode), MarginType(r.MarginType)
+		q.Breakdown.BaseRatePaiseG, q.Breakdown.MarginPaiseG, q.Breakdown.GSTPaiseG = r.BaseRatePaiseG, r.MarginPaiseG, r.GstPaiseG
+		q.Breakdown.FinalRatePaiseG, q.AmountPaise, q.QuantityMg = r.FinalRatePaiseG, r.AmountPaise, r.QuantityMg
+		q.GSTBps, q.MarginValue, q.CreatedAt, q.ExpiresAt = int64(r.GstBps), r.MarginValue, r.CreatedAt, r.ExpiresAt
+		return nil
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Quote{}, ErrQuoteNotFound

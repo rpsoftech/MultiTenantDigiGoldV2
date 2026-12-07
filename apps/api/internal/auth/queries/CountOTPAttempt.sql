@@ -1,2 +1,2 @@
 -- name: CountOTPAttempt :exec
-UPDATE otp_challenges SET attempts = $2, consumed_at = $3 WHERE id = $1;
+UPDATE otp_challenges SET attempts = sqlc.arg(attempts), consumed_at = sqlc.narg(consumed_at) WHERE id = sqlc.arg(id);
