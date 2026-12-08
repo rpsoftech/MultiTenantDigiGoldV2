@@ -44,11 +44,27 @@ the WhatsApp provider, and each real provider is tested against a local fake ser
 | --- | --- | --- |
 | `whatsapp_cloud` | whatsapp | `WHATSAPP_CLOUD_PHONE_NUMBER_ID`, `WHATSAPP_CLOUD_ACCESS_TOKEN`, `WHATSAPP_CLOUD_APP_SECRET`, optional `WHATSAPP_CLOUD_API_BASE` |
 | `smtp` | email | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` |
+| `whatsapp_gateway` | whatsapp | `WHATSAPP_GATEWAY_BASE_URL`, `WHATSAPP_GATEWAY_TOKEN` |
 | `log_whatsapp`, `log_email` (config value `log`) | both | none; prints message text, so it is refused when `APP_ENV=production` |
 
 `NOTIFY_WHATSAPP_PROVIDER` and `NOTIFY_EMAIL_PROVIDER` choose the providers. Settings of a provider that is not chosen
 but is incomplete fail the start, they are not skipped silently. The WhatsApp number is the customer's `whatsapp`
 field, or the phone when that is empty. Email goes to the customer's `email` when there is one.
+
+### WhatsApp gateway and failover
+
+`whatsapp_gateway` is the platform's own gateway (a linked-device session reached by HTTP). It has no templates, so it
+sends the rendered text, and it has no delivery callbacks, so rows it carries stay `sent`. It calls `POST /send_message`
+with `X-Api-Token` and never sets the `headless` header. A `false` result for the number is a permanent failure of that
+message. A 5xx or a network error is retried a few times with a short timeout. At most 3 requests per second go out per
+token, shared by every sender that uses the same token.
+
+A 401 or 403 means the session is logged out. The provider answers `notify.ErrProviderUnavailable`, logs an `ALERT` line
+(no token) and stays unavailable for 30 seconds, answering at once without a request, then lets one probe through.
+`NOTIFY_WHATSAPP_FALLBACK_PROVIDER` (for example `whatsapp_cloud`) names the provider that carries the message in that
+case: the delivery handler and the one time code sender (`notify.SendWithFailover`) try the next provider of the
+channel only for this error. The row keeps the name of the provider that really sent the message. With no fallback the
+message is retried later like any other transient failure.
 
 To add a provider (for example the shop's own WhatsApp gateway): implement `notify.Provider` (and
 `notify.StatusReceiver` if it calls back), register it in `cmd/api/notifications.go` and test it against a fake server.

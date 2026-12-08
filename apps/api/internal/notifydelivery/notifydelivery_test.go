@@ -6,10 +6,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -20,6 +22,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/eventstest"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/ledger"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify/whatsappgateway"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notifydelivery"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/testutil"
 )
@@ -665,5 +668,125 @@ func TestStatusWebhookRoute(t *testing.T) {
 	}
 	if got := r.rows(t, r.a)["whatsapp"].Status; got != "delivered" {
 		t.Errorf("status %s", got)
+	}
+}
+
+// A gateway session that is logged out answers ErrProviderUnavailable. The message goes to the next provider of the
+// channel in the same attempt, and the row names the provider that really carried it.
+func TestMessageFailsOverToTheNextProviderWhenThePrimaryIsUnavailable(t *testing.T) {
+	r := newRig(t)
+	gw := &fake{name: "whatsapp_gateway", ch: notify.ChannelWhatsApp,
+		every: fmt.Errorf("%w: whatsapp gateway session is not logged in", notify.ErrProviderUnavailable)}
+	r.handle(gw, r.wa, r.mail)
+	cust := r.customer(t, r.a, "9876500004", "asha@example.com")
+	ref := r.send(t, r.a, sipFailed(cust))
+	r.w.Settle(t)
+
+	if p, f := r.eventState(t, ref); !p || f {
+		t.Fatalf("event processed=%v failed=%v", p, f)
+	}
+	rows := r.rows(t, r.a)
+	wa := rows["whatsapp"]
+	if wa.Status != "sent" || wa.Provider != "fake_wa" || wa.MessageID == nil || *wa.MessageID != "fake_wa-msg-1" || wa.Attempts != 1 {
+		t.Errorf("whatsapp row %+v", wa)
+	}
+	if rows["email"].Status != "sent" || len(rows) != 2 {
+		t.Errorf("rows %+v", rows)
+	}
+	if gw.count() != 1 || r.wa.count() != 1 || r.mail.count() != 1 {
+		t.Errorf("calls gateway %d fallback %d mail %d", gw.count(), r.wa.count(), r.mail.count())
+	}
+	// The fallback got the same message, with the same id.
+	if r.wa.calls[0].ID != gw.calls[0].ID || r.wa.calls[0].Text != gw.calls[0].Text {
+		t.Errorf("fallback message differs")
+	}
+}
+
+func TestMessageIsRetriedLaterWhenEveryProviderIsUnavailableAndNotFailedAtOnce(t *testing.T) {
+	r := newRig(t)
+	down := fmt.Errorf("%w: logged out", notify.ErrProviderUnavailable)
+	gw := &fake{name: "whatsapp_gateway", ch: notify.ChannelWhatsApp, errs: []error{down}}
+	r.wa.errs = []error{down}
+	r.handle(gw, r.wa)
+	cust := r.customer(t, r.a, "9876500005", "")
+	ref := r.send(t, r.a, sipFailed(cust))
+	r.w.Settle(t)
+
+	// The first try finds both down; the retry goes to the gateway again, which is back.
+	if p, f := r.eventState(t, ref); !p || f {
+		t.Fatalf("event processed=%v failed=%v", p, f)
+	}
+	wa := r.rows(t, r.a)["whatsapp"]
+	if wa.Status != "sent" || wa.Provider != "whatsapp_gateway" || wa.Attempts != 2 {
+		t.Errorf("row %+v", wa)
+	}
+}
+
+func TestAPermanentFailureOnThePrimaryDoesNotFailOver(t *testing.T) {
+	r := newRig(t)
+	gw := &fake{name: "whatsapp_gateway", ch: notify.ChannelWhatsApp, every: notify.Permanent(errors.New("gateway did not send"))}
+	r.handle(gw, r.wa)
+	cust := r.customer(t, r.a, "9876500006", "")
+	r.send(t, r.a, sipFailed(cust))
+	r.w.Settle(t)
+
+	wa := r.rows(t, r.a)["whatsapp"]
+	if wa.Status != "failed" || wa.Provider != "whatsapp_gateway" || r.wa.count() != 0 {
+		t.Errorf("row %+v fallback calls %d", wa, r.wa.count())
+	}
+}
+
+// The real gateway provider against a fake gateway that answers 401: the message reaches the second provider, the
+// row names it, and the token, the code and the full number stay out of the rows and the log.
+func TestRealGatewayAnswering401FailsOverToTheSecondProvider(t *testing.T) {
+	r := newRig(t)
+	var hits atomic.Int64
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		hits.Add(1)
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	t.Cleanup(srv.Close)
+	var logs bytes.Buffer
+	const token = "integration-gateway-token"
+	gw, err := whatsappgateway.New(whatsappgateway.Config{BaseURL: srv.URL, Token: token, Log: slog.New(slog.NewTextHandler(&logs, nil))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.handle(gw, r.wa)
+	cust := r.customer(t, r.a, "9876500007", "")
+	ref := r.send(t, r.a, sipFailed(cust))
+	r.w.Settle(t)
+	// A second message while the session is down must not call the gateway again.
+	r.send(t, r.a, sipFailed(r.customer(t, r.a, "9876500008", "")))
+	r.w.Settle(t)
+
+	if p, f := r.eventState(t, ref); !p || f {
+		t.Fatalf("event processed=%v failed=%v", p, f)
+	}
+	if gw.Healthy() || hits.Load() != 1 || r.wa.count() != 2 {
+		t.Errorf("healthy=%v gateway hits=%d fallback calls=%d", gw.Healthy(), hits.Load(), r.wa.count())
+	}
+	rows, err := r.d.Admin.Query(context.Background(),
+		`SELECT provider, status, recipient_masked, coalesce(last_error, '') FROM notifications WHERE tenant_id = $1 AND channel = 'whatsapp'`, r.a.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	n := 0
+	for rows.Next() {
+		var prov, status, masked, lastErr string
+		if err := rows.Scan(&prov, &status, &masked, &lastErr); err != nil {
+			t.Fatal(err)
+		}
+		n++
+		if prov != "fake_wa" || status != "sent" || strings.Contains(masked+lastErr, "987650") {
+			t.Errorf("row %s %s %q %q", prov, status, masked, lastErr)
+		}
+	}
+	if n != 2 {
+		t.Errorf("%d rows", n)
+	}
+	if strings.Contains(logs.String(), token) || !strings.Contains(logs.String(), "ALERT") {
+		t.Errorf("log %q", logs.String())
 	}
 }

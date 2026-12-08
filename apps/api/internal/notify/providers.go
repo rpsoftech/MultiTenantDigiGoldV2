@@ -26,7 +26,11 @@ func (p LogProvider) Send(ctx context.Context, m Message) (string, error) {
 }
 
 // ProviderSender sends one time codes through a provider with the OTP templates. Nothing about the code is stored.
-type ProviderSender struct{ Provider Provider }
+// Fallbacks are tried in order when the provider answers notify.ErrProviderUnavailable.
+type ProviderSender struct {
+	Provider  Provider
+	Fallbacks []Provider
+}
 
 // SendOTP renders the template of the purpose and sends it.
 func (s ProviderSender) SendOTP(ctx context.Context, phone string, p Purpose, otp string) error {
@@ -38,7 +42,8 @@ func (s ProviderSender) SendOTP(ctx context.Context, phone string, p Purpose, ot
 	if err != nil {
 		return Permanent(err)
 	}
-	_, err = s.Provider.Send(ctx, Message{Kind: kind, To: Recipient{Phone: phone}, Content: c})
+	_, _, err = SendWithFailover(ctx, append([]Provider{s.Provider}, s.Fallbacks...),
+		Message{Kind: kind, To: Recipient{Phone: phone}, Content: c})
 	return err
 }
 

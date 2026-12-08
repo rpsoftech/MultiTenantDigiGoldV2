@@ -22,3 +22,18 @@ func TestNotifySettingsAreReadFromTheEnvironment(t *testing.T) {
 		t.Fatalf("defaults: %+v", cfg.Notify)
 	}
 }
+
+func TestWhatsAppGatewaySettingsAreReadFromTheEnvironment(t *testing.T) {
+	cfg, err := LoadFrom(lookup(map[string]string{
+		"DATABASE_URL": "postgres://x", "NOTIFY_WHATSAPP_PROVIDER": "whatsapp_gateway", "NOTIFY_WHATSAPP_FALLBACK_PROVIDER": "WhatsApp_Cloud",
+		"WHATSAPP_GATEWAY_BASE_URL": "https://gw.example.com", "WHATSAPP_GATEWAY_TOKEN": "tok",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := cfg.Notify
+	if n.WhatsAppProvider != "whatsapp_gateway" || n.WhatsAppFallbackProvider != "whatsapp_cloud" ||
+		n.WhatsAppGatewayBaseURL != "https://gw.example.com" || n.WhatsAppGatewayToken != "tok" {
+		t.Fatalf("%+v", n)
+	}
+}

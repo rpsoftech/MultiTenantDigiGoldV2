@@ -9,14 +9,17 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify/smtpmail"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify/whatsappcloud"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify/whatsappgateway"
 )
 
 // notifyParts is the provider side of notifications: the registry of every known provider and the ones in use.
 type notifyParts struct {
 	Registry *notify.Registry
 	WhatsApp notify.Provider // nil when WhatsApp is not used
-	Email    notify.Provider // nil when email is not used
-	InUse    []notify.Provider
+	// WhatsAppFallback is tried when WhatsApp answers notify.ErrProviderUnavailable; nil when there is none.
+	WhatsAppFallback notify.Provider
+	Email            notify.Provider // nil when email is not used
+	InUse            []notify.Provider
 }
 
 // newNotifyParts registers the providers and picks one per channel by the configured name. A provider whose
@@ -37,6 +40,13 @@ func newNotifyParts(cfg config.Config, log *slog.Logger) (notifyParts, error) {
 		}
 		reg.Register(p)
 	}
+	if n.WhatsAppGatewayBaseURL != "" || n.WhatsAppGatewayToken != "" || n.WhatsAppProvider == whatsappgateway.Name || n.WhatsAppFallbackProvider == whatsappgateway.Name {
+		p, err := whatsappgateway.New(whatsappgateway.Config{BaseURL: n.WhatsAppGatewayBaseURL, Token: n.WhatsAppGatewayToken, Log: log})
+		if err != nil {
+			return notifyParts{}, fmt.Errorf("WHATSAPP_GATEWAY_*: %w", err)
+		}
+		reg.Register(p)
+	}
 	if n.SMTPHost != "" || n.SMTPFrom != "" || n.EmailProvider == smtpmail.Name {
 		p, err := smtpmail.New(smtpmail.Config{Host: n.SMTPHost, Port: n.SMTPPort, Username: n.SMTPUsername,
 			Password: n.SMTPPassword, From: n.SMTPFrom})
@@ -51,10 +61,19 @@ func newNotifyParts(cfg config.Config, log *slog.Logger) (notifyParts, error) {
 	if parts.WhatsApp, err = pick(cfg, reg, "NOTIFY_WHATSAPP_PROVIDER", n.WhatsAppProvider, notify.ChannelWhatsApp); err != nil {
 		return notifyParts{}, err
 	}
+	if parts.WhatsAppFallback, err = pick(cfg, reg, "NOTIFY_WHATSAPP_FALLBACK_PROVIDER", n.WhatsAppFallbackProvider, notify.ChannelWhatsApp); err != nil {
+		return notifyParts{}, err
+	}
+	if parts.WhatsAppFallback != nil && parts.WhatsApp == nil {
+		return notifyParts{}, errors.New("NOTIFY_WHATSAPP_FALLBACK_PROVIDER needs NOTIFY_WHATSAPP_PROVIDER")
+	}
+	if parts.WhatsAppFallback != nil && parts.WhatsAppFallback.Name() == parts.WhatsApp.Name() {
+		return notifyParts{}, errors.New("NOTIFY_WHATSAPP_FALLBACK_PROVIDER must differ from NOTIFY_WHATSAPP_PROVIDER")
+	}
 	if parts.Email, err = pick(cfg, reg, "NOTIFY_EMAIL_PROVIDER", n.EmailProvider, notify.ChannelEmail); err != nil {
 		return notifyParts{}, err
 	}
-	for _, p := range []notify.Provider{parts.WhatsApp, parts.Email} {
+	for _, p := range []notify.Provider{parts.WhatsApp, parts.WhatsAppFallback, parts.Email} {
 		if p != nil {
 			parts.InUse = append(parts.InUse, p)
 		}

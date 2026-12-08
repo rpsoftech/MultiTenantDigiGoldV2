@@ -85,7 +85,9 @@ func (n *Notifier) Publish(ctx context.Context, refs ...events.Ref) {
 // Handler is the consumer side.
 type Handler struct {
 	DB *db.Pool
-	// Providers are the providers in use, at most one per channel. A channel without a provider is not used.
+	// Providers are the providers in use. For a channel the first one is the primary and the rest are fallbacks, tried
+	// in order when a provider answers notify.ErrProviderUnavailable. A channel without a provider is not used.
+	// The row keeps the name of the provider that really carried the message.
 	Providers []notify.Provider
 	Log       *slog.Logger
 	// Now is the clock. Nil means time.Now.
@@ -105,10 +107,10 @@ func (h *Handler) now() time.Time {
 }
 
 type job struct {
-	rowUUID  string
-	provider notify.Provider
-	channel  notify.Channel
-	to       notify.Recipient
+	rowUUID   string
+	providers []notify.Provider // primary first
+	channel   notify.Channel
+	to        notify.Recipient
 }
 
 func payloadOf(ev events.Event) (Payload, error) {
@@ -145,7 +147,11 @@ func (h *Handler) run(ctx context.Context, ev events.Event) error {
 	var retry error
 	for _, j := range jobs {
 		msg := notify.Message{ID: j.rowUUID, Kind: p.Kind, To: j.to, Content: content[j.channel], Receipt: receipt}
-		id, sendErr := j.provider.Send(ctx, msg)
+		used, id, sendErr := notify.SendWithFailover(ctx, j.providers, msg)
+		if used != nil && used.Name() != j.providers[0].Name() {
+			h.Log.WarnContext(ctx, "notification sent through a fallback provider", "event", ev.UUID, "channel", string(j.channel),
+				"primary", j.providers[0].Name(), "provider", used.Name())
+		}
 		switch {
 		case sendErr == nil:
 			// A provider that returns no id is stored as NULL: the unique index on (provider, id) ignores NULL.
@@ -155,14 +161,14 @@ func (h *Handler) run(ctx context.Context, ev events.Event) error {
 			}
 			if err := h.record(ctx, ev.TenantID, func(q *notifydeliverydb.Queries) error {
 				_, err := q.MarkNotificationSent(ctx, notifydeliverydb.MarkNotificationSentParams{
-					TenantID: ev.TenantID, Uuid: j.rowUUID, ProviderMessageID: msgID, Now: h.now()})
+					TenantID: ev.TenantID, Uuid: j.rowUUID, Provider: used.Name(), ProviderMessageID: msgID, Now: h.now()})
 				return err
 			}); err != nil {
 				return fmt.Errorf("notifydelivery: record sent: %w", err)
 			}
 		case errors.Is(sendErr, notify.ErrPermanent):
 			h.Log.WarnContext(ctx, "notification cannot be delivered", "event", ev.UUID, "channel", string(j.channel),
-				"provider", j.provider.Name(), "error", short(sendErr))
+				"provider", used.Name(), "error", short(sendErr))
 			if err := h.record(ctx, ev.TenantID, func(q *notifydeliverydb.Queries) error {
 				return q.MarkNotificationFailed(ctx, notifydeliverydb.MarkNotificationFailedParams{
 					TenantID: ev.TenantID, Uuid: j.rowUUID, LastError: short(sendErr), Now: h.now()})
@@ -176,7 +182,7 @@ func (h *Handler) run(ctx context.Context, ev events.Event) error {
 			}); err != nil {
 				return fmt.Errorf("notifydelivery: record attempt: %w", err)
 			}
-			retry = fmt.Errorf("notifydelivery: %s via %s: %w", j.channel, j.provider.Name(), sendErr)
+			retry = fmt.Errorf("notifydelivery: %s via %s: %w", j.channel, used.Name(), sendErr)
 		}
 	}
 	return retry
@@ -226,8 +232,18 @@ func (h *Handler) prepare(ctx context.Context, ev events.Event, p Payload) ([]jo
 		if err != nil {
 			return events.Permanent(err)
 		}
+		byChannel := map[notify.Channel][]notify.Provider{}
+		var order []notify.Channel
 		for _, prov := range h.Providers {
-			to, masked, ok := recipientFor(prov.Channel(), c)
+			if _, seen := byChannel[prov.Channel()]; !seen {
+				order = append(order, prov.Channel())
+			}
+			byChannel[prov.Channel()] = append(byChannel[prov.Channel()], prov)
+		}
+		for _, ch := range order {
+			provs := byChannel[ch]
+			prov := provs[0]
+			to, masked, ok := recipientFor(ch, c)
 			if !ok {
 				continue
 			}
@@ -240,8 +256,8 @@ func (h *Handler) prepare(ctx context.Context, ev events.Event, p Payload) ([]jo
 			if row.Status != "queued" {
 				continue // sent by an earlier try of this event
 			}
-			content[prov.Channel()] = rendered
-			jobs = append(jobs, job{rowUUID: row.Uuid, provider: prov, channel: prov.Channel(), to: to})
+			content[ch] = rendered
+			jobs = append(jobs, job{rowUUID: row.Uuid, providers: provs, channel: ch, to: to})
 		}
 		return nil
 	})

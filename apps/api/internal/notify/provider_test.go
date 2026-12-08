@@ -3,6 +3,7 @@ package notify
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -186,5 +187,64 @@ func TestPermanentWrapsAndUnwraps(t *testing.T) {
 	err := Permanent(base)
 	if !errors.Is(err, ErrPermanent) || !errors.Is(err, base) || Permanent(nil) != nil {
 		t.Errorf("%v", err)
+	}
+}
+
+type scripted struct {
+	name  string
+	err   error
+	calls int
+}
+
+func (s *scripted) Name() string     { return s.name }
+func (s *scripted) Channel() Channel { return ChannelWhatsApp }
+func (s *scripted) Send(context.Context, Message) (string, error) {
+	s.calls++
+	if s.err != nil {
+		return "", s.err
+	}
+	return s.name + "-id", nil
+}
+
+func TestSendWithFailoverMovesOnOnlyWhenTheProviderIsUnavailable(t *testing.T) {
+	down := fmt.Errorf("%w: logged out", ErrProviderUnavailable)
+	cases := []struct {
+		name     string
+		first    error
+		wantUsed string
+		wantErr  func(error) bool
+		secondN  int
+	}{
+		{"unavailable then fallback", down, "b", func(e error) bool { return e == nil }, 1},
+		{"success stays", nil, "a", func(e error) bool { return e == nil }, 0},
+		{"permanent stays", Permanent(errors.New("bad number")), "a", func(e error) bool { return errors.Is(e, ErrPermanent) }, 0},
+		{"plain error stays", errors.New("timeout"), "a", func(e error) bool { return e != nil && !errors.Is(e, ErrProviderUnavailable) }, 0},
+	}
+	for _, c := range cases {
+		a, b := &scripted{name: "a", err: c.first}, &scripted{name: "b"}
+		used, id, err := SendWithFailover(context.Background(), []Provider{a, b}, Message{})
+		if used.Name() != c.wantUsed || !c.wantErr(err) || b.calls != c.secondN {
+			t.Errorf("%s: used %s id %q err %v second calls %d", c.name, used.Name(), id, err, b.calls)
+		}
+	}
+	// Every provider down: the last answer is returned and still unavailable, so the message is retried later.
+	a, b := &scripted{name: "a", err: down}, &scripted{name: "b", err: down}
+	used, _, err := SendWithFailover(context.Background(), []Provider{a, b}, Message{})
+	if used.Name() != "b" || !errors.Is(err, ErrProviderUnavailable) || errors.Is(err, ErrPermanent) {
+		t.Errorf("all down: %s %v", used.Name(), err)
+	}
+	if _, _, err := SendWithFailover(context.Background(), nil, Message{}); !errors.Is(err, ErrProviderUnavailable) {
+		t.Errorf("no providers: %v", err)
+	}
+}
+
+func TestProviderSenderFailsOverForOTP(t *testing.T) {
+	a := &scripted{name: "a", err: fmt.Errorf("%w: logged out", ErrProviderUnavailable)}
+	b := &scripted{name: "b"}
+	if err := (ProviderSender{Provider: a, Fallbacks: []Provider{b}}).SendOTP(context.Background(), "9876500001", PurposeLogin, "1"); err != nil {
+		t.Fatal(err)
+	}
+	if a.calls != 1 || b.calls != 1 {
+		t.Errorf("calls %d %d", a.calls, b.calls)
 	}
 }

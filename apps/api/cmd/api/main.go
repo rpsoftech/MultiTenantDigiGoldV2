@@ -155,7 +155,11 @@ func newOTPSender(cfg config.Config, np notifyParts, log *slog.Logger) (notify.S
 		if np.WhatsApp == nil {
 			return nil, errors.New("OTP_SENDER=provider needs NOTIFY_WHATSAPP_PROVIDER")
 		}
-		return notify.ProviderSender{Provider: np.WhatsApp}, nil
+		ps := notify.ProviderSender{Provider: np.WhatsApp}
+		if np.WhatsAppFallback != nil {
+			ps.Fallbacks = []notify.Provider{np.WhatsAppFallback}
+		}
+		return ps, nil
 	case "":
 		return nil, errors.New("AUTH_SECRET is set but OTP_SENDER is not: configure a sender (OTP_SENDER=log for local use, or provider)")
 	}

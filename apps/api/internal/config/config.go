@@ -32,15 +32,20 @@ type Config struct {
 }
 
 // Notify picks the providers for customer messages and holds their settings. A provider name is a registry key:
-// "log" (local and staging only), "whatsapp_cloud" or "smtp". Empty means the channel is not used.
+// "log" (local and staging only), "whatsapp_cloud", "whatsapp_gateway" or "smtp". Empty means the channel is not used.
+// WhatsAppFallbackProvider is tried when the main WhatsApp provider is unavailable (for example a logged out gateway).
 type Notify struct {
-	WhatsAppProvider string
-	EmailProvider    string
+	WhatsAppProvider         string
+	WhatsAppFallbackProvider string
+	EmailProvider            string
 
 	WhatsAppCloudPhoneNumberID string
 	WhatsAppCloudAccessToken   string
 	WhatsAppCloudAppSecret     string
 	WhatsAppCloudAPIBase       string // empty means the public Graph API
+
+	WhatsAppGatewayBaseURL string
+	WhatsAppGatewayToken   string
 
 	SMTPHost     string
 	SMTPPort     string
@@ -76,7 +81,10 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 		MigrationsDir: get("MIGRATIONS_DIR", "db/migrations"),
 		Notify: Notify{
 			WhatsAppProvider:           strings.ToLower(get("NOTIFY_WHATSAPP_PROVIDER", "")),
+			WhatsAppFallbackProvider:   strings.ToLower(get("NOTIFY_WHATSAPP_FALLBACK_PROVIDER", "")),
 			EmailProvider:              strings.ToLower(get("NOTIFY_EMAIL_PROVIDER", "")),
+			WhatsAppGatewayBaseURL:     get("WHATSAPP_GATEWAY_BASE_URL", ""),
+			WhatsAppGatewayToken:       get("WHATSAPP_GATEWAY_TOKEN", ""),
 			WhatsAppCloudPhoneNumberID: get("WHATSAPP_CLOUD_PHONE_NUMBER_ID", ""),
 			WhatsAppCloudAccessToken:   get("WHATSAPP_CLOUD_ACCESS_TOKEN", ""),
 			WhatsAppCloudAppSecret:     get("WHATSAPP_CLOUD_APP_SECRET", ""),
