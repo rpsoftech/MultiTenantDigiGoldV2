@@ -13,17 +13,18 @@ import (
 const moveRun = `-- name: MoveRun :execrows
 UPDATE sip_runs
 SET outcome = $1,
-    attempts = attempts + $2::int4,
-    failure_reason = COALESCE($3::text, failure_reason),
-    provider_payment_id = COALESCE($4::text, provider_payment_id),
-    transaction_id = COALESCE($5::bigint, transaction_id),
-    completed_at = $6,
-    updated_at = $7
-WHERE id = $8 AND outcome = $9
+    attempts = CASE WHEN $2::bool THEN $3::int4 ELSE attempts + $3::int4 END,
+    failure_reason = COALESCE($4::text, failure_reason),
+    provider_payment_id = COALESCE($5::text, provider_payment_id),
+    transaction_id = COALESCE($6::bigint, transaction_id),
+    completed_at = $7,
+    updated_at = $8
+WHERE id = $9 AND outcome = $10
 `
 
 type MoveRunParams struct {
 	ToOutcome         string
+	ResetAttempts     bool
 	AttemptStep       int32
 	FailureReason     *string
 	ProviderPaymentID *string
@@ -35,10 +36,12 @@ type MoveRunParams struct {
 }
 
 // Moves a run from one state to the next. The old state is part of the match, so a run that another worker
-// already moved is not touched and the caller sees zero rows.
+// already moved is not touched and the caller sees zero rows. reset_attempts starts the counter over at attempt_step:
+// the wait for the market before the debit and the retries of the credit after it are counted apart.
 func (q *Queries) MoveRun(ctx context.Context, arg MoveRunParams) (int64, error) {
 	result, err := q.db.Exec(ctx, moveRun,
 		arg.ToOutcome,
+		arg.ResetAttempts,
 		arg.AttemptStep,
 		arg.FailureReason,
 		arg.ProviderPaymentID,

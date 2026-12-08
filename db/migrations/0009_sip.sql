@@ -55,7 +55,7 @@ ALTER TABLE sip_runs
         'scheduled', 'charging', 'refunding', 'success', 'failed',
         'skipped_holiday', 'skipped_market', 'skipped_late', 'skipped_inactive')),
     ADD CONSTRAINT sip_runs_success_has_transaction CHECK (outcome <> 'success' OR transaction_id IS NOT NULL),
-    ADD CONSTRAINT sip_runs_amount_positive CHECK (amount_paise > 0) NOT VALID,
+    ADD CONSTRAINT sip_runs_amount_positive CHECK (amount_paise > 0),
     ADD CONSTRAINT sip_runs_provider_format CHECK (payment_provider IS NULL OR payment_provider ~ '^[a-z][a-z0-9_]*$');
 
 -- One transaction belongs to at most one run.

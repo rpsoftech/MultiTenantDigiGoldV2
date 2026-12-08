@@ -241,8 +241,9 @@ func (s *Service) Create(ctx context.Context, p auth.Principal, in CreateInput, 
 	}
 
 	var (
-		out      SIP
-		replayed bool
+		out         SIP
+		replayed    bool
+		prevMandate string
 	)
 	err = s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		q := sipdb.New(tx)
@@ -259,6 +260,10 @@ func (s *Service) Create(ctx context.Context, p auth.Principal, in CreateInput, 
 				return fmt.Errorf("sip: load by key: %w", err)
 			}
 			out = fromKey(prev)
+			prevMandate = ""
+			if prev.ProviderMandateRef != nil {
+				prevMandate = *prev.ProviderMandateRef
+			}
 			return nil
 		}
 		if err != nil {
@@ -279,7 +284,7 @@ func (s *Service) Create(ctx context.Context, p auth.Principal, in CreateInput, 
 	}
 	if replayed {
 		if out.CustomerUUID != p.SubjectUUID || out.Metal != in.Metal || out.AmountPaise != in.AmountPaise ||
-			out.Schedule != in.Schedule || out.Provider != in.Provider {
+			out.Schedule != in.Schedule || out.Provider != in.Provider || prevMandate != in.MandateRef {
 			return SIP{}, ErrKeyConflict
 		}
 		out.Replayed = true

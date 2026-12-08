@@ -14,7 +14,7 @@ const getSIPByKey = `-- name: GetSIPByKey :one
 SELECT s.id, s.uuid::text AS uuid, c.uuid::text AS customer_uuid, s.metal::text AS metal, s.amount_paise,
        s.frequency::text AS frequency, to_char(s.run_time, 'HH24:MI') AS run_time, COALESCE(s.day_of_week, 0)::int4 AS day_of_week,
        COALESCE(s.day_of_month, 0)::int4 AS day_of_month, s.status::text AS status, s.failure_count, s.next_run_at,
-       s.payment_provider, s.created_at, s.cancelled_at, s.cancel_reason
+       s.payment_provider, s.provider_mandate_ref, s.created_at, s.cancelled_at, s.cancel_reason
 FROM sips s
 JOIN customers c ON c.id = s.customer_id
 WHERE s.tenant_id = $1 AND s.idempotency_key = $2
@@ -26,22 +26,23 @@ type GetSIPByKeyParams struct {
 }
 
 type GetSIPByKeyRow struct {
-	ID              int64
-	Uuid            string
-	CustomerUuid    string
-	Metal           string
-	AmountPaise     int64
-	Frequency       string
-	RunTime         string
-	DayOfWeek       int32
-	DayOfMonth      int32
-	Status          string
-	FailureCount    int16
-	NextRunAt       *time.Time
-	PaymentProvider *string
-	CreatedAt       time.Time
-	CancelledAt     *time.Time
-	CancelReason    *string
+	ID                 int64
+	Uuid               string
+	CustomerUuid       string
+	Metal              string
+	AmountPaise        int64
+	Frequency          string
+	RunTime            string
+	DayOfWeek          int32
+	DayOfMonth         int32
+	Status             string
+	FailureCount       int16
+	NextRunAt          *time.Time
+	PaymentProvider    *string
+	ProviderMandateRef *string
+	CreatedAt          time.Time
+	CancelledAt        *time.Time
+	CancelReason       *string
 }
 
 func (q *Queries) GetSIPByKey(ctx context.Context, arg GetSIPByKeyParams) (GetSIPByKeyRow, error) {
@@ -61,6 +62,7 @@ func (q *Queries) GetSIPByKey(ctx context.Context, arg GetSIPByKeyParams) (GetSI
 		&i.FailureCount,
 		&i.NextRunAt,
 		&i.PaymentProvider,
+		&i.ProviderMandateRef,
 		&i.CreatedAt,
 		&i.CancelledAt,
 		&i.CancelReason,

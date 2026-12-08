@@ -267,10 +267,10 @@ type work struct {
 }
 
 // move is the compare-and-set of the run state. It reports false when another worker moved the run first.
-func (w *work) move(ctx context.Context, tx pgx.Tx, from, to string, step int32, reason, paymentID *string, txnID *int64, done bool) (bool, error) {
+func (w *work) move(ctx context.Context, tx pgx.Tx, from, to string, step int32, reset bool, reason, paymentID *string, txnID *int64, done bool) (bool, error) {
 	now := w.s.now()
 	p := sipdb.MoveRunParams{
-		ToOutcome: to, AttemptStep: step, FailureReason: reason, ProviderPaymentID: paymentID, TransactionID: txnID,
+		ToOutcome: to, AttemptStep: step, ResetAttempts: reset, FailureReason: reason, ProviderPaymentID: paymentID, TransactionID: txnID,
 		Now: now, ID: w.row.ID, FromOutcome: from,
 	}
 	if done {
@@ -288,7 +288,7 @@ func (w *work) settle(ctx context.Context, to string) (string, error) {
 	var moved bool
 	err := w.s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		var err error
-		moved, err = w.move(ctx, tx, RunScheduled, to, 0, nil, nil, nil, true)
+		moved, err = w.move(ctx, tx, RunScheduled, to, 0, false, nil, nil, nil, true)
 		return err
 	})
 	if err != nil || !moved {
@@ -301,7 +301,7 @@ func (w *work) settle(ctx context.Context, to string) (string, error) {
 // Tick. Runs that stay blocked past MaxLate end as skipped_market.
 func (w *work) deferTry(ctx context.Context) error {
 	return w.s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		_, err := w.move(ctx, tx, RunScheduled, RunScheduled, 1, nil, nil, nil, false)
+		_, err := w.move(ctx, tx, RunScheduled, RunScheduled, 1, false, nil, nil, nil, false)
 		return err
 	})
 }
@@ -356,12 +356,14 @@ func (w *work) start(ctx context.Context) (string, error) {
 	var moved bool
 	err = s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		var err error
-		moved, err = w.move(ctx, tx, RunScheduled, RunCharging, 1, nil, nil, nil, false)
+		// The waits for the market so far are not charge attempts: the credit retries start from zero.
+		moved, err = w.move(ctx, tx, RunScheduled, RunCharging, 0, true, nil, nil, nil, false)
 		return err
 	})
 	if err != nil || !moved {
 		return "", err
 	}
+	w.row.Attempts = 0
 	return w.collect(ctx, &q)
 }
 
@@ -419,7 +421,7 @@ func (w *work) creditFailed(ctx context.Context, paymentID string, cause error) 
 		!errors.Is(cause, ledger.ErrKeyConflict))
 	if retryable && int(w.row.Attempts) < w.s.maxChargeAttempts() {
 		_ = w.s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
-			_, err := w.move(ctx, tx, RunCharging, RunCharging, 1, nil, &paymentID, nil, false)
+			_, err := w.move(ctx, tx, RunCharging, RunCharging, 1, false, nil, &paymentID, nil, false)
 			return err
 		})
 		return "", fmt.Errorf("sip: credit after collecting: %w", cause)
@@ -429,7 +431,7 @@ func (w *work) creditFailed(ctx context.Context, paymentID string, cause error) 
 	var moved bool
 	err := w.s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		var err error
-		moved, err = w.move(ctx, tx, RunCharging, RunRefunding, 0, &reason, &paymentID, nil, false)
+		moved, err = w.move(ctx, tx, RunCharging, RunRefunding, 0, false, &reason, &paymentID, nil, false)
 		return err
 	})
 	if err != nil || !moved {
@@ -494,7 +496,7 @@ func (w *work) credit(ctx context.Context, q pricing.Quote, paymentID string) (s
 			ProviderPaymentID: &paymentID, Status: "captured", AmountPaise: row.AmountPaise, Now: now}); err != nil {
 			return fmt.Errorf("sip: record payment: %w", err)
 		}
-		moved, err := w.move(ctx, tx, RunCharging, RunSuccess, 0, nil, &paymentID, &posted.TransactionID, true)
+		moved, err := w.move(ctx, tx, RunCharging, RunSuccess, 0, false, nil, &paymentID, &posted.TransactionID, true)
 		if err != nil {
 			return err
 		}
@@ -532,7 +534,7 @@ func (w *work) fail(ctx context.Context, from, reason string) (string, error) {
 		done bool
 	)
 	err := s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		moved, err := w.move(ctx, tx, from, RunFailed, 0, &reason, nil, nil, true)
+		moved, err := w.move(ctx, tx, from, RunFailed, 0, false, &reason, nil, nil, true)
 		if err != nil || !moved {
 			return err
 		}

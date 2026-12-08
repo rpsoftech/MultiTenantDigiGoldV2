@@ -46,6 +46,7 @@ func TestCreateReplayAndValidation(t *testing.T) {
 		"amount":   {Metal: "gold", AmountPaise: rupees1000 + 1, Schedule: daily("10:00"), Provider: "fake", MandateRef: defaultMandate, Key: "key-1"},
 		"metal":    {Metal: "silver", AmountPaise: rupees1000, Schedule: daily("10:00"), Provider: "fake", MandateRef: defaultMandate, Key: "key-1"},
 		"schedule": {Metal: "gold", AmountPaise: rupees1000, Schedule: daily("11:00"), Provider: "fake", MandateRef: defaultMandate, Key: "key-1"},
+		"mandate":  {Metal: "gold", AmountPaise: rupees1000, Schedule: daily("10:00"), Provider: "fake", MandateRef: "mandate_other", Key: "key-1"},
 	}
 	for name, in := range conflicts {
 		if _, err := w.svc.Create(w.ctx(), a.Principal, in, "10.0.0.1"); !errors.Is(err, sip.ErrKeyConflict) {
@@ -627,6 +628,51 @@ func TestCollectedMoneyThatCannotBeCreditedIsRefunded(t *testing.T) {
 	}
 	if w.fake.Collected() != 1 {
 		t.Fatalf("collected %d: the charge must happen once", w.fake.Collected())
+	}
+}
+
+// Waiting for the market before the debit must not use up the retries of the credit after it: the first credit
+// error of a debit that waited is retried, not refunded.
+func TestMarketWaitsDoNotCountAsCreditAttempts(t *testing.T) {
+	w := newWorld(t)
+	w.svc.MaxChargeAttempts = 1
+	c := w.customer(w.tn, "9876500001")
+	s := w.create(c, "k", rupees1000, daily("10:00"))
+	w.rates.set(func(r *rates) { r.open, r.reason = false, "holiday" })
+	w.at(ist(2026, 12, 7, 10, 5))
+	w.tick()
+	w.at(ist(2026, 12, 7, 10, 10))
+	w.tick()
+	w.at(ist(2026, 12, 7, 10, 15))
+	w.tick()
+	if got := w.runs(s.UUID); got[0].Outcome != sip.RunScheduled || got[0].Attempts < 3 {
+		t.Fatalf("waiting run: %+v", got)
+	}
+	// The market opens; the provider takes minutes and the vendor rate is gone when the metal is priced again.
+	w.rates.set(func(r *rates) { r.open, r.reason = true, "open" })
+	w.fake.Script = func(sip.ChargeRequest, int) (sip.ChargeResult, error) {
+		w.clock.Advance(5 * time.Minute)
+		w.rates.set(func(r *rates) { r.absent = true })
+		return sip.ChargeResult{Status: sip.ChargeSucceeded}, nil
+	}
+	w.at(ist(2026, 12, 7, 10, 20))
+	if _, err := w.svc.Tick(context.Background()); err != nil {
+		t.Fatalf("a credit error that may pass is reported, not fatal to the tick: %v", err)
+	}
+	got := w.runs(s.UUID)
+	if got[0].Outcome != sip.RunCharging || len(w.fake.Refunds()) != 0 {
+		t.Fatalf("the first credit error refunded after market waits: %+v, %d refunds", got, len(w.fake.Refunds()))
+	}
+	if got[0].Attempts != 1 {
+		t.Fatalf("attempts %d: the waits were counted with the credit retries", got[0].Attempts)
+	}
+	// The rate comes back and the same payment is credited.
+	w.rates.set(func(r *rates) { r.absent = false })
+	if r := w.tick(); r.Debited != 1 {
+		t.Fatalf("after the rate returned: %+v", r)
+	}
+	if w.transactions() != 1 || w.fake.Collected() != 1 || len(w.fake.Refunds()) != 0 {
+		t.Fatalf("%d transactions, %d collected, %d refunds", w.transactions(), w.fake.Collected(), len(w.fake.Refunds()))
 	}
 }
 
