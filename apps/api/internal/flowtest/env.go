@@ -217,7 +217,7 @@ func (e *Env) Customer(t *testing.T, tn testutil.Tenant, phone string) Session {
 	}
 	// Seeded customers are fully verified so tests can move real sums; tests of the KYC limit lower it again.
 	if _, err := e.DB.Admin.Exec(context.Background(),
-		`UPDATE customers SET kyc_tier = 'full' WHERE uuid = $1::uuid`, tok.Subject.UUID); err != nil {
+		`UPDATE customers SET kyc_tier = 'full', kyc_provider = 'seed', kyc_verified_at = now() WHERE uuid = $1::uuid`, tok.Subject.UUID); err != nil {
 		t.Fatal(err)
 	}
 	return e.session(t, tn, tok)

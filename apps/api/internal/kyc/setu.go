@@ -55,8 +55,8 @@ type setuReply struct {
 	TraceID string `json:"traceId"`
 }
 
-// VerifyPAN implements Verifier. A 200 answer with a valid status verifies; other 4xx answers about the PAN reject;
-// credential, quota and server problems are errors, because they say nothing about the customer. Neither the PAN nor
+// VerifyPAN implements Verifier. A 200 answer with a valid status verifies; a 200 with another status or a 422 rejects;
+// every other answer (credentials, quota, wrong URL or request, server trouble) is an error, because they say nothing about the customer. Neither the PAN nor
 // the response body ever goes into an error.
 func (s *Setu) VerifyPAN(ctx context.Context, req VerifyRequest) (Result, error) {
 	body, err := json.Marshal(map[string]string{"pan": req.PAN, "consent": "Y", "reason": "KYC for digital gold purchase limits"})
@@ -85,7 +85,9 @@ func (s *Setu) VerifyPAN(ctx context.Context, req VerifyRequest) (Result, error)
 	case resp.StatusCode == http.StatusUnauthorized, resp.StatusCode == http.StatusForbidden,
 		resp.StatusCode == http.StatusTooManyRequests, resp.StatusCode >= 500:
 		return Result{}, fmt.Errorf("kyc: setu answered %d", resp.StatusCode)
-	case resp.StatusCode >= 400:
+	case resp.StatusCode == http.StatusUnprocessableEntity:
+		// Setu answers 422 for a PAN that does not exist or does not validate. Every other 4xx (400, 404, 405, 415, ...)
+		// means our request or our configuration is wrong, which says nothing about the customer.
 		return Result{Verdict: Rejected, FailureCode: "invalid_pan"}, nil
 	case resp.StatusCode != http.StatusOK:
 		return Result{}, fmt.Errorf("kyc: setu answered %d", resp.StatusCode)

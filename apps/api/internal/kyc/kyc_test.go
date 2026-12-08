@@ -106,8 +106,11 @@ func TestSetuVerdicts(t *testing.T) {
 	}{
 		"invalid status": {200, `{"success":true,"data":{"status":"INVALID"},"traceId":"t"}`, Rejected, false},
 		"not success":    {200, `{"success":false,"traceId":"t"}`, Rejected, false},
-		"bad request":    {400, `{"error":"invalid pan ` + pan + `"}`, Rejected, false},
-		"not found":      {404, `{}`, Rejected, false},
+		"unprocessable":  {422, `{"error":"invalid pan ` + pan + `"}`, Rejected, false},
+		"bad request":    {400, `{"error":"invalid pan ` + pan + `"}`, "", true},
+		"not found":      {404, `{}`, "", true},
+		"method":         {405, `{}`, "", true},
+		"media type":     {415, `{}`, "", true},
 		"unauthorised":   {401, `{"error":"bad secret csecret ` + pan + `"}`, "", true},
 		"rate limited":   {429, `{}`, "", true},
 		"server error":   {503, `<html>` + pan + `</html>`, "", true},

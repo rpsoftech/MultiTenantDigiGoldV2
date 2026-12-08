@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/netip"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -289,6 +291,7 @@ func (s *Service) Start(ctx context.Context, p auth.Principal, in StartInput, ip
 	}
 	now := s.now()
 	masked := MaskPAN(in.PAN)
+	ip = cleanIP(ip)
 
 	var (
 		cur      Verification
@@ -327,9 +330,18 @@ func (s *Service) Start(ctx context.Context, p auth.Principal, in StartInput, ip
 		if err != nil {
 			return fmt.Errorf("kyc: consent: %w", err)
 		}
-		if _, err := q.ExpireStalePending(ctx, kycdb.ExpireStalePendingParams{
-			CustomerID: p.CustomerID, Now: &now, OlderThan: now.Add(-s.staleAfter())}); err != nil {
+		expired, err := q.ExpireStalePending(ctx, kycdb.ExpireStalePendingParams{
+			CustomerID: p.CustomerID, Now: &now, OlderThan: now.Add(-s.staleAfter())})
+		if err != nil {
 			return fmt.Errorf("kyc: expire stale: %w", err)
+		}
+		for _, id := range expired {
+			if err := audit.Append(ctx, tx, tenantID, now, audit.Entry{
+				ActorType: "customer", ActorID: p.CustomerID, Action: "kyc_failed", Entity: "kyc_verification", EntityID: id, IP: ip,
+				Detail: map[string]any{"failure_code": "timeout"},
+			}); err != nil {
+				return err
+			}
 		}
 		row, err := q.InsertVerification(ctx, kycdb.InsertVerificationParams{
 			TenantID: tenantID, CustomerID: p.CustomerID, ConsentID: consentID, Provider: verifier.Name(),
@@ -469,6 +481,15 @@ func rejectionText(code string) string {
 		return "the PAN could not be verified"
 	}
 	return "the verification was not successful"
+}
+
+// cleanIP returns ip as a canonical address, or 0.0.0.0 when it is empty or not an address, so a bad value from a proxy
+// never fails the request. The consent row needs an address; 0.0.0.0 reads as unknown.
+func cleanIP(ip string) string {
+	if a, err := netip.ParseAddr(strings.TrimSpace(ip)); err == nil {
+		return a.WithZone("").String()
+	}
+	return "0.0.0.0"
 }
 
 func validLast4(s string) bool {

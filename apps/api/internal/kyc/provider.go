@@ -26,8 +26,9 @@ const (
 	Rejected Verdict = "rejected"
 )
 
-// VerifyRequest asks a provider to verify a PAN. Key is the attempt's uuid: asking again with the same key must not
-// start a second paid check.
+// VerifyRequest asks a provider to verify a PAN. Key is the attempt's uuid. The service asks once per attempt and never
+// repeats a call; a provider that supports idempotency may use Key for that (Setu's PAN API has no such header, so Setu
+// ignores it).
 type VerifyRequest struct {
 	Key string
 	// PAN is the full number. It lives in memory only; String, GoString and LogValue hide it so a stray log line or

@@ -10,10 +10,11 @@ import (
 	"time"
 )
 
-const expireStalePending = `-- name: ExpireStalePending :execrows
+const expireStalePending = `-- name: ExpireStalePending :many
 UPDATE kyc_verifications
 SET status = 'failed', failure_code = 'timeout', completed_at = $1, updated_at = $1
 WHERE customer_id = $2 AND status = 'pending' AND created_at < $3
+RETURNING id
 `
 
 type ExpireStalePendingParams struct {
@@ -23,10 +24,22 @@ type ExpireStalePendingParams struct {
 }
 
 // A pending attempt nobody completed (the process died after asking the provider) must not block the customer for ever.
-func (q *Queries) ExpireStalePending(ctx context.Context, arg ExpireStalePendingParams) (int64, error) {
-	result, err := q.db.Exec(ctx, expireStalePending, arg.Now, arg.CustomerID, arg.OlderThan)
+func (q *Queries) ExpireStalePending(ctx context.Context, arg ExpireStalePendingParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, expireStalePending, arg.Now, arg.CustomerID, arg.OlderThan)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	return result.RowsAffected(), nil
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

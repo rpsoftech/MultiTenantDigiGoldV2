@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/kyc"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
 )
@@ -189,6 +190,7 @@ func TestKYCDatabaseRefusesFullNumbers(t *testing.T) {
 	e := New(t)
 	cust := e.unverified(t, "9876510003")
 	for _, sql := range []string{
+		`UPDATE customers SET kyc_tier = 'full' WHERE uuid = $1::uuid`, // no provider, no time
 		`UPDATE customers SET kyc_pan_masked = 'ABCDE1234F' WHERE uuid = $1::uuid`,
 		`UPDATE customers SET kyc_aadhaar_last4 = '123456789012' WHERE uuid = $1::uuid`,
 	} {
@@ -196,6 +198,53 @@ func TestKYCDatabaseRefusesFullNumbers(t *testing.T) {
 			t.Errorf("accepted: %s", sql)
 		}
 	}
+}
+
+func TestKYCVerificationRowRefusesFullNumbers(t *testing.T) {
+	e := New(t)
+	e.seedTerms(t, termsV)
+	cust := e.unverified(t, "9876510012")
+	if r := e.Call(t, cust, "POST", "/v1/kyc/verifications", "row-key-0001", kycBody(panA)); r.Status != 201 {
+		t.Fatalf("%d %v", r.Status, r.Body)
+	}
+	for _, sql := range []string{
+		`UPDATE kyc_verifications SET pan_masked = 'ABCDE1234F'`,
+		`UPDATE kyc_verifications SET aadhaar_last4 = '123456789012'`,
+		`UPDATE kyc_verifications SET failure_code = 'Name Mismatch ABCDE1234F'`,
+		`UPDATE kyc_verifications SET status = 'verified', provider_ref = NULL`,
+	} {
+		if _, err := e.DB.Admin.Exec(context.Background(), sql); err == nil {
+			t.Errorf("accepted: %s", sql)
+		}
+	}
+}
+
+func TestKYCConsentIPIsCleaned(t *testing.T) {
+	e := New(t)
+	e.seedTerms(t, termsV)
+	for i, c := range []struct{ in, want string }{
+		{"", "0.0.0.0"}, {"not an ip", "0.0.0.0"}, {"203.0.113.7", "203.0.113.7"}, {" 2001:db8::1 ", "2001:db8::1"},
+	} {
+		cust := e.unverified(t, fmt.Sprintf("98765200%02d", i))
+		p := auth.Principal{Type: auth.SubjectCustomer, SubjectUUID: cust.UUID, CustomerID: customerID(t, e, cust.UUID)}
+		if _, err := e.KYC.Start(e.Ctx(e.A), p, kyc.StartInput{PAN: panA, TermsVersion: termsV, Consent: true, Key: fmt.Sprintf("ip-key-%04d", i)}, c.in); err != nil {
+			t.Fatalf("ip %q: %v", c.in, err)
+		}
+		var got string
+		if err := e.DB.Admin.QueryRow(context.Background(),
+			`SELECT host(ip) FROM customer_consents WHERE customer_id = $1`, p.CustomerID).Scan(&got); err != nil || got != c.want {
+			t.Errorf("ip %q stored as %q (%v), want %q", c.in, got, err, c.want)
+		}
+	}
+}
+
+func customerID(t *testing.T, e *Env, uuid string) int64 {
+	t.Helper()
+	var id int64
+	if err := e.DB.Admin.QueryRow(context.Background(), `SELECT id FROM customers WHERE uuid = $1::uuid`, uuid).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	return id
 }
 
 func TestKYCIdempotentResubmission(t *testing.T) {
@@ -360,6 +409,9 @@ func TestKYCOnePendingAndStaleExpiry(t *testing.T) {
 		t.Fatalf("after expiry: %d %v", r.Status, r.Body)
 	}
 	var code string
+	if n := e.Count(t, `SELECT count(*) FROM audit_logs WHERE action = 'kyc_failed' AND detail->>'failure_code' = 'timeout'`); n != 1 {
+		t.Fatalf("%d audit rows for the expired attempt", n)
+	}
 	if err := e.DB.Admin.QueryRow(context.Background(), `SELECT failure_code FROM kyc_verifications WHERE idempotency_key = 'stuck-key-1'`).Scan(&code); err != nil || code != "timeout" {
 		t.Fatalf("stuck attempt: %v %q", err, code)
 	}

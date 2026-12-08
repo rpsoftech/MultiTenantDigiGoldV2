@@ -19,7 +19,9 @@ ALTER TABLE customers
     ADD COLUMN kyc_provider text,
     ADD CONSTRAINT customers_kyc_provider_format CHECK (kyc_provider IS NULL OR kyc_provider ~ '^[a-z][a-z0-9_]*$'),
     ADD CONSTRAINT customers_kyc_pan_masked_format CHECK (kyc_pan_masked IS NULL OR kyc_pan_masked ~ '^X{6}[0-9]{3}[A-Z]$'),
-    ADD CONSTRAINT customers_kyc_aadhaar_last4_format CHECK (kyc_aadhaar_last4 IS NULL OR kyc_aadhaar_last4 ~ '^[0-9]{4}$');
+    ADD CONSTRAINT customers_kyc_aadhaar_last4_format CHECK (kyc_aadhaar_last4 IS NULL OR kyc_aadhaar_last4 ~ '^[0-9]{4}$'),
+    -- A customer at full tier has proof: who verified them and when.
+    ADD CONSTRAINT customers_kyc_full_has_proof CHECK (kyc_tier = 'none' OR (kyc_provider IS NOT NULL AND kyc_verified_at IS NOT NULL));
 
 ALTER TABLE customer_consents
     ADD CONSTRAINT customer_consents_once_per_version UNIQUE (customer_id, terms_version_id);
