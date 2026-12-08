@@ -54,6 +54,22 @@ func TestSendBuildsAPlainTextMessage(t *testing.T) {
 	}
 }
 
+func TestSendBracketsAnIPv6Host(t *testing.T) {
+	var addr string
+	p, err := New(Config{Host: "::1", Port: "2525", From: "receipts@shop.example",
+		SendMail: func(a string, _ smtp.Auth, _ string, _ []string, _ []byte) error { addr = a; return nil }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Send(context.Background(), notify.Message{ID: "x", To: notify.Recipient{Email: "a@example.com"},
+		Content: notify.Content{Subject: "s", Text: "t"}}); err != nil {
+		t.Fatal(err)
+	}
+	if addr != "[::1]:2525" {
+		t.Fatalf("address %q", addr)
+	}
+}
+
 func TestSendRefusesHeaderInjectionInTheAddress(t *testing.T) {
 	called := false
 	p := newProvider(t, func(string, smtp.Auth, string, []string, []byte) error { called = true; return nil })

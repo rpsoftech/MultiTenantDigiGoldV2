@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"mime"
+	"net"
 	"net/mail"
 	"net/smtp"
 	"net/textproto"
@@ -95,7 +96,7 @@ func (p *Provider) Send(ctx context.Context, m notify.Message) (string, error) {
 	if p.cfg.Username != "" {
 		auth = smtp.PlainAuth("", p.cfg.Username, p.cfg.Password, p.cfg.Host)
 	}
-	if err := p.cfg.SendMail(p.cfg.Host+":"+p.cfg.Port, auth, p.from.Address, []string{to.Address}, []byte(b.String())); err != nil {
+	if err := p.cfg.SendMail(net.JoinHostPort(p.cfg.Host, p.cfg.Port), auth, p.from.Address, []string{to.Address}, []byte(b.String())); err != nil {
 		var te *textproto.Error
 		if errors.As(err, &te) && te.Code >= 500 && te.Code < 600 {
 			return "", notify.Permanent(fmt.Errorf("smtpmail: server refused the message (%d)", te.Code))

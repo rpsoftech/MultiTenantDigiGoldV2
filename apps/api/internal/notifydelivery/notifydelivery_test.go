@@ -33,6 +33,7 @@ type fake struct {
 	errs  []error
 	every error // returned by every call once errs is used up
 	calls []notify.Message
+	noID  bool // succeed but return an empty provider message id
 }
 
 func (f *fake) Name() string            { return f.name }
@@ -50,6 +51,9 @@ func (f *fake) Send(_ context.Context, m notify.Message) (string, error) {
 		}
 	} else if f.every != nil {
 		return "", f.every
+	}
+	if f.noID {
+		return "", nil
 	}
 	return fmt.Sprintf("%s-msg-%d", f.name, len(f.calls)), nil
 }
@@ -214,6 +218,26 @@ func TestMessageGoesToEveryChannelTheCustomerHasAndRowsKeepProviderIdentity(t *t
 	_ = r.d.Admin.QueryRow(context.Background(), `SELECT uuid::text FROM notifications WHERE channel = 'whatsapp' AND tenant_id = $1`, r.a.ID).Scan(&uid)
 	if m.ID != uid {
 		t.Errorf("message id %q, row uuid %q", m.ID, uid)
+	}
+}
+
+func TestProviderWithoutAMessageIDStoresNullAndDoesNotCollide(t *testing.T) {
+	r := newRig(t)
+	r.wa.noID = true
+	r.handle(r.wa)
+	// Two messages on the same provider that both come back with an empty id: the unique index on
+	// (provider, provider_message_id) must not see two empty strings.
+	r.send(t, r.a, sipFailed(r.custA))
+	r.send(t, r.a, sipFailed(r.custA))
+	r.w.Settle(t)
+	var sent, nulls int
+	if err := r.d.Admin.QueryRow(context.Background(),
+		`SELECT count(*) FILTER (WHERE status = 'sent'), count(*) FILTER (WHERE provider_message_id IS NULL)
+		 FROM notifications WHERE tenant_id = $1`, r.a.ID).Scan(&sent, &nulls); err != nil {
+		t.Fatal(err)
+	}
+	if sent != 2 || nulls != 2 {
+		t.Fatalf("sent %d, null ids %d, want 2 and 2", sent, nulls)
 	}
 }
 

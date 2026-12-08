@@ -174,7 +174,10 @@ func (p *Provider) number(raw string) string {
 
 // ParseStatus verifies the X-Hub-Signature-256 header and returns the status reports in the body.
 func (p *Provider) ParseStatus(header http.Header, body []byte) ([]notify.StatusUpdate, error) {
-	sig := strings.TrimPrefix(header.Get("X-Hub-Signature-256"), "sha256=")
+	sig, ok := strings.CutPrefix(header.Get("X-Hub-Signature-256"), "sha256=")
+	if !ok {
+		return nil, notify.ErrBadSignature
+	}
 	want := hmac.New(sha256.New, []byte(p.cfg.AppSecret))
 	want.Write(body)
 	got, err := hex.DecodeString(sig)

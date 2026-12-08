@@ -148,9 +148,14 @@ func (h *Handler) run(ctx context.Context, ev events.Event) error {
 		id, sendErr := j.provider.Send(ctx, msg)
 		switch {
 		case sendErr == nil:
+			// A provider that returns no id is stored as NULL: the unique index on (provider, id) ignores NULL.
+			var msgID *string
+			if id != "" {
+				msgID = &id
+			}
 			if err := h.record(ctx, ev.TenantID, func(q *notifydeliverydb.Queries) error {
 				_, err := q.MarkNotificationSent(ctx, notifydeliverydb.MarkNotificationSentParams{
-					TenantID: ev.TenantID, Uuid: j.rowUUID, ProviderMessageID: &id, Now: h.now()})
+					TenantID: ev.TenantID, Uuid: j.rowUUID, ProviderMessageID: msgID, Now: h.now()})
 				return err
 			}); err != nil {
 				return fmt.Errorf("notifydelivery: record sent: %w", err)
@@ -217,14 +222,14 @@ func (h *Handler) prepare(ctx context.Context, ev events.Event, p Payload) ([]jo
 		for k, v := range p.Params {
 			params[k] = v
 		}
+		rendered, err := notify.Render(p.Kind, params)
+		if err != nil {
+			return events.Permanent(err)
+		}
 		for _, prov := range h.Providers {
 			to, masked, ok := recipientFor(prov.Channel(), c)
 			if !ok {
 				continue
-			}
-			rendered, err := notify.Render(p.Kind, params)
-			if err != nil {
-				return events.Permanent(err)
 			}
 			row, err := q.UpsertNotification(ctx, notifydeliverydb.UpsertNotificationParams{
 				TenantID: ev.TenantID, CustomerID: c.ID, EventUuid: ev.UUID, Kind: p.Kind,

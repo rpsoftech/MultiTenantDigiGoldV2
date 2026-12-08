@@ -174,6 +174,7 @@ func TestParseStatusRejectsForgedTamperedAndUnsignedCallbacks(t *testing.T) {
 		"wrong secret": sign("other", body),
 		"unsigned":     {},
 		"not hex":      {"X-Hub-Signature-256": {"sha256=zz"}},
+		"no prefix":    {"X-Hub-Signature-256": {strings.TrimPrefix(sign("appsecret", body).Get("X-Hub-Signature-256"), "sha256=")}},
 		"tampered":     sign("appsecret", []byte(callback+" ")),
 	} {
 		if _, err := p.ParseStatus(h, body); !errors.Is(err, notify.ErrBadSignature) {
