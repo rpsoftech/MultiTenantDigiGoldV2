@@ -14,6 +14,8 @@ import (
 // Config holds every runtime setting. Secrets come from the environment only.
 type Config struct {
 	HTTPAddr        string
+	WorkerAddr      string // health endpoints of the worker process
+	SIPProvider     string // payment provider the worker's SIP scheduler debits through; "fake" is refused in production, empty turns the scheduler off
 	DatabaseURL     string
 	DatabaseRole    string   // role assumed after connect so row-level security applies
 	RedisURL        string   // empty disables the tenant cache
@@ -83,6 +85,8 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 
 	cfg := Config{
 		HTTPAddr:      get("HTTP_ADDR", ":8080"),
+		WorkerAddr:    get("WORKER_HTTP_ADDR", ":8081"),
+		SIPProvider:   strings.ToLower(get("SIP_PROVIDER", "")),
 		DatabaseURL:   get("DATABASE_URL", ""),
 		DatabaseRole:  get("DATABASE_ROLE", "digigold_app"),
 		RedisURL:      get("REDIS_URL", ""),

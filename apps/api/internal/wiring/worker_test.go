@@ -1,0 +1,350 @@
+package wiring_test
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"log/slog"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/config"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/eventstest"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/events"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/server"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/testutil"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/wiring"
+)
+
+var quiet = slog.New(slog.NewTextHandler(io.Discard, nil))
+
+// env is one throwaway database and one Redis database that only these tests use.
+type env struct {
+	db  *testutil.DB
+	cfg config.Config
+	rc  string
+}
+
+func newEnv(t *testing.T) env {
+	t.Helper()
+	d := testutil.NewDB(t)
+	url, real := eventstest.RedisURL(t)
+	if real {
+		// A Redis database of its own, so no other package shares the default queue key.
+		url = strings.TrimSuffix(url, "/") + "/9"
+	}
+	cfg := config.Config{
+		DatabaseURL: d.URL, DatabaseRole: "digigold_app", RedisURL: url,
+		AuthSecret: "0123456789abcdef0123456789abcdef", OTPSender: "log", Env: "development",
+		ShutdownTimeout: 5 * time.Second, TenantCacheTTL: time.Minute,
+	}
+	return env{db: d, cfg: cfg, rc: url}
+}
+
+func (e env) open(t *testing.T) *wiring.Core {
+	t.Helper()
+	c, err := wiring.Open(context.Background(), e.cfg, quiet)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(c.Close)
+	if err := c.Redis.FlushDB(context.Background()).Err(); err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+// serve starts the worker and returns its base URL and a stop function that reports what Serve returned.
+func serve(t *testing.T, c *wiring.Core, w *wiring.Worker) (base string, stop func() error) {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- c.Serve(ctx, w, ln) }()
+	var once atomic.Bool
+	stop = func() error {
+		if once.Swap(true) {
+			return nil
+		}
+		cancel()
+		select {
+		case err := <-done:
+			return err
+		case <-time.After(10 * time.Second):
+			t.Error("worker did not stop")
+			return nil
+		}
+	}
+	t.Cleanup(func() { _ = stop() })
+	return "http://" + ln.Addr().String(), stop
+}
+
+func get(t *testing.T, url string) (int, map[string]any) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		resp, err := http.Get(url)
+		if err == nil {
+			defer resp.Body.Close()
+			var m map[string]any
+			_ = json.NewDecoder(resp.Body).Decode(&m)
+			return resp.StatusCode, m
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("get %s: %v", url, err)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+func eventState(t *testing.T, e env, uuid string) (processed bool) {
+	t.Helper()
+	if err := e.db.Admin.QueryRow(context.Background(),
+		`SELECT processed_at IS NOT NULL FROM events WHERE uuid = $1`, uuid).Scan(&processed); err != nil {
+		t.Fatal(err)
+	}
+	return processed
+}
+
+func waitFor(t *testing.T, what string, cond func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for !cond() {
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting for %s", what)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+// With no API process at all, a worker started later drains the events that were already saved and published.
+func TestWorkerDrainsEventsWithTheAPIDown(t *testing.T) {
+	e := newEnv(t)
+	tn := e.db.SeedTenant(t, "A", "a.test", "active")
+	c := e.open(t)
+
+	var handled atomic.Int32
+	w, err := c.NewWorker()
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.Consumer.Handle("test.worker.ping", events.Handler{Run: func(context.Context, events.Event) error {
+		handled.Add(1)
+		return nil
+	}})
+
+	// Saved and published by "a process that is gone": a plain transaction and the queue, no worker, no API.
+	bus := &events.Bus{Queue: events.RedisQueue{Client: c.Redis}, Log: quiet}
+	var refs []events.Ref
+	for i := 0; i < 3; i++ {
+		var ref events.Ref
+		err := c.Pool.WithTenantTx(db.WithTenantID(context.Background(), tn.ID), func(ctx context.Context, tx pgx.Tx) error {
+			var err error
+			ref, err = events.Save(ctx, tx, tn.ID, "test.worker.ping", map[string]any{"n": i})
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		refs = append(refs, ref)
+	}
+	if err := bus.Publish(context.Background(), refs...); err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range refs {
+		if eventState(t, e, r.UUID) {
+			t.Fatal("processed before any worker ran")
+		}
+	}
+
+	base, stop := serve(t, c, w)
+	waitFor(t, "events processed", func() bool {
+		for _, r := range refs {
+			if !eventState(t, e, r.UUID) {
+				return false
+			}
+		}
+		return true
+	})
+	if handled.Load() != 3 {
+		t.Fatalf("handled %d", handled.Load())
+	}
+	if code, _ := get(t, base+"/healthz"); code != 200 {
+		t.Fatalf("healthz %d", code)
+	}
+	if err := stop(); err != nil {
+		t.Fatalf("stop: %v", err)
+	}
+}
+
+// The API answers, and saves the event a request causes, while no worker runs. The event waits and a worker that
+// starts afterwards delivers it.
+func TestAPIServesWithTheWorkerDown(t *testing.T) {
+	e := newEnv(t)
+	e.db.SeedTenant(t, "A", "a.test", "active")
+	c := e.open(t)
+	deps, err := c.APIDeps()
+	if err != nil {
+		t.Fatal(err)
+	}
+	app, err := server.New(deps)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	call := func(method, path, body string) *http.Response {
+		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		req.Host = "a.test"
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resp
+	}
+	if r := call("GET", "/readyz", ""); r.StatusCode != 200 {
+		t.Fatalf("readyz %d", r.StatusCode)
+	}
+	r := call("POST", "/v1/auth/customer/otp/request", `{"phone":"9876543210"}`)
+	if r.StatusCode != 202 {
+		t.Fatalf("otp request %d", r.StatusCode)
+	}
+	var uuid string
+	if err := e.db.Admin.QueryRow(context.Background(),
+		`SELECT uuid FROM events WHERE processed_at IS NULL`).Scan(&uuid); err != nil {
+		t.Fatalf("no open event after the request: %v", err)
+	}
+	time.Sleep(200 * time.Millisecond)
+	if eventState(t, e, uuid) {
+		t.Fatal("the API consumed the event itself")
+	}
+
+	w, err := c.NewWorker()
+	if err != nil {
+		t.Fatal(err)
+	}
+	serve(t, c, w)
+	waitFor(t, "otp event delivered by the worker", func() bool { return eventState(t, e, uuid) })
+}
+
+func TestWorkerHealthAndGracefulShutdown(t *testing.T) {
+	e := newEnv(t)
+	c := e.open(t)
+	w, err := c.NewWorker()
+	if err != nil {
+		t.Fatal(err)
+	}
+	base, stop := serve(t, c, w)
+	if code, b := get(t, base+"/healthz"); code != 200 || b["status"] != "ok" {
+		t.Fatalf("healthz %d %v", code, b)
+	}
+	if code, b := get(t, base+"/readyz"); code != 200 || b["status"] != "ready" {
+		t.Fatalf("readyz %d %v", code, b)
+	}
+
+	start := time.Now()
+	if err := stop(); err != nil {
+		t.Fatalf("stop: %v", err)
+	}
+	if time.Since(start) > 3*time.Second {
+		t.Fatalf("shutdown took %v", time.Since(start))
+	}
+	if _, err := http.Get(base + "/healthz"); err == nil {
+		t.Fatal("health server still answers after shutdown")
+	}
+}
+
+// A handler that is still running when the worker stops is cut off: the stop is bounded by ShutdownTimeout, and the
+// event is left open for the recovery job of the next consumer.
+func TestWorkerShutdownIsBounded(t *testing.T) {
+	e := newEnv(t)
+	e.cfg.ShutdownTimeout = 500 * time.Millisecond
+	tn := e.db.SeedTenant(t, "A", "a.test", "active")
+	c := e.open(t)
+	w, err := c.NewWorker()
+	if err != nil {
+		t.Fatal(err)
+	}
+	started := make(chan struct{})
+	w.Consumer.Handle("test.worker.stuck", events.Handler{Run: func(ctx context.Context, _ events.Event) error {
+		close(started)
+		time.Sleep(3 * time.Second) // ignores ctx on purpose
+		return nil
+	}})
+	var ref events.Ref
+	if err := c.Pool.WithTenantTx(db.WithTenantID(context.Background(), tn.ID), func(ctx context.Context, tx pgx.Tx) error {
+		var err error
+		ref, err = events.Save(ctx, tx, tn.ID, "test.worker.stuck", map[string]any{})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	_ = (&events.Bus{Queue: events.RedisQueue{Client: c.Redis}, Log: quiet}).Publish(context.Background(), ref)
+	_, stop := serve(t, c, w)
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("handler did not start")
+	}
+	start := time.Now()
+	if err := stop(); err != nil {
+		t.Fatalf("stop: %v", err)
+	}
+	if d := time.Since(start); d > 2*time.Second {
+		t.Fatalf("shutdown not bounded: %v", d)
+	}
+}
+
+func TestWorkerNeedsRedis(t *testing.T) {
+	e := newEnv(t)
+	e.cfg.RedisURL = ""
+	c := e.openNoFlush(t)
+	if _, err := c.NewWorker(); err == nil {
+		t.Fatal("worker built without Redis")
+	}
+}
+
+func TestWorkerSIPProviderRules(t *testing.T) {
+	e := newEnv(t)
+	for name, tc := range map[string]struct {
+		provider, env string
+		wantErr, wantSIP bool
+	}{
+		"off":              {"", "development", false, false},
+		"fake in staging":  {"fake", "staging", false, true},
+		"fake production":  {"fake", "production", true, false},
+		"unknown provider": {"nope", "development", true, false},
+	} {
+		e.cfg.SIPProvider, e.cfg.Env = tc.provider, tc.env
+		c := e.open(t)
+		w, err := c.NewWorker()
+		if (err != nil) != tc.wantErr {
+			t.Errorf("%s: err = %v", name, err)
+			continue
+		}
+		if err == nil && (w.SIP != nil) != tc.wantSIP {
+			t.Errorf("%s: SIP = %v", name, w.SIP)
+		}
+	}
+}
+
+
+func (e env) openNoFlush(t *testing.T) *wiring.Core {
+	t.Helper()
+	c, err := wiring.Open(context.Background(), e.cfg, quiet)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(c.Close)
+	return c
+}

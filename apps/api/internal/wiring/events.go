@@ -1,0 +1,40 @@
+package wiring
+
+import (
+	"log/slog"
+
+	"github.com/redis/go-redis/v9"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/events"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notifydelivery"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/otpdelivery"
+)
+
+// eventParts is what the request side uses: it saves events and publishes them. The API builds only this.
+type eventParts struct {
+	Dispatcher *otpdelivery.Dispatcher
+	// Notifier queues customer messages. Ingestor applies provider delivery callbacks.
+	Notifier *notifydelivery.Notifier
+	Ingestor *notifydelivery.Ingestor
+}
+
+// newEventParts builds the request side of the outbox on one Redis: the bus the requests publish to and the code
+// store. It never consumes: the worker process does (newConsumer).
+func newEventParts(pool *db.Pool, rc *redis.Client, np notifyParts, log *slog.Logger) eventParts {
+	store := otpdelivery.Store{Client: rc}
+	bus := &events.Bus{Queue: events.RedisQueue{Client: rc}, Log: log}
+	return eventParts{
+		Dispatcher: &otpdelivery.Dispatcher{Store: store, Bus: bus},
+		Notifier:   &notifydelivery.Notifier{Bus: bus},
+		Ingestor:   &notifydelivery.Ingestor{DB: pool, Registry: np.Registry, Log: log},
+	}
+}
+
+// newConsumer builds the consumer with the delivery handlers registered. Only the worker runs it.
+func newConsumer(pool *db.Pool, rc *redis.Client, sender notify.Sender, np notifyParts, log *slog.Logger) *events.Consumer {
+	consumer := &events.Consumer{DB: pool, Queue: events.RedisQueue{Client: rc}, Log: log}
+	otpdelivery.Register(consumer, sender, otpdelivery.Store{Client: rc}, pool, log)
+	notifydelivery.Register(consumer, &notifydelivery.Handler{DB: pool, Providers: np.InUse, Log: log})
+	return consumer
+}

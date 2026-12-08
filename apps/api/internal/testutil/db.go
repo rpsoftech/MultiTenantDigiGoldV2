@@ -23,6 +23,8 @@ type DB struct {
 	Admin *pgxpool.Pool
 	// App connects through the restricted application role, exactly like the running API.
 	App *db.Pool
+	// URL is the connection string of this database as the owner. Pass it as DATABASE_URL with the role digigold_app.
+	URL string
 }
 
 // MigrationsDir is the repository migration directory.
@@ -81,7 +83,7 @@ func NewDB(t testing.TB) *DB {
 		_, _ = admin.Exec(cctx, fmt.Sprintf("DROP DATABASE IF EXISTS %s WITH (FORCE)", name))
 		admin.Close()
 	})
-	return &DB{Admin: owner.Raw(), App: app}
+	return &DB{Admin: owner.Raw(), App: app, URL: testURL}
 }
 
 // Tenant is a seeded tenant.
