@@ -19,10 +19,11 @@ type gate struct {
 	// second after the oldest of them, so no window of one second holds more than requestsPerSecond requests.
 	slots [requestsPerSecond]time.Time
 
-	down    bool
-	retryAt time.Time // while down: when one probe request may go
-	probing bool
-	nowFn   func() time.Time
+	down     bool
+	retryAt  time.Time // while down: when one probe request may go
+	probing  bool
+	probeSeq uint64 // generation of the probe in flight, so a stale sender cannot end a newer probe
+	nowFn    func() time.Time
 }
 
 var (
@@ -64,19 +65,20 @@ func (g *gate) healthy() bool {
 }
 
 // admit says whether a message may go to the gateway. While the session is down only one probe goes, once the
-// retry time has come; the rest fail over at once and cost no request. probe is true for that one request, and
-// only its owner may call release.
-func (g *gate) admit() (ok, probe bool) {
+// retry time has come; the rest fail over at once and cost no request. probe is the generation of that one
+// request (never zero), or zero for an ordinary request. Only the owner of a probe calls release with it.
+func (g *gate) admit() (ok bool, probe uint64) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if !g.down {
-		return true, false
+		return true, 0
 	}
 	if g.probing || g.nowFn().Before(g.retryAt) {
-		return false, false
+		return false, 0
 	}
 	g.probing = true
-	return true, true
+	g.probeSeq++
+	return true, g.probeSeq
 }
 
 func (g *gate) markDown(probeAfter time.Duration) {
@@ -97,9 +99,12 @@ func (g *gate) markUp(log *slog.Logger) {
 }
 
 // release ends a probe whose answer said nothing about the session (or that never got an answer). It is a no-op
-// when markUp or markDown already ended the probe.
-func (g *gate) release() {
+// when markUp or markDown already ended the probe, or when a newer probe has started since: a stale sender must
+// never end a probe that is not its own.
+func (g *gate) release(probe uint64) {
 	g.mu.Lock()
-	g.probing = false
+	if g.probing && g.probeSeq == probe {
+		g.probing = false
+	}
 	g.mu.Unlock()
 }

@@ -56,7 +56,7 @@ field, or the phone when that is empty. Email goes to the customer's `email` whe
 `whatsapp_gateway` is the platform's own gateway (a linked-device session reached by HTTP). It has no templates, so it
 sends the rendered text, and it has no delivery callbacks, so rows it carries stay `sent`. It calls `POST /send_message`
 with `X-Api-Token` and never sets the `headless` header. A `false` result for the number is a permanent failure of that
-message. A 5xx or a network error is retried a few times with a short timeout. At most 3 requests per second go out per
+message. A request that never left the process (connection refused, DNS) is tried again, up to 3 tries with a short backoff. A timeout or a 5xx after the gateway got the request is not repeated inside the call, because the gateway has no idempotency key and a repeat could message the customer twice: the error is returned as retryable and the delivery layer retries it later. At most 3 requests per second go out per
 token, shared by every sender that uses the same token.
 
 A 401 or 403 means the session is logged out. The provider answers `notify.ErrProviderUnavailable`, logs an `ALERT` line

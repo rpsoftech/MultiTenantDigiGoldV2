@@ -23,6 +23,7 @@ import (
 	"net/http"
 	"net/http/httptrace"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
@@ -120,11 +121,11 @@ func (p *Provider) Send(ctx context.Context, m notify.Message) (string, error) {
 	if !ok {
 		return "", p.unavailable()
 	}
-	if probe {
+	if probe != 0 {
 		// The probe is released on every way out that did not settle the session (cancelled context, 5xx,
 		// 429, timeout, bad request). markUp and markDown clear it themselves. Never inside the retry loop: that
 		// would let a second probe start while this one is still trying.
-		defer p.gate.release()
+		defer p.gate.release(probe)
 	}
 
 	var lastErr error
@@ -177,11 +178,14 @@ func (p *Provider) Send(ctx context.Context, m notify.Message) (string, error) {
 // wrote says whether the whole request left this process; when it is false and err is set, nothing reached the
 // gateway.
 func (p *Provider) post(ctx context.Context, body []byte) (status int, raw []byte, wrote bool, err error) {
+	// The trace hook runs on the transport's goroutine and can fire after Do has returned (timeout, cancel), so the
+	// flag is atomic.
+	var sent atomic.Bool
 	if err := p.gate.wait(ctx); err != nil {
 		return 0, nil, false, err
 	}
 	ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{
-		WroteRequest: func(i httptrace.WroteRequestInfo) { wrote = i.Err == nil },
+		WroteRequest: func(i httptrace.WroteRequestInfo) { sent.Store(i.Err == nil) },
 	})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, p.cfg.BaseURL+"/send_message", bytes.NewReader(body))
 	if err != nil {
@@ -192,7 +196,7 @@ func (p *Provider) post(ctx context.Context, body []byte) (status int, raw []byt
 	// The headless header is left out on purpose: the gateway must send before it answers.
 	resp, err := p.cfg.HTTP.Do(req)
 	if err != nil {
-		return 0, nil, wrote, errors.New("whatsappgateway: request failed: " + strings.ReplaceAll(err.Error(), p.cfg.Token, "***"))
+		return 0, nil, sent.Load(), errors.New("whatsappgateway: request failed: " + strings.ReplaceAll(err.Error(), p.cfg.Token, "***"))
 	}
 	defer resp.Body.Close()
 	raw, _ = io.ReadAll(io.LimitReader(resp.Body, 1<<16))

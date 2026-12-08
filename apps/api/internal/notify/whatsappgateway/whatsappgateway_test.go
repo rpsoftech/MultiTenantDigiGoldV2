@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/http/httptrace"
 	"sort"
 	"strings"
 	"sync"
@@ -401,8 +402,8 @@ func TestAProbeThatFailsBeforeSendingIsReleasedAndRetriesStayInsideIt(t *testing
 	}
 	// Released at the end: a later probe may go out.
 	time.Sleep(40 * time.Millisecond)
-	if ok, probe := r.p.gate.admit(); !ok || !probe {
-		t.Errorf("probe not released: ok=%v probe=%v", ok, probe)
+	if ok, probe := r.p.gate.admit(); !ok || probe == 0 {
+		t.Errorf("probe not released: ok=%v probe=%d", ok, probe)
 	}
 }
 
@@ -558,4 +559,65 @@ func TestNewNeedsItsSettings(t *testing.T) {
 			t.Errorf("%+v must be refused", c)
 		}
 	}
+}
+
+// lateHookTransport fails the request at once and fires the trace hook afterwards from another goroutine, as the
+// real transport does when a request times out while its write is still running.
+type lateHookTransport struct{ wg *sync.WaitGroup }
+
+func (l lateHookTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	if tr := httptrace.ContextClientTrace(req.Context()); tr != nil && tr.WroteRequest != nil {
+		l.wg.Add(1)
+		go func() {
+			defer l.wg.Done()
+			time.Sleep(5 * time.Millisecond)
+			tr.WroteRequest(httptrace.WroteRequestInfo{Err: errors.New("write on closed connection")})
+		}()
+	}
+	return nil, errors.New("context deadline exceeded (client timeout)")
+}
+
+// The race detector fails this test when the flag the hook sets is a plain bool.
+func TestTraceHookFiringAfterTheRequestFailedIsRaceFree(t *testing.T) {
+	var hooks, senders sync.WaitGroup
+	for i := 0; i < 50; i++ {
+		p, err := New(Config{BaseURL: "http://gateway.test", Token: newToken(), MaxAttempts: 1,
+			HTTP: &http.Client{Transport: lateHookTransport{&hooks}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		senders.Add(1)
+		go func() {
+			defer senders.Done()
+			if _, err := p.Send(context.Background(), msg("9876543210")); err == nil {
+				t.Error("must fail")
+			}
+		}()
+	}
+	senders.Wait()
+	hooks.Wait()
+}
+
+func TestAStaleProbeOwnerCannotEndANewerProbe(t *testing.T) {
+	g := &gate{nowFn: time.Now}
+	g.markDown(0)
+	okA, a := g.admit() // probe A
+	if !okA || a == 0 {
+		t.Fatalf("probe A: %v %d", okA, a)
+	}
+	g.markDown(0)        // A's answer was 401: the gate is down again and A's probe is over
+	okB, bb := g.admit() // probe B starts
+	if !okB || bb == 0 || bb == a {
+		t.Fatalf("probe B: %v %d (A was %d)", okB, bb, a)
+	}
+	g.release(a) // A's deferred release runs late
+	if ok, _ := g.admit(); ok {
+		t.Fatal("A's release ended B's probe: a second probe was admitted")
+	}
+	g.release(bb)
+	if ok, p := g.admit(); !ok || p == 0 {
+		t.Fatalf("B's own release must end its probe: %v %d", ok, p)
+	}
+	// An ordinary request has no probe to release and must not end one.
+	g.release(0)
 }
