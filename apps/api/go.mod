@@ -2,6 +2,8 @@ module github.com/rpsoftech/multitenantdigigoldv2/apps/api
 
 go 1.26.0
 
+toolchain go1.26.12
+
 require (
 	github.com/alicebob/miniredis/v2 v2.41.0
 	github.com/gofiber/fiber/v3 v3.7.0

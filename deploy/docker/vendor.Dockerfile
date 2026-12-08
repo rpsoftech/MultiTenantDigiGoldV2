@@ -1,7 +1,7 @@
 # Vendor platform service: rates, signed orders, settlements, operator panel. Same layout as the api image.
 # Build from the repository root: docker build -f deploy/docker/vendor.Dockerfile .
-ARG GO_VERSION=1.26
-ARG ALPINE_VERSION=3.22
+ARG GO_VERSION=1.26.12
+ARG ALPINE_VERSION=3.24
 
 FROM golang:${GO_VERSION}-alpine${ALPINE_VERSION} AS build
 ARG SERVICE_DIR=services/vendor
