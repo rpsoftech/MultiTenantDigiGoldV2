@@ -461,8 +461,9 @@ func (w *work) refund(ctx context.Context) (string, error) {
 func (w *work) credit(ctx context.Context, q pricing.Quote, paymentID string) (string, error) {
 	s, row := w.s, w.row
 	var (
-		out string
-		ref events.Ref
+		out   string
+		ref   events.Ref
+		saved bool // this worker wrote the success: only then is there an event to publish
 	)
 	err := s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		qq := sipdb.New(tx)
@@ -474,8 +475,7 @@ func (w *work) credit(ctx context.Context, q pricing.Quote, paymentID string) (s
 			return fmt.Errorf("sip: lock run: %w", err)
 		}
 		if cur.Outcome != RunCharging {
-			out = cur.Outcome
-			return nil // finished by another worker
+			return nil // finished by another worker: it counts and announces its own result
 		}
 		quoteID, err := qq.GetQuoteForRun(ctx, sipdb.GetQuoteForRunParams{Uuid: q.UUID, CustomerID: row.CustomerID})
 		if err != nil {
@@ -510,7 +510,7 @@ func (w *work) credit(ctx context.Context, q pricing.Quote, paymentID string) (s
 			"sip_uuid": row.SipUuid, "run_uuid": w.runUUID, "transaction_uuid": posted.TransactionUUID}); err != nil {
 			return err
 		}
-		out = RunSuccess
+		out, saved = RunSuccess, true
 		return audit.Append(ctx, tx, w.tenantID, now, audit.Entry{
 			ActorType: "system", Action: "sip_debit_succeeded", Entity: "sip_run", EntityID: row.ID,
 			Detail: map[string]any{"sip": row.SipUuid, "run": w.runUUID, "transaction": posted.TransactionUUID,
@@ -520,7 +520,7 @@ func (w *work) credit(ctx context.Context, q pricing.Quote, paymentID string) (s
 	if err != nil {
 		return "", err
 	}
-	if out == RunSuccess {
+	if saved {
 		s.publish(ctx, ref)
 	}
 	return out, nil

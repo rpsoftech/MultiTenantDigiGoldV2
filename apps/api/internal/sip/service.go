@@ -458,5 +458,11 @@ func (s *Service) publish(ctx context.Context, refs ...events.Ref) {
 	if s.Bus == nil || len(refs) == 0 {
 		return
 	}
+	for _, r := range refs {
+		if r.TenantID <= 0 || r.UUID == "" {
+			s.Log.ErrorContext(ctx, "sip: an event without a reference was not published")
+			return
+		}
+	}
 	_ = s.Bus.Publish(context.WithoutCancel(ctx), refs...) // logged by the bus
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -204,6 +205,65 @@ func TestManySchedulersPlanAndDebitOnce(t *testing.T) {
 	}
 	if w.notes.Count(sip.KindSuccess) != 3 {
 		t.Fatalf("%d success notices", w.notes.Count(sip.KindSuccess))
+	}
+}
+
+// gate holds the first charge until the test lets it go, so a second scheduler can finish the same run meanwhile.
+type gate struct {
+	*sip.Fake
+	calls   atomic.Int32
+	entered chan struct{}
+	release chan struct{}
+}
+
+func (g *gate) Charge(ctx context.Context, r sip.ChargeRequest) (sip.ChargeResult, error) {
+	if g.calls.Add(1) == 1 {
+		close(g.entered)
+		<-g.release
+	}
+	return g.Fake.Charge(ctx, r)
+}
+
+// Two schedulers on one charging run: the one that loses the race to credit it does not count it, does not publish an
+// event of its own and does not break the queue.
+func TestSchedulerThatLostTheCreditRaceStaysQuiet(t *testing.T) {
+	w := newWorld(t)
+	g := &gate{Fake: w.fake, entered: make(chan struct{}), release: make(chan struct{})}
+	reg := sip.NewRegistry()
+	if err := reg.Register(g); err != nil {
+		t.Fatal(err)
+	}
+	slow, err := sip.New(w.d.App, w.prices, reg, w.cal, w.ev.Bus, quiet)
+	if err != nil {
+		t.Fatal(err)
+	}
+	slow.Now = w.clock.Now
+	w.create(w.customer(w.tn, "9876500001"), "k", rupees1000, daily("10:00"))
+	w.at(ist(2026, 12, 7, 10, 1))
+
+	var (
+		wg      sync.WaitGroup
+		slowRes sip.TickResult
+	)
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		var err error
+		if slowRes, err = slow.Tick(context.Background()); err != nil {
+			t.Error(err)
+		}
+	}()
+	<-g.entered // the slow scheduler is inside the provider call, the run is charging
+	fast := w.tick()
+	close(g.release)
+	wg.Wait()
+
+	if fast.Debited != 1 || slowRes.Debited != 0 {
+		t.Fatalf("debited %d by the fast and %d by the slow scheduler, want 1 and 0", fast.Debited, slowRes.Debited)
+	}
+	w.settle() // fails on an event without a reference
+	if w.transactions() != 1 || w.fake.Collected() != 1 || w.notes.Count(sip.KindSuccess) != 1 {
+		t.Fatalf("%d transactions, %d collected, %d success notices", w.transactions(), w.fake.Collected(), w.notes.Count(sip.KindSuccess))
 	}
 }
 
