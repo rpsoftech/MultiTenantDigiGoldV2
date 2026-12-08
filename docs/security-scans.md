@@ -1,11 +1,11 @@
 # Security scans and dependency updates
 
-Workflow: `.github/workflows/security.yml`. It runs on pull requests that touch Go, npm or scan files, on every push to `main` and `staging/**`, and every Monday (new advisories appear without any code change).
+Two workflows. `.github/workflows/security.yml` (govulncheck, npm audit) runs on pull requests that touch Go or npm files, on every push to `main` and `staging/**`, and every Monday (new advisories appear without any code change). `.github/workflows/secret-scan.yml` has no path filter: a secret can sit in any file type, so every pull request is scanned.
 
 | Job | What it does | Fails when |
 | --- | --- | --- |
-| govulncheck | One run per Go module (`apps/api`, `services/rates`, `services/vendor`), on the newest patch of the Go series | The code calls a vulnerable function. A vulnerable module that is only required, not called, is reported but passes. |
-| npm audit | Root workspace and `api/` | A high or critical advisory exists. Lower severities are listed in the log and arrive as grouped update pull requests. |
+| govulncheck | One run per Go module (`apps/api`, `services/rates`, `services/vendor`), on the newest patch of the minor series named in that module's `go.mod` (so it does not rot as patches ship) | The code calls a vulnerable function. A vulnerable module that is only required, not called, is reported but passes. |
+| npm audit | Root workspace and `api/` | A high or critical advisory exists in a production dependency (`--omit=dev`). Development tooling never reaches a running service, so its findings and lower severities are printed in a non-blocking step and arrive as grouped update pull requests. |
 | secret scan | gitleaks on the pull request's commits (all history on push and on the weekly run) | A secret-shaped string is found. Config: `.gitleaks.toml`. |
 
 None of these jobs is a required status check. They depend on advisory data that changes daily, so a new advisory must not turn unrelated pull requests red. Treat a red run as a task to fix: update the dependency, or record a reasoned exception.

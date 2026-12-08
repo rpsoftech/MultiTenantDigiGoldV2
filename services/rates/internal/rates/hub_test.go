@@ -123,9 +123,10 @@ func (e *env) connectURL(t *testing.T, target, tenant string, headers http.Heade
 		})
 	}
 	s.Connect()
-	stop := make(chan struct{})
-	go retryLostHandshake(sioDialer{s}, &settled, stop, 750*time.Millisecond)
-	t.Cleanup(func() { close(stop); s.Disconnect() })
+	stop, done := make(chan struct{}), make(chan struct{})
+	go func() { defer close(done); retryLostHandshake(sioDialer{s}, &settled, stop, 750*time.Millisecond) }()
+	// Wait for the retry loop to end before disconnecting, so a redial cannot race with the teardown.
+	t.Cleanup(func() { close(stop); <-done; s.Disconnect() })
 	return c
 }
 

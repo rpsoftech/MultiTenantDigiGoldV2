@@ -93,7 +93,7 @@ A multitenant digital gold and e-commerce platform. One codebase serves every te
 
 ## Security scans
 
-- `.github/workflows/security.yml` runs govulncheck, npm audit and gitleaks; `.github/dependabot.yml` opens grouped weekly update pull requests. See `docs/security-scans.md`.
+- `.github/workflows/security.yml` runs govulncheck and npm audit, `.github/workflows/secret-scan.yml` runs gitleaks; `.github/dependabot.yml` opens grouped weekly update pull requests. See `docs/security-scans.md`.
 - Do not silence a finding to make a run green. Fix it, or add a narrow, commented exception (`.gitleaks.toml`, `.gitleaksignore`).
 
 ## Code style
