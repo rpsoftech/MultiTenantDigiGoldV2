@@ -21,8 +21,36 @@ The code is in `apps/api/internal/events` (outbox, queue, consumer) and `apps/ap
 Delivery is **at least once**. A consumer can die after its side effect and before it marks the event processed, so
 every handler must be idempotent.
 
-The consumer runs inside the API process (`cmd/api`). `events.Consumer` only needs a pool, a queue and the registered
-handlers, so a separate worker can run the same code later.
+The API only saves and publishes events. The consumer and the recovery job run in the worker process (`cmd/worker`,
+see [architecture.md](architecture.md)): `events.Consumer` needs a pool, a queue and the registered handlers. The API
+answers requests with the worker down, and a worker started later drains what waited in the database.
+
+## The EventBus interface
+
+Modules depend on `events.EventBus`, not on Redis or the outbox tables:
+
+```go
+type EventBus interface {
+    Publish(ctx context.Context, refs ...Ref) error      // after the transaction committed
+    Subscribe(eventType string, h Handler)               // one handler per type, at least once, idempotent
+}
+```
+
+Saving stays `events.Save(ctx, tx, ...)` inside the caller's transaction, because the event has to commit with the
+change. The implementation today is `events.OutboxBus`: the Postgres outbox is the record, a Redis list wakes the
+consumers, and the recovery job covers a lost message. A broker can replace the Redis list (and the recovery job's
+republish) by implementing the same two methods; the handlers and the payloads do not change.
+
+## Versioned event type names
+
+A type name is `<domain>.<action>`, lowercase, and names a payload contract. The names in the table below are version 1.
+
+- Adding an optional field to a payload is not a new version. Handlers ignore fields they do not know.
+- Removing or renaming a field, or changing what a field means, is a new version: publish `<name>.v2` and subscribe both
+  names until no open event of the old name is left (`SELECT count(*) FROM events WHERE event_type = '<name>' AND
+  processed_at IS NULL AND failed_at IS NULL`). Then remove the old handler.
+- A handler for an unknown type fails the event with `no handler for type` and the usual retries, so deploy the
+  consumer that knows a new type before the producer that raises it.
 
 ## Rules for payloads
 

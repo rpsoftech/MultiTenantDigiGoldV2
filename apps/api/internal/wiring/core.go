@@ -117,6 +117,8 @@ func (c *Core) APIDeps() (server.Deps, error) {
 type Worker struct {
 	// Consumer claims events and runs the OTP and notification delivery handlers. Run also starts its recovery job.
 	Consumer *events.Consumer
+	// Bus is the same consumer and the queue behind the events.EventBus interface.
+	Bus events.EventBus
 	// SIP is the debit scheduler. Nil when SIP_PROVIDER is empty.
 	SIP *sip.Service
 }
@@ -141,7 +143,9 @@ func (c *Core) NewWorker() (*Worker, error) {
 	} else {
 		log.Info("OTP_SENDER is not set: one time code delivery is off")
 	}
-	w := &Worker{Consumer: newConsumer(c.Pool, c.Redis, sender, np, log)}
+	consumer := newConsumer(c.Pool, c.Redis, sender, np, log)
+	w := &Worker{Consumer: consumer, Bus: &events.OutboxBus{
+		Bus: &events.Bus{Queue: events.RedisQueue{Client: c.Redis}, Log: log}, Consumer: consumer}}
 	if w.SIP, err = c.newSIP(np); err != nil {
 		return nil, err
 	}
