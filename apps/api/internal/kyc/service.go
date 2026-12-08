@@ -328,12 +328,20 @@ func (s *Service) Start(ctx context.Context, p auth.Principal, in StartInput, ip
 			return fmt.Errorf("kyc: consent: %w", err)
 		}
 		if _, err := q.ExpireStalePending(ctx, kycdb.ExpireStalePendingParams{
-			CustomerID: p.CustomerID, Now: now, OlderThan: now.Add(-s.staleAfter())}); err != nil {
+			CustomerID: p.CustomerID, Now: &now, OlderThan: now.Add(-s.staleAfter())}); err != nil {
 			return fmt.Errorf("kyc: expire stale: %w", err)
 		}
 		row, err := q.InsertVerification(ctx, kycdb.InsertVerificationParams{
 			TenantID: tenantID, CustomerID: p.CustomerID, ConsentID: consentID, Provider: verifier.Name(),
 			PanMasked: masked, IdempotencyKey: in.Key, Now: now})
+		if errors.Is(err, pgx.ErrNoRows) { // a concurrent call with the same key committed first: answer from it
+			prev, err := q.GetVerificationByKey(ctx, kycdb.GetVerificationByKeyParams{TenantID: tenantID, IdempotencyKey: in.Key})
+			if err != nil {
+				return fmt.Errorf("kyc: load by key: %w", err)
+			}
+			cur, replayed = fromKey(prev), true
+			return nil
+		}
 		if err != nil {
 			var pg *pgconn.PgError
 			if errors.As(err, &pg) && pg.ConstraintName == pendingIndex {
@@ -411,7 +419,7 @@ func (s *Service) finish(ctx context.Context, tenantID int64, p auth.Principal, 
 		}
 		if status == StatusVerified {
 			if _, err := q.MarkCustomerVerified(ctx, kycdb.MarkCustomerVerifiedParams{
-				ID: p.CustomerID, Provider: cur.Provider, ProviderRef: &ref, PanMasked: &cur.PANMasked,
+				ID: p.CustomerID, Provider: &cur.Provider, ProviderRef: &ref, PanMasked: &cur.PANMasked,
 				AadhaarLast4: nilIfEmpty(aadhaar), Now: &now}); err != nil {
 				return fmt.Errorf("kyc: mark customer: %w", err)
 			}
