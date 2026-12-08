@@ -40,7 +40,7 @@ func newPG(t *testing.T) *pgFixture {
 		return u
 	}
 	f.custAUUID, f.custA2UUID, f.custBUUID = uuidOf(f.custA), uuidOf(custA2), uuidOf(custB)
-	if _, err := d.Admin.Exec(context.Background(), "UPDATE customers SET kyc_tier='full' WHERE id=$1", custA2); err != nil {
+	if _, err := d.Admin.Exec(context.Background(), "UPDATE customers SET kyc_tier='full', kyc_provider='seed', kyc_verified_at=now() WHERE id=$1", custA2); err != nil {
 		t.Fatal(err)
 	}
 	f.rates = &rates{open: true}

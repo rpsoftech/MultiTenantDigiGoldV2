@@ -32,6 +32,8 @@ tags:
     description: Counter credits. Staff credit metal a customer paid for at the shop, confirmed by a customer code.
   - name: Withdrawals
     description: Redemption at the shop counter, by customer code. Nothing is sold online.
+  - name: KYC
+    description: Customer verification. Only masked values are stored; the full PAN is never kept.
   - name: Internal
     description: Routes for the edge proxy only. Never publish them to the internet.
   - name: Webhooks
@@ -1273,6 +1275,144 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /v1/kyc:
+    get:
+      tags: [KYC]
+      operationId: getKyc
+      summary: KYC state of the signed in customer
+      description: |
+        The tier (`none` or `full`), the masked values kept for a verified customer and the latest attempt. Without KYC a
+        purchase is limited per transaction to the tenant's no-KYC limit (50,000 rupees by default); with full KYC to the
+        higher limit (2 lakh by default). The server enforces both when it locks a price.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "The KYC state."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KycStatus"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/kyc/terms:
+    get:
+      tags: [KYC]
+      operationId: getKycTerms
+      summary: Terms version to accept
+      description: The newest published terms. The customer accepts this version when starting a verification.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "The terms."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KycTerms"
+        "404":
+          description: "No terms are published (`no_terms`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/kyc/verifications:
+    post:
+      tags: [KYC]
+      operationId: createKycVerification
+      summary: Start a KYC verification (customer)
+      description: |
+        Records the customer's consent to a terms version with the request IP, then asks the KYC provider to verify the PAN.
+        The PAN is held in memory for that call only; the response and every stored value carry the masked form. The result
+        is also sent to the customer as a message. If the provider cannot be reached the attempt ends as `failed` and the
+        customer may try again with a new key.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: 8 to 100 visible characters. A retry with the same key and body returns the first result and asks the provider nothing.
+          schema:
+            type: string
+            minLength: 8
+            maxLength: 100
+            example: 7f3c2a10-5b1e-4c55-9d0e-1a2b3c4d5e6f
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KycVerificationRequest"
+            example:
+              pan: ABCDE1234F
+              terms_version: "2026-12"
+              consent: true
+      responses:
+        "201":
+          description: "Attempt recorded. Read `status`: `verified`, `rejected` or `failed`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KycVerification"
+        "200":
+          description: "Same Idempotency-Key as an earlier call: the first attempt as it stands now."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KycVerification"
+        "400":
+          description: "Invalid PAN, unknown terms version, consent missing, or no Idempotency-Key (`bad_request`, `idempotency_key_required`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "The key was used for a different request (`idempotency_key_reused`), the customer is already verified (`already_verified`), or an attempt is in progress (`in_progress`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/kyc/verifications/{uuid}:
+    get:
+      tags: [KYC]
+      operationId: getKycVerification
+      summary: Read one KYC attempt
+      description: A customer can read only their own attempts; any other is `not_found`.
+      parameters:
+        - name: uuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "The attempt."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KycVerification"
+        "404":
+          description: "No such attempt (`not_found`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
 components:
   securitySchemes:
     bearerAuth:
@@ -1753,3 +1893,72 @@ components:
           format: date-time
         expired:
           type: boolean
+    KycVerificationRequest:
+      type: object
+      required: [pan, terms_version, consent]
+      properties:
+        pan:
+          type: string
+          pattern: "^[A-Z]{5}[0-9]{4}[A-Z]$"
+          description: The full PAN. Sent to the provider and never stored or returned.
+        terms_version:
+          type: string
+          description: The version from `GET /v1/kyc/terms`.
+        consent:
+          type: boolean
+          description: Must be true.
+    KycVerification:
+      type: object
+      required: [uuid, status, provider, pan_masked, terms_version, created_at]
+      properties:
+        uuid:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [pending, verified, rejected, failed]
+        provider:
+          type: string
+          example: setu
+        pan_masked:
+          type: string
+          example: XXXXXX234F
+        aadhaar_last4:
+          type: string
+        terms_version:
+          type: string
+        failure_code:
+          type: string
+          description: Short machine code for `rejected` and `failed`, such as `invalid_pan` or `provider_unavailable`.
+        created_at:
+          type: string
+          format: date-time
+        completed_at:
+          type: string
+          format: date-time
+    KycStatus:
+      type: object
+      required: [tier]
+      properties:
+        tier:
+          type: string
+          enum: [none, full]
+        provider:
+          type: string
+        pan_masked:
+          type: string
+        aadhaar_last4:
+          type: string
+        verified_at:
+          type: string
+          format: date-time
+        latest:
+          $ref: "#/components/schemas/KycVerification"
+    KycTerms:
+      type: object
+      required: [version, body_url]
+      properties:
+        version:
+          type: string
+        body_url:
+          type: string

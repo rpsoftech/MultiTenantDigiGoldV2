@@ -56,8 +56,8 @@ test("every route registered by the server is in the spec", () => {
   for (const m of authSrc.matchAll(/\b(?:g|authed)\.(Get|Post|Put|Patch|Delete)\("([^"]+)"/g)) {
     routes.add(`${m[1].toLowerCase()} /v1/auth${m[2].replace(/:(\w+)/g, "{$1}")}`);
   }
-  // Counter credits and withdrawals mount a group named g under their own prefix.
-  for (const [file, prefix] of [["counter", "/v1/counter/credits"], ["withdrawal", "/v1/withdrawals"]]) {
+  // Counter credits, withdrawals and KYC mount a group named g under their own prefix.
+  for (const [file, prefix] of [["counter", "/v1/counter/credits"], ["withdrawal", "/v1/withdrawals"], ["kyc", "/v1/kyc"]]) {
     const src2 = readFileSync(join(apiDir, "..", "apps", "api", "internal", file, "http.go"), "utf8");
     for (const m of src2.matchAll(/\bg\.(Get|Post|Put|Patch|Delete)\("([^"]*)"/g)) {
       routes.add(`${m[1].toLowerCase()} ${prefix}${m[2].replace(/:(\w+)/g, "{$1}")}`);

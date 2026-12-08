@@ -67,6 +67,7 @@ paise as `Rs 1,23,456.78`, milligrams as `1.500 g`, dates in IST.
 | `receipt.counter_credit`, `receipt.withdrawal` | receipt of the movement | counter credit confirmed, withdrawal completed |
 | `purchase.completed` | an online purchase | online purchase (phase 2) |
 | `sip.executed`, `sip.failed` | a SIP instalment | SIP scheduler |
+| `kyc.verified`, `kyc.rejected` | the result of a KYC attempt | KYC verification (`internal/kyc`) |
 
 Kinds that are about a transaction (`notify.TransactionBacked`) are queued with the transaction uuid. Others (`sip.failed`)
 carry the customer uuid and display values in `params`; `events.Save` refuses a parameter named like a secret.
