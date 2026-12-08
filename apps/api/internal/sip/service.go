@@ -13,6 +13,8 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/events"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notifydelivery"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pricing"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/sip/sipdb"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/txhttp"
@@ -53,8 +55,9 @@ type Service struct {
 	Prices     Quoter
 	Collectors *Registry
 	Calendar   Calendar
-	// Bus publishes events after their transaction committed. Nil is allowed in tests that read the outbox directly.
-	Bus *events.Bus
+	// Notices queues the messages to the customer (reminder, success, failure, cancel) in the same transaction as the
+	// change they tell about, and publishes them after the commit. See docs/notifications.md.
+	Notices *notifydelivery.Notifier
 	Log *slog.Logger
 
 	// Now is the clock. Nil means time.Now.
@@ -76,11 +79,11 @@ type Service struct {
 }
 
 // New checks the collaborators and returns a service.
-func New(pool *db.Pool, prices Quoter, collectors *Registry, cal Calendar, bus *events.Bus, log *slog.Logger) (*Service, error) {
-	if pool == nil || prices == nil || collectors == nil || cal == nil || log == nil {
-		return nil, errors.New("sip: pool, quoter, collectors, calendar and logger are required")
+func New(pool *db.Pool, prices Quoter, collectors *Registry, cal Calendar, notices *notifydelivery.Notifier, log *slog.Logger) (*Service, error) {
+	if pool == nil || prices == nil || collectors == nil || cal == nil || notices == nil || log == nil {
+		return nil, errors.New("sip: pool, quoter, collectors, calendar, notifier and logger are required")
 	}
-	return &Service{DB: pool, Prices: prices, Collectors: collectors, Calendar: cal, Bus: bus, Log: log}, nil
+	return &Service{DB: pool, Prices: prices, Collectors: collectors, Calendar: cal, Notices: notices, Log: log}, nil
 }
 
 func (s *Service) now() time.Time {
@@ -428,7 +431,9 @@ func (s *Service) change(ctx context.Context, p auth.Principal, sipUUID, ip, act
 		out.Status = status
 		if status == StatusCancelled {
 			out.CancelledAt, out.CancelReason = &now, reason
-			if ref, err = events.Save(ctx, tx, tenantID, EventCancelled, map[string]any{"sip_uuid": cur.UUID, "reason": reason}); err != nil {
+			if ref, err = s.Notices.Enqueue(ctx, tx, tenantID, notifydelivery.Request{
+				Kind: notify.KindSIPCancelled, CustomerUUID: cur.CustomerUUID,
+				Params: map[string]string{"metal": cur.Metal, "paid": notify.Rupees(cur.AmountPaise), "reason": cancelText(reason)}}); err != nil {
 				return err
 			}
 			pub = true
@@ -455,7 +460,7 @@ func (s *Service) change(ctx context.Context, p auth.Principal, sipUUID, ip, act
 // publish queues saved events after their transaction committed. A failure costs nothing: the recovery job of the
 // event consumer republishes open events.
 func (s *Service) publish(ctx context.Context, refs ...events.Ref) {
-	if s.Bus == nil || len(refs) == 0 {
+	if len(refs) == 0 {
 		return
 	}
 	for _, r := range refs {
@@ -464,5 +469,5 @@ func (s *Service) publish(ctx context.Context, refs ...events.Ref) {
 			return
 		}
 	}
-	_ = s.Bus.Publish(context.WithoutCancel(ctx), refs...) // logged by the bus
+	s.Notices.Publish(ctx, refs...) // logged by the bus
 }

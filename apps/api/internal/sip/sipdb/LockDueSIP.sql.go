@@ -11,10 +11,11 @@ import (
 )
 
 const lockDueSIP = `-- name: LockDueSIP :one
-SELECT s.id, s.customer_id, s.amount_paise, s.frequency::text AS frequency, to_char(s.run_time, 'HH24:MI') AS run_time,
+SELECT s.id, s.customer_id, c.uuid::text AS customer_uuid, s.metal::text AS metal, s.amount_paise, s.frequency::text AS frequency, to_char(s.run_time, 'HH24:MI') AS run_time,
        COALESCE(s.day_of_week, 0)::int4 AS day_of_week, COALESCE(s.day_of_month, 0)::int4 AS day_of_month, s.next_run_at AS next_run_at,
        s.payment_provider
 FROM sips s
+JOIN customers c ON c.id = s.customer_id
 WHERE s.uuid = $1::uuid AND s.status = 'active' AND s.next_run_at < $2
 FOR UPDATE OF s SKIP LOCKED
 `
@@ -27,6 +28,8 @@ type LockDueSIPParams struct {
 type LockDueSIPRow struct {
 	ID              int64
 	CustomerID      int64
+	CustomerUuid    string
+	Metal           string
 	AmountPaise     int64
 	Frequency       string
 	RunTime         string
@@ -43,6 +46,8 @@ func (q *Queries) LockDueSIP(ctx context.Context, arg LockDueSIPParams) (LockDue
 	err := row.Scan(
 		&i.ID,
 		&i.CustomerID,
+		&i.CustomerUuid,
+		&i.Metal,
 		&i.AmountPaise,
 		&i.Frequency,
 		&i.RunTime,
