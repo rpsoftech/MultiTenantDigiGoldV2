@@ -3,6 +3,7 @@ package sip_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -13,6 +14,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/eventstest"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/flowtest"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pricing"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/sip"
 )
@@ -107,8 +109,8 @@ func TestDebitHappyPathAndIdempotentRerun(t *testing.T) {
 		t.Fatalf("08:00 tick: %+v", r)
 	}
 	w.settle()
-	if w.notes.Count(sip.KindReminder) != 1 || w.transactions() != 0 || len(w.fake.Calls()) != 0 {
-		t.Fatalf("before the debit: %d reminders, %d transactions, %d charges", w.notes.Count(sip.KindReminder), w.transactions(), len(w.fake.Calls()))
+	if w.notes.Count(notify.KindSIPReminder) != 1 || w.transactions() != 0 || len(w.fake.Calls()) != 0 {
+		t.Fatalf("before the debit: %d reminders, %d transactions, %d charges", w.notes.Count(notify.KindSIPReminder), w.transactions(), len(w.fake.Calls()))
 	}
 	// A second tick at the same moment does nothing at all.
 	if r := w.tick(); r != (sip.TickResult{}) {
@@ -140,11 +142,12 @@ func TestDebitHappyPathAndIdempotentRerun(t *testing.T) {
 		runs[1].Outcome != sip.RunScheduled || !runs[1].Reminded {
 		t.Fatalf("runs: %+v", runs)
 	}
-	if w.notes.Count(sip.KindSuccess) != 1 {
-		t.Fatalf("success notices: %d", w.notes.Count(sip.KindSuccess))
+	if w.notes.Count(notify.KindSIPExecuted) != 1 {
+		t.Fatalf("success notices: %d", w.notes.Count(notify.KindSIPExecuted))
 	}
-	n, phone := w.notice(sip.KindSuccess)
-	if n.QuantityMg != want || n.AmountPaise != rupees1000 || n.TransactionUUID == "" || phone != "9876500001" {
+	n, phone := w.notice(notify.KindSIPExecuted)
+	if !strings.Contains(n.Text, notify.Grams(want)) || !strings.Contains(n.Text, notify.Rupees(rupees1000)) ||
+		!strings.Contains(n.Text, "Reference ") || phone != "9876500001" {
 		t.Fatalf("success notice: %+v", n)
 	}
 
@@ -203,8 +206,8 @@ func TestManySchedulersPlanAndDebitOnce(t *testing.T) {
 	if n := w.count(`SELECT count(*) FROM ledger_entries`); n != 3 {
 		t.Fatalf("%d ledger entries", n)
 	}
-	if w.notes.Count(sip.KindSuccess) != 3 {
-		t.Fatalf("%d success notices", w.notes.Count(sip.KindSuccess))
+	if w.notes.Count(notify.KindSIPExecuted) != 3 {
+		t.Fatalf("%d success notices", w.notes.Count(notify.KindSIPExecuted))
 	}
 }
 
@@ -233,7 +236,7 @@ func TestSchedulerThatLostTheCreditRaceStaysQuiet(t *testing.T) {
 	if err := reg.Register(g); err != nil {
 		t.Fatal(err)
 	}
-	slow, err := sip.New(w.d.App, w.prices, reg, w.cal, w.ev.Bus, quiet)
+	slow, err := sip.New(w.d.App, w.prices, reg, w.cal, w.ev.Notifier, quiet)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -262,8 +265,8 @@ func TestSchedulerThatLostTheCreditRaceStaysQuiet(t *testing.T) {
 		t.Fatalf("debited %d by the fast and %d by the slow scheduler, want 1 and 0", fast.Debited, slowRes.Debited)
 	}
 	w.settle() // fails on an event without a reference
-	if w.transactions() != 1 || w.fake.Collected() != 1 || w.notes.Count(sip.KindSuccess) != 1 {
-		t.Fatalf("%d transactions, %d collected, %d success notices", w.transactions(), w.fake.Collected(), w.notes.Count(sip.KindSuccess))
+	if w.transactions() != 1 || w.fake.Collected() != 1 || w.notes.Count(notify.KindSIPExecuted) != 1 {
+		t.Fatalf("%d transactions, %d collected, %d success notices", w.transactions(), w.fake.Collected(), w.notes.Count(notify.KindSIPExecuted))
 	}
 }
 
@@ -295,8 +298,8 @@ func TestLateSchedulerDoesNotCountFinishedRuns(t *testing.T) {
 		}
 	}
 	w.settle()
-	if w.transactions() != 1 || w.notes.Count(sip.KindSuccess) != 1 || w.notes.Count(sip.KindFailure) != 1 {
-		t.Fatalf("%d transactions, %d success and %d failure notices", w.transactions(), w.notes.Count(sip.KindSuccess), w.notes.Count(sip.KindFailure))
+	if w.transactions() != 1 || w.notes.Count(notify.KindSIPExecuted) != 1 || w.notes.Count(notify.KindSIPFailed) != 1 {
+		t.Fatalf("%d transactions, %d success and %d failure notices", w.transactions(), w.notes.Count(notify.KindSIPExecuted), w.notes.Count(notify.KindSIPFailed))
 	}
 }
 
@@ -359,7 +362,7 @@ func TestWeeklyAndMonthlySchedules(t *testing.T) {
 func TestReminderComesOnceAndBeforeTheDebit(t *testing.T) {
 	w := newWorld(t)
 	c := w.customer(w.tn, "9876500001")
-	s := w.create(c, "k", rupees1000, daily("10:00"))
+	_ = w.create(c, "k", rupees1000, daily("10:00"))
 
 	// A SIP whose debit is more than a day away has no reminder yet: created at 11:00, first debit tomorrow 10:00.
 	w.at(ist(2026, 12, 7, 11, 0))
@@ -374,11 +377,11 @@ func TestReminderComesOnceAndBeforeTheDebit(t *testing.T) {
 		w.tick()
 	}
 	w.settle()
-	if w.notes.Count(sip.KindReminder) != 1 {
-		t.Fatalf("%d reminders after repeated ticks", w.notes.Count(sip.KindReminder))
+	if w.notes.Count(notify.KindSIPReminder) != 1 {
+		t.Fatalf("%d reminders after repeated ticks", w.notes.Count(notify.KindSIPReminder))
 	}
-	n := w.notes.Notices()[0]
-	if n.Kind != sip.KindReminder || n.SIPUUID != s.UUID || n.AmountPaise != rupees1000 || !n.ScheduledFor.Equal(ist(2026, 12, 7, 10, 0)) {
+	n, phone := w.notice(notify.KindSIPReminder)
+	if !strings.Contains(n.Text, notify.Rupees(rupees1000)) || !strings.Contains(n.Text, notify.When(ist(2026, 12, 7, 10, 0))) || phone != "9876500001" {
 		t.Fatalf("reminder: %+v", n)
 	}
 	// Once its debit is inside the window the second SIP gets its own reminder, before its debit.
@@ -386,8 +389,8 @@ func TestReminderComesOnceAndBeforeTheDebit(t *testing.T) {
 	w.tick()
 	w.settle()
 	// First sip: today's (08:00) and tomorrow's (10:30). Second sip: tomorrow's (10:30).
-	if w.notes.Count(sip.KindReminder) != 3 {
-		t.Fatalf("%d reminders", w.notes.Count(sip.KindReminder))
+	if w.notes.Count(notify.KindSIPReminder) != 3 {
+		t.Fatalf("%d reminders", w.notes.Count(notify.KindSIPReminder))
 	}
 	for _, r := range w.runs(far.UUID) {
 		if !r.Reminded {
@@ -424,14 +427,14 @@ func TestFailedDebitsCancelAfterThree(t *testing.T) {
 		t.Fatalf("after three failures: %s %d %q", status, failures, reason)
 	}
 	w.settle()
-	if w.notes.Count(sip.KindFailure) != 3 || w.notes.Count(sip.KindCancelled) != 1 {
-		t.Fatalf("%d failure notices, %d cancel notices", w.notes.Count(sip.KindFailure), w.notes.Count(sip.KindCancelled))
+	if w.notes.Count(notify.KindSIPFailed) != 3 || w.notes.Count(notify.KindSIPCancelled) != 1 {
+		t.Fatalf("%d failure notices, %d cancel notices", w.notes.Count(notify.KindSIPFailed), w.notes.Count(notify.KindSIPCancelled))
 	}
-	for _, n := range w.notes.Notices() {
-		if n.Kind == sip.KindFailure && n.FailureReason != "insufficient_funds" {
+	for _, n := range w.notes.all() {
+		if n.Kind == notify.KindSIPFailed && !strings.Contains(n.Text, "not enough balance") {
 			t.Fatalf("failure notice: %+v", n)
 		}
-		if n.Kind == sip.KindCancelled && (n.CancelReason != sip.CancelFailedDebits || n.FailureCount != 3) {
+		if n.Kind == notify.KindSIPCancelled && !strings.Contains(n.Text, "three debits in a row failed") {
 			t.Fatalf("cancel notice: %+v", n)
 		}
 	}
@@ -716,8 +719,8 @@ func TestCollectedMoneyThatCannotBeCreditedIsRefunded(t *testing.T) {
 	if _, failures, _ := w.sipState(s.UUID); failures != 1 {
 		t.Fatalf("%d failures", failures)
 	}
-	if w.notes.Count(sip.KindFailure) != 1 {
-		t.Fatalf("%d failure notices", w.notes.Count(sip.KindFailure))
+	if w.notes.Count(notify.KindSIPFailed) != 1 {
+		t.Fatalf("%d failure notices", w.notes.Count(notify.KindSIPFailed))
 	}
 	if w.fake.Collected() != 1 {
 		t.Fatalf("collected %d: the charge must happen once", w.fake.Collected())
@@ -853,8 +856,8 @@ func TestPauseResumeCancel(t *testing.T) {
 		}
 	}
 	w.settle()
-	if w.notes.Count(sip.KindCancelled) != 1 {
-		t.Fatalf("%d cancel notices", w.notes.Count(sip.KindCancelled))
+	if w.notes.Count(notify.KindSIPCancelled) != 1 {
+		t.Fatalf("%d cancel notices", w.notes.Count(notify.KindSIPCancelled))
 	}
 	if _, err := w.svc.Pause(w.ctx(), a.Principal, s.UUID, "1.1.1.1"); !errors.Is(err, sip.ErrBadState) {
 		t.Fatalf("pause of a cancelled sip: %v", err)
@@ -910,10 +913,67 @@ func TestNoReminderForARunThatIsAlreadyDue(t *testing.T) {
 	if got[0].Outcome != sip.RunSuccess || got[0].Reminded {
 		t.Fatalf("due run: %+v", got[0])
 	}
-	if w.notes.Count(sip.KindReminder) != 1 { // only tomorrow's
-		t.Fatalf("%d reminders", w.notes.Count(sip.KindReminder))
+	if w.notes.Count(notify.KindSIPReminder) != 1 { // only tomorrow's
+		t.Fatalf("%d reminders", w.notes.Count(notify.KindSIPReminder))
 	}
-	if n, _ := w.notice(sip.KindReminder); !n.ScheduledFor.Equal(ist(2026, 12, 8, 10, 0)) {
-		t.Fatalf("reminder for %s", n.ScheduledFor.In(sip.IST))
+	if n, _ := w.notice(notify.KindSIPReminder); !strings.Contains(n.Text, notify.When(ist(2026, 12, 8, 10, 0))) {
+		t.Fatalf("reminder: %s", n.Text)
+	}
+}
+
+// Every message to the customer is one notification event saved in the transaction of the change it tells about:
+// nothing else is raised, and the event carries ids and display values only.
+func TestMessagesAreSavedWithTheChange(t *testing.T) {
+	w := newWorld(t)
+	c := w.customer(w.tn, "9876500001")
+	w.create(c, "k", rupees1000, daily("10:00"))
+	w.at(ist(2026, 12, 7, 10, 5))
+	w.tick() // reminder for tomorrow, then today's debit
+	if n := w.count(`SELECT count(*) FROM events WHERE event_type <> 'notification.send'`); n != 0 {
+		t.Fatalf("%d events that are not notification.send", n)
+	}
+	rows, err := w.d.Admin.Query(context.Background(), `SELECT payload::text FROM events ORDER BY id`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var payloads []string
+	for rows.Next() {
+		var p string
+		if err := rows.Scan(&p); err != nil {
+			t.Fatal(err)
+		}
+		payloads = append(payloads, p)
+	}
+	if len(payloads) != 2 {
+		t.Fatalf("%d events, want a reminder and a success: %v", len(payloads), payloads)
+	}
+	for _, p := range payloads {
+		if strings.Contains(p, "9876500001") || strings.Contains(p, "mandate") {
+			t.Fatalf("an event carries a phone or mandate: %s", p)
+		}
+	}
+	if !strings.Contains(payloads[0], notify.KindSIPReminder) || !strings.Contains(payloads[0], c.UUID) ||
+		!strings.Contains(payloads[1], notify.KindSIPExecuted) || !strings.Contains(payloads[1], `"reference"`) {
+		t.Fatalf("payloads: %v", payloads)
+	}
+	w.settle()
+	if w.notes.Count(notify.KindSIPReminder) != 1 || w.notes.Count(notify.KindSIPExecuted) != 1 {
+		t.Fatalf("%d reminders, %d success messages", w.notes.Count(notify.KindSIPReminder), w.notes.Count(notify.KindSIPExecuted))
+	}
+}
+
+// A customer who cancels is told so, in the words for a cancel by the customer.
+func TestCancelByCustomerMessage(t *testing.T) {
+	w := newWorld(t)
+	c := w.customer(w.tn, "9876500001")
+	s := w.create(c, "k", rupees1000, daily("10:00"))
+	if _, err := w.svc.Cancel(w.ctx(), c.Principal, s.UUID, "10.0.0.1"); err != nil {
+		t.Fatal(err)
+	}
+	w.settle()
+	n, phone := w.notice(notify.KindSIPCancelled)
+	if !strings.Contains(n.Text, "you cancelled it") || !strings.Contains(n.Text, notify.Rupees(rupees1000)) || phone != "9876500001" {
+		t.Fatalf("cancel message: %+v", n)
 	}
 }

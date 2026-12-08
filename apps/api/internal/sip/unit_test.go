@@ -160,18 +160,17 @@ func TestFixedCalendarUsesIndianDay(t *testing.T) {
 	}
 }
 
-func TestNoticeHelpers(t *testing.T) {
-	if maskPhone("9876543210") != "******3210" || maskPhone("12") != "****" {
-		t.Fatal("phone mask")
+func TestNoticeTexts(t *testing.T) {
+	for code, want := range map[string]string{
+		ReasonFulfilmentFailed: "returned", reasonPricing: "not allowed", "insufficient_funds": "not enough balance",
+		"mandate_revoked": "mandate revoked",
+	} {
+		if got := failureText(code); !strings.Contains(got, want) {
+			t.Errorf("failureText(%q) = %q, want it to say %q", code, got, want)
+		}
 	}
-	r := &Recorder{}
-	_ = r.Notify(context.Background(), "9876543210", Notice{Kind: KindReminder})
-	r.Fail = errors.New("x")
-	if err := r.Notify(context.Background(), "9876543210", Notice{Kind: KindSuccess}); err == nil {
-		t.Fatal("failure was swallowed")
-	}
-	if r.Count(KindReminder) != 1 || r.Count(KindSuccess) != 0 {
-		t.Fatal("recorder counts")
+	if !strings.Contains(cancelText(CancelFailedDebits), "three debits") || !strings.Contains(cancelText(CancelByCustomer), "you cancelled") {
+		t.Error("cancel texts")
 	}
 }
 

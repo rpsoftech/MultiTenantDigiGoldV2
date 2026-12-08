@@ -17,6 +17,8 @@ const (
 	KindPurchaseCompleted    = "purchase.completed"
 	KindSIPExecuted          = "sip.executed"
 	KindSIPFailed            = "sip.failed"
+	KindSIPReminder          = "sip.reminder"
+	KindSIPCancelled         = "sip.cancelled"
 )
 
 // Template is the fixed wording of one kind. Text holds {name} placeholders filled from the parameters.
@@ -67,6 +69,14 @@ var templates = map[string]Template{
 		Params:  []string{"shop", "metal", "paid", "date", "reason"},
 		Subject: "Your {metal} SIP instalment did not go through",
 		Text:    "{shop}: your SIP instalment of {paid} for {metal} on {date} did not go through: {reason}."},
+	KindSIPReminder: {Name: "sip_reminder",
+		Params:  []string{"shop", "metal", "paid", "date"},
+		Subject: "Your {metal} SIP instalment is coming up",
+		Text:    "{shop}: your SIP instalment of {paid} for {metal} will be debited on {date}. Keep the amount ready in your account."},
+	KindSIPCancelled: {Name: "sip_cancelled",
+		Params:  []string{"shop", "metal", "paid", "reason"},
+		Subject: "Your {metal} SIP is cancelled",
+		Text:    "{shop}: your SIP of {paid} for {metal} is cancelled: {reason}."},
 }
 
 // Kinds lists every kind that has a template.

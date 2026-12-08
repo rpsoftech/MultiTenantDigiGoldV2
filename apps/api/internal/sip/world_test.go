@@ -64,7 +64,7 @@ type world struct {
 	prices *pricing.Service
 	fake   *sip.Fake
 	cal    sip.FixedCalendar
-	notes  *sip.Recorder
+	notes  *sink
 	ev     *eventstest.World
 	svc    *sip.Service
 }
@@ -77,21 +77,20 @@ var monday8 = ist(2026, 12, 7, 8, 0)
 func newWorld(t *testing.T) *world {
 	t.Helper()
 	d := testutil.NewDB(t)
-	w := &world{t: t, d: d, clock: &flowtest.Clock{}, fake: &sip.Fake{}, cal: sip.FixedCalendar{}, notes: &sip.Recorder{}}
+	w := &world{t: t, d: d, clock: &flowtest.Clock{}, fake: &sip.Fake{}, cal: sip.FixedCalendar{}, notes: &sink{}}
 	w.clock.Set(monday8.UTC())
 	w.rates = &rates{clock: w.clock, rate: flowtest.RatePaiseG, open: true, reason: "open"}
 	w.tn = d.SeedTenant(t, "Shop", "shop.test", "active")
 	w.seedPricing(w.tn, "dynamic")
 	w.prices = &pricing.Service{Store: pricing.PGStore{Pool: d.App}, Rates: w.rates, Now: w.clock.Now}
-	w.ev = eventstest.New(t, d.App, d.Admin, &notify.Recorder{})
-	sip.Register(w.ev.Consumer, w.notes, d.App, quiet)
+	w.ev = eventstest.New(t, d.App, d.Admin, w.notes) // a sender that is also a provider gets the customer messages
 
 	reg := sip.NewRegistry()
 	if err := reg.Register(w.fake); err != nil {
 		t.Fatal(err)
 	}
 	var err error
-	w.svc, err = sip.New(d.App, w.prices, reg, w.cal, w.ev.Bus, quiet)
+	w.svc, err = sip.New(d.App, w.prices, reg, w.cal, w.ev.Notifier, quiet)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -225,14 +224,50 @@ func (w *world) transactions() int {
 	return w.count(`SELECT count(*) FROM transactions WHERE type = 'sip_buy'`)
 }
 
-// notice returns the first recorded notice of the kind and the phone it was sent to.
-func (w *world) notice(kind string) (sip.Notice, string) {
-	w.t.Helper()
-	for i, n := range w.notes.Notices() {
-		if n.Kind == kind {
-			return n, w.notes.Phones()[i]
+// sink is the WhatsApp provider of the tests: it keeps every message it is asked to send.
+type sink struct {
+	mu   sync.Mutex
+	msgs []notify.Message
+}
+
+func (s *sink) Name() string            { return "test_whatsapp" }
+func (s *sink) Channel() notify.Channel { return notify.ChannelWhatsApp }
+
+func (s *sink) Send(_ context.Context, m notify.Message) (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.msgs = append(s.msgs, m)
+	return "wamid." + m.ID, nil
+}
+
+// SendOTP is not used here: SIPs send no codes.
+func (s *sink) SendOTP(context.Context, string, notify.Purpose, string) error { return nil }
+
+func (s *sink) all() []notify.Message {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]notify.Message(nil), s.msgs...)
+}
+
+// Count returns how many messages of the kind were sent.
+func (s *sink) Count(kind string) int {
+	n := 0
+	for _, m := range s.all() {
+		if m.Kind == kind {
+			n++
 		}
 	}
-	w.t.Fatalf("no %s notice", kind)
-	return sip.Notice{}, ""
+	return n
+}
+
+// notice returns the first message of the kind and the phone it went to.
+func (w *world) notice(kind string) (notify.Message, string) {
+	w.t.Helper()
+	for _, m := range w.notes.all() {
+		if m.Kind == kind {
+			return m, m.To.Phone
+		}
+	}
+	w.t.Fatalf("no %s message", kind)
+	return notify.Message{}, ""
 }
