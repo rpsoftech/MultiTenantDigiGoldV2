@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -62,8 +63,8 @@ func Save(ctx context.Context, tx pgx.Tx, tenantID int64, eventType string, payl
 // SaveV is Save for a payload contract that is not version 1. The version is part of the event envelope: a handler
 // reads Event.Version and decides how to read the payload.
 func SaveV(ctx context.Context, tx pgx.Tx, tenantID int64, eventType string, version int, payload any) (Ref, error) {
-	if version < 1 {
-		return Ref{}, fmt.Errorf("events: version must be at least 1, got %d", version)
+	if version < 1 || version > math.MaxInt32 {
+		return Ref{}, fmt.Errorf("events: version must be between 1 and %d, got %d", math.MaxInt32, version)
 	}
 	raw, err := json.Marshal(payload)
 	if err != nil {

@@ -16,9 +16,10 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/config"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
-	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/eventstest"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/events"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/eventstest"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/server"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/sip"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/testutil"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/wiring"
 )
@@ -290,7 +291,7 @@ func TestWorkerShutdownIsBounded(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = (&events.Bus{Queue: events.RedisQueue{Client: c.Redis}, Log: quiet}).Publish(context.Background(), ref)
-	_, stop := serve(t, c, w)
+	base, stop := serve(t, c, w)
 	select {
 	case <-started:
 	case <-time.After(5 * time.Second):
@@ -302,6 +303,10 @@ func TestWorkerShutdownIsBounded(t *testing.T) {
 	}
 	if d := time.Since(start); d > 2*time.Second {
 		t.Fatalf("shutdown not bounded: %v", d)
+	}
+	// The stuck job used the whole budget, and the health server still closed.
+	if _, err := http.Get(base + "/healthz"); err == nil {
+		t.Fatal("health server still answers after a shutdown with a stuck job")
 	}
 }
 
@@ -317,7 +322,7 @@ func TestWorkerNeedsRedis(t *testing.T) {
 func TestWorkerSIPProviderRules(t *testing.T) {
 	e := newEnv(t)
 	for name, tc := range map[string]struct {
-		provider, env string
+		provider, env    string
 		wantErr, wantSIP bool
 	}{
 		"off":              {"", "development", false, false},
@@ -337,7 +342,6 @@ func TestWorkerSIPProviderRules(t *testing.T) {
 		}
 	}
 }
-
 
 func (e env) openNoFlush(t *testing.T) *wiring.Core {
 	t.Helper()
@@ -435,4 +439,41 @@ func TestWorkerListsEveryJobItRuns(t *testing.T) {
 	if got := strings.Join(w2.Jobs(), ","); got != "events.consume,events.recover,sip.scheduler" {
 		t.Fatalf("jobs %s", got)
 	}
+}
+
+// A panic in a job is logged and the job counts as stopped: /readyz says so and the process keeps running.
+func TestJobPanicFlipsReadinessAndDoesNotCrashTheWorker(t *testing.T) {
+	e := newEnv(t)
+	c := e.open(t)
+	w, err := c.NewWorker()
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.SIP = &sip.Service{Log: quiet} // no database: its first tick panics
+	base, stop := serve(t, c, w)
+	waitFor(t, "readyz to report the stopped job", func() bool {
+		code, b := get(t, base+"/readyz")
+		checks, _ := b["checks"].(map[string]any)
+		return code == 503 && checks["jobs"] == "stopped"
+	})
+	if code, _ := get(t, base+"/healthz"); code != 200 {
+		t.Fatalf("healthz %d after the panic", code)
+	}
+	if err := stop(); err != nil {
+		t.Fatalf("stop: %v", err)
+	}
+}
+
+// Serve does not panic when there is no Redis: readiness reports it down.
+func TestServeWithoutRedisReportsNotReady(t *testing.T) {
+	e := newEnv(t)
+	e.cfg.RedisURL = ""
+	c := e.openNoFlush(t)
+	base, stop := serve(t, c, &wiring.Worker{Consumer: &events.Consumer{DB: c.Pool, Log: quiet}})
+	code, b := get(t, base+"/readyz")
+	checks, _ := b["checks"].(map[string]any)
+	if code != 503 || checks["redis"] != "down" {
+		t.Fatalf("readyz %d %v", code, b)
+	}
+	_ = stop()
 }

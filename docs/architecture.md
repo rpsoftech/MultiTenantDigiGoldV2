@@ -35,6 +35,10 @@ fails when a file starts a ticker that is not registered here, and `wiring.Worke
 | `events.recover` | every 15 s republishes open events nobody processed (lost message, Redis outage, dead consumer) | worker |
 | `sip.scheduler` | every minute plans and runs SIP debits and reminders (only when `SIP_PROVIDER` is set) | worker |
 
+A panic in the event workers or the recovery job is logged as an alert and the loop restarts after a second. A panic in
+the SIP scheduler stops that job: it is logged, `/readyz` reports `jobs: stopped`, and the rest of the worker keeps
+running until the container is restarted.
+
 There is no partition or cleanup job yet. When one is added (for example partitions of `events`, or deleting processed
 events), it goes in this table with `worker` as its binary.
 
@@ -114,7 +118,7 @@ fails when an entry is no longer needed, so the list can only shrink. There are 
 | `notifydelivery` | `ledger_entries` (ledger) | receipt lines | `ledger.Transactions.Receipt` |
 | `sip` | `payments` (ledger) | records the debit | `ledger.Payments.Record` |
 | `withdrawal` | `wallets` (ledger) | reads the balance | `ledger.Wallets.Balance` |
-| `notifydelivery` | `tenants` (tenancy) | tenant name for messages | `tenancy` lookup |
+| `notifydelivery`, `events` | `tenants` (tenancy) | tenant name for messages; public tenant uuid in `event.failed` | `tenancy` lookup |
 | `otpdelivery` | `otp_challenges` (auth), `counter_credit_requests` (counter) | undo on failed delivery | `auth.OTP.Discard`, `counter.Cancel` |
 
 Plan to remove them, in this order, one pull request per owner so each stays reviewable: (1) `audit.Record`, the

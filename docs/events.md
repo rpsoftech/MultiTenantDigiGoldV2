@@ -68,6 +68,50 @@ event type with no handler is retryable, because a new type can be deployed to t
 it is failed after the same limit. Alert on the `ALERT event failed permanently` log line and on rows with `failed_at`
 set.
 
+## Retry policy, locking and `event.failed`
+
+Every event type has a retry policy, registered with its handler (`events.Handler.Policy`). A type without one uses the
+consumer defaults (5 tries, 2 s doubling to 5 min).
+
+| Type | Max attempts | Backoff | Visible to the tenant |
+| --- | --- | --- | --- |
+| `otp.login`, `otp.counter_credit`, `otp.withdrawal` | 3 | 1 s doubling, at most 10 s (`events.PolicyShort`) | no, platform only |
+| `notification.send` | default (5) | default | yes |
+| `event.failed` | 3 | 1 s doubling, at most 10 s | no |
+| payment and ledger effects (none yet) | 10 | 10 s doubling, at most 15 min (`events.PolicyMoney`) | yes |
+
+`TenantVisible` marks the failures a tenant should hear about (payment, SIP, KYC, notification). The rest are platform
+only (infrastructure) and go to ops alerts. Only tenant visible failures will later be sent to that tenant's webhook
+(issue 28, not built); the flag travels in the notice so that sender can filter. A `Backoff` set on the `Consumer`
+itself overrides every policy (tests use it to run fast). Attempts are counted in the `events.attempts` column, one per
+claim.
+
+When the last attempt fails, or a handler returns `events.Permanent`, the event is **locked**: `failed_at` is set,
+`failure_reason` is `retries_exhausted` or `permanent`, and `last_error` and `first_failed_at` are kept. A locked
+event is never claimed, never republished by the recovery job and never deleted. It stays until an operator requeues it.
+
+In the same transaction as the lock, the consumer saves a notice, `event.failed` (version 1):
+
+```json
+{"event_id": "<uuid>", "event_type": "payment.capture", "tenant_id": "<tenant uuid>", "reason": "retries_exhausted",
+ "attempts": 10, "first_failed_at": "2026-12-08T10:00:00Z", "failed_at": "2026-12-08T13:00:00Z", "tenant_visible": true}
+```
+
+The notice holds only those fields. It never holds the payload of the original event, the error text (which can quote
+data), personal data or an internal id. It is published after the commit like any event, and exists once per lock: the
+`UPDATE` that sets `failed_at` decides which worker saves it, so concurrent workers, duplicate queue messages and an
+expired lease cannot produce two. Until a subscriber exists (webhooks, ops tooling) the built in handler only logs it.
+
+**No recursion.** `event.failed` never emits another `event.failed`. It has its own policy (3 tries); if it cannot be
+handled it ends in the plain failed state with an `ALERT event failed permanently` log line, which is the ops alert.
+
+### Looking at locked events and requeueing one
+
+`Consumer.ListFailed(ctx, tenantID, eventType, limit)` lists locked events (newest first, every tenant when `tenantID`
+is 0) without their payloads. `Consumer.Requeue(ctx, tenantID, eventUUID)` gives a locked event a fresh set of attempts
+and publishes it again; `requeued_count` records it. Fix the cause first: if the handler fails again the event is
+locked again and a new notice is saved. There is no HTTP route yet; a platform admin route can wrap these two methods.
+
 ## Idempotency: a handler may run twice
 
 Delivery is at least once, so **every handler must be safe to run twice for the same event**, including after it
@@ -93,6 +137,7 @@ object that holds ids and display values, never secrets. Treat both as an API: o
 | --- | --- | --- |
 | `otp.login`, `otp.counter_credit`, `otp.withdrawal` | 1 | `{"challenge_id": "<uuid>"}` |
 | `notification.send` (transaction backed kinds) | 1 | `{"kind": "<kind>", "reference": "<transaction uuid>"}` |
+| `event.failed` | 1 | see the section on locking |
 | `notification.send` (other kinds) | 1 | `{"kind": "<kind>", "customer_uuid": "<uuid>", "params": {"<name>": "<display value>"}}` |
 
 ## One consumer per event, and future subscribers

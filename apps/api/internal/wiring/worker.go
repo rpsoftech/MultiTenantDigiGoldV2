@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"runtime/debug"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -25,6 +26,13 @@ func (c *Core) Serve(ctx context.Context, w *Worker, ln net.Listener) error {
 		go func() {
 			defer wg.Done()
 			defer running.Add(-1)
+			// A panic in a job is logged and the job counts as stopped, so /readyz says so. It does not take the
+			// process down: the other jobs and the health server keep running.
+			defer func() {
+				if r := recover(); r != nil {
+					c.Log.Error("ALERT worker job panicked", "job", name, "panic", r, "stack", string(debug.Stack()))
+				}
+			}()
 			f()
 			if ctx.Err() == nil {
 				c.Log.Error("worker job stopped before shutdown", "job", name)
@@ -57,7 +65,11 @@ func (c *Core) Serve(ctx context.Context, w *Worker, ln net.Listener) error {
 			}
 		}
 		check("database", c.Pool.Ping(pctx))
-		check("redis", c.Redis.Ping(pctx).Err())
+		if c.Redis == nil {
+			check("redis", errors.New("no redis"))
+		} else {
+			check("redis", c.Redis.Ping(pctx).Err())
+		}
 		if running.Load() < jobs {
 			checks["jobs"], ok = "stopped", false
 		} else {
@@ -91,7 +103,14 @@ func (c *Core) Serve(ctx context.Context, w *Worker, ln net.Listener) error {
 	case <-sctx.Done():
 		c.Log.Error("worker jobs did not finish in time; open events are recovered by the next consumer")
 	}
-	if err := app.ShutdownWithContext(sctx); err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
+	// When stuck jobs used the whole budget, the health server still gets a short time of its own to close.
+	hctx := sctx
+	if sctx.Err() != nil {
+		var hcancel context.CancelFunc
+		hctx, hcancel = context.WithTimeout(context.Background(), 2*time.Second)
+		defer hcancel()
+	}
+	if err := app.ShutdownWithContext(hctx); err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
 		return fmt.Errorf("shutdown: %w", err)
 	}
 	if serveErr != nil && ctx.Err() == nil {

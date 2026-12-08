@@ -744,6 +744,9 @@ type Event struct {
 	ClaimedUntil  *time.Time
 	LastError     *string
 	SchemaVersion int32
+	FirstFailedAt *time.Time
+	FailureReason *string
+	RequeuedCount int32
 }
 
 type FraudFlag struct {

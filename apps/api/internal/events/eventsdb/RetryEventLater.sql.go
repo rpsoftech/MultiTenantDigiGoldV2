@@ -12,18 +12,25 @@ import (
 
 const retryEventLater = `-- name: RetryEventLater :execrows
 UPDATE events
-SET next_attempt_at = $1, claimed_until = NULL, last_error = $2
-WHERE uuid = $3 AND processed_at IS NULL AND failed_at IS NULL
+SET next_attempt_at = $1, claimed_until = NULL, last_error = $2,
+    first_failed_at = COALESCE(first_failed_at, $3)
+WHERE uuid = $4 AND processed_at IS NULL AND failed_at IS NULL
 `
 
 type RetryEventLaterParams struct {
 	NextAttemptAt time.Time
 	LastError     *string
+	Now           *time.Time
 	Uuid          string
 }
 
 func (q *Queries) RetryEventLater(ctx context.Context, arg RetryEventLaterParams) (int64, error) {
-	result, err := q.db.Exec(ctx, retryEventLater, arg.NextAttemptAt, arg.LastError, arg.Uuid)
+	result, err := q.db.Exec(ctx, retryEventLater,
+		arg.NextAttemptAt,
+		arg.LastError,
+		arg.Now,
+		arg.Uuid,
+	)
 	if err != nil {
 		return 0, err
 	}

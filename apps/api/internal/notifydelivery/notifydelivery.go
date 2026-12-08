@@ -96,7 +96,7 @@ type Handler struct {
 
 // Register adds the handler to the consumer.
 func Register(c *events.Consumer, h *Handler) {
-	c.Handle(EventType, events.Handler{Run: h.run, Failed: h.failed})
+	c.Handle(EventType, events.Handler{Run: h.run, Failed: h.failed, Policy: events.Policy{TenantVisible: true}})
 }
 
 func (h *Handler) now() time.Time {

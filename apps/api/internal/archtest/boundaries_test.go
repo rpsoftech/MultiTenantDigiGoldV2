@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
-	"sort"
 	"strconv"
 	"strings"
 	"testing"
@@ -31,26 +30,6 @@ func isModule(name string) bool {
 		}
 	}
 	return false
-}
-
-// goFiles lists the non test Go files of a module, subpackages included. Generated sqlc packages (a directory
-// ending in "db" under the module) are the module's own and are scanned too: they only name their own tables.
-func goFiles(t *testing.T, module string) []string {
-	t.Helper()
-	var out []string
-	err := filepath.WalkDir(filepath.Join(internalDir(), module), func(p string, d os.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if !d.IsDir() && strings.HasSuffix(p, ".go") && !strings.HasSuffix(p, "_test.go") {
-			out = append(out, p)
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return out
 }
 
 // importViolations returns "from -> to (file)" for every import of another module's sqlc package.
@@ -116,14 +95,24 @@ func goFilesIn(t *testing.T, dir string) []string {
 	return out
 }
 
-var sqlRef = regexp.MustCompile(`(?i)\b(?:from|join|into|update|table)\s+(?:only\s+)?(?:public\.)?([a-z_][a-z0-9_]*)`)
+// sqlWords marks a string as SQL. Inside one, every known table name counts as used, wherever it stands: after FROM
+// or JOIN, in a comma list, after TRUNCATE or LOCK, or in double quotes.
+var sqlWords = regexp.MustCompile(`(?i)\b(select|insert\s+into|update|delete\s+from|truncate|lock\s+table|from|join)\b`)
+
+// sqlComment removes -- comments: they talk about tables without touching them.
+var sqlComment = regexp.MustCompile(`--[^\n]*`)
+
+var identifier = regexp.MustCompile(`[a-z_][a-z0-9_]*`)
 
 // tablesIn returns the known tables a piece of SQL names.
 func tablesIn(sql string, known map[string]string) map[string]bool {
 	out := map[string]bool{}
-	for _, m := range sqlRef.FindAllStringSubmatch(sql, -1) {
-		if _, ok := known[m[1]]; ok {
-			out[m[1]] = true
+	if !sqlWords.MatchString(sql) {
+		return out
+	}
+	for _, id := range identifier.FindAllString(strings.ToLower(sql), -1) {
+		if _, ok := known[id]; ok {
+			out[id] = true
 		}
 	}
 	return out
@@ -159,16 +148,27 @@ func tableViolations(t *testing.T, root string, modules []string, owner map[stri
 				if err != nil {
 					return err
 				}
-				add(from, tablesIn(string(b), owner))
+				add(from, tablesIn(sqlComment.ReplaceAllString(string(b), ""), owner))
 			case strings.HasSuffix(p, ".go") && !strings.HasSuffix(p, "_test.go") && !isGenerated(p):
 				af, err := parser.ParseFile(token.NewFileSet(), p, nil, 0)
 				if err != nil {
 					return err
 				}
 				ast.Inspect(af, func(n ast.Node) bool {
-					if lit, ok := n.(*ast.BasicLit); ok && lit.Kind == token.STRING {
-						s, _ := strconv.Unquote(lit.Value)
-						add(from, tablesIn(s, owner))
+					switch x := n.(type) {
+					case *ast.BinaryExpr:
+						// "SELECT ... " + "FROM t": the pieces are one statement.
+						if x.Op == token.ADD {
+							if s, ok := constString(x); ok {
+								add(from, tablesIn(s, owner))
+								return false
+							}
+						}
+					case *ast.BasicLit:
+						if x.Kind == token.STRING {
+							s, _ := strconv.Unquote(x.Value)
+							add(from, tablesIn(s, owner))
+						}
 					}
 					return true
 				})
@@ -182,16 +182,32 @@ func tableViolations(t *testing.T, root string, modules []string, owner map[stri
 	return found
 }
 
+// constString joins the string literals of a concatenation. ok is false when a part is not a literal.
+func constString(e ast.Expr) (string, bool) {
+	switch x := e.(type) {
+	case *ast.BasicLit:
+		if x.Kind != token.STRING {
+			return "", false
+		}
+		s, err := strconv.Unquote(x.Value)
+		return s, err == nil
+	case *ast.BinaryExpr:
+		if x.Op != token.ADD {
+			return "", false
+		}
+		l, ok1 := constString(x.X)
+		r, ok2 := constString(x.Y)
+		return l + r, ok1 && ok2
+	case *ast.ParenExpr:
+		return constString(x.X)
+	}
+	return "", false
+}
+
 // isGenerated skips sqlc output: it only repeats the .sql files, which are scanned themselves.
 func isGenerated(p string) bool {
 	b, err := os.ReadFile(p)
 	return err == nil && strings.Contains(string(b[:min(len(b), 200)]), "Code generated")
-}
-
-func sorted[T any](in []T, key func(T) string) []T {
-	out := append([]T(nil), in...)
-	sort.Slice(out, func(i, j int) bool { return key(out[i]) < key(out[j]) })
-	return out
 }
 
 func TestNoCrossModuleSQLCImports(t *testing.T) {
@@ -304,20 +320,43 @@ func TestCheckerFindsViolations(t *testing.T) {
 	write("alpha/queries/Q.sql", "-- name: Q :one\nUPDATE beta_things SET x = 1;\n")
 	write("beta/betadb/db.go", "package betadb\n")
 	write("beta/b.go", "package beta\n\nimport _ \""+modulePath+"alpha\"\n")
-	owner := map[string]string{"alpha_things": "alpha", "beta_things": "beta"}
+	// Comma joins, double quoted names, TRUNCATE and a statement split over a concatenation are all caught.
+	write("alpha/d.go", strings.Join([]string{
+		"package alpha",
+		"",
+		"const a = `SELECT * FROM alpha_things a, \"beta_two\" b`",
+		"const b = \"TRUNCATE \" + \"beta_three\"",
+		"const c = \"UPDATE \" +",
+		"\t\"beta_four SET x = 1\"",
+		"",
+	}, "\n"))
+	write("alpha/queries/Comment.sql", "-- name: C :one\n-- talks about beta_five from afar\nSELECT 1;\n")
+	owner := map[string]string{"alpha_things": "alpha", "beta_things": "beta", "beta_two": "beta", "beta_three": "beta",
+		"beta_four": "beta", "beta_five": "beta"}
 	mods := []string{"alpha", "beta"}
 
 	imps := importViolations(t, root, mods)
 	if len(imps) != 1 || imps[0].From != "alpha" || imps[0].To != "beta" {
 		t.Fatalf("imports: %+v", imps)
 	}
-	tbls := tableViolations(t, root, mods, owner)
-	if len(tbls) != 1 || tbls[0].From != "alpha" || tbls[0].Table != "beta_things" {
-		t.Fatalf("tables: %+v", tbls)
+	got := map[string]bool{}
+	for _, v := range tableViolations(t, root, mods, owner) {
+		if v.From != "alpha" {
+			t.Errorf("unexpected violation %+v", v)
+		}
+		got[v.Table] = true
+	}
+	for _, want := range []string{"beta_things", "beta_two", "beta_three", "beta_four"} {
+		if !got[want] {
+			t.Errorf("table %s not caught: %v", want, got)
+		}
+	}
+	if got["beta_five"] {
+		t.Error("a SQL comment counted as a table access")
 	}
 }
 
-var tickerUse = regexp.MustCompile(`\btime\.(NewTicker|Tick|AfterFunc|NewTimer)\(`)
+var tickerUse = regexp.MustCompile(`\btime\.(NewTicker|Tick|After|AfterFunc|NewTimer)\(`)
 
 // A periodic job lives in a registered file, is listed in docs/architecture.md as run by the worker, and nothing the
 // API starts uses a ticker.
@@ -370,17 +409,36 @@ func TestPeriodicJobsAreRegisteredDocumentedAndRunByTheWorker(t *testing.T) {
 		}
 	}
 
-	// cmd/api starts no job and no consumer.
-	files, _ := filepath.Glob(filepath.Join(repoRoot(), "apps", "api", "cmd", "api", "*.go"))
-	for _, f := range files {
+	// The API starts no job and no consumer: nothing in cmd/api, internal/server or the API half of wiring uses a timer,
+	// a Consumer or the SIP service, and cmd/worker builds and serves the worker.
+	apiFiles, _ := filepath.Glob(filepath.Join(repoRoot(), "apps", "api", "cmd", "api", "*.go"))
+	apiFiles = append(apiFiles, filepath.Join(internalDir(), "server", "server.go"))
+	for _, f := range apiFiles {
 		if strings.HasSuffix(f, "_test.go") {
 			continue
 		}
-		b, _ := os.ReadFile(f)
-		for _, bad := range []string{"Consumer", ".Tick(", "sip.", "time.NewTicker"} {
-			if strings.Contains(string(b), bad) {
-				t.Errorf("%s mentions %q: consumers and jobs run in cmd/worker", filepath.Base(f), bad)
-			}
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		src := string(b)
+		if tickerUse.MatchString(src) || strings.Contains(src, "events.Consumer") || strings.Contains(src, "NewWorker") ||
+			strings.Contains(src, "/internal/sip\"") {
+			t.Errorf("%s starts a job or a consumer: they run in cmd/worker", filepath.Base(f))
+		}
+	}
+	worker, err := os.ReadFile(filepath.Join(repoRoot(), "apps", "api", "cmd", "worker", "main.go"))
+	if err != nil || !strings.Contains(string(worker), "NewWorker") || !strings.Contains(string(worker), ".Serve(") {
+		t.Errorf("cmd/worker must build the worker and serve it (%v)", err)
+	}
+	// Serve starts each registered job.
+	serve, err := os.ReadFile(filepath.Join(internalDir(), "wiring", "worker.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for job, call := range map[string]string{"events.consume": "Consumer.Run(", "sip.scheduler": "SIP.Run("} {
+		if !strings.Contains(string(serve), call) {
+			t.Errorf("wiring/worker.go does not start %s (%s)", job, call)
 		}
 	}
 }
