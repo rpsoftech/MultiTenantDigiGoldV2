@@ -42,3 +42,12 @@ are untouched. The ids stay opaque to clients; do not rely on their order or tim
   returns `ErrAlreadyReversed` on a second attempt.
 - `payments` holds `provider` plus `provider_order_id` and `provider_payment_id`, unique per provider. Existing rows
   were backfilled with `provider = 'razorpay'`. Provider specific fields live in the provider adapter, not in columns.
+
+## SIP (0009)
+
+- `sips` and `sip_runs` (from 0001) become usable: `provider_mandate_ref` plus `payment_provider` replace the Razorpay
+  column, check constraints fix the shape of each frequency (daily: no day; weekly: Monday to Friday; monthly: day 1 to 28),
+  and `sip_runs.outcome` is a checked state machine (see the header of the file).
+- `sip_runs` is unique per `(sip_id, scheduled_for)`: a debit is planned once however many schedulers run.
+- Policy `sip_scan` on both tables opens a read to the scheduler while `app.sip_scan` is `on`, like `app.events_scan`
+  for events. It only lets the scheduler find due work of all tenants; the work itself runs under the usual tenant policy.
