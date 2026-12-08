@@ -22,6 +22,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/events"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/ledger"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notifydelivery"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/otpdelivery"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/otpgate"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pricing"
@@ -65,8 +66,8 @@ type Quoter interface {
 type Service struct {
 	DB     *db.Pool
 	Quotes Quoter
-	// Notify delivers receipts. One time codes go through OTP, not through it.
-	Notify notify.Sender
+	// Notify queues receipts for delivery by the event consumer. One time codes go through OTP, not through it.
+	Notify *notifydelivery.Notifier
 	// OTP queues the delivery of confirmation codes.
 	OTP *otpdelivery.Dispatcher
 	// Secret keys the code hash. It must be at least 32 bytes.
@@ -102,14 +103,14 @@ func (s *Service) maxAttempts() int16 {
 }
 
 // New checks the collaborators and returns a service.
-func New(pool *db.Pool, quotes Quoter, sender notify.Sender, otp *otpdelivery.Dispatcher, secret []byte, log *slog.Logger) (*Service, error) {
-	if pool == nil || quotes == nil || sender == nil || otp == nil || log == nil {
-		return nil, errors.New("counter: pool, quoter, sender, otp dispatcher and logger are required")
+func New(pool *db.Pool, quotes Quoter, notifier *notifydelivery.Notifier, otp *otpdelivery.Dispatcher, secret []byte, log *slog.Logger) (*Service, error) {
+	if pool == nil || quotes == nil || notifier == nil || otp == nil || log == nil {
+		return nil, errors.New("counter: pool, quoter, notifier, otp dispatcher and logger are required")
 	}
 	if len(secret) < 32 {
 		return nil, errors.New("counter: secret must be at least 32 bytes")
 	}
-	return &Service{DB: pool, Quotes: quotes, Notify: sender, OTP: otp, Secret: secret, Log: log}, nil
+	return &Service{DB: pool, Quotes: quotes, Notify: notifier, OTP: otp, Secret: secret, Log: log}, nil
 }
 
 func (s *Service) now() time.Time {
@@ -402,9 +403,11 @@ func (s *Service) Confirm(ctx context.Context, p auth.Principal, requestUUID, ot
 		return Credit{}, auth.ErrForbidden
 	}
 	var (
-		out    Credit
-		result error
-		posted ledger.Posted
+		out     Credit
+		result  error
+		posted  ledger.Posted
+		receipt notifydelivery.Request
+		ref     events.Ref
 	)
 	err := s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		now := s.now()
@@ -493,7 +496,10 @@ func (s *Service) Confirm(ctx context.Context, p auth.Principal, requestUUID, ot
 		out = c
 		out.Status, out.ConfirmedAt, out.TransactionUUID = StatusConfirmed, &now, posted.TransactionUUID
 		out.BalanceMg = &posted.BalanceMg
-		return nil
+		// The receipt is an event in this transaction: it exists exactly when the credit does.
+		receipt = s.receiptRequest(out)
+		ref, err = s.Notify.Enqueue(ctx, tx, tenantID, receipt)
+		return err
 	})
 	if err != nil {
 		return Credit{}, err
@@ -502,7 +508,7 @@ func (s *Service) Confirm(ctx context.Context, p auth.Principal, requestUUID, ot
 		return Credit{}, result
 	}
 	if !out.Replayed {
-		s.sendReceipt(ctx, out)
+		s.Notify.Publish(ctx, ref)
 	}
 	return out, nil
 }
@@ -543,15 +549,10 @@ func (s *Service) finish(ctx context.Context, tx pgx.Tx, tenantID int64, now tim
 	})
 }
 
-func (s *Service) sendReceipt(ctx context.Context, c Credit) {
-	r, ok := c.Receipt()
-	if !ok {
-		return
-	}
-	// The credit is done. A receipt that cannot be delivered is logged and retried by the notification work.
-	if err := s.Notify.SendReceipt(context.WithoutCancel(ctx), c.phone, r); err != nil {
-		s.Log.ErrorContext(ctx, "counter credit receipt failed", "error", err, "transaction", c.TransactionUUID)
-	}
+// receiptRequest is the notification of a confirmed credit. The event holds only the transaction uuid: the consumer reads
+// the amounts, the balance and the customer from the ledger when it sends.
+func (s *Service) receiptRequest(c Credit) notifydelivery.Request {
+	return notifydelivery.Request{Kind: notify.KindReceiptCounterCredit, Reference: c.TransactionUUID}
 }
 
 // Cancel withdraws a pending request. Cancelling an already cancelled request succeeds.

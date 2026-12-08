@@ -42,6 +42,7 @@ use public UUIDs.
 | `sip.debit_succeeded` | `{"sip_uuid", "run_uuid", "transaction_uuid"}` | SIP debit collected and credited | tells the customer what was bought |
 | `sip.debit_failed` | `{"sip_uuid", "run_uuid", "reason", "failure_count"}` | SIP debit failed (reason is a short code) | tells the customer, with the number of failures in a row |
 | `sip.cancelled` | `{"sip_uuid", "reason"}` | third failed debit in a row (`failed_debits`), or the customer (`customer`) | tells the customer |
+| `notification.send` | `{"kind": "receipt.withdrawal", "reference": "<transaction uuid>"}` or `{"kind": "sip.failed", "customer_uuid": "<uuid>", "params": {...}}` | counter credit confirmed, withdrawal completed, and later purchases and SIPs | writes one `notifications` row per channel and sends it through the providers (see `docs/notifications.md`) |
 
 ### One time code delivery
 
@@ -77,7 +78,8 @@ customer action) a year fits comfortably in one table; revisit partitioning if t
 tenants, so a second policy lets the transaction read rows when `app.events_scan` is `on`. The job reads only the tenant id
 and the event uuid, then hands the work to normal tenant scoped transactions.
 
-## Not yet on events
+## Receipts and other customer messages
 
-Receipts after a counter credit or withdrawal are still sent by a direct call after the commit (they are logged and
-never fail the money movement). They are the next candidate for an event.
+Receipts, purchase and SIP notices are events too (`notification.send`). The money movement and its event commit in one
+transaction, so a receipt exists exactly when the movement does, and a receipt that cannot be sent never undoes the
+movement. See `docs/notifications.md`.

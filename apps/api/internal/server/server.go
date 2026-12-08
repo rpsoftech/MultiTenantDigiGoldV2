@@ -15,6 +15,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/counter"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/httpx"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notifydelivery"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pricing"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenancy"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/withdrawal"
@@ -49,6 +50,9 @@ type Deps struct {
 	// Counter serves /v1/counter/credits and Withdrawal serves /v1/withdrawals. Both need Auth and are optional.
 	Counter    *counter.Service
 	Withdrawal *withdrawal.Service
+	// Notifications applies delivery status callbacks of message providers at /webhooks/notifications/:provider.
+	// Optional.
+	Notifications *notifydelivery.Ingestor
 	// TrustedProxies lists the IPs or CIDRs of reverse proxies. Only requests from them may set the client
 	// address through X-Forwarded-For. Empty trusts loopback and private ranges (the container network).
 	TrustedProxies []string
@@ -87,6 +91,10 @@ func New(d Deps) (*fiber.App, error) {
 	})
 	app.Use(recoverer(d.Logger))
 	app.Use(accessLog(d.Logger))
+
+	if d.Notifications != nil {
+		notifydelivery.Mount(app, d.Notifications)
+	}
 
 	app.Get("/healthz", health)
 	app.Get("/readyz", ready(d))

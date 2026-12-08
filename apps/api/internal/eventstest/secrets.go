@@ -11,6 +11,7 @@ import (
 
 var (
 	sixDigits  = regexp.MustCompile(`\b\d{6}\b`)
+	uuidText   = regexp.MustCompile(`[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}`)
 	secretName = regexp.MustCompile(`(?i)"[^"]*(otp|code|password|passwd|token|secret|aadhaar|aadhar|pan|api_?key)[^"]*"\s*:`)
 )
 
@@ -18,8 +19,11 @@ var (
 // code), or a field named like a secret.
 func Leaks(payload string, secrets ...string) []string {
 	var out []string
+	// A public uuid is random hex and can contain a short code by chance. It is not a leak, so it is masked before
+	// the known values are searched.
+	masked := uuidText.ReplaceAllString(payload, "<uuid>")
 	for _, s := range secrets {
-		if s != "" && strings.Contains(payload, s) {
+		if s != "" && strings.Contains(masked, s) {
 			out = append(out, "contains a known secret value")
 			break
 		}

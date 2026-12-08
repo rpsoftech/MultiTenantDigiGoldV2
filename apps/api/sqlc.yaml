@@ -100,3 +100,10 @@ sql:
         <<: *go
         package: sipdb
         out: internal/sip/sipdb
+  - <<: *area
+    queries: internal/notifydelivery/queries
+    gen:
+      go:
+        <<: *go
+        package: notifydeliverydb
+        out: internal/notifydelivery/notifydeliverydb

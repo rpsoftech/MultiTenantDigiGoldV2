@@ -5087,6 +5087,291 @@
           ]
         }
       ]
+    },
+    {
+      "name": "Webhooks",
+      "description": "Callbacks from outside providers. Not tenant scoped; each proves itself with the provider's signature.",
+      "item": [
+        {
+          "name": "Delivery status of a customer message",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/webhooks/notifications/:provider",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "webhooks",
+                "notifications",
+                ":provider"
+              ],
+              "variable": [
+                {
+                  "key": "provider",
+                  "value": "whatsapp_cloud",
+                  "description": "Registry name of the provider."
+                }
+              ]
+            },
+            "description": "Delivery status of a customer message\n\nCalled by a message provider (for example `whatsapp_cloud`) to report that a message was sent, delivered, read or\nfailed. The route is not tenant scoped and needs no login: the provider signs the body and the server checks the\nsignature with that provider's secret (WhatsApp sends it in `X-Hub-Signature-256`). The body is the provider's\nown format, so it is not described here.\n\nThe server finds the notification by provider name and provider message id. Status only moves forward, so a late\nor repeated callback changes nothing and is counted in `ignored`, as is a report for a message the server does\nnot know. A callback that fails the signature check gets 401 and changes nothing."
+          },
+          "response": [
+            {
+              "name": "200 The callback was accepted.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/webhooks/notifications/:provider",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "webhooks",
+                    "notifications",
+                    ":provider"
+                  ],
+                  "variable": [
+                    {
+                      "key": "provider",
+                      "value": "whatsapp_cloud",
+                      "description": "Registry name of the provider."
+                    }
+                  ]
+                },
+                "description": "Delivery status of a customer message\n\nCalled by a message provider (for example `whatsapp_cloud`) to report that a message was sent, delivered, read or\nfailed. The route is not tenant scoped and needs no login: the provider signs the body and the server checks the\nsignature with that provider's secret (WhatsApp sends it in `X-Hub-Signature-256`). The body is the provider's\nown format, so it is not described here.\n\nThe server finds the notification by provider name and provider message id. Status only moves forward, so a late\nor repeated callback changes nothing and is counted in `ignored`, as is a report for a message the server does\nnot know. A callback that fails the signature check gets 401 and changes nothing."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"applied\": 1,\n  \"ignored\": 0\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 The signature is valid but the body cannot be read (`bad_callback`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/webhooks/notifications/:provider",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "webhooks",
+                    "notifications",
+                    ":provider"
+                  ],
+                  "variable": [
+                    {
+                      "key": "provider",
+                      "value": "whatsapp_cloud",
+                      "description": "Registry name of the provider."
+                    }
+                  ]
+                },
+                "description": "Delivery status of a customer message\n\nCalled by a message provider (for example `whatsapp_cloud`) to report that a message was sent, delivered, read or\nfailed. The route is not tenant scoped and needs no login: the provider signs the body and the server checks the\nsignature with that provider's secret (WhatsApp sends it in `X-Hub-Signature-256`). The body is the provider's\nown format, so it is not described here.\n\nThe server finds the notification by provider name and provider message id. Status only moves forward, so a late\nor repeated callback changes nothing and is counted in `ignored`, as is a report for a message the server does\nnot know. A callback that fails the signature check gets 401 and changes nothing."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401 The signature is missing or wrong (`bad_signature`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/webhooks/notifications/:provider",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "webhooks",
+                    "notifications",
+                    ":provider"
+                  ],
+                  "variable": [
+                    {
+                      "key": "provider",
+                      "value": "whatsapp_cloud",
+                      "description": "Registry name of the provider."
+                    }
+                  ]
+                },
+                "description": "Delivery status of a customer message\n\nCalled by a message provider (for example `whatsapp_cloud`) to report that a message was sent, delivered, read or\nfailed. The route is not tenant scoped and needs no login: the provider signs the body and the server checks the\nsignature with that provider's secret (WhatsApp sends it in `X-Hub-Signature-256`). The body is the provider's\nown format, so it is not described here.\n\nThe server finds the notification by provider name and provider message id. Status only moves forward, so a late\nor repeated callback changes nothing and is counted in `ignored`, as is a report for a message the server does\nnot know. A callback that fails the signature check gets 401 and changes nothing."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "404 No such provider, or the provider sends no callbacks (`not_found`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/webhooks/notifications/:provider",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "webhooks",
+                    "notifications",
+                    ":provider"
+                  ],
+                  "variable": [
+                    {
+                      "key": "provider",
+                      "value": "whatsapp_cloud",
+                      "description": "Registry name of the provider."
+                    }
+                  ]
+                },
+                "description": "Delivery status of a customer message\n\nCalled by a message provider (for example `whatsapp_cloud`) to report that a message was sent, delivered, read or\nfailed. The route is not tenant scoped and needs no login: the provider signs the body and the server checks the\nsignature with that provider's secret (WhatsApp sends it in `X-Hub-Signature-256`). The body is the provider's\nown format, so it is not described here.\n\nThe server finds the notification by provider name and provider message id. Status only moves forward, so a late\nor repeated callback changes nothing and is counted in `ignored`, as is a report for a message the server does\nnot know. A callback that fails the signature check gets 401 and changes nothing."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "413 The body is larger than 1 MiB (`too_large`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/webhooks/notifications/:provider",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "webhooks",
+                    "notifications",
+                    ":provider"
+                  ],
+                  "variable": [
+                    {
+                      "key": "provider",
+                      "value": "whatsapp_cloud",
+                      "description": "Registry name of the provider."
+                    }
+                  ]
+                },
+                "description": "Delivery status of a customer message\n\nCalled by a message provider (for example `whatsapp_cloud`) to report that a message was sent, delivered, read or\nfailed. The route is not tenant scoped and needs no login: the provider signs the body and the server checks the\nsignature with that provider's secret (WhatsApp sends it in `X-Hub-Signature-256`). The body is the provider's\nown format, so it is not described here.\n\nThe server finds the notification by provider name and provider message id. Status only moves forward, so a late\nor repeated callback changes nothing and is counted in `ignored`, as is a report for a message the server does\nnot know. A callback that fails the signature check gets 401 and changes nothing."
+              },
+              "status": "413",
+              "code": 413,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "500 Internal error (`internal`). The provider should retry.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/webhooks/notifications/:provider",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "webhooks",
+                    "notifications",
+                    ":provider"
+                  ],
+                  "variable": [
+                    {
+                      "key": "provider",
+                      "value": "whatsapp_cloud",
+                      "description": "Registry name of the provider."
+                    }
+                  ]
+                },
+                "description": "Delivery status of a customer message\n\nCalled by a message provider (for example `whatsapp_cloud`) to report that a message was sent, delivered, read or\nfailed. The route is not tenant scoped and needs no login: the provider signs the body and the server checks the\nsignature with that provider's secret (WhatsApp sends it in `X-Hub-Signature-256`). The body is the provider's\nown format, so it is not described here.\n\nThe server finds the notification by provider name and provider message id. Status only moves forward, so a late\nor repeated callback changes nothing and is counted in `ignored`, as is a report for a message the server does\nnot know. A callback that fails the signature check gets 401 and changes nothing."
+              },
+              "status": "Internal Server Error",
+              "code": 500,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        }
+      ]
     }
   ],
   "variable": [
