@@ -17,6 +17,8 @@ const (
 	KindPurchaseCompleted    = "purchase.completed"
 	KindSIPExecuted          = "sip.executed"
 	KindSIPFailed            = "sip.failed"
+	KindKYCVerified          = "kyc.verified"
+	KindKYCRejected          = "kyc.rejected"
 )
 
 // Template is the fixed wording of one kind. Text holds {name} placeholders filled from the parameters.
@@ -67,6 +69,14 @@ var templates = map[string]Template{
 		Params:  []string{"shop", "metal", "paid", "date", "reason"},
 		Subject: "Your {metal} SIP instalment did not go through",
 		Text:    "{shop}: your SIP instalment of {paid} for {metal} on {date} did not go through: {reason}."},
+	KindKYCVerified: {Name: "kyc_verified",
+		Params:  []string{"shop"},
+		Subject: "Your KYC is complete",
+		Text:    "{shop}: your KYC is verified. You can now buy up to the higher limit."},
+	KindKYCRejected: {Name: "kyc_rejected",
+		Params:  []string{"shop", "reason"},
+		Subject: "Your KYC could not be verified",
+		Text:    "{shop}: we could not verify your KYC: {reason}. You can try again with the right details."},
 }
 
 // Kinds lists every kind that has a template.

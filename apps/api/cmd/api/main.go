@@ -90,6 +90,9 @@ func run(args []string) error {
 		if err := wireLedgerFlows(&deps, cfg, pool, deps.Pricing, ev, log); err != nil {
 			return err
 		}
+		if err := wireKYC(&deps, cfg, pool, ev, log); err != nil {
+			return err
+		}
 		// The consumer runs in this process. The same Consumer can run in a separate worker later.
 		consumerDone = make(chan struct{})
 		go func() {

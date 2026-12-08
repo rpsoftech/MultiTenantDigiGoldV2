@@ -718,6 +718,7 @@ type Customer struct {
 	KycAadhaarLast4 *string
 	KycVerifiedAt   *time.Time
 	CreatedAt       time.Time
+	KycProvider     *string
 }
 
 type CustomerConsent struct {
@@ -752,6 +753,24 @@ type FraudFlag struct {
 	Detail     []byte
 	Resolved   bool
 	CreatedAt  time.Time
+}
+
+type KycVerification struct {
+	ID             int64
+	Uuid           string
+	TenantID       int64
+	CustomerID     int64
+	ConsentID      int64
+	Provider       string
+	ProviderRef    *string
+	Status         string
+	PanMasked      string
+	AadhaarLast4   *string
+	FailureCode    *string
+	IdempotencyKey string
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	CompletedAt    *time.Time
 }
 
 type LedgerEntry struct {
