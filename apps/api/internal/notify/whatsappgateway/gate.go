@@ -64,18 +64,19 @@ func (g *gate) healthy() bool {
 }
 
 // admit says whether a message may go to the gateway. While the session is down only one probe goes, once the
-// retry time has come; the rest fail over at once and cost no request.
-func (g *gate) admit(probeAfter time.Duration) bool {
+// retry time has come; the rest fail over at once and cost no request. probe is true for that one request, and
+// only its owner may call release.
+func (g *gate) admit() (ok, probe bool) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if !g.down {
-		return true
+		return true, false
 	}
 	if g.probing || g.nowFn().Before(g.retryAt) {
-		return false
+		return false, false
 	}
 	g.probing = true
-	return true
+	return true, true
 }
 
 func (g *gate) markDown(probeAfter time.Duration) {
@@ -95,7 +96,8 @@ func (g *gate) markUp(log *slog.Logger) {
 	}
 }
 
-// release ends a probe whose answer said nothing about the session.
+// release ends a probe whose answer said nothing about the session (or that never got an answer). It is a no-op
+// when markUp or markDown already ended the probe.
 func (g *gate) release() {
 	g.mu.Lock()
 	g.probing = false

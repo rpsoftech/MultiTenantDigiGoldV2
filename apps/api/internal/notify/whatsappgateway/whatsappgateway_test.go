@@ -200,33 +200,64 @@ func TestAProbeAfterTheCooldownBringsTheProviderBack(t *testing.T) {
 	}
 }
 
-func TestServerErrorsAreRetriedAFewTimesThenReturnedAsRetryable(t *testing.T) {
+// The gateway has no idempotency key, so a request that reached it is never repeated inside Send: the delivery
+// layer decides whether to retry later.
+func TestAServerErrorIsNotRetriedInsideSendAndIsReturnedAsRetryable(t *testing.T) {
 	r := newRig(t, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusBadGateway) })
 	_, err := r.p.Send(context.Background(), msg("9876543210"))
 	if err == nil || errors.Is(err, notify.ErrPermanent) || errors.Is(err, notify.ErrProviderUnavailable) {
 		t.Fatalf("want a plain retryable error, got %v", err)
 	}
-	if r.calls.Load() != 3 {
-		t.Errorf("calls %d, want 3", r.calls.Load())
+	if r.calls.Load() != 1 {
+		t.Errorf("calls %d, a 5xx after the request was received must not be repeated", r.calls.Load())
 	}
 	if !r.p.Healthy() {
 		t.Error("a 5xx is not a logged out session")
 	}
 }
 
-func TestServerErrorThenSuccess(t *testing.T) {
-	var n atomic.Int64
-	r := newRig(t, func(w http.ResponseWriter, _ *http.Request) {
-		if n.Add(1) == 1 {
-			w.WriteHeader(http.StatusInternalServerError)
-			return
-		}
-		_, _ = fmt.Fprint(w, `{"919876543210": true}`)
-	})
-	if _, err := r.p.Send(context.Background(), msg("9876543210")); err != nil || r.calls.Load() != 2 {
-		t.Fatalf("err %v calls %d", err, r.calls.Load())
+// failingTransport fails every request before anything is written, as a refused connection does.
+type failingTransport struct{ n atomic.Int64 }
+
+func (f *failingTransport) RoundTrip(*http.Request) (*http.Response, error) {
+	f.n.Add(1)
+	return nil, errors.New("dial tcp: connection refused")
+}
+
+func TestAFailureBeforeTheRequestLeavesIsRetriedAndBounded(t *testing.T) {
+	ft := &failingTransport{}
+	r := newRig(t, answer(`{}`), func(c *Config) { c.HTTP = &http.Client{Transport: ft}; c.MaxAttempts = 3 })
+	_, err := r.p.Send(context.Background(), msg("9876543210"))
+	if err == nil || errors.Is(err, notify.ErrPermanent) || errors.Is(err, notify.ErrProviderUnavailable) {
+		t.Fatalf("want retryable, got %v", err)
+	}
+	if ft.n.Load() != 3 {
+		t.Errorf("tries %d, want 3", ft.n.Load())
 	}
 }
+
+func TestAConnectionRefusedIsRetriedThenSucceeds(t *testing.T) {
+	var n atomic.Int64
+	srv := httptest.NewServer(answer(`{"919876543210": true}`))
+	t.Cleanup(srv.Close)
+	rt := roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		if n.Add(1) == 1 {
+			return nil, errors.New("dial tcp: connection refused")
+		}
+		return http.DefaultTransport.RoundTrip(req)
+	})
+	p, err := New(Config{BaseURL: srv.URL, Token: newToken(), RetryBackoff: time.Millisecond, HTTP: &http.Client{Transport: rt}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Send(context.Background(), msg("9876543210")); err != nil || n.Load() != 2 {
+		t.Fatalf("err %v tries %d", err, n.Load())
+	}
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 func TestOtherClientErrorsArePermanentAndNotRetried(t *testing.T) {
 	r := newRig(t, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusBadRequest) })
@@ -241,31 +272,143 @@ func TestOtherClientErrorsArePermanentAndNotRetried(t *testing.T) {
 	}
 }
 
-func TestATimeoutIsRetriedAndThenRetryable(t *testing.T) {
+func TestATimeoutAfterTheRequestWasSentIsNotRepeated(t *testing.T) {
 	release := make(chan struct{})
 	r := newRig(t, func(w http.ResponseWriter, req *http.Request) {
 		select {
 		case <-release:
 		case <-req.Context().Done():
 		}
-	}, func(c *Config) { c.HTTP = &http.Client{Timeout: 40 * time.Millisecond}; c.MaxAttempts = 2 })
+	}, func(c *Config) { c.HTTP = &http.Client{Timeout: 40 * time.Millisecond}; c.MaxAttempts = 3 })
 	t.Cleanup(func() { close(release) })
-	start := time.Now()
 	_, err := r.p.Send(context.Background(), msg("9876543210"))
 	if err == nil || errors.Is(err, notify.ErrPermanent) || errors.Is(err, notify.ErrProviderUnavailable) {
 		t.Fatalf("want retryable, got %v", err)
 	}
-	if r.calls.Load() != 2 || time.Since(start) > 3*time.Second {
-		t.Errorf("calls %d after %v", r.calls.Load(), time.Since(start))
+	if r.calls.Load() != 1 {
+		t.Errorf("calls %d: the gateway may have sent it, so Send must not repeat it", r.calls.Load())
 	}
 	if strings.Contains(err.Error(), r.token) {
 		t.Error("token in error")
 	}
 }
 
+// loggedOutRig is a gateway that is down: it answers 401 once, then whatever mode says.
+type loggedOutRig struct {
+	*rig
+	hits    atomic.Int64
+	started chan struct{} // closed-over signal: a request arrived
+	hold    chan struct{} // the handler waits on it
+}
+
+func newLoggedOut(t *testing.T) *loggedOutRig {
+	t.Helper()
+	l := &loggedOutRig{started: make(chan struct{}, 10), hold: make(chan struct{})}
+	var first atomic.Bool
+	l.rig = newRig(t, func(w http.ResponseWriter, req *http.Request) {
+		l.hits.Add(1)
+		if first.CompareAndSwap(false, true) {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		l.started <- struct{}{}
+		select {
+		case <-l.hold:
+			_, _ = fmt.Fprint(w, `{"919876543210": true}`)
+		case <-req.Context().Done():
+		}
+	}, func(c *Config) { c.ProbeAfter = 20 * time.Millisecond })
+	t.Cleanup(func() {
+		select {
+		case <-l.hold:
+		default:
+			close(l.hold)
+		}
+	})
+	if _, err := l.p.Send(context.Background(), msg("9876543210")); !errors.Is(err, notify.ErrProviderUnavailable) {
+		t.Fatal(err)
+	}
+	time.Sleep(40 * time.Millisecond) // the probe time has come
+	return l
+}
+
+func TestACancelledProbeDoesNotBlockLaterProbes(t *testing.T) {
+	l := newLoggedOut(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { _, err := l.p.Send(ctx, msg("9876543210")); done <- err }()
+	<-l.started // the probe is in flight
+	cancel()
+	if err := <-done; err == nil || errors.Is(err, notify.ErrPermanent) {
+		t.Fatalf("cancelled probe: %v", err)
+	}
+	// The probe was released: after the next probe time another probe goes out, and a good answer brings the provider back.
+	close(l.hold)
+	time.Sleep(40 * time.Millisecond)
+	if _, err := l.p.Send(context.Background(), msg("9876543210")); err != nil {
+		t.Fatalf("second probe: %v", err)
+	}
+	if !l.p.Healthy() {
+		t.Error("provider must be healthy again")
+	}
+}
+
+func TestOnlyOneProbeGoesOutWhileTheSessionIsDown(t *testing.T) {
+	l := newLoggedOut(t)
+	done := make(chan error, 1)
+	go func() { _, err := l.p.Send(context.Background(), msg("9876543210")); done <- err }()
+	<-l.started // the one probe is in flight and holds the gate
+	var wg sync.WaitGroup
+	for i := 0; i < 5; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if _, err := l.p.Send(context.Background(), msg("9876543210")); !errors.Is(err, notify.ErrProviderUnavailable) {
+				t.Errorf("a second sender must fail over while the probe is out: %v", err)
+			}
+		}()
+	}
+	wg.Wait()
+	if got := l.hits.Load(); got != 2 { // the first 401 and the one probe
+		t.Errorf("requests %d, want 2", got)
+	}
+	close(l.hold)
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAProbeThatFailsBeforeSendingIsReleasedAndRetriesStayInsideIt(t *testing.T) {
+	ft := &failingTransport{}
+	r := newRig(t, answer(`{}`), func(c *Config) {
+		c.HTTP = &http.Client{Transport: ft}
+		c.ProbeAfter = 20 * time.Millisecond
+		c.RetryBackoff = 30 * time.Millisecond
+	})
+	r.p.gate.markDown(20 * time.Millisecond)
+	time.Sleep(40 * time.Millisecond)
+	done := make(chan error, 1)
+	go func() { _, err := r.p.Send(context.Background(), msg("9876543210")); done <- err }()
+	time.Sleep(15 * time.Millisecond) // the probe is now sleeping between its tries
+	if _, err := r.p.Send(context.Background(), msg("9876543210")); !errors.Is(err, notify.ErrProviderUnavailable) {
+		t.Errorf("no second probe while the first one is retrying: %v", err)
+	}
+	if err := <-done; err == nil {
+		t.Fatal("probe must fail")
+	}
+	if ft.n.Load() != 3 {
+		t.Errorf("tries %d", ft.n.Load())
+	}
+	// Released at the end: a later probe may go out.
+	time.Sleep(40 * time.Millisecond)
+	if ok, probe := r.p.gate.admit(); !ok || !probe {
+		t.Errorf("probe not released: ok=%v probe=%v", ok, probe)
+	}
+}
+
 func TestACancelledContextStopsTheSend(t *testing.T) {
-	r := newRig(t, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusBadGateway) },
-		func(c *Config) { c.RetryBackoff = time.Hour })
+	ft := &failingTransport{}
+	r := newRig(t, answer(`{}`), func(c *Config) { c.RetryBackoff = time.Hour; c.HTTP = &http.Client{Transport: ft} })
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel()
 	start := time.Now()

@@ -790,3 +790,30 @@ func TestRealGatewayAnswering401FailsOverToTheSecondProvider(t *testing.T) {
 		t.Errorf("log %q", logs.String())
 	}
 }
+
+// After a failover the row names the provider that gave the last answer, for a failure as well as for a success.
+func TestRowNamesTheFallbackProviderThatFailedAfterAFailover(t *testing.T) {
+	down := fmt.Errorf("%w: logged out", notify.ErrProviderUnavailable)
+	for name, fallbackErr := range map[string]error{
+		"permanent": notify.Permanent(errors.New("bad number")),
+		"retried":   errors.New("connection reset"), // retries used up
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := newRig(t)
+			gw := &fake{name: "whatsapp_gateway", ch: notify.ChannelWhatsApp, every: down}
+			r.wa.every = fallbackErr
+			r.handle(gw, r.wa)
+			cust := r.customer(t, r.a, "9876500009", "")
+			r.send(t, r.a, sipFailed(cust))
+			r.w.Settle(t)
+
+			wa := r.rows(t, r.a)["whatsapp"]
+			if wa.Status != "failed" || wa.Provider != "fake_wa" || wa.LastError == nil {
+				t.Errorf("row %+v", wa)
+			}
+			if wa.Attempts < 1 || r.wa.count() < 1 || gw.count() < 1 {
+				t.Errorf("attempts %d, fallback calls %d, gateway calls %d", wa.Attempts, r.wa.count(), gw.count())
+			}
+		})
+	}
+}

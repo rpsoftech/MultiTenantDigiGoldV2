@@ -171,14 +171,14 @@ func (h *Handler) run(ctx context.Context, ev events.Event) error {
 				"provider", used.Name(), "error", short(sendErr))
 			if err := h.record(ctx, ev.TenantID, func(q *notifydeliverydb.Queries) error {
 				return q.MarkNotificationFailed(ctx, notifydeliverydb.MarkNotificationFailedParams{
-					TenantID: ev.TenantID, Uuid: j.rowUUID, LastError: short(sendErr), Now: h.now()})
+					TenantID: ev.TenantID, Uuid: j.rowUUID, Provider: used.Name(), LastError: short(sendErr), Now: h.now()})
 			}); err != nil {
 				return fmt.Errorf("notifydelivery: record failure: %w", err)
 			}
 		default:
 			if err := h.record(ctx, ev.TenantID, func(q *notifydeliverydb.Queries) error {
 				return q.RecordNotificationAttempt(ctx, notifydeliverydb.RecordNotificationAttemptParams{
-					TenantID: ev.TenantID, Uuid: j.rowUUID, LastError: short(sendErr), Now: h.now()})
+					TenantID: ev.TenantID, Uuid: j.rowUUID, Provider: used.Name(), LastError: short(sendErr), Now: h.now()})
 			}); err != nil {
 				return fmt.Errorf("notifydelivery: record attempt: %w", err)
 			}

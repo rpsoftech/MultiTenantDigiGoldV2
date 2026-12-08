@@ -21,6 +21,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/http/httptrace"
 	"strings"
 	"time"
 
@@ -40,7 +41,9 @@ type Config struct {
 	CountryCode string
 	// Timeout bounds one request. Zero means 10 seconds.
 	Timeout time.Duration
-	// MaxAttempts bounds the tries of one message, for network errors and 5xx answers only. Zero means 3.
+	// MaxAttempts bounds the tries of one message. Only a failure before the request left this process is tried
+	// again inside Send; a timeout or a 5xx after the gateway got the request is not, because it may have sent the
+	// message and the gateway has no idempotency key. Zero means 3.
 	MaxAttempts int
 	// RetryBackoff is the wait before the second try, doubled for each later one. Zero means 300ms.
 	RetryBackoff time.Duration
@@ -113,8 +116,15 @@ func (p *Provider) Send(ctx context.Context, m notify.Message) (string, error) {
 	if err != nil {
 		return "", notify.Permanent(err)
 	}
-	if !p.gate.admit(p.cfg.ProbeAfter) {
+	ok, probe := p.gate.admit()
+	if !ok {
 		return "", p.unavailable()
+	}
+	if probe {
+		// The probe is released on every way out that did not settle the session (cancelled context, 5xx,
+		// 429, timeout, bad request). markUp and markDown clear it themselves. Never inside the retry loop: that
+		// would let a second probe start while this one is still trying.
+		defer p.gate.release()
 	}
 
 	var lastErr error
@@ -124,23 +134,27 @@ func (p *Provider) Send(ctx context.Context, m notify.Message) (string, error) {
 				return "", lastErr
 			}
 		}
-		status, raw, err := p.post(ctx, body)
+		status, raw, wrote, err := p.post(ctx, body)
 		switch {
 		case err != nil:
 			if ctx.Err() != nil {
 				return "", errors.New("whatsappgateway: request cancelled")
 			}
-			lastErr = err // network error: tried again
+			if wrote {
+				// The gateway may have received the message and sent it. It has no idempotency key, so a try
+				// inside this call could send it twice: leave the decision to the delivery layer.
+				return "", err
+			}
+			lastErr = err // nothing reached the gateway (connection refused, DNS): safe to try again
 		case status == http.StatusUnauthorized || status == http.StatusForbidden:
 			p.gate.markDown(p.cfg.ProbeAfter)
 			p.log.ErrorContext(ctx, "ALERT whatsapp gateway session is not logged in: scan the QR code again; messages go to the next provider",
 				"provider", Name, "status", status)
 			return "", p.unavailable()
 		case status >= 500:
-			p.gate.release()
-			lastErr = fmt.Errorf("whatsappgateway: gateway answered %d", status) // tried again
+			// The gateway took the request and failed: the message may have gone out, so it is not retried here.
+			return "", fmt.Errorf("whatsappgateway: gateway answered %d", status)
 		case status == http.StatusTooManyRequests:
-			p.gate.release()
 			return "", errors.New("whatsappgateway: gateway answered 429") // the consumer retries later
 		case status >= 200 && status < 300:
 			p.gate.markUp(p.log)
@@ -153,33 +167,36 @@ func (p *Provider) Send(ctx context.Context, m notify.Message) (string, error) {
 			}
 			return "", nil
 		default:
-			p.gate.release()
 			return "", notify.Permanent(fmt.Errorf("whatsappgateway: gateway answered %d", status))
 		}
 	}
-	p.gate.release()
 	return "", lastErr
 }
 
 // post does one request, after the rate limit allows it.
-func (p *Provider) post(ctx context.Context, body []byte) (int, []byte, error) {
+// wrote says whether the whole request left this process; when it is false and err is set, nothing reached the
+// gateway.
+func (p *Provider) post(ctx context.Context, body []byte) (status int, raw []byte, wrote bool, err error) {
 	if err := p.gate.wait(ctx); err != nil {
-		return 0, nil, err
+		return 0, nil, false, err
 	}
+	ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{
+		WroteRequest: func(i httptrace.WroteRequestInfo) { wrote = i.Err == nil },
+	})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, p.cfg.BaseURL+"/send_message", bytes.NewReader(body))
 	if err != nil {
-		return 0, nil, errors.New("whatsappgateway: bad base url")
+		return 0, nil, false, errors.New("whatsappgateway: bad base url")
 	}
 	req.Header.Set("X-Api-Token", p.cfg.Token)
 	req.Header.Set("Content-Type", "application/json")
 	// The headless header is left out on purpose: the gateway must send before it answers.
 	resp, err := p.cfg.HTTP.Do(req)
 	if err != nil {
-		return 0, nil, errors.New("whatsappgateway: request failed: " + strings.ReplaceAll(err.Error(), p.cfg.Token, "***"))
+		return 0, nil, wrote, errors.New("whatsappgateway: request failed: " + strings.ReplaceAll(err.Error(), p.cfg.Token, "***"))
 	}
 	defer resp.Body.Close()
-	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<16))
-	return resp.StatusCode, raw, nil
+	raw, _ = io.ReadAll(io.LimitReader(resp.Body, 1<<16))
+	return resp.StatusCode, raw, true, nil
 }
 
 func (p *Provider) unavailable() error {
