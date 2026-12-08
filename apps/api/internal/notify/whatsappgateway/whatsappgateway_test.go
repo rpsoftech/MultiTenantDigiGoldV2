@@ -97,7 +97,8 @@ func TestSendPostsTheTextToOneNumberWithTheTokenAndNoHeadlessHeader(t *testing.T
 func TestAFalseResultIsAPermanentFailureAndIsNotRetried(t *testing.T) {
 	for name, body := range map[string]string{
 		"keyed":   `{"919876543210": false}`,
-		"bare":    `false`,
+		"mixed":   `{"919876543210":false,"912340000002":true}`,
+		"empty":   `{}`,
 		"list":    `[{"number":"919876543210","status":false}]`,
 		"unknown": `{"hello":"world"}`,
 		"junk":    `not json`,
@@ -116,30 +117,30 @@ func TestAFalseResultIsAPermanentFailureAndIsNotRetried(t *testing.T) {
 	}
 }
 
-func TestResponseShapes(t *testing.T) {
+func TestResponseShape(t *testing.T) {
 	const n = "919876543210"
 	cases := []struct {
 		body     string
 		sent, ok bool
 	}{
-		{`true`, true, true},
-		{`false`, false, true},
 		{`{"919876543210": true}`, true, true},
-		{`{"+919876543210": true}`, true, true},
-		{`{"919876543210@c.us": "sent"}`, true, true},
-		{`{"919876543210": {"status": true}}`, true, true},
-		{`{"919876543210": {"success": false}}`, false, true},
-		{`{"result": {"919876543210": true}}`, true, true},
-		{`{"data": [{"to": "919876543210", "sent": true}]}`, true, true},
-		{`[{"number": "919876543210", "status": true}, {"number": "911111111111", "status": false}]`, true, true},
-		{`[{"number": "911111111111", "status": true}, {"number": "919876543210", "status": false}]`, false, true},
-		{`[{"number": 919876543210, "status": "true"}]`, true, true},
-		{`[true]`, true, true},
-		{`[false]`, false, true},
-		{`{"919876543210": 1}`, false, false},
-		{`{"911111111111": true}`, false, false},
+		{`{"919876543210": false}`, false, true},
+		// The confirmed sample: mixed results, ours is one of them.
+		{`{"919876543210":true,"912340000002":false}`, true, true},
+		{`{"919420000001":true,"919876543210":false}`, false, true},
+		// Fail closed.
+		{`{"911111111111": true}`, false, false}, // key not in the request
 		{`{}`, false, false},
-		{`"yes"`, false, false},
+		{``, false, false},
+		{`not json`, false, false},
+		{`true`, false, false},
+		{`[true]`, false, false},
+		{`[{"number": "919876543210", "status": true}]`, false, false},
+		{`{"result": {"919876543210": true}}`, false, false},
+		{`{"919876543210": "true"}`, false, false},
+		{`{"919876543210": 1}`, false, false},
+		{`{"919876543210": null}`, false, false},
+		{`{"919876543210": flase}`, false, false},
 		{`null`, false, false},
 	}
 	for _, c := range cases {
@@ -281,7 +282,7 @@ func TestSendersWithTheSameTokenShareTheRateLimit(t *testing.T) {
 		mu.Lock()
 		times = append(times, time.Now())
 		mu.Unlock()
-		_, _ = fmt.Fprint(w, `true`)
+		_, _ = fmt.Fprint(w, `{"919876543210": true}`)
 	})
 	// Four providers, as four tenants with the same default token would have.
 	var ps []*Provider
@@ -321,7 +322,7 @@ func TestSendersWithTheSameTokenShareTheRateLimit(t *testing.T) {
 
 func TestDifferentTokensDoNotShareALimit(t *testing.T) {
 	var n atomic.Int64
-	h := func(w http.ResponseWriter, _ *http.Request) { n.Add(1); _, _ = fmt.Fprint(w, `true`) }
+	h := func(w http.ResponseWriter, _ *http.Request) { n.Add(1); _, _ = fmt.Fprint(w, `{"919876543210": true}`) }
 	a, b := newRig(t, h), newRig(t, h)
 	start := time.Now()
 	for i := 0; i < 3; i++ {
@@ -362,7 +363,7 @@ func TestPhoneFormatting(t *testing.T) {
 }
 
 func TestAMalformedNumberOrEmptyTextIsPermanentAndSendsNothing(t *testing.T) {
-	r := newRig(t, answer(`true`))
+	r := newRig(t, answer(`{"919876543210": true}`))
 	if _, err := r.p.Send(context.Background(), msg("12345")); !errors.Is(err, notify.ErrPermanent) {
 		t.Errorf("number: %v", err)
 	}
@@ -381,7 +382,7 @@ func TestTheTokenTheNumberAndTheCodeNeverReachTheLogsOrErrors(t *testing.T) {
 	for _, code := range []int{http.StatusUnauthorized, http.StatusBadGateway, http.StatusOK} {
 		r := newRig(t, func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(code)
-			_, _ = fmt.Fprint(w, `false`)
+			_, _ = fmt.Fprint(w, `{"919876543210": false}`)
 		})
 		_, err := r.p.Send(context.Background(), msg("9876543210"))
 		out = append(out, r.logs.String())
@@ -401,7 +402,7 @@ func TestTheTokenTheNumberAndTheCodeNeverReachTheLogsOrErrors(t *testing.T) {
 }
 
 func TestATransportErrorNeverCarriesTheToken(t *testing.T) {
-	r := newRig(t, answer(`true`), func(c *Config) { c.BaseURL = "http://127.0.0.1:1"; c.MaxAttempts = 1 })
+	r := newRig(t, answer(`{"919876543210": true}`), func(c *Config) { c.BaseURL = "http://127.0.0.1:1"; c.MaxAttempts = 1 })
 	_, err := r.p.Send(context.Background(), msg("9876543210"))
 	if err == nil || strings.Contains(err.Error(), r.token) {
 		t.Fatalf("%v", err)
