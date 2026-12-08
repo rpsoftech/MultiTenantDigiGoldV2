@@ -58,7 +58,7 @@ type Service struct {
 	// Notices queues the messages to the customer (reminder, success, failure, cancel) in the same transaction as the
 	// change they tell about, and publishes them after the commit. See docs/notifications.md.
 	Notices *notifydelivery.Notifier
-	Log *slog.Logger
+	Log     *slog.Logger
 
 	// Now is the clock. Nil means time.Now.
 	Now func() time.Time
