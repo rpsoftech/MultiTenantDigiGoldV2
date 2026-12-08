@@ -22,6 +22,7 @@ type Config struct {
 	Env             string   // "production" turns on stricter startup checks
 	OTPSender       string   // "log" prints codes to the log (never in production), "provider" sends them through the WhatsApp provider
 	Notify          Notify
+	KYC             KYC
 	AuthSecret      string // keys the OTP hash; at least 32 characters. Empty disables the auth routes
 	MigrationsDir   string
 	LogLevel        slog.Level
@@ -47,6 +48,17 @@ type Notify struct {
 	SMTPUsername string
 	SMTPPassword string
 	SMTPFrom     string
+}
+
+// KYC picks the verification provider and holds its settings. Provider is a registry name: "setu", or "fake" (local
+// and staging only, it verifies every PAN). Empty disables the KYC routes.
+type KYC struct {
+	Provider string
+
+	SetuBaseURL           string
+	SetuClientID          string
+	SetuClientSecret      string
+	SetuProductInstanceID string
 }
 
 // Load reads configuration from the process environment.
@@ -86,6 +98,13 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 			SMTPUsername:               get("SMTP_USERNAME", ""),
 			SMTPPassword:               get("SMTP_PASSWORD", ""),
 			SMTPFrom:                   get("SMTP_FROM", ""),
+		},
+		KYC: KYC{
+			Provider:              strings.ToLower(get("KYC_PROVIDER", "")),
+			SetuBaseURL:           get("SETU_BASE_URL", ""),
+			SetuClientID:          get("SETU_CLIENT_ID", ""),
+			SetuClientSecret:      get("SETU_CLIENT_SECRET", ""),
+			SetuProductInstanceID: get("SETU_PRODUCT_INSTANCE_ID", ""),
 		},
 		LogJSON: get("LOG_FORMAT", "json") != "text",
 		Version: get("APP_VERSION", ""),

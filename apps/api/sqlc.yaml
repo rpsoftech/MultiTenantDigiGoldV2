@@ -107,3 +107,10 @@ sql:
         <<: *go
         package: notifydeliverydb
         out: internal/notifydelivery/notifydeliverydb
+  - <<: *area
+    queries: internal/kyc/queries
+    gen:
+      go:
+        <<: *go
+        package: kycdb
+        out: internal/kyc/kycdb

@@ -4896,6 +4896,688 @@
       ]
     },
     {
+      "name": "KYC",
+      "description": "Customer verification. Only masked values are stored; the full PAN is never kept.",
+      "item": [
+        {
+          "name": "KYC state of the signed in customer",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/kyc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "kyc"
+              ]
+            },
+            "description": "KYC state of the signed in customer\n\nThe tier (`none` or `full`), the masked values kept for a verified customer and the latest attempt. Without KYC a\npurchase is limited per transaction to the tenant's no-KYC limit (50,000 rupees by default); with full KYC to the\nhigher limit (2 lakh by default). The server enforces both when it locks a price."
+          },
+          "response": [
+            {
+              "name": "200 The KYC state.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/kyc",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "kyc"
+                  ]
+                },
+                "description": "KYC state of the signed in customer\n\nThe tier (`none` or `full`), the masked values kept for a verified customer and the latest attempt. Without KYC a\npurchase is limited per transaction to the tenant's no-KYC limit (50,000 rupees by default); with full KYC to the\nhigher limit (2 lakh by default). The server enforces both when it locks a price."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/kyc",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "kyc"
+                  ]
+                },
+                "description": "KYC state of the signed in customer\n\nThe tier (`none` or `full`), the masked values kept for a verified customer and the latest attempt. Without KYC a\npurchase is limited per transaction to the tenant's no-KYC limit (50,000 rupees by default); with full KYC to the\nhigher limit (2 lakh by default). The server enforces both when it locks a price."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/kyc",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "kyc"
+                  ]
+                },
+                "description": "KYC state of the signed in customer\n\nThe tier (`none` or `full`), the masked values kept for a verified customer and the latest attempt. Without KYC a\npurchase is limited per transaction to the tenant's no-KYC limit (50,000 rupees by default); with full KYC to the\nhigher limit (2 lakh by default). The server enforces both when it locks a price."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "Terms version to accept",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/kyc/terms",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "kyc",
+                "terms"
+              ]
+            },
+            "description": "Terms version to accept\n\nThe newest published terms. The customer accepts this version when starting a verification."
+          },
+          "response": [
+            {
+              "name": "200 The terms.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/kyc/terms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "kyc",
+                    "terms"
+                  ]
+                },
+                "description": "Terms version to accept\n\nThe newest published terms. The customer accepts this version when starting a verification."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/kyc/terms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "kyc",
+                    "terms"
+                  ]
+                },
+                "description": "Terms version to accept\n\nThe newest published terms. The customer accepts this version when starting a verification."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/kyc/terms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "kyc",
+                    "terms"
+                  ]
+                },
+                "description": "Terms version to accept\n\nThe newest published terms. The customer accepts this version when starting a verification."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 No terms are published (`no_terms`).",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/kyc/terms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "kyc",
+                    "terms"
+                  ]
+                },
+                "description": "Terms version to accept\n\nThe newest published terms. The customer accepts this version when starting a verification."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Start a KYC verification (customer)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "7f3c2a10-5b1e-4c55-9d0e-1a2b3c4d5e6f",
+                "description": "8 to 100 visible characters. A retry with the same key and body returns the first result and asks the provider nothing."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/kyc/verifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "kyc",
+                "verifications"
+              ]
+            },
+            "description": "Start a KYC verification (customer)\n\nRecords the customer's consent to a terms version with the request IP, then asks the KYC provider to verify the PAN.\nThe PAN is held in memory for that call only; the response and every stored value carry the masked form. The result\nis also sent to the customer as a message. If the provider cannot be reached the attempt ends as `failed` and the\ncustomer may try again with a new key."
+          },
+          "response": [
+            {
+              "name": "200 Same Idempotency-Key as an earlier call: the first attempt as it stands now.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "7f3c2a10-5b1e-4c55-9d0e-1a2b3c4d5e6f",
+                    "description": "8 to 100 visible characters. A retry with the same key and body returns the first result and asks the provider nothing."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/kyc/verifications",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "kyc",
+                    "verifications"
+                  ]
+                },
+                "description": "Start a KYC verification (customer)\n\nRecords the customer's consent to a terms version with the request IP, then asks the KYC provider to verify the PAN.\nThe PAN is held in memory for that call only; the response and every stored value carry the masked form. The result\nis also sent to the customer as a message. If the provider cannot be reached the attempt ends as `failed` and the\ncustomer may try again with a new key."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "201 Attempt recorded. Read `status`: `verified`, `rejected` or `failed`.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "7f3c2a10-5b1e-4c55-9d0e-1a2b3c4d5e6f",
+                    "description": "8 to 100 visible characters. A retry with the same key and body returns the first result and asks the provider nothing."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/kyc/verifications",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "kyc",
+                    "verifications"
+                  ]
+                },
+                "description": "Start a KYC verification (customer)\n\nRecords the customer's consent to a terms version with the request IP, then asks the KYC provider to verify the PAN.\nThe PAN is held in memory for that call only; the response and every stored value carry the masked form. The result\nis also sent to the customer as a message. If the provider cannot be reached the attempt ends as `failed` and the\ncustomer may try again with a new key."
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 Invalid PAN, unknown terms version, consent missing, or no Idempotency-Key (`bad_request`, `idempotency_key_required`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "7f3c2a10-5b1e-4c55-9d0e-1a2b3c4d5e6f",
+                    "description": "8 to 100 visible characters. A retry with the same key and body returns the first result and asks the provider nothing."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/kyc/verifications",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "kyc",
+                    "verifications"
+                  ]
+                },
+                "description": "Start a KYC verification (customer)\n\nRecords the customer's consent to a terms version with the request IP, then asks the KYC provider to verify the PAN.\nThe PAN is held in memory for that call only; the response and every stored value carry the masked form. The result\nis also sent to the customer as a message. If the provider cannot be reached the attempt ends as `failed` and the\ncustomer may try again with a new key."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "7f3c2a10-5b1e-4c55-9d0e-1a2b3c4d5e6f",
+                    "description": "8 to 100 visible characters. A retry with the same key and body returns the first result and asks the provider nothing."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/kyc/verifications",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "kyc",
+                    "verifications"
+                  ]
+                },
+                "description": "Start a KYC verification (customer)\n\nRecords the customer's consent to a terms version with the request IP, then asks the KYC provider to verify the PAN.\nThe PAN is held in memory for that call only; the response and every stored value carry the masked form. The result\nis also sent to the customer as a message. If the provider cannot be reached the attempt ends as `failed` and the\ncustomer may try again with a new key."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "7f3c2a10-5b1e-4c55-9d0e-1a2b3c4d5e6f",
+                    "description": "8 to 100 visible characters. A retry with the same key and body returns the first result and asks the provider nothing."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/kyc/verifications",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "kyc",
+                    "verifications"
+                  ]
+                },
+                "description": "Start a KYC verification (customer)\n\nRecords the customer's consent to a terms version with the request IP, then asks the KYC provider to verify the PAN.\nThe PAN is held in memory for that call only; the response and every stored value carry the masked form. The result\nis also sent to the customer as a message. If the provider cannot be reached the attempt ends as `failed` and the\ncustomer may try again with a new key."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "409 The key was used for a different request (`idempotency_key_reused`), the customer is already verified (`already_verified`), or an attempt is in progress (`in_progress`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "7f3c2a10-5b1e-4c55-9d0e-1a2b3c4d5e6f",
+                    "description": "8 to 100 visible characters. A retry with the same key and body returns the first result and asks the provider nothing."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/kyc/verifications",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "kyc",
+                    "verifications"
+                  ]
+                },
+                "description": "Start a KYC verification (customer)\n\nRecords the customer's consent to a terms version with the request IP, then asks the KYC provider to verify the PAN.\nThe PAN is held in memory for that call only; the response and every stored value carry the masked form. The result\nis also sent to the customer as a message. If the provider cannot be reached the attempt ends as `failed` and the\ncustomer may try again with a new key."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Read one KYC attempt",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/kyc/verifications/:uuid",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "kyc",
+                "verifications",
+                ":uuid"
+              ],
+              "variable": [
+                {
+                  "key": "uuid",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Read one KYC attempt\n\nA customer can read only their own attempts; any other is `not_found`."
+          },
+          "response": [
+            {
+              "name": "200 The attempt.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/kyc/verifications/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "kyc",
+                    "verifications",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Read one KYC attempt\n\nA customer can read only their own attempts; any other is `not_found`."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/kyc/verifications/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "kyc",
+                    "verifications",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Read one KYC attempt\n\nA customer can read only their own attempts; any other is `not_found`."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 No such attempt (`not_found`).",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/kyc/verifications/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "kyc",
+                    "verifications",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Read one KYC attempt\n\nA customer can read only their own attempts; any other is `not_found`."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Internal",
       "description": "Routes for the edge proxy only. Never publish them to the internet.",
       "item": [

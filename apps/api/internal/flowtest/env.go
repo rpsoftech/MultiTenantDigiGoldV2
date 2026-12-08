@@ -20,6 +20,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/counter"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/eventstest"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/kyc"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pricing"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/server"
@@ -98,6 +99,8 @@ type Env struct {
 	Pricing    *pricing.Service
 	Counter    *counter.Service
 	Withdrawal *withdrawal.Service
+	KYC        *kyc.Service
+	KYCFake    *kyc.Fake
 	App        *fiber.App
 	Events     *eventstest.World
 	tokens     []string
@@ -146,8 +149,17 @@ func New(t *testing.T) *Env {
 		t.Fatal(err)
 	}
 	e.Withdrawal.Now = e.Clock.Now
+	e.KYCFake = &kyc.Fake{}
+	kycReg := kyc.NewRegistry()
+	if err := kycReg.Register(e.KYCFake); err != nil {
+		t.Fatal(err)
+	}
+	if e.KYC, err = kyc.New(d.App, kycReg, "fake", e.Events.Notifier, Quiet); err != nil {
+		t.Fatal(err)
+	}
+	e.KYC.Now = e.Clock.Now
 	e.App, err = server.New(server.Deps{
-		Logger: Quiet, DB: d.App, Auth: e.Auth, Pricing: e.Pricing, Counter: e.Counter, Withdrawal: e.Withdrawal,
+		Logger: Quiet, DB: d.App, Auth: e.Auth, Pricing: e.Pricing, Counter: e.Counter, Withdrawal: e.Withdrawal, KYC: e.KYC,
 		Resolver: &tenancy.Resolver{Store: tenancy.PGStore{Pool: d.App}},
 	})
 	if err != nil {
@@ -205,7 +217,7 @@ func (e *Env) Customer(t *testing.T, tn testutil.Tenant, phone string) Session {
 	}
 	// Seeded customers are fully verified so tests can move real sums; tests of the KYC limit lower it again.
 	if _, err := e.DB.Admin.Exec(context.Background(),
-		`UPDATE customers SET kyc_tier = 'full' WHERE uuid = $1::uuid`, tok.Subject.UUID); err != nil {
+		`UPDATE customers SET kyc_tier = 'full', kyc_provider = 'seed', kyc_verified_at = now() WHERE uuid = $1::uuid`, tok.Subject.UUID); err != nil {
 		t.Fatal(err)
 	}
 	return e.session(t, tn, tok)
