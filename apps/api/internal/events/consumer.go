@@ -166,7 +166,7 @@ func (c *Consumer) Process(ctx context.Context, ref Ref) (Result, error) {
 		if err != nil {
 			return err
 		}
-		ev = Event{UUID: row.Uuid, TenantID: row.TenantID, Type: row.EventType, Payload: row.Payload,
+		ev = Event{UUID: row.Uuid, TenantID: row.TenantID, Type: row.EventType, Version: int(row.SchemaVersion), Payload: row.Payload,
 			Attempts: int(row.Attempts), CreatedAt: row.CreatedAt}
 		return nil
 	})

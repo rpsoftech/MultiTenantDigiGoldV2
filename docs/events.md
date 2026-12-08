@@ -52,6 +52,61 @@ A type name is `<domain>.<action>`, lowercase, and names a payload contract. The
 - A handler for an unknown type fails the event with `no handler for type` and the usual retries, so deploy the
   consumer that knows a new type before the producer that raises it.
 
+## Failure classes in handlers
+
+A handler returns one of three things, and the consumer treats them differently:
+
+| Handler result | Meaning | What the consumer does |
+| --- | --- | --- |
+| `nil` | done | marks the event processed |
+| an ordinary error (or a panic) | retryable: the database, a provider outage, Redis | records `last_error`, releases the claim, schedules the next try with a growing wait; the recovery job also republishes it if this process dies |
+| `events.Permanent(err)` | no retry can fix it: a bad payload, an unknown kind, missing configuration the event depends on | marks the event failed at once with the reason in `last_error`, logs an `ALERT` line, runs the handler's `Failed` hook |
+
+Retries are bounded: after `MaxAttempts` (5) the event is failed the same way. A failed event (`failed_at` set, reason in
+`last_error`) is the dead-letter state: nothing retries it again and it stays in the table for a person to look at. An
+event type with no handler is retryable, because a new type can be deployed to the consumer a little after the producer;
+it is failed after the same limit. Alert on the `ALERT event failed permanently` log line and on rows with `failed_at`
+set.
+
+## Idempotency: a handler may run twice
+
+Delivery is at least once, so **every handler must be safe to run twice for the same event**, including after it
+already did part of its work. Typical ways: key the side effect on the event or a business id (the notification row per
+event and channel, the provider message id), make the write conditional (`... WHERE status = 'queued'`), or treat "already
+done" as success (the OTP handler finds the code deleted and sends nothing). A handler that cannot be made idempotent
+does not belong in a consumer. Tests for a new handler include running the same event twice.
+
+## The envelope is an external contract
+
+An event is its envelope plus its payload. Envelope: `uuid` (the public id), `event_type`, `schema_version` (integer,
+at least 1, stored in the `events` table and given to handlers as `Event.Version`), `created_at`. The payload is a JSON
+object that holds ids and display values, never secrets. Treat both as an API: other systems may read them one day.
+
+- Payload shapes below are exact. Tests pin them (`TestNotificationPayloadShapeIsVersion1`,
+  `TestOTPPayloadShapeIsVersion1`), so renaming or removing a field fails until a new version exists.
+- A breaking change raises the version: save with `events.SaveV(..., version, payload)`, keep the handler for the old
+  version until no open event with it is left, then remove it.
+- The secret scan (`eventstest.Leaks`) runs over the payload of every kind that can be queued
+  (`TestEveryNotificationKindPayloadHasNoSecrets`), and over every payload the flow tests produce.
+
+| Type | Version | Payload (exact) |
+| --- | --- | --- |
+| `otp.login`, `otp.counter_credit`, `otp.withdrawal` | 1 | `{"challenge_id": "<uuid>"}` |
+| `notification.send` (transaction backed kinds) | 1 | `{"kind": "<kind>", "reference": "<transaction uuid>"}` |
+| `notification.send` (other kinds) | 1 | `{"kind": "<kind>", "customer_uuid": "<uuid>", "params": {"<name>": "<display value>"}}` |
+
+## One consumer per event, and future subscribers
+
+Our consumers claim a row of the `events` table with one `UPDATE` and the winner runs the handler. That is a work queue:
+**an external subscriber must never claim rows from our outbox.** A second system racing the same claim would decide, by
+timing, which of the two handles an event, and each would starve the other.
+
+Not built yet, and kept possible: a second consumer of the same event (an analytics feed, a webhook sender, a split-out
+service) gets its own delivery state, either its own cursor over the events (last processed `id`) or its own consumer
+group on a broker, so every subscriber sees every event it asked for. That is why `events.EventBus` names a
+`Subscribe(eventType, handler)` and says nothing about rows or claims: an implementation may deliver per subscriber.
+When the first such subscriber exists, add the cursor or group to the implementation, not to the callers.
+
 ## Rules for payloads
 
 A payload is a JSON object that points at things by id. It never holds one time codes, tokens, passwords, full KYC

@@ -316,3 +316,71 @@ func TestCheckerFindsViolations(t *testing.T) {
 		t.Fatalf("tables: %+v", tbls)
 	}
 }
+
+var tickerUse = regexp.MustCompile(`\btime\.(NewTicker|Tick|AfterFunc|NewTimer)\(`)
+
+// A periodic job lives in a registered file, is listed in docs/architecture.md as run by the worker, and nothing the
+// API starts uses a ticker.
+func TestPeriodicJobsAreRegisteredDocumentedAndRunByTheWorker(t *testing.T) {
+	found := map[string]bool{}
+	err := filepath.WalkDir(internalDir(), func(p string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
+			return err
+		}
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		if tickerUse.Match(b) {
+			rel, _ := filepath.Rel(internalDir(), p)
+			found[filepath.ToSlash(rel)] = true
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for f := range found {
+		// Sleeping helpers in the notify adapters and the like are not jobs; only registered files are.
+		if _, ok := PeriodicJobs[f]; !ok && !strings.HasPrefix(f, "notify/") && !strings.HasPrefix(f, "archtest/") {
+			t.Errorf("%s starts a timer or ticker: if it is a periodic job, register it in archtest.PeriodicJobs, run it from cmd/worker and list it in docs/architecture.md", f)
+		}
+	}
+	for f := range PeriodicJobs {
+		if !found[f] {
+			t.Errorf("archtest.PeriodicJobs lists %s, which starts no timer any more", f)
+		}
+	}
+
+	doc, err := os.ReadFile(filepath.Join(repoRoot(), "docs", "architecture.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, jobs := range PeriodicJobs {
+		for _, job := range jobs {
+			ok := false
+			for _, line := range strings.Split(string(doc), "\n") {
+				if strings.Contains(line, "`"+job+"`") && strings.Contains(line, "worker") && !strings.Contains(line, "| API |") {
+					ok = true
+				}
+			}
+			if !ok {
+				t.Errorf("docs/architecture.md must list job %s with the worker as its binary", job)
+			}
+		}
+	}
+
+	// cmd/api starts no job and no consumer.
+	files, _ := filepath.Glob(filepath.Join(repoRoot(), "apps", "api", "cmd", "api", "*.go"))
+	for _, f := range files {
+		if strings.HasSuffix(f, "_test.go") {
+			continue
+		}
+		b, _ := os.ReadFile(f)
+		for _, bad := range []string{"Consumer", ".Tick(", "sip.", "time.NewTicker"} {
+			if strings.Contains(string(b), bad) {
+				t.Errorf("%s mentions %q: consumers and jobs run in cmd/worker", filepath.Base(f), bad)
+			}
+		}
+	}
+}

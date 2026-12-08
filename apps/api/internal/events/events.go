@@ -42,9 +42,11 @@ func ParseRef(s string) (Ref, error) {
 
 // Event is a claimed event as a handler sees it.
 type Event struct {
-	UUID      string
-	TenantID  int64
-	Type      string
+	UUID     string
+	TenantID int64
+	Type     string
+	// Version is the version of the payload contract of this type. Events saved before versions existed are 1.
+	Version   int
 	Payload   json.RawMessage
 	Attempts  int // including this try
 	CreatedAt time.Time
@@ -54,6 +56,15 @@ type Event struct {
 // It does not publish: call Bus.Publish with the returned Ref after the commit.
 // tx must be a tenant transaction (db.Pool.WithTenantTx) for the same tenant.
 func Save(ctx context.Context, tx pgx.Tx, tenantID int64, eventType string, payload any) (Ref, error) {
+	return SaveV(ctx, tx, tenantID, eventType, 1, payload)
+}
+
+// SaveV is Save for a payload contract that is not version 1. The version is part of the event envelope: a handler
+// reads Event.Version and decides how to read the payload.
+func SaveV(ctx context.Context, tx pgx.Tx, tenantID int64, eventType string, version int, payload any) (Ref, error) {
+	if version < 1 {
+		return Ref{}, fmt.Errorf("events: version must be at least 1, got %d", version)
+	}
 	raw, err := json.Marshal(payload)
 	if err != nil {
 		return Ref{}, fmt.Errorf("events: payload: %w", err)
@@ -66,7 +77,7 @@ func Save(ctx context.Context, tx pgx.Tx, tenantID int64, eventType string, payl
 		return Ref{}, fmt.Errorf("%w (field %q)", ErrSecretInPayload, key)
 	}
 	row, err := eventsdb.New(tx).InsertEvent(ctx, eventsdb.InsertEventParams{
-		TenantID: tenantID, EventType: eventType, Payload: raw,
+		TenantID: tenantID, EventType: eventType, SchemaVersion: int32(version), Payload: raw,
 	})
 	if err != nil {
 		return Ref{}, fmt.Errorf("events: save: %w", err)

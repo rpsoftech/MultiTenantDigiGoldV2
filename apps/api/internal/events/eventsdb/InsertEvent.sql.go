@@ -10,15 +10,16 @@ import (
 )
 
 const insertEvent = `-- name: InsertEvent :one
-INSERT INTO events (tenant_id, event_type, payload)
-VALUES ($1, $2, $3::jsonb)
+INSERT INTO events (tenant_id, event_type, schema_version, payload)
+VALUES ($1, $2, $3, $4::jsonb)
 RETURNING id, uuid
 `
 
 type InsertEventParams struct {
-	TenantID  int64
-	EventType string
-	Payload   []byte
+	TenantID      int64
+	EventType     string
+	SchemaVersion int32
+	Payload       []byte
 }
 
 type InsertEventRow struct {
@@ -27,7 +28,12 @@ type InsertEventRow struct {
 }
 
 func (q *Queries) InsertEvent(ctx context.Context, arg InsertEventParams) (InsertEventRow, error) {
-	row := q.db.QueryRow(ctx, insertEvent, arg.TenantID, arg.EventType, arg.Payload)
+	row := q.db.QueryRow(ctx, insertEvent,
+		arg.TenantID,
+		arg.EventType,
+		arg.SchemaVersion,
+		arg.Payload,
+	)
 	var i InsertEventRow
 	err := row.Scan(&i.ID, &i.Uuid)
 	return i, err

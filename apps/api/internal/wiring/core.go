@@ -44,6 +44,10 @@ func Open(ctx context.Context, cfg config.Config, log *slog.Logger) (*Core, erro
 			return nil, fmt.Errorf("REDIS_URL: %w", err)
 		}
 		c.Redis = redis.NewClient(opts)
+		if err := assertSharedPrefix(ctx, c.Redis, cfg.EventsPrefix); err != nil {
+			c.Close()
+			return nil, err
+		}
 	}
 	return c, nil
 }
@@ -97,7 +101,7 @@ func (c *Core) APIDeps() (server.Deps, error) {
 	if c.Redis == nil {
 		return deps, errors.New("AUTH_SECRET is set but REDIS_URL is not: one time codes are held in Redis until they are delivered")
 	}
-	ev := newEventParts(c.Pool, c.Redis, np, log)
+	ev := newEventParts(c.Pool, c.Redis, cfg.EventsPrefix, np, log)
 	svc, err := auth.NewService(c.Pool, ev.Dispatcher, auth.Config{Secret: []byte(cfg.AuthSecret)}, log)
 	if err != nil {
 		return deps, err
@@ -123,6 +127,15 @@ type Worker struct {
 	SIP *sip.Service
 }
 
+// Jobs names the periodic jobs this worker runs. docs/architecture.md lists the same names.
+func (w *Worker) Jobs() []string {
+	jobs := []string{"events.consume", "events.recover"}
+	if w.SIP != nil {
+		jobs = append(jobs, "sip.scheduler")
+	}
+	return jobs
+}
+
 // NewWorker builds the consumer and the scheduled jobs. It needs Redis, because events travel through it.
 func (c *Core) NewWorker() (*Worker, error) {
 	cfg, log := c.Cfg, c.Log
@@ -143,9 +156,9 @@ func (c *Core) NewWorker() (*Worker, error) {
 	} else {
 		log.Info("OTP_SENDER is not set: one time code delivery is off")
 	}
-	consumer := newConsumer(c.Pool, c.Redis, sender, np, log)
+	consumer := newConsumer(c.Pool, c.Redis, cfg.EventsPrefix, sender, np, log)
 	w := &Worker{Consumer: consumer, Bus: &events.OutboxBus{
-		Bus: &events.Bus{Queue: events.RedisQueue{Client: c.Redis}, Log: log}, Consumer: consumer}}
+		Bus: &events.Bus{Queue: queueFor(c.Redis, cfg.EventsPrefix), Log: log}, Consumer: consumer}}
 	if w.SIP, err = c.newSIP(np); err != nil {
 		return nil, err
 	}
@@ -174,7 +187,7 @@ func (c *Core) newSIP(np notifyParts) (*sip.Service, error) {
 	}
 	prices := newPricing(c.Pool, c.Redis)
 	cal := sip.MarketCalendar{Rates: pricing.RedisSource{Client: c.Redis}}
-	ev := newEventParts(c.Pool, c.Redis, np, c.Log)
+	ev := newEventParts(c.Pool, c.Redis, cfg.EventsPrefix, np, c.Log)
 	return sip.New(c.Pool, prices, reg, cal, ev.Notifier, c.Log)
 }
 

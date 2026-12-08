@@ -44,6 +44,14 @@ var TableOwner = map[string]string{
 	"vendor_rates": "vendor", "vendor_settlement_lines": "vendor", "vendor_settlements": "vendor",
 }
 
+// PeriodicJobs maps every file that starts a periodic job (a ticker or a timer) to the jobs it runs. The worker runs
+// them all and the API runs none: the test fails when a file starts a ticker that is not listed here, or when
+// docs/architecture.md does not list a job with the binary that runs it.
+var PeriodicJobs = map[string][]string{
+	"events/consumer.go": {"events.consume", "events.recover"},
+	"sip/scheduler.go":   {"sip.scheduler"},
+}
+
 // ImportException allows module From to import the sqlc package of module To.
 type ImportException struct{ From, To, Why string }
 

@@ -367,3 +367,72 @@ func TestWorkerRefusesUnsafeOTPSender(t *testing.T) {
 		t.Fatal("log sender accepted in production")
 	}
 }
+
+// The API and the worker must use the same prefix: the second process with another one refuses to start.
+func TestProcessesMustShareTheRedisPrefix(t *testing.T) {
+	e := newEnv(t)
+	e.cfg.EventsPrefix = "stg:"
+	first := e.open(t)
+	_ = first
+	// open flushes the database after connecting, so record the prefix again the way the first process did.
+	other, err := wiring.Open(context.Background(), e.cfg, quiet)
+	if err != nil {
+		t.Fatalf("same prefix refused: %v", err)
+	}
+	other.Close()
+
+	e.cfg.EventsPrefix = "prod:"
+	if c, err := wiring.Open(context.Background(), e.cfg, quiet); err == nil {
+		c.Close()
+		t.Fatal("a process with another prefix started")
+	} else if !strings.Contains(err.Error(), "EVENTS_REDIS_PREFIX") {
+		t.Fatalf("unhelpful error: %v", err)
+	}
+}
+
+// With a prefix set, what the API side publishes is what the worker consumes.
+func TestPrefixedQueueReachesTheWorker(t *testing.T) {
+	e := newEnv(t)
+	e.cfg.EventsPrefix = "stg:"
+	tn := e.db.SeedTenant(t, "A", "a.test", "active")
+	c := e.open(t)
+	w, err := c.NewWorker()
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.Consumer.Handle("test.worker.prefixed", events.Handler{Run: func(context.Context, events.Event) error { return nil }})
+	var ref events.Ref
+	if err := c.Pool.WithTenantTx(db.WithTenantID(context.Background(), tn.ID), func(ctx context.Context, tx pgx.Tx) error {
+		var err error
+		ref, err = events.Save(ctx, tx, tn.ID, "test.worker.prefixed", map[string]any{})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := (&events.Bus{Queue: events.RedisQueue{Client: c.Redis, Key: "stg:events:queue"}, Log: quiet}).Publish(context.Background(), ref); err != nil {
+		t.Fatal(err)
+	}
+	serve(t, c, w)
+	waitFor(t, "event consumed from the prefixed queue", func() bool { return eventState(t, e, ref.UUID) })
+}
+
+func TestWorkerListsEveryJobItRuns(t *testing.T) {
+	e := newEnv(t)
+	c := e.open(t)
+	w, err := c.NewWorker()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(w.Jobs(), ","); got != "events.consume,events.recover" {
+		t.Fatalf("jobs %s", got)
+	}
+	e.cfg.SIPProvider = "fake"
+	c2 := e.open(t)
+	w2, err := c2.NewWorker()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(w2.Jobs(), ","); got != "events.consume,events.recover,sip.scheduler" {
+		t.Fatalf("jobs %s", got)
+	}
+}

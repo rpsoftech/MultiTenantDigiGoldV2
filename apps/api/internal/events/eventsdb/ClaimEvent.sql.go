@@ -18,7 +18,7 @@ WHERE uuid = $2
   AND processed_at IS NULL AND failed_at IS NULL
   AND next_attempt_at <= $3
   AND (claimed_until IS NULL OR claimed_until <= $3)
-RETURNING id, uuid, tenant_id, event_type, payload, attempts, created_at
+RETURNING id, uuid, tenant_id, event_type, schema_version, payload, attempts, created_at
 `
 
 type ClaimEventParams struct {
@@ -28,13 +28,14 @@ type ClaimEventParams struct {
 }
 
 type ClaimEventRow struct {
-	ID        int64
-	Uuid      string
-	TenantID  int64
-	EventType string
-	Payload   []byte
-	Attempts  int32
-	CreatedAt time.Time
+	ID            int64
+	Uuid          string
+	TenantID      int64
+	EventType     string
+	SchemaVersion int32
+	Payload       []byte
+	Attempts      int32
+	CreatedAt     time.Time
 }
 
 // Takes the event for one consumer: the single UPDATE decides the winner, so two consumers never both get the row.
@@ -47,6 +48,7 @@ func (q *Queries) ClaimEvent(ctx context.Context, arg ClaimEventParams) (ClaimEv
 		&i.Uuid,
 		&i.TenantID,
 		&i.EventType,
+		&i.SchemaVersion,
 		&i.Payload,
 		&i.Attempts,
 		&i.CreatedAt,

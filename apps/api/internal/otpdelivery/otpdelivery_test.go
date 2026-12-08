@@ -220,3 +220,40 @@ func TestHoldFailsWhenRedisIsGone(t *testing.T) {
 		t.Fatal("a challenge id that is not a uuid was accepted")
 	}
 }
+
+// The payload is an external contract (docs/events.md, version 1): only the challenge id.
+func TestOTPPayloadShapeIsVersion1(t *testing.T) {
+	b, err := json.Marshal(otpdelivery.Payload{ChallengeID: "0f8fad5b-d9cb-469f-a165-70867728950e"})
+	if err != nil || string(b) != `{"challenge_id":"0f8fad5b-d9cb-469f-a165-70867728950e"}` {
+		t.Fatalf("%s %v", b, err)
+	}
+}
+
+// A payload no retry can fix is failed on the first try, not retried until the limit.
+func TestBadOTPPayloadFailsAtOnce(t *testing.T) {
+	r := newRig(t)
+	ctx := db.WithTenantID(context.Background(), r.a.ID)
+	for name, payload := range map[string]map[string]any{
+		"bad challenge id": {"challenge_id": "nope"},
+		"wrong type":       {"challenge_id": 7},
+	} {
+		var ref events.Ref
+		if err := r.d.App.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+			var err error
+			ref, err = events.Save(ctx, tx, r.a.ID, "otp.login", payload)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		r.w.Settle(t)
+		var attempts int
+		var failed bool
+		if err := r.d.Admin.QueryRow(context.Background(),
+			`SELECT attempts, failed_at IS NOT NULL FROM events WHERE uuid = $1::uuid`, ref.UUID).Scan(&attempts, &failed); err != nil {
+			t.Fatal(err)
+		}
+		if attempts != 1 || !failed {
+			t.Errorf("%s: attempts=%d failed=%v", name, attempts, failed)
+		}
+	}
+}

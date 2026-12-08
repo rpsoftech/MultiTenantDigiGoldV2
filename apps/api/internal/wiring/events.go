@@ -21,9 +21,9 @@ type eventParts struct {
 
 // newEventParts builds the request side of the outbox on one Redis: the bus the requests publish to and the code
 // store. It never consumes: the worker process does (newConsumer).
-func newEventParts(pool *db.Pool, rc *redis.Client, np notifyParts, log *slog.Logger) eventParts {
-	store := otpdelivery.Store{Client: rc}
-	bus := &events.Bus{Queue: events.RedisQueue{Client: rc}, Log: log}
+func newEventParts(pool *db.Pool, rc *redis.Client, prefix string, np notifyParts, log *slog.Logger) eventParts {
+	store := otpdelivery.Store{Client: rc, Prefix: prefix}
+	bus := &events.Bus{Queue: queueFor(rc, prefix), Log: log}
 	return eventParts{
 		Dispatcher: &otpdelivery.Dispatcher{Store: store, Bus: bus},
 		Notifier:   &notifydelivery.Notifier{Bus: bus},
@@ -33,10 +33,10 @@ func newEventParts(pool *db.Pool, rc *redis.Client, np notifyParts, log *slog.Lo
 
 // newConsumer builds the consumer with the delivery handlers registered. Only the worker runs it. A nil sender
 // leaves the one time code handler out.
-func newConsumer(pool *db.Pool, rc *redis.Client, sender notify.Sender, np notifyParts, log *slog.Logger) *events.Consumer {
-	consumer := &events.Consumer{DB: pool, Queue: events.RedisQueue{Client: rc}, Log: log}
+func newConsumer(pool *db.Pool, rc *redis.Client, prefix string, sender notify.Sender, np notifyParts, log *slog.Logger) *events.Consumer {
+	consumer := &events.Consumer{DB: pool, Queue: queueFor(rc, prefix), Log: log}
 	if sender != nil {
-		otpdelivery.Register(consumer, sender, otpdelivery.Store{Client: rc}, pool, log)
+		otpdelivery.Register(consumer, sender, otpdelivery.Store{Client: rc, Prefix: prefix}, pool, log)
 	}
 	notifydelivery.Register(consumer, &notifydelivery.Handler{DB: pool, Providers: np.InUse, Log: log})
 	return consumer

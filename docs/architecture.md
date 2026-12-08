@@ -24,6 +24,28 @@ They share PostgreSQL and Redis and nothing else. Each runs without the other:
 - Worker down: the API serves requests and saves events. Delivery (codes, receipts) waits in the outbox and a worker
   that starts later delivers it. A code request returns before the code is sent, so customers see a delay, not an error.
 
+### Periodic jobs
+
+The worker runs every periodic job. The API runs none, so a job can never exist only in the API. `internal/archtest`
+fails when a file starts a ticker that is not registered here, and `wiring.Worker.Jobs()` returns the same names.
+
+| Job | What | Binary |
+| --- | --- | --- |
+| `events.consume` | claims published events and runs their handlers (continuous, not timed) | worker |
+| `events.recover` | every 15 s republishes open events nobody processed (lost message, Redis outage, dead consumer) | worker |
+| `sip.scheduler` | every minute plans and runs SIP debits and reminders (only when `SIP_PROVIDER` is set) | worker |
+
+There is no partition or cleanup job yet. When one is added (for example partitions of `events`, or deleting processed
+events), it goes in this table with `worker` as its binary.
+
+### Redis keys shared by the two processes
+
+The API pushes event references to a Redis list and holds one time codes; the worker pops and reads them. Both build the
+keys from `EVENTS_REDIS_PREFIX` (default empty), and both must have the same value. At startup each process records the
+prefix in the unprefixed key `digigold:events:redis_prefix` (set once) and refuses to start when it finds another value
+there, so a mismatch is a start-up error, not events that silently wait for the recovery job. To change the prefix on
+purpose, stop both processes and delete that key.
+
 The worker needs `REDIS_URL` (events travel through it). `OTP_SENDER` and the `NOTIFY_*` provider settings are read by
 the worker; the API only validates `OTP_SENDER` when `AUTH_SECRET` is set. `SIP_PROVIDER` turns the scheduler on (empty
 means off; `fake` is refused in production until a real payment adapter exists). Shutdown: on SIGTERM the jobs stop
