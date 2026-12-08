@@ -177,3 +177,26 @@ var ErrUnknownPurpose = errors.New("notify: unknown code purpose")
 
 // ErrBadCallback is returned by ParseStatus for a callback with a valid signature but a body it cannot read.
 var ErrBadCallback = errors.New("notify: unreadable callback")
+
+// ErrProviderUnavailable marks a send that failed because the provider as a whole cannot carry messages right now
+// (for example a gateway whose session is logged out), not because of this message. The delivery layer tries the
+// next provider of the channel. It is not permanent: with no other provider the message is retried later.
+var ErrProviderUnavailable = errors.New("notify: provider unavailable")
+
+// SendWithFailover sends through the first provider and moves to the next one for as long as the answer is
+// ErrProviderUnavailable. Any other result, success or failure, ends the walk. It returns the provider that gave
+// the final answer, so the caller can record who really carried the message. With no providers it returns
+// ErrProviderUnavailable.
+func SendWithFailover(ctx context.Context, providers []Provider, m Message) (Provider, string, error) {
+	err := ErrProviderUnavailable
+	var last Provider
+	for _, p := range providers {
+		last = p
+		var id string
+		id, err = p.Send(ctx, m)
+		if !errors.Is(err, ErrProviderUnavailable) {
+			return p, id, err
+		}
+	}
+	return last, "", err
+}

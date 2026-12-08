@@ -12,21 +12,24 @@ import (
 
 const markNotificationSent = `-- name: MarkNotificationSent :execrows
 UPDATE notifications
-SET status = 'sent', provider_message_id = $1, attempts = attempts + 1,
-    last_error = NULL, sent_at = $2::timestamptz, updated_at = $2::timestamptz
-WHERE tenant_id = $3 AND uuid = $4 AND status = 'queued'
+SET status = 'sent', provider = $1, provider_message_id = $2, attempts = attempts + 1,
+    last_error = NULL, sent_at = $3::timestamptz, updated_at = $3::timestamptz
+WHERE tenant_id = $4 AND uuid = $5 AND status = 'queued'
 `
 
 type MarkNotificationSentParams struct {
+	Provider          string
 	ProviderMessageID *string
 	Now               time.Time
 	TenantID          int64
 	Uuid              string
 }
 
-// Only a queued row moves to sent: a delivery report that overtook this write is not undone.
+// Only a queued row moves to sent: a delivery report that overtook this write is not undone. The provider is the one
+// that really carried the message, which is not the primary when the message failed over.
 func (q *Queries) MarkNotificationSent(ctx context.Context, arg MarkNotificationSentParams) (int64, error) {
 	result, err := q.db.Exec(ctx, markNotificationSent,
+		arg.Provider,
 		arg.ProviderMessageID,
 		arg.Now,
 		arg.TenantID,
