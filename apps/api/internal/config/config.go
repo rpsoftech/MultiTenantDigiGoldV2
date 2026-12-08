@@ -20,14 +20,33 @@ type Config struct {
 	TLSAskToken     string   // shared secret for /internal/tls/ask; empty disables the endpoint
 	TrustedProxies  []string // proxies whose X-Forwarded-For is believed; empty = loopback and private ranges
 	Env             string   // "production" turns on stricter startup checks
-	OTPSender       string   // "log" prints codes to the log (never in production); empty means none configured
-	AuthSecret      string   // keys the OTP hash; at least 32 characters. Empty disables the auth routes
+	OTPSender       string   // "log" prints codes to the log (never in production), "provider" sends them through the WhatsApp provider
+	Notify          Notify
+	AuthSecret      string // keys the OTP hash; at least 32 characters. Empty disables the auth routes
 	MigrationsDir   string
 	LogLevel        slog.Level
 	LogJSON         bool
 	ShutdownTimeout time.Duration
 	TenantCacheTTL  time.Duration
 	Version         string
+}
+
+// Notify picks the providers for customer messages and holds their settings. A provider name is a registry key:
+// "log" (local and staging only), "whatsapp_cloud" or "smtp". Empty means the channel is not used.
+type Notify struct {
+	WhatsAppProvider string
+	EmailProvider    string
+
+	WhatsAppCloudPhoneNumberID string
+	WhatsAppCloudAccessToken   string
+	WhatsAppCloudAppSecret     string
+	WhatsAppCloudAPIBase       string // empty means the public Graph API
+
+	SMTPHost     string
+	SMTPPort     string
+	SMTPUsername string
+	SMTPPassword string
+	SMTPFrom     string
 }
 
 // Load reads configuration from the process environment.
@@ -55,8 +74,21 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 		Env:           strings.ToLower(get("APP_ENV", "")),
 		OTPSender:     strings.ToLower(get("OTP_SENDER", "")),
 		MigrationsDir: get("MIGRATIONS_DIR", "db/migrations"),
-		LogJSON:       get("LOG_FORMAT", "json") != "text",
-		Version:       get("APP_VERSION", ""),
+		Notify: Notify{
+			WhatsAppProvider:           strings.ToLower(get("NOTIFY_WHATSAPP_PROVIDER", "")),
+			EmailProvider:              strings.ToLower(get("NOTIFY_EMAIL_PROVIDER", "")),
+			WhatsAppCloudPhoneNumberID: get("WHATSAPP_CLOUD_PHONE_NUMBER_ID", ""),
+			WhatsAppCloudAccessToken:   get("WHATSAPP_CLOUD_ACCESS_TOKEN", ""),
+			WhatsAppCloudAppSecret:     get("WHATSAPP_CLOUD_APP_SECRET", ""),
+			WhatsAppCloudAPIBase:       get("WHATSAPP_CLOUD_API_BASE", ""),
+			SMTPHost:                   get("SMTP_HOST", ""),
+			SMTPPort:                   get("SMTP_PORT", ""),
+			SMTPUsername:               get("SMTP_USERNAME", ""),
+			SMTPPassword:               get("SMTP_PASSWORD", ""),
+			SMTPFrom:                   get("SMTP_FROM", ""),
+		},
+		LogJSON: get("LOG_FORMAT", "json") != "text",
+		Version: get("APP_VERSION", ""),
 	}
 	if cfg.DatabaseURL == "" {
 		errs = append(errs, errors.New("DATABASE_URL is required"))

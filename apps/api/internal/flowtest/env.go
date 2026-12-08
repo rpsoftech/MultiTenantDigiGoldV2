@@ -138,11 +138,11 @@ func New(t *testing.T) *Env {
 	}
 	e.Auth.Now = e.Clock.Now
 	e.Pricing = &pricing.Service{Store: pricing.PGStore{Pool: d.App}, Rates: e.Rates, Now: e.Clock.Now}
-	if e.Counter, err = counter.New(d.App, e.Pricing, e.Notify, e.Events.Dispatcher, Secret, Quiet); err != nil {
+	if e.Counter, err = counter.New(d.App, e.Pricing, e.Events.Notifier, e.Events.Dispatcher, Secret, Quiet); err != nil {
 		t.Fatal(err)
 	}
 	e.Counter.Now = e.Clock.Now
-	if e.Withdrawal, err = withdrawal.New(d.App, withdrawal.PricingRates{Svc: e.Pricing}, e.Notify, e.Events.Dispatcher, Secret, Quiet); err != nil {
+	if e.Withdrawal, err = withdrawal.New(d.App, withdrawal.PricingRates{Svc: e.Pricing}, e.Events.Notifier, e.Events.Dispatcher, Secret, Quiet); err != nil {
 		t.Fatal(err)
 	}
 	e.Withdrawal.Now = e.Clock.Now

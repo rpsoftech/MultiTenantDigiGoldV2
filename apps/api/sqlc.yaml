@@ -93,3 +93,10 @@ sql:
         <<: *go
         package: ledgerdb
         out: internal/ledger/ledgerdb
+  - <<: *area
+    queries: internal/notifydelivery/queries
+    gen:
+      go:
+        <<: *go
+        package: notifydeliverydb
+        out: internal/notifydelivery/notifydeliverydb

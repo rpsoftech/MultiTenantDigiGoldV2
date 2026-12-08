@@ -34,6 +34,8 @@ tags:
     description: Redemption at the shop counter, by customer code. Nothing is sold online.
   - name: Internal
     description: Routes for the edge proxy only. Never publish them to the internet.
+  - name: Webhooks
+    description: Callbacks from outside providers. Not tenant scoped; each proves itself with the provider's signature.
 paths:
   /healthz:
     get:
@@ -512,6 +514,83 @@ paths:
           description: Unknown domain, wrong secret, or the route is not enabled. The body is empty.
         "503":
           description: The tenant lookup failed. The body is empty.
+  /webhooks/notifications/{provider}:
+    post:
+      tags: [Webhooks]
+      operationId: receiveNotificationStatus
+      summary: Delivery status of a customer message
+      description: |
+        Called by a message provider (for example `whatsapp_cloud`) to report that a message was sent, delivered, read or
+        failed. The route is not tenant scoped and needs no login: the provider signs the body and the server checks the
+        signature with that provider's secret (WhatsApp sends it in `X-Hub-Signature-256`). The body is the provider's
+        own format, so it is not described here.
+
+        The server finds the notification by provider name and provider message id. Status only moves forward, so a late
+        or repeated callback changes nothing and is counted in `ignored`, as is a report for a message the server does
+        not know. A callback that fails the signature check gets 401 and changes nothing.
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          description: Registry name of the provider.
+          schema:
+            type: string
+            example: whatsapp_cloud
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: The callback was accepted.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [applied, ignored]
+                properties:
+                  applied:
+                    type: integer
+                    description: Notifications whose status moved forward.
+                  ignored:
+                    type: integer
+                    description: Reports that changed nothing.
+              example:
+                applied: 1
+                ignored: 0
+        "400":
+          description: The signature is valid but the body cannot be read (`bad_callback`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: The signature is missing or wrong (`bad_signature`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: No such provider, or the provider sends no callbacks (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          description: The body is larger than 1 MiB (`too_large`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Internal error (`internal`). The provider should retry.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /v1/counter/credits:
     post:
       tags: [Counter]
