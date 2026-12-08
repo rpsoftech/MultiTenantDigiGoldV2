@@ -9,7 +9,7 @@ following Monday.
 ## How a debit happens
 
 1. **Plan.** `Service.Tick` finds active SIPs whose next debit is inside the reminder window (24 hours by default).
-   In one transaction it creates the run (`sip_runs`, unique per SIP and time), saves the `sip.reminder` event and moves
+   In one transaction it creates the run (`sip_runs`, unique per SIP and time), saves the `sip.reminder` message and moves
    the SIP to its next time. Two schedulers, or one scheduler twice, plan a debit once: the SIP row is locked
    (`SKIP LOCKED`) and the unique key backs it up. A run found more than `MaxLate` (6 hours) after its time is
    closed as `skipped_late` and never debited.
@@ -25,11 +25,11 @@ following Monday.
    timeout or a `pending` answer never debits twice. The provider call is never made inside a database transaction.
 4. **Credit.** In one transaction: the ledger entry (`sip_buy`, idempotency key `sip_run:<run uuid>`), the `payments`
    row (provider and the provider's reference), the run moves to `success`, the failure count resets and
-   `sip.debit_succeeded` is saved. If the money was collected but cannot be credited (for example the vendor rate
+   the `sip.executed` message is saved. If the money was collected but cannot be credited (for example the vendor rate
    vanished while the provider was answering), the credit is retried and then the money is refunded
    (`refunding`, then `failed` with reason `fulfilment_failed`).
-5. **Fail.** A refused debit closes the run as `failed`, adds a strike and saves `sip.debit_failed`. The third
-   failure in a row cancels the SIP (`cancel_reason = failed_debits`) and saves `sip.cancelled`. A success resets the count.
+5. **Fail.** A refused debit closes the run as `failed`, adds a strike and saves the `sip.failed` message. The third
+   failure in a row cancels the SIP (`cancel_reason = failed_debits`) and saves `sip.cancelled`. A customer who cancels gets the same message. A success resets the count.
 
 ## Providers
 
@@ -40,5 +40,4 @@ scheduler with only the fake would pretend to collect money.
 ## What is left for other work
 
 - HTTP endpoints for customers (create, list, pause, resume, cancel). The service methods exist and are tested.
-- Starting `Service.Run` and the event handlers (`sip.Register`) in `cmd/api`, with the real collector and notifier.
-- The real notification sender behind `sip.Notifier`.
+- Starting `Service.Run` in `cmd/api`, with the real collector (the notifier is `ev.Notifier`, already built there).

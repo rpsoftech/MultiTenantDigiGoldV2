@@ -11,6 +11,8 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/events"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/ledger"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notifydelivery"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pricing"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/sip/sipdb"
 )
@@ -26,14 +28,6 @@ const (
 	RunSkippedMarket   = "skipped_market"
 	RunSkippedLate     = "skipped_late"
 	RunSkippedInactive = "skipped_inactive"
-)
-
-// Event types. Payloads carry public ids and codes only; the consumer looks the rest up. See docs/events.md.
-const (
-	EventReminder  = "sip.reminder"
-	EventSucceeded = "sip.debit_succeeded"
-	EventFailed    = "sip.debit_failed"
-	EventCancelled = "sip.cancelled"
 )
 
 // Why a debit failed. Provider codes are stored as they come, when they are short machine codes.
@@ -197,7 +191,7 @@ func (s *Service) plan(ctx context.Context, tenantID int64, sipUUID string, now,
 		case at.After(now):
 			in.ReminderSentAt = &now
 		}
-		run, err := q.InsertRun(ctx, in)
+		_, err = q.InsertRun(ctx, in)
 		created := err == nil
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return fmt.Errorf("sip: plan run: %w", err)
@@ -214,8 +208,9 @@ func (s *Service) plan(ctx context.Context, tenantID int64, sipUUID string, now,
 		}
 		runs = 1
 		if in.ReminderSentAt != nil {
-			if ref, err = events.Save(ctx, tx, tenantID, EventReminder, map[string]any{
-				"sip_uuid": sipUUID, "run_uuid": run.Uuid, "scheduled_for": at.UTC().Format(time.RFC3339)}); err != nil {
+			if ref, err = s.Notices.Enqueue(ctx, tx, tenantID, notifydelivery.Request{
+				Kind: notify.KindSIPReminder, CustomerUUID: row.CustomerUuid,
+				Params: map[string]string{"metal": row.Metal, "paid": notify.Rupees(row.AmountPaise), "date": notify.When(at)}}); err != nil {
 				return err
 			}
 			reminders = 1
@@ -507,8 +502,8 @@ func (w *work) credit(ctx context.Context, q pricing.Quote, paymentID string) (s
 		if err := qq.ResetFailedDebits(ctx, sipdb.ResetFailedDebitsParams{Now: now, ID: row.SipID}); err != nil {
 			return fmt.Errorf("sip: reset failures: %w", err)
 		}
-		if ref, err = events.Save(ctx, tx, w.tenantID, EventSucceeded, map[string]any{
-			"sip_uuid": row.SipUuid, "run_uuid": w.runUUID, "transaction_uuid": posted.TransactionUUID}); err != nil {
+		if ref, err = s.Notices.Enqueue(ctx, tx, w.tenantID, notifydelivery.Request{
+			Kind: notify.KindSIPExecuted, Reference: posted.TransactionUUID}); err != nil {
 			return err
 		}
 		out, saved = RunSuccess, true
@@ -546,15 +541,18 @@ func (w *work) fail(ctx context.Context, from, reason string) (string, error) {
 		if err != nil {
 			return fmt.Errorf("sip: record failure: %w", err)
 		}
-		ref, err := events.Save(ctx, tx, w.tenantID, EventFailed, map[string]any{
-			"sip_uuid": row.SipUuid, "run_uuid": w.runUUID, "reason": reason, "failure_count": st.FailureCount})
+		ref, err := s.Notices.Enqueue(ctx, tx, w.tenantID, notifydelivery.Request{
+			Kind: notify.KindSIPFailed, CustomerUUID: row.CustomerUuid,
+			Params: map[string]string{"metal": row.Metal, "paid": notify.Rupees(row.AmountPaise),
+				"date": notify.When(row.ScheduledFor), "reason": failureText(reason)}})
 		if err != nil {
 			return err
 		}
 		refs = append(refs, ref)
 		if st.Status == StatusCancelled {
-			ref, err := events.Save(ctx, tx, w.tenantID, EventCancelled, map[string]any{
-				"sip_uuid": row.SipUuid, "reason": CancelFailedDebits})
+			ref, err := s.Notices.Enqueue(ctx, tx, w.tenantID, notifydelivery.Request{
+				Kind: notify.KindSIPCancelled, CustomerUUID: row.CustomerUuid,
+				Params: map[string]string{"metal": row.Metal, "paid": notify.Rupees(row.AmountPaise), "reason": cancelText(CancelFailedDebits)}})
 			if err != nil {
 				return err
 			}

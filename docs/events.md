@@ -38,11 +38,7 @@ use public UUIDs.
 | `otp.login` | `{"challenge_id": "<uuid>"}` | customer login code request | sends the code through `notify.Sender`, deletes it |
 | `otp.counter_credit` | `{"challenge_id": "<uuid>"}` | counter credit created | same |
 | `otp.withdrawal` | `{"challenge_id": "<uuid>"}` | withdrawal request created | same |
-| `sip.reminder` | `{"sip_uuid", "run_uuid", "scheduled_for"}` | SIP scheduler, when a debit is planned inside the reminder window | tells the customer the debit is coming (`sip.Notifier`) |
-| `sip.debit_succeeded` | `{"sip_uuid", "run_uuid", "transaction_uuid"}` | SIP debit collected and credited | tells the customer what was bought |
-| `sip.debit_failed` | `{"sip_uuid", "run_uuid", "reason", "failure_count"}` | SIP debit failed (reason is a short code) | tells the customer, with the number of failures in a row |
-| `sip.cancelled` | `{"sip_uuid", "reason"}` | third failed debit in a row (`failed_debits`), or the customer (`customer`) | tells the customer |
-| `notification.send` | `{"kind": "receipt.withdrawal", "reference": "<transaction uuid>"}` or `{"kind": "sip.failed", "customer_uuid": "<uuid>", "params": {...}}` | counter credit confirmed, withdrawal completed, and later purchases and SIPs | writes one `notifications` row per channel and sends it through the providers (see `docs/notifications.md`) |
+| `notification.send` | `{"kind": "receipt.withdrawal", "reference": "<transaction uuid>"}` or `{"kind": "sip.failed", "customer_uuid": "<uuid>", "params": {...}}` | counter credit confirmed, withdrawal completed, SIP reminders, instalments, failures and cancels, and later purchases | writes one `notifications` row per channel and sends it through the providers (see `docs/notifications.md`) |
 
 ### One time code delivery
 
@@ -59,12 +55,13 @@ use public UUIDs.
   does not hold the customer back), the counter credit request is cancelled, and a withdrawal only gets an audit row.
   Each writes an audit row with actor `system`.
 
-### SIP events
+### SIP messages
 
-The SIP scheduler (`apps/api/internal/sip`) saves these in the transaction that plans or closes a run, and publishes them
-after the commit. Handlers turn them into customer notices through the `sip.Notifier` interface; the notification work
-supplies the real sender, `sip.LogNotifier` stands in until then. The payloads hold public ids and short codes only.
-`docs/sip.md` describes the scheduler.
+The SIP scheduler (`apps/api/internal/sip`) raises no event types of its own. In the transaction that plans a debit,
+closes a run or cancels a SIP it calls `notifydelivery.Notifier.Enqueue`, which saves one `notification.send` event
+(kinds `sip.reminder`, `sip.executed`, `sip.failed`, `sip.cancelled`), and it publishes after the commit. The event
+holds the transaction uuid, or the customer uuid and display values; no phone number. `docs/sip.md` describes the
+scheduler and `docs/notifications.md` the delivery.
 
 ## Retention
 

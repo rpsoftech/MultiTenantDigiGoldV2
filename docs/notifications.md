@@ -66,10 +66,10 @@ paise as `Rs 1,23,456.78`, milligrams as `1.500 g`, dates in IST.
 | `otp.login`, `otp.counter_credit`, `otp.withdrawal` | one time codes | `otpdelivery` (not stored, see below) |
 | `receipt.counter_credit`, `receipt.withdrawal` | receipt of the movement | counter credit confirmed, withdrawal completed |
 | `purchase.completed` | an online purchase | online purchase (phase 2) |
-| `sip.executed`, `sip.failed` | a SIP instalment | SIP scheduler |
+| `sip.reminder`, `sip.executed`, `sip.failed`, `sip.cancelled` | a SIP debit coming up, done, refused, or the SIP cancelled | SIP scheduler (same transaction as the change) |
 | `kyc.verified`, `kyc.rejected` | the result of a KYC attempt | KYC verification (`internal/kyc`) |
 
-Kinds that are about a transaction (`notify.TransactionBacked`) are queued with the transaction uuid. Others (`sip.failed`)
+Kinds that are about a transaction (`notify.TransactionBacked`) are queued with the transaction uuid. Others (`sip.reminder`, `sip.failed`, `sip.cancelled`)
 carry the customer uuid and display values in `params`; `events.Save` refuses a parameter named like a secret.
 
 ## One time codes

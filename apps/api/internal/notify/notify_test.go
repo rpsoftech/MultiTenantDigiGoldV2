@@ -52,3 +52,20 @@ func TestLogSenderMasksThePhone(t *testing.T) {
 	}
 	_ = io.Discard
 }
+
+func TestSIPReminderAndCancelTemplates(t *testing.T) {
+	c, err := Render(KindSIPReminder, map[string]string{"shop": "Shop", "metal": "gold", "paid": Rupees(100000), "date": "07 Dec 2026, 10:00 AM IST"})
+	if err != nil || c.Template != "sip_reminder" || len(c.Params) != 4 || !strings.Contains(c.Text, "Rs 1,000.00") {
+		t.Fatalf("reminder: %+v %v", c, err)
+	}
+	c, err = Render(KindSIPCancelled, map[string]string{"shop": "Shop", "metal": "gold", "paid": Rupees(100000), "reason": "you cancelled it"})
+	if err != nil || c.Template != "sip_cancelled" || !strings.Contains(c.Text, "you cancelled it") {
+		t.Fatalf("cancelled: %+v %v", c, err)
+	}
+	if _, err := Render(KindSIPReminder, map[string]string{"shop": "Shop"}); err == nil {
+		t.Fatal("a reminder without its parameters was rendered")
+	}
+	if TransactionBacked(KindSIPReminder) || TransactionBacked(KindSIPCancelled) || !TransactionBacked(KindSIPExecuted) {
+		t.Fatal("transaction backed kinds")
+	}
+}
