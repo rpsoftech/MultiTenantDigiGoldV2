@@ -267,6 +267,39 @@ func TestSchedulerThatLostTheCreditRaceStaysQuiet(t *testing.T) {
 	}
 }
 
+// A run another scheduler finished between the scan and the lock is not counted again by the one that arrives late.
+func TestLateSchedulerDoesNotCountFinishedRuns(t *testing.T) {
+	w := newWorld(t)
+	good := w.create(w.customer(w.tn, "9876500001"), "k1", rupees1000, daily("10:00"))
+	bad := w.create(w.customer(w.tn, "9876500002"), "k2", rupees1000, daily("10:00"))
+	w.fake.Script = func(r sip.ChargeRequest, _ int) (sip.ChargeResult, error) {
+		if w.count(`SELECT count(*) FROM sip_runs r JOIN sips s ON s.id = r.sip_id WHERE r.uuid = $1::uuid AND s.uuid = $2::uuid`, r.Key, bad.UUID) == 1 {
+			return sip.ChargeResult{Status: sip.ChargeFailed, FailureCode: "declined"}, nil
+		}
+		return sip.ChargeResult{Status: sip.ChargeSucceeded}, nil
+	}
+	w.at(ist(2026, 12, 7, 10, 1))
+	if r := w.tick(); r.Debited != 1 || r.Failed != 1 {
+		t.Fatalf("tick: %+v", r)
+	}
+	w.settle()
+	for _, id := range []string{good.UUID, bad.UUID} {
+		var runUUID string
+		if err := w.d.Admin.QueryRow(context.Background(),
+			`SELECT r.uuid::text FROM sip_runs r JOIN sips s ON s.id = r.sip_id WHERE s.uuid = $1::uuid ORDER BY r.scheduled_for LIMIT 1`, id).Scan(&runUUID); err != nil {
+			t.Fatal(err)
+		}
+		out, err := w.svc.Process(db.WithTenantID(context.Background(), w.tn.ID), w.tn.ID, runUUID)
+		if err != nil || out != "" {
+			t.Fatalf("a finished run was reported again: %q %v", out, err)
+		}
+	}
+	w.settle()
+	if w.transactions() != 1 || w.notes.Count(sip.KindSuccess) != 1 || w.notes.Count(sip.KindFailure) != 1 {
+		t.Fatalf("%d transactions, %d success and %d failure notices", w.transactions(), w.notes.Count(sip.KindSuccess), w.notes.Count(sip.KindFailure))
+	}
+}
+
 func TestWeekdaysOnly(t *testing.T) {
 	w := newWorld(t)
 	c := w.customer(w.tn, "9876500001")

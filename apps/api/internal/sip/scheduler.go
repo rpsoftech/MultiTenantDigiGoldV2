@@ -255,7 +255,8 @@ func (s *Service) process(ctx context.Context, tenantID int64, runUUID string) (
 	case RunRefunding:
 		return w.refund(ctx)
 	}
-	return row.Outcome, nil
+	// Already finished, by another worker since the scan found it: that worker counted and announced it.
+	return "", nil
 }
 
 // work is one run on its way through the states.
