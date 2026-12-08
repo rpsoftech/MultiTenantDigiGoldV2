@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -59,9 +60,11 @@ func newEnv(t *testing.T, at string) *env {
 		Pricer: &markupPricer{markup: map[string]int64{tenantA: 100, tenantB: 5000, tenantL: 1}},
 		Store:  store, Cal: cal, MaxAge: 30 * time.Second, Now: clk.Now,
 	})
-	srv := httptest.NewServer(HTTP{Ingestor: &Ingestor{Store: store, Cal: cal, Pub: hub, Now: clk.Now}, Hub: hub}.Handler())
+	e := &env{hub: hub, ing: &Ingestor{Store: store, Cal: cal, Pub: hub, Now: clk.Now}, store: store, clk: clk}
+	srv := httptest.NewServer(HTTP{Ingestor: e.ing, Hub: hub}.Handler())
 	t.Cleanup(func() { srv.Close(); hub.Close() })
-	return &env{hub: hub, ing: &Ingestor{Store: store, Cal: cal, Pub: hub, Now: clk.Now}, store: store, clk: clk, url: srv.URL}
+	e.url = srv.URL
+	return e
 }
 
 // client collects events by name.
@@ -103,6 +106,10 @@ func (e *env) connectURL(t *testing.T, target, tenant string, headers http.Heade
 		t.Fatal(err)
 	}
 	c := &client{s: s, events: make(chan ev, 64)}
+	var settled atomic.Bool // a connect or a connect_error arrived: the handshake did not get lost
+	for _, n := range []string{"connect", "connect_error"} {
+		s.On(types.EventName(n), func(...any) { settled.Store(true) })
+	}
 	for _, name := range []string{EventSnapshot, EventTick, EventStale, EventMarket, "connect_error"} {
 		name := name
 		s.On(types.EventName(name), func(args ...any) {
@@ -116,8 +123,40 @@ func (e *env) connectURL(t *testing.T, target, tenant string, headers http.Heade
 		})
 	}
 	s.Connect()
-	t.Cleanup(func() { s.Disconnect() })
+	stop, done := make(chan struct{}), make(chan struct{})
+	go func() { defer close(done); retryLostHandshake(sioDialer{s}, &settled, stop, 750*time.Millisecond) }()
+	// Wait for the retry loop to end before disconnecting, so a redial cannot race with the teardown.
+	t.Cleanup(func() { close(stop); <-done; s.Disconnect() })
 	return c
+}
+
+type dialer interface {
+	connected() bool
+	redial()
+}
+
+type sioDialer struct{ s *sio.Socket }
+
+func (d sioDialer) connected() bool { return d.s.Connected() }
+func (d sioDialer) redial()         { d.s.Disconnect(); d.s.Connect() }
+
+// retryLostHandshake reconnects when a connection attempt gets no answer at all. The Socket.IO server library
+// sends the engine open packet before it listens for the first Socket.IO packet, so on a busy machine the
+// client's connect packet can arrive too early and be dropped; the attempt then stalls until the server's connect
+// timeout. Hub code is not involved: it never sees such a connection. Real clients recover through their own
+// reconnect, the tests do the same here and still assert on what the hub does with a connection that arrives.
+func retryLostHandshake(d dialer, settled *atomic.Bool, stop <-chan struct{}, wait time.Duration) {
+	for range 8 {
+		select {
+		case <-stop:
+			return
+		case <-time.After(wait):
+		}
+		if settled.Load() || d.connected() {
+			return
+		}
+		d.redial()
+	}
 }
 
 func (c *client) expect(t *testing.T, name string) map[string]any {
@@ -203,6 +242,50 @@ func TestRoomIsolationPerTenant(t *testing.T) {
 	}
 	a.expectNone(t, EventTick, 200*time.Millisecond)
 	b.expectNone(t, EventTick, 200*time.Millisecond)
+}
+
+type fakeDialer struct {
+	mu       sync.Mutex
+	connects int
+	okOnTry  int // the connect call that finally gets through
+	isUp     bool
+}
+
+func (f *fakeDialer) redial() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.connects++
+	f.isUp = f.connects >= f.okOnTry
+}
+func (f *fakeDialer) connected() bool { f.mu.Lock(); defer f.mu.Unlock(); return f.isUp }
+
+func TestLostHandshakeIsRetried(t *testing.T) {
+	// The first two attempts get no answer at all; the helper must try again until one gets through, and stop then.
+	f := &fakeDialer{okOnTry: 3}
+	var settled atomic.Bool
+	done := make(chan struct{})
+	go func() { retryLostHandshake(f, &settled, make(chan struct{}), 10*time.Millisecond); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("retry helper did not finish")
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.connects != 3 || !f.isUp {
+		t.Fatalf("connects = %d connected = %v, want 3 true", f.connects, f.isUp)
+	}
+}
+
+func TestSettledHandshakeIsNotRetried(t *testing.T) {
+	// A connect_error is an answer: a rejected tenant must not be dialled again.
+	f := &fakeDialer{okOnTry: 99}
+	var settled atomic.Bool
+	settled.Store(true)
+	retryLostHandshake(f, &settled, make(chan struct{}), 10*time.Millisecond)
+	if f.connects != 0 {
+		t.Fatalf("redialled %d times after an answer", f.connects)
+	}
 }
 
 func TestNoRoomNoDelivery(t *testing.T) {

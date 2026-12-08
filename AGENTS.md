@@ -91,6 +91,11 @@ A multitenant digital gold and e-commerce platform. One codebase serves every te
 - Events, change-log entries and application logs never contain secrets, OTPs, tokens or full KYC data.
 - This repository is for code. Business plans, vendor agreements and similar documents are kept elsewhere.
 
+## Security scans
+
+- `.github/workflows/security.yml` runs govulncheck and npm audit, `.github/workflows/secret-scan.yml` runs gitleaks; `.github/dependabot.yml` opens grouped weekly update pull requests. See `docs/security-scans.md`.
+- Do not silence a finding to make a run green. Fix it, or add a narrow, commented exception (`.gitleaks.toml`, `.gitleaksignore`).
+
 ## Code style
 
 - No tool, assistant or product names in code, comments, commit messages, branch names or pull requests.
