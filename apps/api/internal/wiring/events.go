@@ -31,10 +31,13 @@ func newEventParts(pool *db.Pool, rc *redis.Client, np notifyParts, log *slog.Lo
 	}
 }
 
-// newConsumer builds the consumer with the delivery handlers registered. Only the worker runs it.
+// newConsumer builds the consumer with the delivery handlers registered. Only the worker runs it. A nil sender
+// leaves the one time code handler out.
 func newConsumer(pool *db.Pool, rc *redis.Client, sender notify.Sender, np notifyParts, log *slog.Logger) *events.Consumer {
 	consumer := &events.Consumer{DB: pool, Queue: events.RedisQueue{Client: rc}, Log: log}
-	otpdelivery.Register(consumer, sender, otpdelivery.Store{Client: rc}, pool, log)
+	if sender != nil {
+		otpdelivery.Register(consumer, sender, otpdelivery.Store{Client: rc}, pool, log)
+	}
 	notifydelivery.Register(consumer, &notifydelivery.Handler{DB: pool, Providers: np.InUse, Log: log})
 	return consumer
 }

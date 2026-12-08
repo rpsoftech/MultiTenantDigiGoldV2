@@ -6,6 +6,9 @@ services:
     pull_policy: always
     environment:
       API_DOCS_ENABLED: "true"
+  worker:
+    image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/digigold-api:${IMAGE_TAG:?set IMAGE_TAG}
+    pull_policy: always
   rates:
     image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/digigold-rates:${IMAGE_TAG:?set IMAGE_TAG}
     pull_policy: always

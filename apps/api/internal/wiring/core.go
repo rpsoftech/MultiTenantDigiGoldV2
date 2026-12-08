@@ -15,6 +15,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/config"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/events"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pricing"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/server"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/sip"
@@ -130,9 +131,15 @@ func (c *Core) NewWorker() (*Worker, error) {
 	if err != nil {
 		return nil, err
 	}
-	sender, err := newOTPSender(cfg, np, log)
-	if err != nil {
-		return nil, err
+	// Without OTP_SENDER authentication is off (the API refuses AUTH_SECRET without it), so no code is ever queued
+	// and the code handler is left out. Receipts and other messages are still delivered.
+	var sender notify.Sender
+	if cfg.OTPSender != "" {
+		if sender, err = newOTPSender(cfg, np, log); err != nil {
+			return nil, err
+		}
+	} else {
+		log.Info("OTP_SENDER is not set: one time code delivery is off")
 	}
 	w := &Worker{Consumer: newConsumer(c.Pool, c.Redis, sender, np, log)}
 	if w.SIP, err = c.newSIP(np); err != nil {

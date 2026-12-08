@@ -348,3 +348,22 @@ func (e env) openNoFlush(t *testing.T) *wiring.Core {
 	t.Cleanup(c.Close)
 	return c
 }
+
+func TestWorkerWithoutOTPSenderStillBuilds(t *testing.T) {
+	e := newEnv(t)
+	e.cfg.OTPSender = ""
+	c := e.open(t)
+	if _, err := c.NewWorker(); err != nil {
+		t.Fatalf("worker refused to start without OTP_SENDER: %v", err)
+	}
+}
+
+func TestWorkerRefusesUnsafeOTPSender(t *testing.T) {
+	e := newEnv(t)
+	e.cfg.Env = "production"
+	e.cfg.OTPSender = "log"
+	c := e.open(t)
+	if _, err := c.NewWorker(); err == nil {
+		t.Fatal("log sender accepted in production")
+	}
+}

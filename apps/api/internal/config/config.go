@@ -85,7 +85,7 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 
 	cfg := Config{
 		HTTPAddr:      get("HTTP_ADDR", ":8080"),
-		WorkerAddr:    get("WORKER_HTTP_ADDR", ":8081"),
+		WorkerAddr:    get("WORKER_HTTP_ADDR", ":8083"),
 		SIPProvider:   strings.ToLower(get("SIP_PROVIDER", "")),
 		DatabaseURL:   get("DATABASE_URL", ""),
 		DatabaseRole:  get("DATABASE_ROLE", "digigold_app"),
