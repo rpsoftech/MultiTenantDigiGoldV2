@@ -26,6 +26,7 @@ type Config struct {
 	OTPSender       string   // "log" prints codes to the log (never in production), "provider" sends them through the WhatsApp provider
 	Notify          Notify
 	KYC             KYC
+	Secrets         Secrets
 	AuthSecret      string // keys the OTP hash; at least 32 characters. Empty disables the auth routes
 	MigrationsDir   string
 	LogLevel        slog.Level
@@ -56,6 +57,15 @@ type Notify struct {
 	SMTPUsername string
 	SMTPPassword string
 	SMTPFrom     string
+}
+
+// Secrets holds the master keys that seal tenant provider credentials at rest. Keys is "id:base64,id2:base64" with
+// 32 byte keys; Active names the key that seals new values (it may be left out when there is one key). Empty Keys turns
+// per-tenant provider credentials off: providers then use the environment settings only. To rotate, see
+// docs/provider-credentials.md.
+type Secrets struct {
+	Keys   string
+	Active string
 }
 
 // KYC picks the verification provider and holds its settings. Provider is a registry name: "setu", or "fake" (local
@@ -113,6 +123,7 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 			SMTPPassword:               get("SMTP_PASSWORD", ""),
 			SMTPFrom:                   get("SMTP_FROM", ""),
 		},
+		Secrets: Secrets{Keys: get("SECRETS_KEYS", ""), Active: get("SECRETS_ACTIVE_KEY", "")},
 		KYC: KYC{
 			Provider:              strings.ToLower(get("KYC_PROVIDER", "")),
 			SetuBaseURL:           get("SETU_BASE_URL", ""),

@@ -23,8 +23,10 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/kyc"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pricing"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/secretbox"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/server"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenancy"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenantconfig"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/testutil"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/withdrawal"
 )
@@ -34,6 +36,9 @@ const Password = "correct horse battery"
 
 // Secret keys the code hashes in tests.
 var Secret = []byte("0123456789abcdef0123456789abcdef")
+
+// MasterKey is the 32 byte master key "k1" of the credential service in tests.
+var MasterKey = []byte("k1-master-key-for-tests-32bytes!")
 
 // RatePaiseG is the vendor rate for both metals: Rs 6,000 a gram.
 const RatePaiseG int64 = 600_000
@@ -101,9 +106,12 @@ type Env struct {
 	Withdrawal *withdrawal.Service
 	KYC        *kyc.Service
 	KYCFake    *kyc.Fake
-	App        *fiber.App
-	Events     *eventstest.World
-	tokens     []string
+	// ProviderConfigs is the per-tenant credential service, sealed with MasterKey ("k1"). Logs goes to ConfigLog.
+	ProviderConfigs *tenantconfig.Service
+	ConfigLog       *bytes.Buffer
+	App             *fiber.App
+	Events          *eventstest.World
+	tokens          []string
 }
 
 // New builds the world. The test is skipped without TEST_DATABASE_URL.
@@ -158,9 +166,18 @@ func New(t *testing.T) *Env {
 		t.Fatal(err)
 	}
 	e.KYC.Now = e.Clock.Now
+	ring, err := secretbox.NewKeyring(map[string][]byte{"k1": MasterKey}, "k1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Everything the credential service and the HTTP layer log lands here, so tests can check it holds no secret.
+	e.ConfigLog = &bytes.Buffer{}
+	cfgLog := slog.New(slog.NewTextHandler(e.ConfigLog, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	e.ProviderConfigs = &tenantconfig.Service{Pool: d.App, Keys: ring, Default: tenancy.PGStore{Pool: d.App}, Log: cfgLog, Now: e.Clock.Now}
 	e.App, err = server.New(server.Deps{
-		Logger: Quiet, DB: d.App, Auth: e.Auth, Pricing: e.Pricing, Counter: e.Counter, Withdrawal: e.Withdrawal, KYC: e.KYC,
-		Resolver: &tenancy.Resolver{Store: tenancy.PGStore{Pool: d.App}},
+		Logger: cfgLog, DB: d.App, Auth: e.Auth, Pricing: e.Pricing, Counter: e.Counter, Withdrawal: e.Withdrawal, KYC: e.KYC,
+		ProviderConfigs: e.ProviderConfigs,
+		Resolver:        &tenancy.Resolver{Store: tenancy.PGStore{Pool: d.App}},
 	})
 	if err != nil {
 		t.Fatal(err)
