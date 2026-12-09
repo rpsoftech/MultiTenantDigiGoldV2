@@ -1,3 +1,6 @@
 # Empty RATES_INGEST_TOKEN placeholder in the rates example file (the value is blank); flagged by the generic key rule.
 840c09f20812027615d4a5e5be55e1abbf7c11be:services/rates/.env.example:generic-api-key:6
 72213fd119542d589112fdf506a326e436e58879:services/rates/.env.example:generic-api-key:6
+# Fake test values in the provider credentials flow test, since replaced with plain words in the next commit.
+d2f33d16b2c5df6aa24d4cbb79de89c72c75826e:apps/api/internal/flowtest/providerconfig_test.go:generic-api-key:24
+d2f33d16b2c5df6aa24d4cbb79de89c72c75826e:apps/api/internal/flowtest/providerconfig_test.go:generic-api-key:281

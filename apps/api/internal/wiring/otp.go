@@ -25,7 +25,7 @@ func newOTPSender(cfg config.Config, np notifyParts, log *slog.Logger) (notify.S
 		}
 		ps := notify.ProviderSender{Provider: np.WhatsApp}
 		if np.WhatsAppFallback != nil {
-			ps.Fallbacks = []notify.Provider{np.WhatsAppFallback}
+			ps.Fallbacks = append([]notify.Provider{np.WhatsAppFallback}, np.WhatsAppMore...)
 		}
 		return ps, nil
 	case "":

@@ -114,3 +114,10 @@ sql:
         <<: *go
         package: kycdb
         out: internal/kyc/kycdb
+  - <<: *area
+    queries: internal/tenantconfig/queries
+    gen:
+      go:
+        <<: *go
+        package: tenantconfigdb
+        out: internal/tenantconfig/tenantconfigdb

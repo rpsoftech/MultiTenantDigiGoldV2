@@ -47,6 +47,9 @@ the WhatsApp provider, and each real provider is tested against a local fake ser
 | `whatsapp_gateway` | whatsapp | `WHATSAPP_GATEWAY_BASE_URL`, `WHATSAPP_GATEWAY_TOKEN` |
 | `log_whatsapp`, `log_email` (config value `log`) | both | none; prints message text, so it is refused when `APP_ENV=production` |
 
+With `SECRETS_KEYS` set, every provider above also takes its settings per tenant at send time (the tenant's own, else the
+platform default tenant's, else the environment settings in this table): see `docs/provider-credentials.md`.
+
 `NOTIFY_WHATSAPP_PROVIDER` and `NOTIFY_EMAIL_PROVIDER` choose the providers. Settings of a provider that is not chosen
 but is incomplete fail the start, they are not skipped silently. The WhatsApp number is the customer's `whatsapp`
 field, or the phone when that is empty. Email goes to the customer's `email` when there is one.
