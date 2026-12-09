@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"runtime/debug"
 	"sync"
 	"time"
 
@@ -19,6 +20,8 @@ type Handler struct {
 	// Failed runs once, after the event was marked failed for good (retries used up, or a permanent error).
 	// It undoes what the event was meant to finish. It must be idempotent too. Optional.
 	Failed func(ctx context.Context, ev Event, cause error) error
+	// Policy is the retry policy of this event type. Zero fields mean the consumer defaults.
+	Policy Policy
 }
 
 type permanentError struct{ err error }
@@ -166,7 +169,7 @@ func (c *Consumer) Process(ctx context.Context, ref Ref) (Result, error) {
 		if err != nil {
 			return err
 		}
-		ev = Event{UUID: row.Uuid, TenantID: row.TenantID, Type: row.EventType, Payload: row.Payload,
+		ev = Event{UUID: row.Uuid, TenantID: row.TenantID, Type: row.EventType, Version: int(row.SchemaVersion), Payload: row.Payload,
 			Attempts: int(row.Attempts), CreatedAt: row.CreatedAt}
 		return nil
 	})
@@ -194,23 +197,38 @@ func (c *Consumer) Process(ctx context.Context, ref Ref) (Result, error) {
 		return Result{Outcome: Done}, nil
 	}
 
+	pol := c.policy(ev.Type)
 	var perm permanentError
-	if errors.As(runErr, &perm) || ev.Attempts >= c.maxAttempts() {
-		if err := c.mark(rctx, func(q *eventsdb.Queries) (int64, error) {
-			return q.MarkEventFailed(rctx, eventsdb.MarkEventFailedParams{Now: ptr(c.now()), LastError: ptr(runErr.Error()), Uuid: ev.UUID})
-		}); err != nil {
-			return Result{}, fmt.Errorf("events: mark failed %s: %w", ev.UUID, err)
+	isPerm := errors.As(runErr, &perm)
+	if isPerm || ev.Attempts >= pol.maxAttempts {
+		reason := ReasonRetriesExhausted
+		if isPerm {
+			reason = ReasonPermanent
+		}
+		notice, won, err := c.lock(rctx, ev, runErr, reason, pol)
+		if err != nil {
+			return Result{}, fmt.Errorf("events: lock %s: %w", ev.UUID, err)
+		}
+		if !won { // another process locked it first and did the work below
+			return Result{Outcome: Skipped}, nil
 		}
 		c.Log.ErrorContext(ctx, "ALERT event failed permanently",
-			"event", ev.UUID, "type", ev.Type, "tenant", ev.TenantID, "attempts", ev.Attempts, "error", runErr)
+			"event", ev.UUID, "type", ev.Type, "tenant", ev.TenantID, "attempts", ev.Attempts,
+			"reason", reason, "tenant_visible", pol.TenantVisible, "error", runErr)
 		c.failedHook(rctx, ev, runErr)
+		if notice != nil {
+			if err := c.Queue.Push(rctx, *notice); err != nil {
+				// Saved with the lock. The recovery job republishes it.
+				c.Log.WarnContext(ctx, "event.failed publish failed, the recovery job will retry", "event", notice.UUID, "error", err)
+			}
+		}
 		return Result{Outcome: Failed}, nil
 	}
 
-	wait := c.backoff(ev.Attempts)
+	wait := pol.backoff(ev.Attempts)
 	next := c.now().Add(wait)
 	if err := c.mark(rctx, func(q *eventsdb.Queries) (int64, error) {
-		return q.RetryEventLater(rctx, eventsdb.RetryEventLaterParams{NextAttemptAt: next, LastError: ptr(runErr.Error()), Uuid: ev.UUID})
+		return q.RetryEventLater(rctx, eventsdb.RetryEventLaterParams{NextAttemptAt: next, LastError: ptr(runErr.Error()), Now: ptr(c.now()), Uuid: ev.UUID})
 	}); err != nil {
 		return Result{}, fmt.Errorf("events: schedule retry %s: %w", ev.UUID, err)
 	}
@@ -230,9 +248,19 @@ func (c *Consumer) mark(ctx context.Context, f func(q *eventsdb.Queries) (int64,
 
 func (c *Consumer) handler(t string) (Handler, bool) {
 	c.mu.RLock()
-	defer c.mu.RUnlock()
 	h, ok := c.handlers[t]
+	c.mu.RUnlock()
+	if !ok && t == FailedEventType {
+		// Until a subscriber exists (tenant webhooks, ops tooling) the notice is only logged, so it does not fail
+		// for want of a handler.
+		return Handler{Run: c.logFailedNotice, Policy: failedNoticePolicy}, true
+	}
 	return h, ok
+}
+
+func (c *Consumer) logFailedNotice(ctx context.Context, ev Event) error {
+	c.Log.WarnContext(ctx, "event.failed", "notice", ev.UUID, "payload", string(ev.Payload))
+	return nil
 }
 
 func (c *Consumer) run(ctx context.Context, ev Event) (err error) {
@@ -326,17 +354,33 @@ func (c *Consumer) Run(ctx context.Context) error {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			c.work(ctx)
+			c.supervise(ctx, "event worker", c.work)
 		}()
 	}
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		c.recoverLoop(ctx)
+		c.supervise(ctx, "event recovery", c.recoverLoop)
 	}()
 	<-ctx.Done()
 	wg.Wait()
 	return nil
+}
+
+// supervise runs f until ctx ends. A panic is logged as an alert and f is started again after a second, so one bad
+// event or a nil pointer cannot silence the consumer or take the process down.
+func (c *Consumer) supervise(ctx context.Context, name string, f func(context.Context)) {
+	for ctx.Err() == nil {
+		func() {
+			defer func() {
+				if r := recover(); r != nil {
+					c.Log.ErrorContext(ctx, "ALERT "+name+" panicked, restarting", "panic", r, "stack", string(debug.Stack()))
+				}
+			}()
+			f(ctx)
+		}()
+		sleep(ctx, time.Second)
+	}
 }
 
 func (c *Consumer) work(ctx context.Context) {
@@ -364,11 +408,19 @@ func (c *Consumer) work(ctx context.Context) {
 		}
 		if res.Outcome == Retry {
 			// Wake the event up again when it is due. If this process dies first, the recovery job does it.
-			time.AfterFunc(res.RetryIn, func() {
-				pctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
-				defer cancel()
-				_ = c.Queue.Push(pctx, ref)
-			})
+			// The timer is dropped when the consumer stops: the queue may already be closed, and the recovery job of
+			// the next consumer finds the event.
+			go func() {
+				t := time.NewTimer(res.RetryIn)
+				defer t.Stop()
+				select {
+				case <-ctx.Done():
+				case <-t.C:
+					pctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+					defer cancel()
+					_ = c.Queue.Push(pctx, ref)
+				}
+			}()
 		}
 	}
 }

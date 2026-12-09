@@ -53,3 +53,14 @@ func TestLoadErrors(t *testing.T) {
 		})
 	}
 }
+
+func TestLoadWorkerSettings(t *testing.T) {
+	cfg, err := LoadFrom(lookup(map[string]string{"DATABASE_URL": "postgres://x"}))
+	if err != nil || cfg.WorkerAddr != ":8083" || cfg.SIPProvider != "" {
+		t.Fatalf("defaults: %v %+v", err, cfg)
+	}
+	cfg, err = LoadFrom(lookup(map[string]string{"DATABASE_URL": "postgres://x", "WORKER_HTTP_ADDR": ":9100", "SIP_PROVIDER": "FAKE", "EVENTS_REDIS_PREFIX": "stg:"}))
+	if err != nil || cfg.WorkerAddr != ":9100" || cfg.SIPProvider != "fake" || cfg.EventsPrefix != "stg:" {
+		t.Fatalf("overrides: %v %+v", err, cfg)
+	}
+}

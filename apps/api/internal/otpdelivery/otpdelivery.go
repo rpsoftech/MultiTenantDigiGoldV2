@@ -152,7 +152,7 @@ func Register(c *events.Consumer, sender notify.Sender, store Store, pool *db.Po
 	for _, p := range []notify.Purpose{notify.PurposeLogin, notify.PurposeCounterCredit, notify.PurposeWithdrawal} {
 		t, _ := EventType(p)
 		h := &handler{purpose: p, sender: sender, store: store, pool: pool, log: log}
-		c.Handle(t, events.Handler{Run: h.run, Failed: h.failed})
+		c.Handle(t, events.Handler{Run: h.run, Failed: h.failed, Policy: events.PolicyShort}) // platform only: a late code is worthless
 	}
 }
 

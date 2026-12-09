@@ -21,8 +21,136 @@ The code is in `apps/api/internal/events` (outbox, queue, consumer) and `apps/ap
 Delivery is **at least once**. A consumer can die after its side effect and before it marks the event processed, so
 every handler must be idempotent.
 
-The consumer runs inside the API process (`cmd/api`). `events.Consumer` only needs a pool, a queue and the registered
-handlers, so a separate worker can run the same code later.
+The API only saves and publishes events. The consumer and the recovery job run in the worker process (`cmd/worker`,
+see [architecture.md](architecture.md)): `events.Consumer` needs a pool, a queue and the registered handlers. The API
+answers requests with the worker down, and a worker started later drains what waited in the database.
+
+## The EventBus interface
+
+Modules depend on `events.EventBus`, not on Redis or the outbox tables:
+
+```go
+type EventBus interface {
+    Publish(ctx context.Context, refs ...Ref) error      // after the transaction committed
+    Subscribe(eventType string, h Handler)               // one handler per type, at least once, idempotent
+}
+```
+
+Saving stays `events.Save(ctx, tx, ...)` inside the caller's transaction, because the event has to commit with the
+change. The implementation today is `events.OutboxBus`: the Postgres outbox is the record, a Redis list wakes the
+consumers, and the recovery job covers a lost message. A broker can replace the Redis list (and the recovery job's
+republish) by implementing the same two methods; the handlers and the payloads do not change.
+
+## Versioned event type names
+
+A type name is `<domain>.<action>`, lowercase, and names a payload contract. The names in the table below are version 1.
+
+- Adding an optional field to a payload is not a new version. Handlers ignore fields they do not know.
+- Removing or renaming a field, or changing what a field means, is a new version: publish `<name>.v2` and subscribe both
+  names until no open event of the old name is left (`SELECT count(*) FROM events WHERE event_type = '<name>' AND
+  processed_at IS NULL AND failed_at IS NULL`). Then remove the old handler.
+- A handler for an unknown type fails the event with `no handler for type` and the usual retries, so deploy the
+  consumer that knows a new type before the producer that raises it.
+
+## Failure classes in handlers
+
+A handler returns one of three things, and the consumer treats them differently:
+
+| Handler result | Meaning | What the consumer does |
+| --- | --- | --- |
+| `nil` | done | marks the event processed |
+| an ordinary error (or a panic) | retryable: the database, a provider outage, Redis | records `last_error`, releases the claim, schedules the next try with a growing wait; the recovery job also republishes it if this process dies |
+| `events.Permanent(err)` | no retry can fix it: a bad payload, an unknown kind, missing configuration the event depends on | marks the event failed at once with the reason in `last_error`, logs an `ALERT` line, runs the handler's `Failed` hook |
+
+Retries are bounded: after `MaxAttempts` (5) the event is failed the same way. A failed event (`failed_at` set, reason in
+`last_error`) is the dead-letter state: nothing retries it again and it stays in the table for a person to look at. An
+event type with no handler is retryable, because a new type can be deployed to the consumer a little after the producer;
+it is failed after the same limit. Alert on the `ALERT event failed permanently` log line and on rows with `failed_at`
+set.
+
+## Retry policy, locking and `event.failed`
+
+Every event type has a retry policy, registered with its handler (`events.Handler.Policy`). A type without one uses the
+consumer defaults (5 tries, 2 s doubling to 5 min).
+
+| Type | Max attempts | Backoff | Visible to the tenant |
+| --- | --- | --- | --- |
+| `otp.login`, `otp.counter_credit`, `otp.withdrawal` | 3 | 1 s doubling, at most 10 s (`events.PolicyShort`) | no, platform only |
+| `notification.send` | default (5) | default | yes |
+| `event.failed` | 3 | 1 s doubling, at most 10 s | no |
+| payment and ledger effects (none yet) | 10 | 10 s doubling, at most 15 min (`events.PolicyMoney`) | yes |
+
+`TenantVisible` marks the failures a tenant should hear about (payment, SIP, KYC, notification). The rest are platform
+only (infrastructure) and go to ops alerts. Only tenant visible failures will later be sent to that tenant's webhook
+(issue 28, not built); the flag travels in the notice so that sender can filter. A `Backoff` set on the `Consumer`
+itself overrides every policy (tests use it to run fast). Attempts are counted in the `events.attempts` column, one per
+claim.
+
+When the last attempt fails, or a handler returns `events.Permanent`, the event is **locked**: `failed_at` is set,
+`failure_reason` is `retries_exhausted` or `permanent`, and `last_error` and `first_failed_at` are kept. A locked
+event is never claimed, never republished by the recovery job and never deleted. It stays until an operator requeues it.
+
+In the same transaction as the lock, the consumer saves a notice, `event.failed` (version 1):
+
+```json
+{"event_id": "<uuid>", "event_type": "payment.capture", "tenant_id": "<tenant uuid>", "reason": "retries_exhausted",
+ "attempts": 10, "first_failed_at": "2026-12-08T10:00:00Z", "failed_at": "2026-12-08T13:00:00Z", "tenant_visible": true}
+```
+
+The notice holds only those fields. It never holds the payload of the original event, the error text (which can quote
+data), personal data or an internal id. It is published after the commit like any event, and exists once per lock: the
+`UPDATE` that sets `failed_at` decides which worker saves it, so concurrent workers, duplicate queue messages and an
+expired lease cannot produce two. Until a subscriber exists (webhooks, ops tooling) the built in handler only logs it.
+
+**No recursion.** `event.failed` never emits another `event.failed`. It has its own policy (3 tries); if it cannot be
+handled it ends in the plain failed state with an `ALERT event failed permanently` log line, which is the ops alert.
+
+### Looking at locked events and requeueing one
+
+`Consumer.ListFailed(ctx, tenantID, eventType, limit)` lists locked events (newest first, every tenant when `tenantID`
+is 0) without their payloads. `Consumer.Requeue(ctx, tenantID, eventUUID)` gives a locked event a fresh set of attempts
+and publishes it again; `requeued_count` records it. Fix the cause first: if the handler fails again the event is
+locked again and a new notice is saved. There is no HTTP route yet; a platform admin route can wrap these two methods.
+
+## Idempotency: a handler may run twice
+
+Delivery is at least once, so **every handler must be safe to run twice for the same event**, including after it
+already did part of its work. Typical ways: key the side effect on the event or a business id (the notification row per
+event and channel, the provider message id), make the write conditional (`... WHERE status = 'queued'`), or treat "already
+done" as success (the OTP handler finds the code deleted and sends nothing). A handler that cannot be made idempotent
+does not belong in a consumer. Tests for a new handler include running the same event twice.
+
+## The envelope is an external contract
+
+An event is its envelope plus its payload. Envelope: `uuid` (the public id), `event_type`, `schema_version` (integer,
+at least 1, stored in the `events` table and given to handlers as `Event.Version`), `created_at`. The payload is a JSON
+object that holds ids and display values, never secrets. Treat both as an API: other systems may read them one day.
+
+- Payload shapes below are exact. Tests pin them (`TestNotificationPayloadShapeIsVersion1`,
+  `TestOTPPayloadShapeIsVersion1`), so renaming or removing a field fails until a new version exists.
+- A breaking change raises the version: save with `events.SaveV(..., version, payload)`, keep the handler for the old
+  version until no open event with it is left, then remove it.
+- The secret scan (`eventstest.Leaks`) runs over the payload of every kind that can be queued
+  (`TestEveryNotificationKindPayloadHasNoSecrets`), and over every payload the flow tests produce.
+
+| Type | Version | Payload (exact) |
+| --- | --- | --- |
+| `otp.login`, `otp.counter_credit`, `otp.withdrawal` | 1 | `{"challenge_id": "<uuid>"}` |
+| `notification.send` (transaction backed kinds) | 1 | `{"kind": "<kind>", "reference": "<transaction uuid>"}` |
+| `event.failed` | 1 | see the section on locking |
+| `notification.send` (other kinds) | 1 | `{"kind": "<kind>", "customer_uuid": "<uuid>", "params": {"<name>": "<display value>"}}` |
+
+## One consumer per event, and future subscribers
+
+Our consumers claim a row of the `events` table with one `UPDATE` and the winner runs the handler. That is a work queue:
+**an external subscriber must never claim rows from our outbox.** A second system racing the same claim would decide, by
+timing, which of the two handles an event, and each would starve the other.
+
+Not built yet, and kept possible: a second consumer of the same event (an analytics feed, a webhook sender, a split-out
+service) gets its own delivery state, either its own cursor over the events (last processed `id`) or its own consumer
+group on a broker, so every subscriber sees every event it asked for. That is why `events.EventBus` names a
+`Subscribe(eventType, handler)` and says nothing about rows or claims: an implementation may deliver per subscriber.
+When the first such subscriber exists, add the cursor or group to the implementation, not to the callers.
 
 ## Rules for payloads
 

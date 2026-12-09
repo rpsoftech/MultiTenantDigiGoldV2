@@ -5,6 +5,8 @@ Go backend (Fiber v3).
 ## Layout
 
 - `cmd/api` entry point. `api` serves, `api migrate` applies `db/migrations` and exits.
+- `cmd/worker` the event consumer, outbox recovery and SIP scheduler, with its own `/healthz` and `/readyz` (`WORKER_HTTP_ADDR`). See `docs/architecture.md`.
+- `internal/wiring` builds both processes from the same parts. `internal/archtest` enforces the module boundaries.
 - `internal/config` environment settings.
 - `internal/db` pooled access, tenant scoped transactions, migration runner.
 - `internal/tenancy` domain to tenant lookup (Redis in front of PostgreSQL), status rules, request middleware.

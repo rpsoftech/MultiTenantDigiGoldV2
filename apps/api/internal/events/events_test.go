@@ -3,6 +3,7 @@ package events_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -645,5 +646,46 @@ func TestRunRetriesAFailedEventAfterTheBackoffWithoutRecovery(t *testing.T) {
 	}
 	if at, p, f, _ := r.row(t, ref.UUID); !p || f || at != 3 || calls.Load() != 3 {
 		t.Fatalf("attempts=%d processed=%v failed=%v calls=%d", at, p, f, calls.Load())
+	}
+}
+
+// The version is part of the envelope: it is stored, handed to the handler, and cannot be below 1.
+func TestEventVersionTravelsInTheEnvelope(t *testing.T) {
+	r := newRig(t)
+	var mu sync.Mutex
+	got := map[string]int{}
+	r.w.Consumer.Handle("test.versioned", events.Handler{Run: func(_ context.Context, ev events.Event) error {
+		var p struct{ K string }
+		if err := json.Unmarshal(ev.Payload, &p); err != nil {
+			return err
+		}
+		mu.Lock()
+		got[p.K] = ev.Version
+		mu.Unlock()
+		return nil
+	}})
+	save := func(k string, version int) error {
+		return r.d.App.WithTenantTx(r.ctx(r.a), func(ctx context.Context, tx pgx.Tx) error {
+			var err error
+			if version == 0 {
+				_, err = events.Save(ctx, tx, r.a.ID, "test.versioned", map[string]string{"K": k})
+			} else {
+				_, err = events.SaveV(ctx, tx, r.a.ID, "test.versioned", version, map[string]string{"K": k})
+			}
+			return err
+		})
+	}
+	if err := save("default", 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := save("three", 3); err != nil {
+		t.Fatal(err)
+	}
+	if err := save("zero", -1); err == nil {
+		t.Fatal("version below 1 accepted")
+	}
+	r.w.Settle(t)
+	if got["default"] != 1 || got["three"] != 3 {
+		t.Fatalf("versions %v", got)
 	}
 }

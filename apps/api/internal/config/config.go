@@ -14,6 +14,9 @@ import (
 // Config holds every runtime setting. Secrets come from the environment only.
 type Config struct {
 	HTTPAddr        string
+	EventsPrefix    string // put before every Redis key of the event queue and the one time code store; the API and the worker must use the same value
+	WorkerAddr      string // health endpoints of the worker process
+	SIPProvider     string // payment provider the worker's SIP scheduler debits through; "fake" is refused in production, empty turns the scheduler off
 	DatabaseURL     string
 	DatabaseRole    string   // role assumed after connect so row-level security applies
 	RedisURL        string   // empty disables the tenant cache
@@ -83,6 +86,9 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 
 	cfg := Config{
 		HTTPAddr:      get("HTTP_ADDR", ":8080"),
+		EventsPrefix:  get("EVENTS_REDIS_PREFIX", ""),
+		WorkerAddr:    get("WORKER_HTTP_ADDR", ":8083"),
+		SIPProvider:   strings.ToLower(get("SIP_PROVIDER", "")),
 		DatabaseURL:   get("DATABASE_URL", ""),
 		DatabaseRole:  get("DATABASE_ROLE", "digigold_app"),
 		RedisURL:      get("REDIS_URL", ""),

@@ -77,6 +77,7 @@ A multitenant digital gold and e-commerce platform. One codebase serves every te
 - A query sqlc cannot express (dynamic SQL, DDL, a table the migrations do not create) may stay hand-written. Say why in a comment next to it, and still run it through the tenant transaction.
 - Run generated queries on the transaction `WithTenantTx` gives you (`authdb.New(tx)`), never on the bare pool, so row-level security applies.
 - Every tenant-owned table has `tenant_id` and row-level security. Set `app.tenant_id` at the start of each request.
+- Modules do not import another module's sqlc package or touch another module's tables. Call the owner through a small interface or an outbox event. `internal/archtest` enforces it and lists the exceptions that remain (see `docs/architecture.md`). Events and jobs run in `cmd/worker`, never in `cmd/api`.
 - Never make an external call (HTTP, messaging) inside a database transaction. Publish events only after the transaction commits.
 - Every data write that matters also produces an event or a change-log entry in the same transaction. The event outbox and the change log are planned work (issues #57 and #58); until they land, do not add ad-hoc replacements.
 - Never return internal error text on a 5xx response. Log the cause with the request id and return a generic message.

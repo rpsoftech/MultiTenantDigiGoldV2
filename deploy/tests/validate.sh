@@ -23,6 +23,19 @@ for env in local staging production; do
   else bad "compose $env"; fi
 done
 
+# The worker is the api image run with the worker entrypoint, and it has its own health check.
+for env in local staging production; do
+  cfg=$(docker compose --project-directory deploy/compose \
+    -f deploy/compose/compose.yml -f "deploy/compose/compose.$env.yml" config 2>/dev/null || true)
+  worker=$(printf '%s\n' "$cfg" | awk '/^  worker:/{f=1;next} /^  [a-z]+:/{f=0} f')
+  if printf '%s\n' "$worker" | grep -q '/usr/local/bin/worker' && printf '%s\n' "$worker" | grep -q '8083/readyz'; then
+    ok "compose $env worker service"
+  else bad "compose $env worker service (entrypoint or healthcheck missing)"; fi
+done
+if grep -q 'ARG WORKER_PKG=./cmd/worker' deploy/docker/api.Dockerfile \
+  && grep -q '/usr/local/bin/worker' deploy/docker/api.Dockerfile; then
+  ok "api image carries the worker binary"; else bad "api image must build and copy cmd/worker"; fi
+
 # Compose must refuse to start without required secrets.
 if env -u DATABASE_URL docker compose --project-directory deploy/compose \
   -f deploy/compose/compose.yml -f deploy/compose/compose.staging.yml config -q 2>/dev/null; then
@@ -157,8 +170,7 @@ if deploy/tests/check-go-version.sh >/dev/null; then ok "image go versions satis
 gofix() {
   local d="$tmp/gofix"
   rm -rf "$d"; mkdir -p "$d/deploy/docker" "$d/svc/a"
-  printf '%s
-' "$1" > "$d/svc/a/go.mod"
+  printf '%s\n' "$1" > "$d/svc/a/go.mod"
   printf '%s
 FROM scratch
 ' "$2" > "$d/deploy/docker/a.Dockerfile"

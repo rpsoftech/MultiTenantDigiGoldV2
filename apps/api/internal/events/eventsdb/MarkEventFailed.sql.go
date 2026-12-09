@@ -10,22 +10,49 @@ import (
 	"time"
 )
 
-const markEventFailed = `-- name: MarkEventFailed :execrows
+const markEventFailed = `-- name: MarkEventFailed :one
 UPDATE events
-SET failed_at = $1, claimed_until = NULL, last_error = $2
-WHERE uuid = $3 AND processed_at IS NULL AND failed_at IS NULL
+SET failed_at = $1, claimed_until = NULL, last_error = $2,
+    failure_reason = $3, first_failed_at = COALESCE(first_failed_at, $1)
+WHERE uuid = $4 AND processed_at IS NULL AND failed_at IS NULL
+RETURNING uuid, tenant_id, event_type, attempts, first_failed_at, failed_at, failure_reason
 `
 
 type MarkEventFailedParams struct {
-	Now       *time.Time
-	LastError *string
-	Uuid      string
+	Now           *time.Time
+	LastError     *string
+	FailureReason *string
+	Uuid          string
 }
 
-func (q *Queries) MarkEventFailed(ctx context.Context, arg MarkEventFailedParams) (int64, error) {
-	result, err := q.db.Exec(ctx, markEventFailed, arg.Now, arg.LastError, arg.Uuid)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+type MarkEventFailedRow struct {
+	Uuid          string
+	TenantID      int64
+	EventType     string
+	Attempts      int32
+	FirstFailedAt *time.Time
+	FailedAt      *time.Time
+	FailureReason *string
+}
+
+// Locks the event. The single UPDATE decides the winner, so the lock (and the event.failed notice saved with it) happens
+// once however many workers get here. Returns no row when the event was already processed or failed.
+func (q *Queries) MarkEventFailed(ctx context.Context, arg MarkEventFailedParams) (MarkEventFailedRow, error) {
+	row := q.db.QueryRow(ctx, markEventFailed,
+		arg.Now,
+		arg.LastError,
+		arg.FailureReason,
+		arg.Uuid,
+	)
+	var i MarkEventFailedRow
+	err := row.Scan(
+		&i.Uuid,
+		&i.TenantID,
+		&i.EventType,
+		&i.Attempts,
+		&i.FirstFailedAt,
+		&i.FailedAt,
+		&i.FailureReason,
+	)
+	return i, err
 }

@@ -23,8 +23,43 @@ services:
       REDIS_URL: ${REDIS_URL:?set REDIS_URL}
       PLATFORM_DOMAIN: ${PLATFORM_DOMAIN:-localhost}
       TLS_ASK_TOKEN: ${TLS_ASK_TOKEN:-}
+      EVENTS_REDIS_PREFIX: ${EVENTS_REDIS_PREFIX:-}
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 20s
+
+  # The worker is the api image with another entrypoint: event consumer, outbox recovery and the SIP scheduler.
+  # It serves only /healthz and /readyz, on its own port, and is not reachable from outside.
+  worker:
+    <<: *service
+    image: ${IMAGE_REGISTRY:-ghcr.io/example}/digigold-api:${IMAGE_TAG:-dev}
+    entrypoint: ["/usr/local/bin/worker"]
+    environment:
+      APP_ENV: ${APP_ENV:?set APP_ENV}
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+      REDIS_URL: ${REDIS_URL:?set REDIS_URL}
+      WORKER_HTTP_ADDR: ":8083"
+      EVENTS_REDIS_PREFIX: ${EVENTS_REDIS_PREFIX:-}
+      OTP_SENDER: ${OTP_SENDER:-}
+      NOTIFY_WHATSAPP_PROVIDER: ${NOTIFY_WHATSAPP_PROVIDER:-}
+      NOTIFY_WHATSAPP_FALLBACK_PROVIDER: ${NOTIFY_WHATSAPP_FALLBACK_PROVIDER:-}
+      NOTIFY_EMAIL_PROVIDER: ${NOTIFY_EMAIL_PROVIDER:-}
+      WHATSAPP_CLOUD_PHONE_NUMBER_ID: ${WHATSAPP_CLOUD_PHONE_NUMBER_ID:-}
+      WHATSAPP_CLOUD_ACCESS_TOKEN: ${WHATSAPP_CLOUD_ACCESS_TOKEN:-}
+      WHATSAPP_CLOUD_APP_SECRET: ${WHATSAPP_CLOUD_APP_SECRET:-}
+      WHATSAPP_GATEWAY_BASE_URL: ${WHATSAPP_GATEWAY_BASE_URL:-}
+      WHATSAPP_GATEWAY_TOKEN: ${WHATSAPP_GATEWAY_TOKEN:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SIP_PROVIDER: ${SIP_PROVIDER:-}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8083/readyz"]
       interval: 15s
       timeout: 3s
       retries: 5

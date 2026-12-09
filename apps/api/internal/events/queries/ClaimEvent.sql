@@ -8,4 +8,4 @@ WHERE uuid = sqlc.arg(uuid)
   AND processed_at IS NULL AND failed_at IS NULL
   AND next_attempt_at <= sqlc.arg(now)
   AND (claimed_until IS NULL OR claimed_until <= sqlc.arg(now))
-RETURNING id, uuid, tenant_id, event_type, payload, attempts, created_at;
+RETURNING id, uuid, tenant_id, event_type, schema_version, payload, attempts, created_at;

@@ -9,6 +9,14 @@ services:
       redis: { condition: service_healthy }
     ports: ["8080:8080"]
 
+  worker:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/api.Dockerfile
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
   rates:
     build:
       context: ../..
