@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	neturl "net/url"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -39,7 +40,13 @@ func newEnv(t *testing.T) env {
 	url, real := eventstest.RedisURL(t)
 	if real {
 		// A Redis database of its own, so no other package shares the default queue key.
-		url = strings.TrimSuffix(url, "/") + "/9"
+		// Set the path instead of appending: the URL may already end in a db number.
+		u, err := neturl.Parse(url)
+		if err != nil {
+			t.Fatal(err)
+		}
+		u.Path = "/9"
+		url = u.String()
 	}
 	cfg := config.Config{
 		DatabaseURL: d.URL, DatabaseRole: "digigold_app", RedisURL: url,
