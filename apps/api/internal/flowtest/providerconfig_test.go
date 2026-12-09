@@ -21,7 +21,7 @@ const (
 	secretToken = "EAAG-super-secret-token-0123456789"
 	secretApp   = "app-secret-value-abcdef"
 	secretNext  = "EAAG-rotated-token-ZZZZ9876543210"
-	secretKey   = "rzp_secret_xyz_1234567890"
+	secretKey   = "fake-payment-secret-not-real"
 )
 
 func waCreds(token string) map[string]any {
@@ -278,7 +278,7 @@ func TestMessagingFallsBackToDefaultTenantButPaymentAndERPDoNot(t *testing.T) {
 		"whatsapp": {"provider": "whatsapp_gateway", "credentials": map[string]string{"base_url": "https://gw.example", "token": "default-gateway-token-1234"}},
 		"email":    {"provider": "smtp", "credentials": map[string]string{"host": "smtp.example", "from": "Shop <a@example.com>", "password": "smtp-password-0001"}},
 		"payment":  {"provider": "razorpay", "credentials": map[string]string{"key_id": "rzp_live_1234567890", "key_secret": secretKey}},
-		"erp":      {"provider": "jwelly", "credentials": map[string]string{"base_url": "https://erp.example", "api_key": "erp-api-key-1234567"}},
+		"erp":      {"provider": "jwelly", "credentials": map[string]string{"base_url": "https://erp.example", "api_key": "fake-erp-key-not-real"}},
 	} {
 		if r := putConfig(t, e, ownerB, kind, body); r.Status != 200 {
 			t.Fatalf("seed %s: %d %v", kind, r.Status, r.Body)
