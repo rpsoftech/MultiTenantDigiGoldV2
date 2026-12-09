@@ -1,0 +1,13 @@
+title = "digigold secret scanning"
+
+[extend]
+useDefault = true
+
+# Dummy values that tests and example files use on purpose. Each entry names one exact value, so a real
+# secret in the same files is still reported.
+[[allowlists]]
+description = "dummy values in tests, examples and deploy checks"
+regexes = [
+  '''0123456789abcdef0123456789abcdef''',
+  '''ZHVtbXlkdW1teWR1bW15ZHVtbXlkdW1teWR1bW15ZHU=''',
+]

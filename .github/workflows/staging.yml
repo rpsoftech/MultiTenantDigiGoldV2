@@ -1,0 +1,40 @@
+name: Staging
+
+# Every merge to a phase staging branch or to main builds images and deploys them to staging.
+# This is also the server update hook: deploy files are synced on each run.
+on:
+  push:
+    branches: [main, "staging/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.t.outputs.tag }}
+    steps:
+      - id: t
+        run: echo "tag=sha-${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: tag
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/build-images.yml
+    with:
+      tag: ${{ needs.tag.outputs.tag }}
+
+  deploy:
+    needs: [tag, build]
+    uses: ./.github/workflows/deploy-server.yml
+    with:
+      environment: staging
+      tag: ${{ needs.tag.outputs.tag }}
+    secrets: inherit

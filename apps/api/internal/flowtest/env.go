@@ -1,0 +1,338 @@
+// Package flowtest is the test harness for the counter credit and withdrawal flows: a migrated database, real
+// auth, real pricing on a fake rate source, and the HTTP app. It is imported only by tests.
+package flowtest
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http/httptest"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/gofiber/fiber/v3"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/counter"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/eventstest"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/kyc"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pricing"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/server"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenancy"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/testutil"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/withdrawal"
+)
+
+// Password is the password of every seeded staff user.
+const Password = "correct horse battery"
+
+// Secret keys the code hashes in tests.
+var Secret = []byte("0123456789abcdef0123456789abcdef")
+
+// RatePaiseG is the vendor rate for both metals: Rs 6,000 a gram.
+const RatePaiseG int64 = 600_000
+
+// Quiet is a logger that prints nothing.
+var Quiet = slog.New(slog.NewTextHandler(io.Discard, nil))
+
+// Clock is a settable time source.
+type Clock struct {
+	mu sync.Mutex
+	t  time.Time
+}
+
+// Now returns the current fake time.
+func (c *Clock) Now() time.Time { c.mu.Lock(); defer c.mu.Unlock(); return c.t }
+
+// Set moves the clock to t. Do it before signing anyone in: sessions are timed by this clock.
+func (c *Clock) Set(t time.Time) { c.mu.Lock(); c.t = t; c.mu.Unlock() }
+
+// Advance moves the clock forward.
+func (c *Clock) Advance(d time.Duration) { c.mu.Lock(); c.t = c.t.Add(d); c.mu.Unlock() }
+
+// Rates is a controllable vendor rate source.
+type Rates struct {
+	mu     sync.Mutex
+	Clock  *Clock
+	Rate   int64
+	Open   bool
+	Absent bool
+}
+
+// Vendor implements pricing.RateSource.
+func (r *Rates) Vendor(context.Context, pricing.Metal) (pricing.VendorRate, bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.Absent {
+		return pricing.VendorRate{}, false, nil
+	}
+	return pricing.VendorRate{RatePaiseG: r.Rate, AsOf: r.Clock.Now()}, true, nil
+}
+
+// Market implements pricing.RateSource.
+func (r *Rates) Market(context.Context) (pricing.MarketState, bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.Absent {
+		return pricing.MarketState{}, false, nil
+	}
+	return pricing.MarketState{Open: r.Open, Reason: "test"}, true, nil
+}
+
+// SetAbsent makes the rate service look down.
+func (r *Rates) SetAbsent(v bool) { r.mu.Lock(); r.Absent = v; r.mu.Unlock() }
+
+// Env is one running test world with two tenants, A and B.
+type Env struct {
+	DB         *testutil.DB
+	A, B       testutil.Tenant
+	Clock      *Clock
+	Rates      *Rates
+	Notify     *notify.Recorder
+	Auth       *auth.Service
+	Pricing    *pricing.Service
+	Counter    *counter.Service
+	Withdrawal *withdrawal.Service
+	KYC        *kyc.Service
+	KYCFake    *kyc.Fake
+	App        *fiber.App
+	Events     *eventstest.World
+	tokens     []string
+}
+
+// New builds the world. The test is skipped without TEST_DATABASE_URL.
+func New(t *testing.T) *Env {
+	t.Helper()
+	d := testutil.NewDB(t)
+	e := &Env{DB: d, Notify: &notify.Recorder{}}
+	e.Clock = &Clock{t: time.Now().UTC().Truncate(time.Second)}
+	e.Rates = &Rates{Clock: e.Clock, Rate: RatePaiseG, Open: true}
+	e.A = d.SeedTenant(t, "Shop A", "a.test", "active")
+	e.B = d.SeedTenant(t, "Shop B", "b.test", "active")
+	for _, tn := range []testutil.Tenant{e.A, e.B} {
+		for _, m := range []string{"gold", "silver"} {
+			if _, err := d.Admin.Exec(context.Background(),
+				`INSERT INTO pricing_settings (tenant_id, metal, price_mode) VALUES ($1, $2::metal_t, 'dynamic')`, tn.ID, m); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+
+	e.Events = eventstest.New(t, d.App, d.Admin, e.Notify)
+	e.Notify.Flush = func() { e.Events.Settle(t) }
+	// Whatever a flow test does, no event it produced may hold a code, a token or a password.
+	t.Cleanup(func() {
+		secrets := append([]string{Password}, e.tokens...)
+		for _, c := range e.Notify.Codes {
+			secrets = append(secrets, c.OTP)
+		}
+		eventstest.AssertNoSecrets(t, d.Admin, secrets...)
+	})
+
+	var err error
+	if e.Auth, err = auth.NewService(d.App, e.Events.Dispatcher, auth.Config{Secret: Secret, AccessTTL: 24 * time.Hour}, Quiet); err != nil {
+		t.Fatal(err)
+	}
+	e.Auth.Now = e.Clock.Now
+	e.Pricing = &pricing.Service{Store: pricing.PGStore{Pool: d.App}, Rates: e.Rates, Now: e.Clock.Now}
+	if e.Counter, err = counter.New(d.App, e.Pricing, e.Events.Notifier, e.Events.Dispatcher, Secret, Quiet); err != nil {
+		t.Fatal(err)
+	}
+	e.Counter.Now = e.Clock.Now
+	if e.Withdrawal, err = withdrawal.New(d.App, withdrawal.PricingRates{Svc: e.Pricing}, e.Events.Notifier, e.Events.Dispatcher, Secret, Quiet); err != nil {
+		t.Fatal(err)
+	}
+	e.Withdrawal.Now = e.Clock.Now
+	e.KYCFake = &kyc.Fake{}
+	kycReg := kyc.NewRegistry()
+	if err := kycReg.Register(e.KYCFake); err != nil {
+		t.Fatal(err)
+	}
+	if e.KYC, err = kyc.New(d.App, kycReg, "fake", e.Events.Notifier, Quiet); err != nil {
+		t.Fatal(err)
+	}
+	e.KYC.Now = e.Clock.Now
+	e.App, err = server.New(server.Deps{
+		Logger: Quiet, DB: d.App, Auth: e.Auth, Pricing: e.Pricing, Counter: e.Counter, Withdrawal: e.Withdrawal, KYC: e.KYC,
+		Resolver: &tenancy.Resolver{Store: tenancy.PGStore{Pool: d.App}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return e
+}
+
+// Ctx is a context that carries the tenant.
+func (e *Env) Ctx(tn testutil.Tenant) context.Context {
+	return db.WithTenantID(context.Background(), tn.ID)
+}
+
+// Session is a signed in user.
+type Session struct {
+	Tenant    testutil.Tenant
+	Token     string
+	UUID      string
+	Principal auth.Principal
+}
+
+// Staff seeds a staff user of the role and signs them in.
+func (e *Env) Staff(t *testing.T, tn testutil.Tenant, email, role string) Session {
+	t.Helper()
+	h, err := auth.HashPassword(Password)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.DB.Admin.Exec(context.Background(),
+		`INSERT INTO staff_users (tenant_id, email, role, password_hash) VALUES ($1, $2, $3::staff_role_t, $4)`,
+		tn.ID, email, role, h); err != nil {
+		t.Fatal(err)
+	}
+	tok, err := e.Auth.StaffLogin(e.Ctx(tn), email, Password, auth.Meta{IP: "10.0.0.2"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return e.session(t, tn, tok)
+}
+
+// Customer signs a customer in through the real one time code flow, creating the account.
+func (e *Env) Customer(t *testing.T, tn testutil.Tenant, phone string) Session {
+	t.Helper()
+	ctx := e.Ctx(tn)
+	if _, err := e.Auth.RequestOTP(ctx, phone, auth.Meta{IP: "10.0.0.1"}); err != nil {
+		t.Fatal(err)
+	}
+	sent, ok := e.Notify.LastCodeFor(phone)
+	if !ok {
+		t.Fatal("no login code was delivered")
+	}
+	tok, err := e.Auth.VerifyOTP(ctx, phone, sent.OTP, auth.Meta{IP: "10.0.0.1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Seeded customers are fully verified so tests can move real sums; tests of the KYC limit lower it again.
+	if _, err := e.DB.Admin.Exec(context.Background(),
+		`UPDATE customers SET kyc_tier = 'full', kyc_provider = 'seed', kyc_verified_at = now() WHERE uuid = $1::uuid`, tok.Subject.UUID); err != nil {
+		t.Fatal(err)
+	}
+	return e.session(t, tn, tok)
+}
+
+func (e *Env) session(t *testing.T, tn testutil.Tenant, tok auth.Tokens) Session {
+	t.Helper()
+	e.tokens = append(e.tokens, tok.AccessToken, tok.RefreshToken)
+	p, err := e.Auth.Authenticate(e.Ctx(tn), tok.AccessToken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return Session{Tenant: tn, Token: tok.AccessToken, UUID: tok.Subject.UUID, Principal: p}
+}
+
+// Resp is an HTTP answer.
+type Resp struct {
+	Status int
+	Body   map[string]any
+}
+
+// Str reads a string field.
+func (r Resp) Str(k string) string { s, _ := r.Body[k].(string); return s }
+
+// Int reads a whole number field.
+func (r Resp) Int(k string) int64 { f, _ := r.Body[k].(float64); return int64(f) }
+
+// ErrCode is the error code of a failed answer.
+func (r Resp) ErrCode() string {
+	m, _ := r.Body["error"].(map[string]any)
+	s, _ := m["code"].(string)
+	return s
+}
+
+// Call sends a JSON request to the app on the tenant's host.
+func (e *Env) Call(t *testing.T, s Session, method, path, key string, body any) Resp {
+	t.Helper()
+	return e.CallTenant(t, s.Tenant, s.Token, method, path, key, body)
+}
+
+// CallTenant is Call with an explicit tenant and token, for requests that cross tenants on purpose.
+func (e *Env) CallTenant(t *testing.T, tn testutil.Tenant, token, method, path, key string, body any) Resp {
+	t.Helper()
+	var rd io.Reader
+	if body != nil {
+		b, _ := json.Marshal(body)
+		rd = bytes.NewReader(b)
+	}
+	req := httptest.NewRequest(method, path, rd)
+	req.Host = tn.Domain
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	if key != "" {
+		req.Header.Set("Idempotency-Key", key)
+	}
+	resp, err := e.App.Test(req, fiber.TestConfig{Timeout: 30 * time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(resp.Body)
+	var m map[string]any
+	_ = json.Unmarshal(raw, &m)
+	return Resp{Status: resp.StatusCode, Body: m}
+}
+
+// Count runs a count query as the owner, bypassing row-level security.
+func (e *Env) Count(t *testing.T, sql string, args ...any) int {
+	t.Helper()
+	var n int
+	if err := e.DB.Admin.QueryRow(context.Background(), sql, args...).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+// BalanceMg is the derived balance of a customer's wallet, read as the owner.
+func (e *Env) BalanceMg(t *testing.T, customerUUID, metal string) int64 {
+	t.Helper()
+	var n int64
+	if err := e.DB.Admin.QueryRow(context.Background(),
+		`SELECT COALESCE(SUM(l.quantity_mg), 0)::bigint FROM ledger_entries l
+		 JOIN wallets w ON w.id = l.wallet_id JOIN customers c ON c.id = w.customer_id
+		 WHERE c.uuid = $1::uuid AND w.metal = $2::metal_t`, customerUUID, metal).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+var keySeq atomic.Int64
+
+// Key returns a fresh idempotency key.
+func Key(prefix string) string {
+	return fmt.Sprintf("%s-%d-%d", prefix, time.Now().UnixNano(), keySeq.Add(1))
+}
+
+// Fund credits a customer's wallet through the real counter flow and returns the quantity credited.
+func (e *Env) Fund(t *testing.T, staff, customer Session, metal string, amountPaise int64) int64 {
+	t.Helper()
+	cr := e.Call(t, staff, "POST", "/v1/counter/credits", Key("fund"),
+		map[string]any{"customer_uuid": customer.UUID, "metal": metal, "amount_paise": amountPaise})
+	if cr.Status != 201 {
+		t.Fatalf("fund create: %d %v", cr.Status, cr.Body)
+	}
+	code, ok := e.Notify.LastCode()
+	if !ok {
+		t.Fatal("no code sent")
+	}
+	cf := e.Call(t, staff, "POST", "/v1/counter/credits/"+cr.Str("uuid")+"/confirm", "", map[string]any{"otp": code.OTP})
+	if cf.Status != 200 {
+		t.Fatalf("fund confirm: %d %v", cf.Status, cf.Body)
+	}
+	return cf.Int("quantity_mg")
+}

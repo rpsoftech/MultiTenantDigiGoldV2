@@ -1,0 +1,89 @@
+// Package archtest enforces the module boundaries of the API: a module may not import another module's sqlc
+// package or touch another module's tables. It has no runtime code; the rules are in the tests and are described in
+// docs/architecture.md. This file holds what the tests check against.
+package archtest
+
+// Modules are the packages under internal/ that own code and data. A subpackage belongs to its parent module
+// (internal/notify/smtpmail is part of notify). Everything else under internal/ is shared infrastructure that any
+// module may use: config, db, httpx, txhttp, sqlq, server, wiring and the test helpers.
+var Modules = []string{
+	"audit", "auth", "counter", "events", "kyc", "ledger", "notify", "notifydelivery",
+	"otpdelivery", "otpgate", "pricing", "sip", "tenancy", "withdrawal",
+}
+
+// TableOwner says which module owns every table. A table that is not listed here fails the test, so a new
+// migration has to name its owner. "future" marks tables that no code in this module touches yet; "vendor" belongs
+// to the vendor platform (services/vendor) and the API must never touch it.
+var TableOwner = map[string]string{
+	"tenants": "tenancy", "tenant_domains": "tenancy", "config_versions": "tenancy",
+
+	"customers": "auth", "staff_users": "auth", "auth_sessions": "auth", "auth_rate_events": "auth",
+	"otp_challenges": "auth",
+
+	"audit_logs": "audit",
+
+	"wallets": "ledger", "ledger_entries": "ledger", "transactions": "ledger", "payments": "ledger",
+
+	"pricing_settings": "pricing", "rate_quotes": "pricing",
+
+	"counter_credit_requests": "counter", "counter_credit_otps": "counter",
+	"withdrawal_requests": "withdrawal",
+
+	"sips": "sip", "sip_runs": "sip",
+
+	"kyc_verifications": "kyc", "customer_consents": "kyc", "terms_versions": "kyc",
+
+	"events": "events",
+
+	"notifications": "notifydelivery",
+
+	"fraud_flags": "future", "reconciliation_runs": "future", "support_tickets": "future",
+	"webhook_endpoints": "future",
+
+	"vendor_audit": "vendor", "vendor_clients": "vendor", "vendor_orders": "vendor", "vendor_purchases": "vendor",
+	"vendor_rates": "vendor", "vendor_settlement_lines": "vendor", "vendor_settlements": "vendor",
+}
+
+// PeriodicJobs maps every file that starts a periodic job (a ticker or a timer) to the jobs it runs. The worker runs
+// them all and the API runs none: the test fails when a file starts a ticker that is not listed here, or when
+// docs/architecture.md does not list a job with the binary that runs it.
+var PeriodicJobs = map[string][]string{
+	"events/consumer.go": {"events.consume", "events.recover"},
+	"sip/scheduler.go":   {"sip.scheduler"},
+}
+
+// ImportException allows module From to import the sqlc package of module To.
+type ImportException struct{ From, To, Why string }
+
+// TableException allows module From to read or write a table that module Owner owns.
+type TableException struct{ From, Table, Why string }
+
+// ImportExceptions lists the cross-module sqlc imports that exist today. Every entry is debt: remove it by
+// calling the owner through a small interface (see docs/architecture.md, "Exceptions"). The test also fails when an
+// entry is no longer needed, so the list can only shrink.
+var ImportExceptions = []ImportException{}
+
+// TableExceptions lists the cross-module table access that exists today. Same rules as ImportExceptions.
+var TableExceptions = []TableException{
+	{From: "events", Table: "tenants", Why: "reads the public tenant uuid for the event.failed notice; becomes tenancy lookup"},
+	{From: "auth", Table: "audit_logs", Why: "writes its own audit rows; becomes audit.Record(ctx, tx, entry)"},
+	{From: "notifydelivery", Table: "audit_logs", Why: "writes audit rows; becomes audit.Record"},
+	{From: "otpdelivery", Table: "audit_logs", Why: "writes audit rows; becomes audit.Record"},
+	{From: "counter", Table: "customers", Why: "reads and locks the customer; becomes auth.Customers.Lookup / Lock"},
+	{From: "kyc", Table: "customers", Why: "marks the customer verified; becomes auth.Customers.MarkVerified"},
+	{From: "notifydelivery", Table: "customers", Why: "reads contact details; becomes auth.Customers.Contact"},
+	{From: "pricing", Table: "customers", Why: "reads the customer for quotes; becomes auth.Customers.Lookup"},
+	{From: "sip", Table: "customers", Why: "reads the customer for debits; becomes auth.Customers.Lookup"},
+	{From: "withdrawal", Table: "customers", Why: "reads and locks the customer; becomes auth.Customers.Lookup / Lock"},
+	{From: "counter", Table: "rate_quotes", Why: "reads the locked quote; becomes pricing.Quotes.Get"},
+	{From: "sip", Table: "rate_quotes", Why: "reads the locked quote; becomes pricing.Quotes.Get"},
+	{From: "counter", Table: "transactions", Why: "reads its transaction; becomes ledger.Transactions.Get"},
+	{From: "notifydelivery", Table: "transactions", Why: "reads the transaction for receipts; becomes ledger.Transactions.Get"},
+	{From: "withdrawal", Table: "transactions", Why: "reads its transaction; becomes ledger.Transactions.Get"},
+	{From: "notifydelivery", Table: "ledger_entries", Why: "reads entries for receipts; becomes ledger.Transactions.Receipt"},
+	{From: "sip", Table: "payments", Why: "records the debit; becomes ledger.Payments.Record"},
+	{From: "withdrawal", Table: "wallets", Why: "reads the balance; becomes ledger.Wallets.Balance"},
+	{From: "notifydelivery", Table: "tenants", Why: "reads the tenant name for messages; becomes tenancy.Lookup"},
+	{From: "otpdelivery", Table: "otp_challenges", Why: "deletes the login challenge when delivery fails for good; becomes auth.OTP.Discard"},
+	{From: "otpdelivery", Table: "counter_credit_requests", Why: "cancels the counter credit when delivery fails for good; becomes counter.Cancel"},
+}

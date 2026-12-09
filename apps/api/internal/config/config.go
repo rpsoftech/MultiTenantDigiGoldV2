@@ -1,0 +1,171 @@
+// Package config loads runtime settings from environment variables.
+package config
+
+import (
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"os"
+	"strings"
+	"time"
+)
+
+// Config holds every runtime setting. Secrets come from the environment only.
+type Config struct {
+	HTTPAddr        string
+	EventsPrefix    string // put before every Redis key of the event queue and the one time code store; the API and the worker must use the same value
+	WorkerAddr      string // health endpoints of the worker process
+	SIPProvider     string // payment provider the worker's SIP scheduler debits through; "fake" is refused in production, empty turns the scheduler off
+	DatabaseURL     string
+	DatabaseRole    string   // role assumed after connect so row-level security applies
+	RedisURL        string   // empty disables the tenant cache
+	TLSAskToken     string   // shared secret for /internal/tls/ask; empty disables the endpoint
+	TrustedProxies  []string // proxies whose X-Forwarded-For is believed; empty = loopback and private ranges
+	Env             string   // "production" turns on stricter startup checks
+	OTPSender       string   // "log" prints codes to the log (never in production), "provider" sends them through the WhatsApp provider
+	Notify          Notify
+	KYC             KYC
+	AuthSecret      string // keys the OTP hash; at least 32 characters. Empty disables the auth routes
+	MigrationsDir   string
+	LogLevel        slog.Level
+	LogJSON         bool
+	ShutdownTimeout time.Duration
+	TenantCacheTTL  time.Duration
+	Version         string
+}
+
+// Notify picks the providers for customer messages and holds their settings. A provider name is a registry key:
+// "log" (local and staging only), "whatsapp_cloud", "whatsapp_gateway" or "smtp". Empty means the channel is not used.
+// WhatsAppFallbackProvider is tried when the main WhatsApp provider is unavailable (for example a logged out gateway).
+type Notify struct {
+	WhatsAppProvider         string
+	WhatsAppFallbackProvider string
+	EmailProvider            string
+
+	WhatsAppCloudPhoneNumberID string
+	WhatsAppCloudAccessToken   string
+	WhatsAppCloudAppSecret     string
+	WhatsAppCloudAPIBase       string // empty means the public Graph API
+
+	WhatsAppGatewayBaseURL string
+	WhatsAppGatewayToken   string
+
+	SMTPHost     string
+	SMTPPort     string
+	SMTPUsername string
+	SMTPPassword string
+	SMTPFrom     string
+}
+
+// KYC picks the verification provider and holds its settings. Provider is a registry name: "setu", or "fake" (local
+// and staging only, it verifies every PAN). Empty disables the KYC routes.
+type KYC struct {
+	Provider string
+
+	SetuBaseURL           string
+	SetuClientID          string
+	SetuClientSecret      string
+	SetuProductInstanceID string
+}
+
+// Load reads configuration from the process environment.
+func Load() (Config, error) {
+	return LoadFrom(os.LookupEnv)
+}
+
+// LoadFrom reads configuration through lookup, which makes it testable.
+func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
+	get := func(key, def string) string {
+		if v, ok := lookup(key); ok && v != "" {
+			return v
+		}
+		return def
+	}
+	var errs []error
+
+	cfg := Config{
+		HTTPAddr:      get("HTTP_ADDR", ":8080"),
+		EventsPrefix:  get("EVENTS_REDIS_PREFIX", ""),
+		WorkerAddr:    get("WORKER_HTTP_ADDR", ":8083"),
+		SIPProvider:   strings.ToLower(get("SIP_PROVIDER", "")),
+		DatabaseURL:   get("DATABASE_URL", ""),
+		DatabaseRole:  get("DATABASE_ROLE", "digigold_app"),
+		RedisURL:      get("REDIS_URL", ""),
+		TLSAskToken:   get("TLS_ASK_TOKEN", ""),
+		AuthSecret:    get("AUTH_SECRET", ""),
+		Env:           strings.ToLower(get("APP_ENV", "")),
+		OTPSender:     strings.ToLower(get("OTP_SENDER", "")),
+		MigrationsDir: get("MIGRATIONS_DIR", "db/migrations"),
+		Notify: Notify{
+			WhatsAppProvider:           strings.ToLower(get("NOTIFY_WHATSAPP_PROVIDER", "")),
+			WhatsAppFallbackProvider:   strings.ToLower(get("NOTIFY_WHATSAPP_FALLBACK_PROVIDER", "")),
+			EmailProvider:              strings.ToLower(get("NOTIFY_EMAIL_PROVIDER", "")),
+			WhatsAppGatewayBaseURL:     get("WHATSAPP_GATEWAY_BASE_URL", ""),
+			WhatsAppGatewayToken:       get("WHATSAPP_GATEWAY_TOKEN", ""),
+			WhatsAppCloudPhoneNumberID: get("WHATSAPP_CLOUD_PHONE_NUMBER_ID", ""),
+			WhatsAppCloudAccessToken:   get("WHATSAPP_CLOUD_ACCESS_TOKEN", ""),
+			WhatsAppCloudAppSecret:     get("WHATSAPP_CLOUD_APP_SECRET", ""),
+			WhatsAppCloudAPIBase:       get("WHATSAPP_CLOUD_API_BASE", ""),
+			SMTPHost:                   get("SMTP_HOST", ""),
+			SMTPPort:                   get("SMTP_PORT", ""),
+			SMTPUsername:               get("SMTP_USERNAME", ""),
+			SMTPPassword:               get("SMTP_PASSWORD", ""),
+			SMTPFrom:                   get("SMTP_FROM", ""),
+		},
+		KYC: KYC{
+			Provider:              strings.ToLower(get("KYC_PROVIDER", "")),
+			SetuBaseURL:           get("SETU_BASE_URL", ""),
+			SetuClientID:          get("SETU_CLIENT_ID", ""),
+			SetuClientSecret:      get("SETU_CLIENT_SECRET", ""),
+			SetuProductInstanceID: get("SETU_PRODUCT_INSTANCE_ID", ""),
+		},
+		LogJSON: get("LOG_FORMAT", "json") != "text",
+		Version: get("APP_VERSION", ""),
+	}
+	if cfg.DatabaseURL == "" {
+		errs = append(errs, errors.New("DATABASE_URL is required"))
+	}
+
+	if cfg.AuthSecret != "" && len(cfg.AuthSecret) < 32 {
+		errs = append(errs, errors.New("AUTH_SECRET must be at least 32 characters"))
+	}
+
+	for _, p := range strings.Split(get("TRUSTED_PROXIES", ""), ",") {
+		p = strings.TrimSpace(p)
+		if p == "" {
+			continue
+		}
+		if _, _, err := net.ParseCIDR(p); err != nil && net.ParseIP(p) == nil {
+			errs = append(errs, fmt.Errorf("TRUSTED_PROXIES: %q is not an IP or CIDR", p))
+			continue
+		}
+		cfg.TrustedProxies = append(cfg.TrustedProxies, p)
+	}
+
+	var lvl slog.Level
+	if err := lvl.UnmarshalText([]byte(get("LOG_LEVEL", "info"))); err != nil {
+		errs = append(errs, fmt.Errorf("LOG_LEVEL: %w", err))
+	}
+	cfg.LogLevel = lvl
+
+	var err error
+	if cfg.ShutdownTimeout, err = duration(get("SHUTDOWN_TIMEOUT", "15s")); err != nil {
+		errs = append(errs, fmt.Errorf("SHUTDOWN_TIMEOUT: %w", err))
+	}
+	if cfg.TenantCacheTTL, err = duration(get("TENANT_CACHE_TTL", "60s")); err != nil {
+		errs = append(errs, fmt.Errorf("TENANT_CACHE_TTL: %w", err))
+	}
+	return cfg, errors.Join(errs...)
+}
+
+func duration(s string) (time.Duration, error) {
+	d, err := time.ParseDuration(strings.TrimSpace(s))
+	if err != nil {
+		return 0, err
+	}
+	if d <= 0 {
+		return 0, errors.New("must be positive")
+	}
+	return d, nil
+}

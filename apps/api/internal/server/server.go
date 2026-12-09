@@ -1,0 +1,242 @@
+// Package server builds the Fiber application.
+package server
+
+import (
+	"context"
+	"crypto/subtle"
+	"errors"
+	"fmt"
+	"log/slog"
+	"os"
+	"time"
+
+	"github.com/gofiber/fiber/v3"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/apidocs"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/counter"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/httpx"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/kyc"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notifydelivery"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pricing"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenancy"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/withdrawal"
+)
+
+// Build information, set at link time.
+var (
+	Version   = "dev"
+	Commit    = "unknown"
+	BuildTime = "unknown"
+)
+
+// Pinger is anything that can report whether it is reachable.
+type Pinger interface {
+	Ping(ctx context.Context) error
+}
+
+// Deps are the collaborators the HTTP layer needs.
+type Deps struct {
+	Logger   *slog.Logger
+	DB       Pinger
+	Redis    Pinger // optional
+	Resolver *tenancy.Resolver
+	// Pricing serves prices and quotes under /v1 when set.
+	Pricing *pricing.Service
+	// Customer returns the signed in customer's public uuid. Quote routes exist only when it is set.
+	Customer pricing.CustomerFunc
+	// TLSAskToken is the shared secret required by /internal/tls/ask. Empty disables the endpoint.
+	TLSAskToken string
+	// Auth serves /v1/auth. Optional: without it the auth routes are not mounted.
+	Auth *auth.Service
+	// Counter serves /v1/counter/credits and Withdrawal serves /v1/withdrawals. Both need Auth and are optional.
+	Counter    *counter.Service
+	Withdrawal *withdrawal.Service
+	// KYC serves /v1/kyc. It needs Auth and is optional.
+	KYC *kyc.Service
+	// Notifications applies delivery status callbacks of message providers at /webhooks/notifications/:provider.
+	// Optional.
+	Notifications *notifydelivery.Ingestor
+	// TrustedProxies lists the IPs or CIDRs of reverse proxies. Only requests from them may set the client
+	// address through X-Forwarded-For. Empty trusts loopback and private ranges (the container network).
+	TrustedProxies []string
+}
+
+// ErrBadDeps is returned by New when a required collaborator is missing.
+var ErrBadDeps = errors.New("server: missing dependency")
+
+func (d Deps) validate() error {
+	switch {
+	case d.Logger == nil:
+		return fmt.Errorf("%w: Logger", ErrBadDeps)
+	case d.DB == nil:
+		return fmt.Errorf("%w: DB", ErrBadDeps)
+	case d.Resolver == nil || d.Resolver.Store == nil:
+		return fmt.Errorf("%w: Resolver with Store", ErrBadDeps)
+	}
+	return nil
+}
+
+// New builds the app. Operational routes are served for any host. Everything under /v1 is tenant scoped.
+func New(d Deps) (*fiber.App, error) {
+	if err := d.validate(); err != nil {
+		return nil, err
+	}
+	app := fiber.New(fiber.Config{
+		// Behind the edge proxy the peer address is the proxy. Believe X-Forwarded-For only from trusted
+		// proxies, so per-IP rate limits see the real client and a client cannot spoof its own address.
+		ProxyHeader:      fiber.HeaderXForwardedFor,
+		TrustProxy:       true,
+		TrustProxyConfig: trustProxyConfig(d.TrustedProxies),
+		ErrorHandler:     errorHandler(d.Logger),
+		ReadTimeout:      15 * time.Second,
+		WriteTimeout:     30 * time.Second,
+		IdleTimeout:      60 * time.Second,
+	})
+	app.Use(recoverer(d.Logger))
+	app.Use(accessLog(d.Logger))
+
+	if d.Notifications != nil {
+		notifydelivery.Mount(app, d.Notifications)
+	}
+
+	app.Get("/healthz", health)
+	app.Get("/readyz", ready(d))
+	app.Get("/version", version)
+	// Used by the edge proxy to decide whether to issue a certificate for a domain. Not tenant scoped.
+	// It needs the shared secret, and does not exist at all when none is configured.
+	if d.TLSAskToken != "" {
+		app.Get("/internal/tls/ask", tlsAsk(d))
+	}
+
+	// API documentation is served only where API_DOCS_ENABLED is "true" (staging).
+	apidocs.Mount(app, os.Getenv("API_DOCS_ENABLED") == "true")
+
+	v1 := app.Group("/v1", tenancy.Middleware(d.Resolver, d.Logger))
+	v1.Get("/tenant", currentTenant)
+	if d.Auth != nil {
+		auth.Register(v1, d.Auth)
+	}
+
+	registerPricing(v1, d)
+	registerLedgerFlows(v1, d)
+	return app, nil
+}
+
+func trustProxyConfig(proxies []string) fiber.TrustProxyConfig {
+	if len(proxies) == 0 {
+		return fiber.TrustProxyConfig{Loopback: true, Private: true}
+	}
+	return fiber.TrustProxyConfig{Proxies: proxies}
+}
+
+func health(c fiber.Ctx) error {
+	return c.JSON(fiber.Map{"status": "ok"})
+}
+
+func version(c fiber.Ctx) error {
+	return c.JSON(fiber.Map{"version": Version, "commit": Commit, "built_at": BuildTime})
+}
+
+func ready(d Deps) fiber.Handler {
+	return func(c fiber.Ctx) error {
+		ctx, cancel := context.WithTimeout(c.Context(), 2*time.Second)
+		defer cancel()
+		checks := fiber.Map{}
+		ok := true
+		if err := d.DB.Ping(ctx); err != nil {
+			checks["database"] = "down"
+			ok = false
+		} else {
+			checks["database"] = "up"
+		}
+		// The cache is optional: the resolver falls back to the database, so it never fails readiness.
+		if d.Redis != nil {
+			if err := d.Redis.Ping(ctx); err != nil {
+				checks["cache"] = "degraded"
+			} else {
+				checks["cache"] = "up"
+			}
+		}
+		status, label := fiber.StatusOK, "ready"
+		if !ok {
+			status, label = fiber.StatusServiceUnavailable, "not_ready"
+		}
+		return c.Status(status).JSON(fiber.Map{"status": label, "checks": checks})
+	}
+}
+
+// currentTenant returns the public view of the tenant. Only the public uuid is exposed.
+func currentTenant(c fiber.Ctx) error {
+	t, ok := tenancy.FromContext(c.Context())
+	if !ok {
+		return httpx.Error(c, fiber.StatusInternalServerError, "no_tenant", "tenant missing")
+	}
+	return c.JSON(t)
+}
+
+func errorHandler(log *slog.Logger) fiber.ErrorHandler {
+	return func(c fiber.Ctx, err error) error {
+		var fe *fiber.Error
+		if errors.As(err, &fe) {
+			return httpx.Error(c, fe.Code, "http_error", fe.Message)
+		}
+		log.ErrorContext(c.Context(), "unhandled error", "error", err, "path", c.Path())
+		return httpx.Error(c, fiber.StatusInternalServerError, "internal", "internal error")
+	}
+}
+
+func recoverer(log *slog.Logger) fiber.Handler {
+	return func(c fiber.Ctx) (err error) {
+		defer func() {
+			if r := recover(); r != nil {
+				log.ErrorContext(c.Context(), "panic", "panic", r, "path", c.Path())
+				err = httpx.Error(c, fiber.StatusInternalServerError, "internal", "internal error")
+			}
+		}()
+		return c.Next()
+	}
+}
+
+func accessLog(log *slog.Logger) fiber.Handler {
+	return func(c fiber.Ctx) error {
+		start := time.Now()
+		err := c.Next()
+		log.InfoContext(c.Context(), "request",
+			"method", c.Method(), "path", c.Path(), "status", c.Response().StatusCode(),
+			"duration_ms", time.Since(start).Milliseconds())
+		return err
+	}
+}
+
+// tlsAsk answers 200 when the domain belongs to a tenant and 404 otherwise. A suspended or lapsed tenant
+// keeps its certificate, so status is not checked here.
+func tlsAsk(d Deps) fiber.Handler {
+	return func(c fiber.Ctx) error {
+		if !validAskToken(c, d.TLSAskToken) {
+			return c.SendStatus(fiber.StatusNotFound) // indistinguishable from a missing route
+		}
+		domain := c.Query("domain")
+		if domain == "" {
+			return httpx.Error(c, fiber.StatusBadRequest, "domain_required", "domain is required")
+		}
+		if _, err := d.Resolver.Resolve(c.Context(), domain); err != nil {
+			if errors.Is(err, tenancy.ErrNotFound) {
+				return c.SendStatus(fiber.StatusNotFound)
+			}
+			d.Logger.ErrorContext(c.Context(), "tls ask failed", "error", err)
+			return c.SendStatus(fiber.StatusServiceUnavailable)
+		}
+		return c.SendStatus(fiber.StatusOK)
+	}
+}
+
+// validAskToken accepts the secret in the X-Internal-Token header or the token query parameter. The query form
+// exists because the proxy's ask setting is a plain URL and cannot add headers. Access logs record the path only,
+// never the query.
+func validAskToken(c fiber.Ctx, want string) bool {
+	got := c.Get("X-Internal-Token")
+	if got == "" {
+		got = c.Query("token")
+	}
+	return subtle.ConstantTimeCompare([]byte(got), []byte(want)) == 1
+}

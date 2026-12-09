@@ -1,0 +1,201 @@
+// Package wiring builds the dependencies of the two processes, so the API and the worker are made from the same
+// parts: one place reads the configuration, opens the database and Redis, and picks providers. Nothing here has
+// behaviour of its own.
+package wiring
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"os"
+
+	"github.com/redis/go-redis/v9"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/config"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/events"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pricing"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/server"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/sip"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenancy"
+)
+
+// Core is what both processes share: configuration, logger, database pool and (optional) Redis.
+type Core struct {
+	Cfg   config.Config
+	Log   *slog.Logger
+	Pool  *db.Pool
+	Redis *redis.Client // nil when REDIS_URL is empty
+}
+
+// Open connects the database and Redis.
+func Open(ctx context.Context, cfg config.Config, log *slog.Logger) (*Core, error) {
+	pool, err := db.Connect(ctx, cfg.DatabaseURL, cfg.DatabaseRole)
+	if err != nil {
+		return nil, err
+	}
+	c := &Core{Cfg: cfg, Log: log, Pool: pool}
+	if cfg.RedisURL != "" {
+		opts, err := redis.ParseURL(cfg.RedisURL)
+		if err != nil {
+			pool.Close()
+			return nil, fmt.Errorf("REDIS_URL: %w", err)
+		}
+		c.Redis = redis.NewClient(opts)
+		if err := assertSharedPrefix(ctx, c.Redis, cfg.EventsPrefix); err != nil {
+			c.Close()
+			return nil, err
+		}
+	}
+	return c, nil
+}
+
+// Close releases the connections.
+func (c *Core) Close() {
+	if c.Redis != nil {
+		_ = c.Redis.Close()
+	}
+	c.Pool.Close()
+}
+
+// RedisPinger reports whether Redis answers. Nil when there is no Redis.
+func (c *Core) RedisPinger() server.Pinger {
+	if c.Redis == nil {
+		return nil
+	}
+	return redisPinger{c.Redis}
+}
+
+type redisPinger struct{ c *redis.Client }
+
+func (p redisPinger) Ping(ctx context.Context) error { return p.c.Ping(ctx).Err() }
+
+// APIDeps builds what the HTTP layer needs. The API only saves and publishes events: it never consumes them.
+func (c *Core) APIDeps() (server.Deps, error) {
+	cfg, log := c.Cfg, c.Log
+	deps := server.Deps{Logger: log, DB: c.Pool}
+	resolver := &tenancy.Resolver{Store: tenancy.PGStore{Pool: c.Pool}, TTL: cfg.TenantCacheTTL, Logger: log}
+	if c.Redis != nil {
+		resolver.Cache = tenancy.RedisCache{Client: c.Redis}
+		deps.Redis = redisPinger{c.Redis}
+	}
+	deps.Resolver = resolver
+	deps.Pricing = newPricing(c.Pool, c.Redis)
+	deps.TLSAskToken = cfg.TLSAskToken
+	deps.TrustedProxies = cfg.TrustedProxies
+
+	if cfg.AuthSecret == "" {
+		log.Warn("AUTH_SECRET is not set: authentication routes are disabled")
+		return deps, nil
+	}
+	np, err := newNotifyParts(cfg, log)
+	if err != nil {
+		return deps, err
+	}
+	// The sender is built by the worker. Building it here only refuses a configuration the worker would refuse.
+	if _, err := newOTPSender(cfg, np, log); err != nil {
+		return deps, fmt.Errorf("AUTH_SECRET is set but %w", err)
+	}
+	if c.Redis == nil {
+		return deps, errors.New("AUTH_SECRET is set but REDIS_URL is not: one time codes are held in Redis until they are delivered")
+	}
+	ev := newEventParts(c.Pool, c.Redis, cfg.EventsPrefix, np, log)
+	svc, err := auth.NewService(c.Pool, ev.Dispatcher, auth.Config{Secret: []byte(cfg.AuthSecret)}, log)
+	if err != nil {
+		return deps, err
+	}
+	deps.Auth = svc
+	deps.Notifications = ev.Ingestor
+	if err := wireLedgerFlows(&deps, cfg, c.Pool, deps.Pricing, ev, log); err != nil {
+		return deps, err
+	}
+	if err := wireKYC(&deps, cfg, c.Pool, ev, log); err != nil {
+		return deps, err
+	}
+	return deps, nil
+}
+
+// Worker is what the worker process runs.
+type Worker struct {
+	// Consumer claims events and runs the OTP and notification delivery handlers. Run also starts its recovery job.
+	Consumer *events.Consumer
+	// Bus is the same consumer and the queue behind the events.EventBus interface.
+	Bus events.EventBus
+	// SIP is the debit scheduler. Nil when SIP_PROVIDER is empty.
+	SIP *sip.Service
+}
+
+// Jobs names the periodic jobs this worker runs. docs/architecture.md lists the same names.
+func (w *Worker) Jobs() []string {
+	jobs := []string{"events.consume", "events.recover"}
+	if w.SIP != nil {
+		jobs = append(jobs, "sip.scheduler")
+	}
+	return jobs
+}
+
+// NewWorker builds the consumer and the scheduled jobs. It needs Redis, because events travel through it.
+func (c *Core) NewWorker() (*Worker, error) {
+	cfg, log := c.Cfg, c.Log
+	if c.Redis == nil {
+		return nil, errors.New("the worker needs REDIS_URL: events travel through Redis")
+	}
+	np, err := newNotifyParts(cfg, log)
+	if err != nil {
+		return nil, err
+	}
+	// Without OTP_SENDER authentication is off (the API refuses AUTH_SECRET without it), so no code is ever queued
+	// and the code handler is left out. Receipts and other messages are still delivered.
+	var sender notify.Sender
+	if cfg.OTPSender != "" {
+		if sender, err = newOTPSender(cfg, np, log); err != nil {
+			return nil, err
+		}
+	} else {
+		log.Info("OTP_SENDER is not set: one time code delivery is off")
+	}
+	consumer := newConsumer(c.Pool, c.Redis, cfg.EventsPrefix, sender, np, log)
+	w := &Worker{Consumer: consumer, Bus: &events.OutboxBus{
+		Bus: &events.Bus{Queue: queueFor(c.Redis, cfg.EventsPrefix), Log: log}, Consumer: consumer}}
+	if w.SIP, err = c.newSIP(np); err != nil {
+		return nil, err
+	}
+	return w, nil
+}
+
+// newSIP builds the SIP scheduler, or returns nil when no payment provider is configured. The only provider today is
+// the fake one, refused in production: a real gateway adapter registers here when it exists.
+func (c *Core) newSIP(np notifyParts) (*sip.Service, error) {
+	cfg := c.Cfg
+	switch cfg.SIPProvider {
+	case "":
+		c.Log.Info("SIP_PROVIDER is not set: the SIP scheduler is off")
+		return nil, nil
+	case "fake":
+		if cfg.Env == "production" {
+			return nil, errors.New("SIP_PROVIDER=fake is not allowed when APP_ENV=production")
+		}
+		c.Log.Warn("SIP_PROVIDER=fake: every SIP debit succeeds, for local and staging use only")
+	default:
+		return nil, fmt.Errorf("SIP_PROVIDER %q is not supported", cfg.SIPProvider)
+	}
+	reg := sip.NewRegistry()
+	if err := reg.Register(&sip.Fake{}); err != nil {
+		return nil, err
+	}
+	prices := newPricing(c.Pool, c.Redis)
+	cal := sip.MarketCalendar{Rates: pricing.RedisSource{Client: c.Redis}}
+	ev := newEventParts(c.Pool, c.Redis, cfg.EventsPrefix, np, c.Log)
+	return sip.New(c.Pool, prices, reg, cal, ev.Notifier, c.Log)
+}
+
+// NewLogger builds the logger both processes use.
+func NewLogger(cfg config.Config) *slog.Logger {
+	opts := &slog.HandlerOptions{Level: cfg.LogLevel}
+	if cfg.LogJSON {
+		return slog.New(slog.NewJSONHandler(os.Stdout, opts))
+	}
+	return slog.New(slog.NewTextHandler(os.Stdout, opts))
+}

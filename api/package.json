@@ -1,0 +1,22 @@
+{
+  "name": "digigold-api-contract",
+  "private": true,
+  "version": "0.0.0",
+  "description": "OpenAPI contract tooling: validate the spec, generate the Postman collection, check it is current.",
+  "type": "module",
+  "scripts": {
+    "validate": "node scripts/validate.mjs",
+    "build": "node scripts/build.mjs",
+    "check": "node scripts/build.mjs --check",
+    "test": "node --test \"scripts/*.test.mjs\""
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "yaml": "^2.8.0"
+  },
+  "devDependencies": {
+    "@apidevtools/swagger-parser": "^12.0.0"
+  }
+}

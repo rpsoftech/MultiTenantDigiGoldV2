@@ -1,0 +1,1964 @@
+openapi: 3.0.3
+info:
+  title: Multitenant Digital Gold API
+  version: 0.1.0
+  description: |
+    HTTP API of the platform. One deployment serves every tenant.
+
+    The tenant is taken from the request `Host` header. Routes under `/v1` are tenant scoped:
+    an unknown domain is 404, a suspended tenant is 403, and a lapsed tenant is read only.
+    Operational routes (`/healthz`, `/readyz`, `/version`) answer for any host.
+
+    This file is the contract. Every new or changed endpoint updates it in the same pull request.
+    The Postman collection in `api/postman/collection.json` is generated from it.
+servers:
+  - url: http://localhost:8080
+    description: Local development
+  - url: https://{platformDomain}/api
+    description: Staging and production behind the reverse proxy
+    variables:
+      platformDomain:
+        default: platform.example.com
+tags:
+  - name: Operations
+    description: Liveness, readiness and build information.
+  - name: Tenant
+    description: Routes scoped to the tenant that owns the request domain.
+  - name: Auth
+    description: Staff login, customer login by mobile code, token refresh and sign out.
+  - name: Pricing
+    description: Display prices and locked quotes. The server decides every price.
+  - name: Counter
+    description: Counter credits. Staff credit metal a customer paid for at the shop, confirmed by a customer code.
+  - name: Withdrawals
+    description: Redemption at the shop counter, by customer code. Nothing is sold online.
+  - name: KYC
+    description: Customer verification. Only masked values are stored; the full PAN is never kept.
+  - name: Internal
+    description: Routes for the edge proxy only. Never publish them to the internet.
+  - name: Webhooks
+    description: Callbacks from outside providers. Not tenant scoped; each proves itself with the provider's signature.
+paths:
+  /healthz:
+    get:
+      tags: [Operations]
+      operationId: getHealth
+      summary: Liveness check
+      description: Answers 200 while the process runs. It does not touch the database.
+      responses:
+        "200":
+          description: The process is alive.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+              example:
+                status: ok
+  /readyz:
+    get:
+      tags: [Operations]
+      operationId: getReadiness
+      summary: Readiness check
+      description: |
+        Checks the database. The cache is optional: when it is down the check reports `degraded`
+        and the service stays ready.
+      responses:
+        "200":
+          description: The service can take traffic.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Readiness"
+              example:
+                status: ready
+                checks:
+                  database: up
+                  cache: up
+        "503":
+          description: The database is not reachable.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Readiness"
+              example:
+                status: not_ready
+                checks:
+                  database: down
+  /version:
+    get:
+      tags: [Operations]
+      operationId: getVersion
+      summary: Build information
+      responses:
+        "200":
+          description: Version, commit and build time set when the binary was linked.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Version"
+              example:
+                version: v0.1.0
+                commit: e9657b1
+                built_at: "2026-01-01T00:00:00Z"
+  /v1/tenant:
+    get:
+      tags: [Tenant]
+      operationId: getCurrentTenant
+      summary: Current tenant
+      description: |
+        Public view of the tenant that owns the request domain. Only the public uuid is returned.
+        The tenant is resolved from the `Host` header.
+      responses:
+        "200":
+          description: The tenant.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Tenant"
+              example:
+                uuid: 3f2b8c1e-7a4d-4e9b-9c55-1d2f6a8b0c11
+                name: Example Jewellers
+                status: active
+        "403":
+          description: The tenant is suspended (`tenant_suspended`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: tenant_suspended
+                  message: this shop is suspended
+        "404":
+          description: No tenant owns the domain (`tenant_not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: tenant_not_found
+                  message: unknown domain
+        "503":
+          description: The tenant could not be looked up right now (`tenant_unavailable`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: tenant_unavailable
+                  message: try again shortly
+  /v1/auth/staff/login:
+    post:
+        tags: [Auth]
+        operationId: staffLogin
+        summary: Staff login
+        description: |
+          Email and password of a staff member of the tenant that owns the request domain. Roles are `owner`,
+          `counter_staff` and `accountant`. After 5 failed attempts per email (20 per client address) in 15 minutes
+          the route answers 429.
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffLoginRequest"
+              example: {email: owner@example.com, password: correct horse battery}
+        responses:
+          "200":
+            description: Signed in.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Tokens"
+                example: {token_type: Bearer, access_token: dga_Zm9vYmFy, access_expires_at: "2026-01-01T10:15:00Z", refresh_token: dgr_YmFyYmF6, refresh_expires_at: "2026-01-08T10:00:00Z", subject: {type: staff, uuid: 3f2b8c1e-7a4d-4e9b-9c55-1d2f6a8b0c11, role: owner}}
+          "400":
+            description: The body is missing the email or password (`bad_request`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: bad_request
+                    message: invalid request body
+          "401":
+            description: Wrong email or password, or the account is inactive (`invalid_credentials`). The answer is the same for an unknown email.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: invalid_credentials
+                    message: wrong email or password
+          "429":
+            description: Too many attempts (`rate_limited`). The `Retry-After` header says how many seconds to wait.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: rate_limited
+                    message: too many attempts, try again later
+  /v1/auth/customer/otp/request:
+    post:
+        tags: [Auth]
+        operationId: requestCustomerOtp
+        summary: Send a login code
+        description: |
+          Queues a six digit code for delivery to the customer's mobile number; it is sent right after the request,
+          not inside it. The answer is the same whether or not the customer
+          exists. A new code replaces the previous one. Limits: 30 seconds between codes, 5 per phone and 20 per client
+          address in 15 minutes.
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OtpRequest"
+              example: {phone: "9876543210"}
+        responses:
+          "202":
+            description: The code is queued for delivery.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/OtpIssued"
+                example: {expires_in_seconds: 300, resend_after_seconds: 30}
+          "400":
+            description: Not a valid Indian mobile number (`invalid_phone`) or the body is invalid (`bad_request`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: invalid_phone
+                    message: enter a valid 10 digit mobile number
+          "429":
+            description: Too many attempts (`rate_limited`). The `Retry-After` header says how many seconds to wait.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: rate_limited
+                    message: too many attempts, try again later
+          "502":
+            description: The code could not be queued for delivery (`otp_send_failed`). The customer can try again at once. A code that is queued but cannot be delivered after the retries is dropped, so it never holds the customer back.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: otp_send_failed
+                    message: could not send the code, try again
+  /v1/auth/customer/otp/verify:
+    post:
+        tags: [Auth]
+        operationId: verifyCustomerOtp
+        summary: Customer login with a code
+        description: |
+          Checks the code and signs the customer in. The account is created on the first login. A code works once,
+          expires after 5 minutes and dies after 5 wrong tries. After 10 wrong codes per phone (30 per client address)
+          in 15 minutes the route answers 429.
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OtpVerifyRequest"
+              example: {phone: "9876543210", otp: "482913"}
+        responses:
+          "200":
+            description: Signed in. `is_new_customer` is true when this login created the account.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Tokens"
+                example: {token_type: Bearer, access_token: dga_Zm9vYmFy, access_expires_at: "2026-01-01T10:15:00Z", refresh_token: dgr_YmFyYmF6, refresh_expires_at: "2026-01-31T10:00:00Z", subject: {type: customer, uuid: 9b1d3c52-0f8e-4a47-8f35-6c0e2d7a41aa}, is_new_customer: true}
+          "400":
+            description: Invalid phone (`invalid_phone`) or body (`bad_request`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: invalid_phone
+                    message: enter a valid 10 digit mobile number
+          "401":
+            description: Wrong, expired or already used code (`invalid_otp`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: invalid_otp
+                    message: wrong or expired code
+          "429":
+            description: Too many attempts (`rate_limited`). The `Retry-After` header says how many seconds to wait.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: rate_limited
+                    message: too many attempts, try again later
+  /v1/auth/refresh:
+    post:
+        tags: [Auth]
+        operationId: refreshTokens
+        summary: Rotate the tokens
+        description: |
+          Swaps a refresh token for a new access and refresh token. The old refresh token stops working. Presenting a
+          refresh token that was already rotated, more than 10 seconds after its rotation, revokes the whole session.
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RefreshRequest"
+              example: {refresh_token: dgr_YmFyYmF6}
+        responses:
+          "200":
+            description: New tokens.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Tokens"
+                example: {token_type: Bearer, access_token: dga_Zm9vYmFy, access_expires_at: "2026-01-01T10:15:00Z", refresh_token: dgr_YmFyYmF6, refresh_expires_at: "2026-01-08T10:00:00Z", subject: {type: staff, uuid: 3f2b8c1e-7a4d-4e9b-9c55-1d2f6a8b0c11, role: owner}}
+          "400":
+            description: The body is missing the refresh token (`bad_request`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: bad_request
+                    message: invalid request body
+          "401":
+            description: Unknown, expired or revoked refresh token (`unauthorized`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: unauthorized
+                    message: sign in required
+  /v1/auth/me:
+    get:
+        tags: [Auth]
+        operationId: getSession
+        summary: Current session
+        description: |
+          The signed in staff member or customer and the session the token belongs to.
+        security:
+          - bearerAuth: []
+        responses:
+          "200":
+            description: The session.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Me"
+                example: {session: 5c0a9f10-2b6e-4d7a-8a31-0d9e6b1f7c22, subject: {type: staff, uuid: 3f2b8c1e-7a4d-4e9b-9c55-1d2f6a8b0c11, role: owner}}
+          "401":
+            description: Missing, expired or revoked access token (`unauthorized`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: unauthorized
+                    message: sign in required
+  /v1/auth/logout:
+    post:
+        tags: [Auth]
+        operationId: logout
+        summary: Sign out
+        description: |
+          Revokes the session of the access token.
+        security:
+          - bearerAuth: []
+        responses:
+          "204":
+            description: Signed out.
+          "401":
+            description: Missing, expired or revoked access token (`unauthorized`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: unauthorized
+                    message: sign in required
+  /v1/auth/logout-all:
+    post:
+        tags: [Auth]
+        operationId: logoutAll
+        summary: Sign out everywhere
+        description: |
+          Revokes every session of the signed in staff member or customer, on every device.
+        security:
+          - bearerAuth: []
+        responses:
+          "204":
+            description: All sessions revoked.
+          "401":
+            description: Missing, expired or revoked access token (`unauthorized`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: unauthorized
+                    message: sign in required
+  /v1/auth/sessions/{uuid}/revoke:
+    post:
+        tags: [Auth]
+        operationId: revokeSession
+        parameters:
+          - name: uuid
+            in: path
+            required: true
+            schema:
+              type: string
+              format: uuid
+        summary: Revoke a session (owner)
+        description: |
+          Lets an owner end any session of the tenant, for example a lost phone or a staff member who left.
+        security:
+          - bearerAuth: []
+        responses:
+          "204":
+            description: The session is revoked.
+          "403":
+            description: Only an owner may do this (`forbidden`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: forbidden
+                    message: not allowed
+          "404":
+            description: No such session in this tenant (`not_found`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: not_found
+                    message: not found
+          "401":
+            description: Missing, expired or revoked access token (`unauthorized`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: unauthorized
+                    message: sign in required
+  /internal/tls/ask:
+    get:
+      tags: [Internal]
+      operationId: askTlsCertificate
+      summary: May a certificate be issued for a domain
+      description: |
+        Called by the edge proxy before it issues an on-demand certificate. It answers 200 when the
+        domain belongs to a tenant and 404 when it does not. A suspended or lapsed tenant keeps its
+        certificate, so the tenant status is not checked.
+
+        The route exists only when the server has `TLS_ASK_TOKEN` set. The caller sends the same
+        secret in the `X-Internal-Token` header or in the `token` query parameter. A missing or wrong
+        secret gets a plain 404, so the route does not reveal which domains exist.
+      security:
+        - internalTokenHeader: []
+        - internalTokenQuery: []
+      parameters:
+        - name: domain
+          in: query
+          required: true
+          description: Host name the proxy wants a certificate for.
+          schema:
+            type: string
+            example: shop.example.com
+      responses:
+        "200":
+          description: The domain belongs to a tenant.
+        "400":
+          description: The `domain` parameter is missing (`domain_required`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: domain_required
+                  message: domain is required
+        "404":
+          description: Unknown domain, wrong secret, or the route is not enabled. The body is empty.
+        "503":
+          description: The tenant lookup failed. The body is empty.
+  /webhooks/notifications/{provider}:
+    post:
+      tags: [Webhooks]
+      operationId: receiveNotificationStatus
+      summary: Delivery status of a customer message
+      description: |
+        Called by a message provider (for example `whatsapp_cloud`) to report that a message was sent, delivered, read or
+        failed. The route is not tenant scoped and needs no login: the provider signs the body and the server checks the
+        signature with that provider's secret (WhatsApp sends it in `X-Hub-Signature-256`). The body is the provider's
+        own format, so it is not described here.
+
+        The server finds the notification by provider name and provider message id. Status only moves forward, so a late
+        or repeated callback changes nothing and is counted in `ignored`, as is a report for a message the server does
+        not know. A callback that fails the signature check gets 401 and changes nothing.
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          description: Registry name of the provider.
+          schema:
+            type: string
+            example: whatsapp_cloud
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: The callback was accepted.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [applied, ignored]
+                properties:
+                  applied:
+                    type: integer
+                    description: Notifications whose status moved forward.
+                  ignored:
+                    type: integer
+                    description: Reports that changed nothing.
+              example:
+                applied: 1
+                ignored: 0
+        "400":
+          description: The signature is valid but the body cannot be read (`bad_callback`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: The signature is missing or wrong (`bad_signature`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: No such provider, or the provider sends no callbacks (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          description: The body is larger than 1 MiB (`too_large`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Internal error (`internal`). The provider should retry.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/counter/credits:
+    post:
+      tags: [Counter]
+      operationId: createCounterCredit
+      summary: Start a counter credit (staff)
+      description: |
+        Staff credit gold or silver to a customer who paid at the counter. The server locks the price through the pricing
+        engine, stores the request and queues a six digit code for delivery to the customer's phone. The code is never in the response.
+
+        `amount_paise` is the value of the metal at the shop price, GST included. `discount_paise` is an optional counter
+        discount: the customer pays `amount_paise - discount_paise` and receives the metal for the full `amount_paise`.
+        The quantity and rate in the answer come from the server; any quantity or rate in the body is ignored.
+        The code stops working when the rate lock ends, two to three minutes after the request.
+
+        A customer may hand over less than Rs 2,00,000 in cash per Indian day (IST), counting confirmed credits and requests
+        still waiting for their code; discounts are not cash. A request that would reach the limit is refused with
+        `daily_cash_limit` (section 269ST of the Income-tax Act).
+
+        Owners and counter staff only.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: 8 to 100 visible characters. A retry with the same key and body returns the first result and changes nothing.
+          schema:
+            type: string
+            minLength: 8
+            maxLength: 100
+            example: 7f3c2a10-5b1e-4c55-9d0e-1a2b3c4d5e6f
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CounterCreditRequest"
+            example:
+              customer_uuid: 0b6ad8a2-39c0-4b71-8d7e-4f2f1a6b9c01
+              metal: gold
+              amount_paise: 600000
+              discount_paise: 0
+      responses:
+        "201":
+          description: "Request created and the code sent."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CounterCredit"
+        "200":
+          description: "Same Idempotency-Key as an earlier call: the first request, nothing sent again."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CounterCredit"
+        "400":
+          description: "Invalid input, or no Idempotency-Key (`bad_request`, `bad_body`, `idempotency_key_required`, `bad_metal`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: "Customer not found in this tenant (`customer_not_found`), or the metal is not priced (`not_configured`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "The key was used for a different request (`idempotency_key_reused`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: "Pricing refused (`kyc_required`, `over_limit`, `below_minimum`, `too_small`), or the customer reached the daily cash limit (`daily_cash_limit`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          description: "The code could not be queued, so no request was stored (`otp_send_failed`). A queued code that cannot be delivered after the retries cancels the request."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: "Prices are paused: market closed or rate stale (`market_closed`, `stale_rate`, `rates_unavailable`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/counter/credits/{uuid}:
+    get:
+      tags: [Counter]
+      operationId: getCounterCredit
+      summary: Read a counter credit (staff)
+      description: |
+        Returns the request. Once confirmed it carries the receipt.
+      parameters:
+        - name: uuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "The request."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CounterCredit"
+        "404":
+          description: "No such request in this tenant (`not_found`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/counter/credits/{uuid}/confirm:
+    post:
+      tags: [Counter]
+      operationId: confirmCounterCredit
+      summary: Enter the customer code and credit the wallet (staff)
+      description: |
+        Checks the code the customer reads out and writes one ledger entry, a completed `buy_counter` transaction and an
+        audit row in one database transaction. The receipt is sent through the notification interface.
+
+        Confirming an already confirmed request with the right code returns the first result and writes nothing, so a retry is
+        safe. A wrong code counts against five attempts; the fifth cancels the request. An expired code marks the request
+        `expired`.
+      parameters:
+        - name: uuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OtpEntry"
+            example:
+              otp: "123456"
+      responses:
+        "200":
+          description: "Confirmed (or already confirmed). `balance_mg` is the wallet balance after the credit."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CounterCredit"
+        "400":
+          description: "The body has no code or cannot be read (`bad_body`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: "No such request in this tenant (`not_found`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "The request is cancelled or expired (`not_pending`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "410":
+          description: "The code expired (`otp_expired`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: "Wrong code (`invalid_otp`), or the daily cash limit was reached meanwhile (`daily_cash_limit`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: "Too many wrong codes (`otp_locked`). The fifth wrong code cancels the request and answers 429, and so does every later call."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/counter/credits/{uuid}/cancel:
+    post:
+      tags: [Counter]
+      operationId: cancelCounterCredit
+      summary: Withdraw a pending counter credit (staff)
+      description: |
+        Cancelling a cancelled request succeeds. A confirmed request cannot be cancelled: reverse it with a new ledger entry.
+      parameters:
+        - name: uuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "The cancelled request."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CounterCredit"
+        "404":
+          description: "No such request in this tenant (`not_found`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "The request is already confirmed or expired (`not_pending`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/withdrawals:
+    post:
+      tags: [Withdrawals]
+      operationId: createWithdrawal
+      summary: Ask to redeem metal (customer)
+      description: |
+        The signed in customer asks to redeem metal at the shop counter. The response carries the six digit code once; it is
+        stored as a hash only and is also sent to the customer's phone. The customer shows the code at the counter.
+
+        Open requests hold metal: the quantity requested, plus all open requests, can never exceed the wallet balance. Nothing
+        is debited until staff complete the request. A request and its code are valid for 30 minutes.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: 8 to 100 visible characters. A retry with the same key and body returns the first result and changes nothing.
+          schema:
+            type: string
+            minLength: 8
+            maxLength: 100
+            example: 7f3c2a10-5b1e-4c55-9d0e-1a2b3c4d5e6f
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WithdrawalRequest"
+            example:
+              metal: gold
+              quantity_mg: 4000
+              payout_type: cash
+      responses:
+        "201":
+          description: "Request created. Includes `otp`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Withdrawal"
+        "200":
+          description: "Same Idempotency-Key as an earlier call: the first request, without the code."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Withdrawal"
+        "400":
+          description: "Invalid input, or no Idempotency-Key."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "The key was used for a different request (`idempotency_key_reused`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: "Not enough free balance (`insufficient_balance`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    get:
+      tags: [Withdrawals]
+      operationId: listWithdrawals
+      summary: List withdrawal requests
+      description: |
+        A customer gets their own requests. Staff get the tenant's requests, newest first.
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [requested, accepted, completed, rejected, expired]
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "Requests."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WithdrawalList"
+        "400":
+          description: "Unknown status filter."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /v1/withdrawals/{uuid}:
+    get:
+      tags: [Withdrawals]
+      operationId: getWithdrawal
+      summary: Read a withdrawal request
+      description: |
+        A customer can read only their own requests; any other request is `not_found`.
+      parameters:
+        - name: uuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "The request."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Withdrawal"
+        "404":
+          description: "No such request (`not_found`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /v1/withdrawals/{uuid}/accept:
+    post:
+      tags: [Withdrawals]
+      operationId: acceptWithdrawal
+      summary: Take a withdrawal request at the counter (staff)
+      description: |
+        Marks the request as accepted by the signed in staff member. Accepting an accepted request succeeds.
+        Owners and counter staff only.
+      parameters:
+        - name: uuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "The accepted request."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Withdrawal"
+        "404":
+          description: "No such request in this tenant (`not_found`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "The request is closed (`not_open`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "410":
+          description: "The request expired (`expired`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/withdrawals/{uuid}/complete:
+    post:
+      tags: [Withdrawals]
+      operationId: completeWithdrawal
+      summary: Enter the customer code and debit the wallet (staff)
+      description: |
+        Checks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped
+        note that names the payout (cash, coin or ornament rebate). The metal is valued at the server's rate: the vendor rate
+        in dynamic mode or the fixed rate in fixed mode, before margin and GST, rounded down to a whole paisa. The shop hands
+        over the payout itself; the platform never pays anything out.
+
+        Completing a completed request with the right code returns the first result and debits nothing. A wrong code counts
+        against five attempts; the fifth closes the request. Without a current price (market closed or rates down) the call
+        fails with 503 and nothing is debited.
+      parameters:
+        - name: uuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WithdrawalCompleteRequest"
+            example:
+              otp: "123456"
+              note: 10 g coin handed over
+      responses:
+        "200":
+          description: "Completed (or already completed). `balance_mg` is the wallet balance after the debit."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Withdrawal"
+        "400":
+          description: "The body has no code or cannot be read (`bad_body`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: "No such request in this tenant (`not_found`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "Not accepted yet (`not_accepted`) or already closed (`not_open`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "410":
+          description: "The request expired (`expired`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: "Wrong code (`invalid_otp`) or not enough balance (`insufficient_balance`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: "Too many wrong codes (`otp_locked`). The fifth wrong code closes the request and answers 429, and so does every later call."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: "No current price (`market_closed`, `stale_rate`, `rates_unavailable`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/withdrawals/{uuid}/reject:
+    post:
+      tags: [Withdrawals]
+      operationId: rejectWithdrawal
+      summary: Turn a withdrawal request down (staff)
+      description: |
+        Closes the request. The wallet is untouched and the metal it held is free again.
+      parameters:
+        - name: uuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WithdrawalRejectRequest"
+            example:
+              reason: customer left
+      responses:
+        "200":
+          description: "The rejected request."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Withdrawal"
+        "410":
+          description: "The request expired (`expired`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "400":
+          description: "The body cannot be read (`bad_body`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: "No such request in this tenant (`not_found`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "The request is already closed (`not_open`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/rates:
+    get:
+      tags: [Pricing]
+      operationId: getRates
+      summary: Display prices
+      description: |
+        Current price per gram of every metal the tenant has configured. For display only: a purchase needs a locked
+        quote. A metal that cannot be priced right now (for example a closed market) is listed with `available: false`
+        and a `reason`. No sign in needed.
+      responses:
+        "200":
+          description: "Prices."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateList"
+  /v1/quotes:
+    post:
+      tags: [Pricing]
+      operationId: createQuote
+      summary: Lock a price for the signed in customer
+      description: |
+        The server recomputes the price from the vendor rate or the tenant's fixed rate, the margin and GST, checks the
+        minimum purchase and the per-transaction limit for the customer's KYC tier, and locks the result for two to
+        three minutes. Give exactly one of `amount_paise` (spend this much) or `quantity_mg` (buy this much).
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuoteRequest"
+            example:
+              metal: gold
+              amount_paise: 500000
+      responses:
+        "201":
+          description: "The locked quote."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Quote"
+        "400":
+          description: "Invalid input (`bad_body`, `bad_request`, `bad_metal`, `too_large`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: "Not signed in as a customer (`unauthorized`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: "No such customer, or the metal is not priced (`customer_not_found`, `not_configured`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: "Refused by the limits (`below_minimum`, `kyc_required`, `over_limit`, `too_small`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: "Prices are paused (`market_closed`, `stale_rate`, `rates_unavailable`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/quotes/{uuid}:
+    get:
+      tags: [Pricing]
+      operationId: getQuote
+      summary: Read one of the customer's quotes
+      parameters:
+        - name: uuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "The quote."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Quote"
+        "410":
+          description: "The lock has run out. The body is the quote that lapsed, with `expired: true`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Quote"
+        "401":
+          description: "Not signed in as a customer (`unauthorized`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: "No such quote for this customer (`quote_not_found`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/kyc:
+    get:
+      tags: [KYC]
+      operationId: getKyc
+      summary: KYC state of the signed in customer
+      description: |
+        The tier (`none` or `full`), the masked values kept for a verified customer and the latest attempt. Without KYC a
+        purchase is limited per transaction to the tenant's no-KYC limit (50,000 rupees by default); with full KYC to the
+        higher limit (2 lakh by default). The server enforces both when it locks a price.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "The KYC state."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KycStatus"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/kyc/terms:
+    get:
+      tags: [KYC]
+      operationId: getKycTerms
+      summary: Terms version to accept
+      description: The newest published terms. The customer accepts this version when starting a verification.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "The terms."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KycTerms"
+        "404":
+          description: "No terms are published (`no_terms`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/kyc/verifications:
+    post:
+      tags: [KYC]
+      operationId: createKycVerification
+      summary: Start a KYC verification (customer)
+      description: |
+        Records the customer's consent to a terms version with the request IP, then asks the KYC provider to verify the PAN.
+        The PAN is held in memory for that call only; the response and every stored value carry the masked form. The result
+        is also sent to the customer as a message. If the provider cannot be reached the attempt ends as `failed` and the
+        customer may try again with a new key.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: 8 to 100 visible characters. A retry with the same key and body returns the first result and asks the provider nothing.
+          schema:
+            type: string
+            minLength: 8
+            maxLength: 100
+            example: 7f3c2a10-5b1e-4c55-9d0e-1a2b3c4d5e6f
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KycVerificationRequest"
+            example:
+              pan: ABCDE1234F
+              terms_version: "2026-12"
+              consent: true
+      responses:
+        "201":
+          description: "Attempt recorded. Read `status`: `verified`, `rejected` or `failed`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KycVerification"
+        "200":
+          description: "Same Idempotency-Key as an earlier call: the first attempt as it stands now."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KycVerification"
+        "400":
+          description: "Invalid PAN, unknown terms version, consent missing, or no Idempotency-Key (`bad_request`, `idempotency_key_required`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "The key was used for a different request (`idempotency_key_reused`), the customer is already verified (`already_verified`), or an attempt is in progress (`in_progress`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/kyc/verifications/{uuid}:
+    get:
+      tags: [KYC]
+      operationId: getKycVerification
+      summary: Read one KYC attempt
+      description: A customer can read only their own attempts; any other is `not_found`.
+      parameters:
+        - name: uuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "The attempt."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KycVerification"
+        "404":
+          description: "No such attempt (`not_found`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Opaque access token from a login or refresh call. It lives 15 minutes.
+    internalTokenHeader:
+      type: apiKey
+      in: header
+      name: X-Internal-Token
+      description: Shared secret between the edge proxy and the API.
+    internalTokenQuery:
+      type: apiKey
+      in: query
+      name: token
+      description: Same secret as a query parameter, for proxies that cannot set headers.
+  responses:
+    Unauthorized:
+      description: Missing, expired or revoked access token (`unauthorized`).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: unauthorized
+              message: sign in required
+    Forbidden:
+      description: The signed in user may not do this (`forbidden`).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: forbidden
+              message: not allowed
+  schemas:
+    StaffLoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+          format: password
+    OtpRequest:
+      type: object
+      required: [phone]
+      properties:
+        phone:
+          type: string
+          description: Indian mobile number. `+91`, `91` and `0` prefixes and spaces are accepted.
+    OtpVerifyRequest:
+      type: object
+      required: [phone, otp]
+      properties:
+        phone:
+          type: string
+        otp:
+          type: string
+          description: The six digit code.
+    RefreshRequest:
+      type: object
+      required: [refresh_token]
+      properties:
+        refresh_token:
+          type: string
+    OtpIssued:
+      type: object
+      required: [expires_in_seconds, resend_after_seconds]
+      properties:
+        expires_in_seconds:
+          type: integer
+        resend_after_seconds:
+          type: integer
+    Subject:
+      type: object
+      required: [type, uuid]
+      properties:
+        type:
+          type: string
+          enum: [staff, customer]
+        uuid:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum: [owner, counter_staff, accountant]
+          description: Staff only.
+    Tokens:
+      type: object
+      required: [token_type, access_token, access_expires_at, refresh_token, refresh_expires_at, subject]
+      properties:
+        token_type:
+          type: string
+          enum: [Bearer]
+        access_token:
+          type: string
+        access_expires_at:
+          type: string
+          format: date-time
+        refresh_token:
+          type: string
+        refresh_expires_at:
+          type: string
+          format: date-time
+        subject:
+          $ref: "#/components/schemas/Subject"
+        is_new_customer:
+          type: boolean
+          description: Customer login only. True when this login created the account.
+    Me:
+      type: object
+      required: [session, subject]
+      properties:
+        session:
+          type: string
+          format: uuid
+        subject:
+          $ref: "#/components/schemas/Subject"
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+    Readiness:
+      type: object
+      required: [status, checks]
+      properties:
+        status:
+          type: string
+          enum: [ready, not_ready]
+        checks:
+          type: object
+          properties:
+            database:
+              type: string
+              enum: [up, down]
+            cache:
+              type: string
+              enum: [up, degraded]
+              description: Present only when a cache is configured.
+    Version:
+      type: object
+      required: [version, commit, built_at]
+      properties:
+        version:
+          type: string
+        commit:
+          type: string
+        built_at:
+          type: string
+    Tenant:
+      type: object
+      required: [uuid, name, status]
+      properties:
+        uuid:
+          type: string
+          format: uuid
+        name:
+          type: string
+        status:
+          type: string
+          enum: [active, suspended, lapsed]
+        export_until:
+          type: string
+          format: date-time
+          description: Present for a lapsed tenant. Data can be exported until this time.
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              description: Stable machine readable code.
+            message:
+              type: string
+    CounterCreditRequest:
+      type: object
+      required: [customer_uuid, metal, amount_paise]
+      properties:
+        customer_uuid:
+          type: string
+          format: uuid
+        metal:
+          type: string
+          enum: [gold, silver]
+        amount_paise:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Value of the metal to credit at the shop price, GST included, in paise.
+        discount_paise:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Counter discount in paise. Must be below `amount_paise`.
+    CounterCredit:
+      type: object
+      required: [uuid, status, customer_uuid, metal, amount_paise, discount_paise, payable_paise, quantity_mg, rate_paise_g, expires_at, created_at]
+      properties:
+        uuid:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [pending, confirmed, cancelled, expired]
+        customer_uuid:
+          type: string
+          format: uuid
+        metal:
+          type: string
+          enum: [gold, silver]
+        amount_paise:
+          type: integer
+          format: int64
+        discount_paise:
+          type: integer
+          format: int64
+        payable_paise:
+          type: integer
+          format: int64
+          description: What the customer pays at the counter, `amount_paise - discount_paise`.
+        quantity_mg:
+          type: integer
+          format: int64
+          description: Metal credited, in milligrams, from the locked rate.
+        rate_paise_g:
+          type: integer
+          format: int64
+          description: Final rate per gram the quote was locked at.
+        expires_at:
+          type: string
+          format: date-time
+          description: When the code and the rate lock stop working.
+        created_at:
+          type: string
+          format: date-time
+        confirmed_at:
+          type: string
+          format: date-time
+        transaction_uuid:
+          type: string
+          format: uuid
+        balance_mg:
+          type: integer
+          format: int64
+          description: Wallet balance after the credit. Present on confirm.
+        receipt:
+          $ref: "#/components/schemas/Receipt"
+    Receipt:
+      type: object
+      required: [reference, issued_at, metal, quantity_mg, rate_paise_g, value_paise, discount_paise, paid_paise]
+      properties:
+        reference:
+          type: string
+          format: uuid
+          description: Public uuid of the transaction.
+        issued_at:
+          type: string
+          format: date-time
+        metal:
+          type: string
+        quantity_mg:
+          type: integer
+          format: int64
+        rate_paise_g:
+          type: integer
+          format: int64
+        value_paise:
+          type: integer
+          format: int64
+        discount_paise:
+          type: integer
+          format: int64
+        paid_paise:
+          type: integer
+          format: int64
+        balance_mg:
+          type: integer
+          format: int64
+    OtpEntry:
+      type: object
+      required: [otp]
+      properties:
+        otp:
+          type: string
+          description: The six digit code the customer received.
+    WithdrawalRequest:
+      type: object
+      required: [metal, quantity_mg, payout_type]
+      properties:
+        metal:
+          type: string
+          enum: [gold, silver]
+        quantity_mg:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 10000000000
+        payout_type:
+          type: string
+          enum: [cash, coin, ornament_rebate]
+    WithdrawalCompleteRequest:
+      type: object
+      required: [otp]
+      properties:
+        otp:
+          type: string
+        note:
+          type: string
+          description: Free text kept with the debit, for example the coin weight handed over. At most 300 bytes; longer text is cut at a character boundary.
+    WithdrawalRejectRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+    Withdrawal:
+      type: object
+      required: [uuid, status, customer_uuid, metal, quantity_mg, payout_type, expires_at, created_at]
+      properties:
+        uuid:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [requested, accepted, completed, rejected, expired]
+        customer_uuid:
+          type: string
+          format: uuid
+        metal:
+          type: string
+          enum: [gold, silver]
+        quantity_mg:
+          type: integer
+          format: int64
+        payout_type:
+          type: string
+          enum: [cash, coin, ornament_rebate]
+        expires_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        accepted_at:
+          type: string
+          format: date-time
+        completed_at:
+          type: string
+          format: date-time
+        rate_paise_g:
+          type: integer
+          format: int64
+          description: Rate the metal was valued at. Set on completion.
+        value_paise:
+          type: integer
+          format: int64
+          description: Value of the metal at that rate. Set on completion.
+        transaction_uuid:
+          type: string
+          format: uuid
+        note:
+          type: string
+          description: The timestamped note kept with the wallet debit. Present once completed, and the same on complete, replay, read and list.
+        balance_mg:
+          type: integer
+          format: int64
+          description: Wallet balance after the debit. Present on complete.
+        otp:
+          type: string
+          description: The code. Present only in the response that created the request.
+    WithdrawalList:
+      type: object
+      required: [withdrawals]
+      properties:
+        withdrawals:
+          type: array
+          items:
+            $ref: "#/components/schemas/Withdrawal"
+    RateList:
+      type: object
+      required: [rates]
+      properties:
+        rates:
+          type: array
+          items:
+            $ref: "#/components/schemas/Rate"
+    Rate:
+      type: object
+      required: [metal, available]
+      properties:
+        metal:
+          type: string
+          enum: [gold, silver]
+        available:
+          type: boolean
+        reason:
+          type: string
+          description: Why no price is given, for example `market_closed`.
+        mode:
+          type: string
+          enum: [dynamic, fixed]
+        base_rate_paise_g:
+          type: integer
+          format: int64
+        margin_paise_g:
+          type: integer
+          format: int64
+        gst_paise_g:
+          type: integer
+          format: int64
+        final_rate_paise_g:
+          type: integer
+          format: int64
+    QuoteRequest:
+      type: object
+      required: [metal]
+      properties:
+        metal:
+          type: string
+          enum: [gold, silver]
+        amount_paise:
+          type: integer
+          format: int64
+          description: Spend this much. Give this or `quantity_mg`, not both.
+        quantity_mg:
+          type: integer
+          format: int64
+          description: Buy this much. Give this or `amount_paise`, not both.
+    Quote:
+      type: object
+      required: [uuid, metal, mode, base_rate_paise_g, margin_paise_g, gst_paise_g, final_rate_paise_g, gst_bps, amount_paise, quantity_mg, created_at, expires_at, expired]
+      properties:
+        uuid:
+          type: string
+          format: uuid
+        metal:
+          type: string
+          enum: [gold, silver]
+        mode:
+          type: string
+          enum: [dynamic, fixed]
+        base_rate_paise_g:
+          type: integer
+          format: int64
+        margin_paise_g:
+          type: integer
+          format: int64
+        gst_paise_g:
+          type: integer
+          format: int64
+        final_rate_paise_g:
+          type: integer
+          format: int64
+        gst_bps:
+          type: integer
+          format: int64
+        amount_paise:
+          type: integer
+          format: int64
+        quantity_mg:
+          type: integer
+          format: int64
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+        expired:
+          type: boolean
+    KycVerificationRequest:
+      type: object
+      required: [pan, terms_version, consent]
+      properties:
+        pan:
+          type: string
+          pattern: "^[A-Z]{5}[0-9]{4}[A-Z]$"
+          description: The full PAN. Sent to the provider and never stored or returned.
+        terms_version:
+          type: string
+          description: The version from `GET /v1/kyc/terms`.
+        consent:
+          type: boolean
+          description: Must be true.
+    KycVerification:
+      type: object
+      required: [uuid, status, provider, pan_masked, terms_version, created_at]
+      properties:
+        uuid:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [pending, verified, rejected, failed]
+        provider:
+          type: string
+          example: setu
+        pan_masked:
+          type: string
+          example: XXXXXX234F
+        aadhaar_last4:
+          type: string
+        terms_version:
+          type: string
+        failure_code:
+          type: string
+          description: Short machine code for `rejected` and `failed`, such as `invalid_pan` or `provider_unavailable`.
+        created_at:
+          type: string
+          format: date-time
+        completed_at:
+          type: string
+          format: date-time
+    KycStatus:
+      type: object
+      required: [tier]
+      properties:
+        tier:
+          type: string
+          enum: [none, full]
+        provider:
+          type: string
+        pan_masked:
+          type: string
+        aadhaar_last4:
+          type: string
+        verified_at:
+          type: string
+          format: date-time
+        latest:
+          $ref: "#/components/schemas/KycVerification"
+    KycTerms:
+      type: object
+      required: [version, body_url]
+      properties:
+        version:
+          type: string
+        body_url:
+          type: string

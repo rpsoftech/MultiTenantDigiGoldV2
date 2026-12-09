@@ -1,0 +1,29 @@
+name: Rollback
+
+# Manual. Returns an environment to an earlier image tag.
+# Leave tag empty to return to the previous good release recorded on the server.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to roll back
+        required: true
+        type: choice
+        options: [staging, production]
+      tag:
+        description: Image tag to restore (blank = previous release)
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  rollback:
+    uses: ./.github/workflows/deploy-server.yml
+    with:
+      environment: ${{ inputs.environment }}
+      tag: ${{ inputs.tag }}
+      action: rollback
+    secrets: inherit

@@ -1,0 +1,116 @@
+# sqlc configuration. Regenerate with: npm run sqlc (repository root) or scripts/sqlc.sh.
+# The schema is the applied migration history, so queries are checked against the real tables.
+version: "2"
+
+sql:
+  - &area
+    engine: postgresql
+    schema: ../../db/migrations
+    queries: internal/auth/queries
+    gen:
+      go: &go
+        package: authdb
+        out: internal/auth/authdb
+        sql_package: pgx/v5
+        # The data layer is not meant to hand a query a nil slice or a pointer to an empty struct.
+        emit_empty_slices: true
+        overrides:
+          # Money is paise and metal is milligrams, always whole numbers. sum() and friends yield numeric,
+          # which is read as int64 too: no floats and no decimal library.
+          - db_type: numeric
+            go_type: int64
+          - db_type: numeric
+            nullable: true
+            go_type: { type: int64, pointer: true }
+          - db_type: pg_catalog.numeric
+            go_type: int64
+          - db_type: pg_catalog.numeric
+            nullable: true
+            go_type: { type: int64, pointer: true }
+          - db_type: pg_catalog.int8
+            nullable: true
+            go_type: { type: int64, pointer: true }
+          - db_type: pg_catalog.int4
+            nullable: true
+            go_type: { type: int32, pointer: true }
+          - db_type: timestamptz
+            go_type: { import: time, type: Time }
+          - db_type: timestamptz
+            nullable: true
+            go_type: { import: time, type: Time, pointer: true }
+          - db_type: date
+            go_type: { import: time, type: Time }
+          - db_type: date
+            nullable: true
+            go_type: { import: time, type: Time, pointer: true }
+          - db_type: uuid
+            go_type: string
+          - db_type: uuid
+            nullable: true
+            go_type: { type: string, pointer: true }
+          - db_type: text
+            nullable: true
+            go_type: { type: string, pointer: true }
+  - <<: *area
+    queries: internal/pricing/queries
+    gen:
+      go:
+        <<: *go
+        package: pricingdb
+        out: internal/pricing/pricingdb
+  - <<: *area
+    queries: internal/tenancy/queries
+    gen:
+      go:
+        <<: *go
+        package: tenancydb
+        out: internal/tenancy/tenancydb
+  - <<: *area
+    queries: internal/db/queries
+    gen:
+      go:
+        <<: *go
+        package: dbgen
+        out: internal/db/dbgen
+  - <<: *area
+    queries: internal/events/queries
+    gen:
+      go:
+        <<: *go
+        package: eventsdb
+        out: internal/events/eventsdb
+  - <<: *area
+    queries: internal/otpdelivery/queries
+    gen:
+      go:
+        <<: *go
+        package: otpdeliverydb
+        out: internal/otpdelivery/otpdeliverydb
+  - <<: *area
+    queries: internal/ledger/reversal/queries
+    gen:
+      go:
+        <<: *go
+        package: ledgerdb
+        out: internal/ledger/ledgerdb
+  - <<: *area
+    queries: internal/sip/queries
+    gen:
+      go:
+        <<: *go
+        package: sipdb
+        out: internal/sip/sipdb
+  - <<: *area
+    queries: internal/notifydelivery/queries
+    gen:
+      go:
+        <<: *go
+        package: notifydeliverydb
+        out: internal/notifydelivery/notifydeliverydb
+  - <<: *area
+    queries: internal/kyc/queries
+    gen:
+      go:
+        <<: *go
+        package: kycdb
+        out: internal/kyc/kycdb
