@@ -114,3 +114,10 @@ sql:
         <<: *go
         package: kycdb
         out: internal/kyc/kycdb
+  - <<: *area
+    queries: internal/changelog/queries
+    gen:
+      go:
+        <<: *go
+        package: changelogdb
+        out: internal/changelog/changelogdb

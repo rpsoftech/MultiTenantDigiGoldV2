@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/httpx"
 )
 
@@ -49,7 +50,10 @@ func (s *Service) RequireAuth() fiber.Handler {
 			}
 			return s.fail(c, err)
 		}
-		c.SetContext(context.WithValue(c.Context(), principalKey{}, p))
+		ctx := context.WithValue(c.Context(), principalKey{}, p)
+		// The change log records the caller of every write made for this request.
+		ctx = db.WithActor(ctx, db.Actor{Kind: p.Type, Ref: p.SubjectUUID})
+		c.SetContext(ctx)
 		return c.Next()
 	}
 }

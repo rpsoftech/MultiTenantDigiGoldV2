@@ -104,13 +104,22 @@ var sqlComment = regexp.MustCompile(`--[^\n]*`)
 
 var identifier = regexp.MustCompile(`[a-z_][a-z0-9_]*`)
 
+// qualified matches a schema-qualified name (changelog.entries). Tables outside public are known by that name.
+var qualified = regexp.MustCompile(`[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*`)
+
 // tablesIn returns the known tables a piece of SQL names.
 func tablesIn(sql string, known map[string]string) map[string]bool {
 	out := map[string]bool{}
 	if !sqlWords.MatchString(sql) {
 		return out
 	}
-	for _, id := range identifier.FindAllString(strings.ToLower(sql), -1) {
+	lower := strings.ToLower(sql)
+	for _, id := range identifier.FindAllString(lower, -1) {
+		if _, ok := known[id]; ok {
+			out[id] = true
+		}
+	}
+	for _, id := range qualified.FindAllString(lower, -1) {
 		if _, ok := known[id]; ok {
 			out[id] = true
 		}
@@ -259,7 +268,9 @@ func TestNoCrossModuleTableAccess(t *testing.T) {
 // Every table a migration creates has an owner, and every module in the list exists on disk and the other way
 // round: a new module directory must be added to Modules or it is not checked.
 func TestEveryTableAndModuleIsDeclared(t *testing.T) {
-	create := regexp.MustCompile(`(?i)create\s+table\s+(?:if\s+not\s+exists\s+)?(?:public\.)?([a-z_][a-z0-9_]*)`)
+	// A table outside public is named with its schema (changelog.entries). A name built at run time inside a function
+	// (changelog.%I) is not a table of the migration and does not match.
+	create := regexp.MustCompile(`(?i)create\s+table\s+(?:if\s+not\s+exists\s+)?(?:([a-z_][a-z0-9_]*)\.)?([a-z_][a-z0-9_]*)[\s(]`)
 	files, _ := filepath.Glob(filepath.Join(repoRoot(), "db", "migrations", "*.sql"))
 	if len(files) == 0 {
 		t.Fatal("no migrations found")
@@ -270,8 +281,12 @@ func TestEveryTableAndModuleIsDeclared(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, m := range create.FindAllStringSubmatch(string(b), -1) {
-			if _, ok := TableOwner[m[1]]; !ok {
-				t.Errorf("%s creates table %q, which has no owner in archtest.TableOwner", filepath.Base(f), m[1])
+			name := strings.ToLower(m[2])
+			if schema := strings.ToLower(m[1]); schema != "" && schema != "public" {
+				name = schema + "." + name
+			}
+			if _, ok := TableOwner[name]; !ok {
+				t.Errorf("%s creates table %q, which has no owner in archtest.TableOwner", filepath.Base(f), name)
 			}
 		}
 	}

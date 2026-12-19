@@ -50,6 +50,8 @@ type TickResult struct {
 // SIP row lock, every state change of a run is a compare-and-set, the provider call repeats under the run's key and
 // the ledger entry sits under an idempotency key derived from the run. A second Tick over the same moment does nothing.
 func (s *Service) Tick(ctx context.Context) (TickResult, error) {
+	// The change log records the scheduler as the author of every write it makes.
+	ctx = db.WithActor(ctx, db.Actor{Kind: db.ActorSystem, Ref: "sip.scheduler"})
 	var res TickResult
 	now := s.now()
 	horizon := now.Add(s.reminderLead())
