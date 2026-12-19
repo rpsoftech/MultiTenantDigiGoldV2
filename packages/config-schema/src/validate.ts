@@ -1,4 +1,4 @@
-import { CURRENT_SCHEMA_VERSION, TenantConfig, VARIANTS } from './types';
+import { CURRENT_SCHEMA_VERSION, METALS, PAYOUT_TYPES, TenantConfig, VARIANTS } from './types';
 
 export interface ValidationResult {
   valid: boolean;
@@ -45,6 +45,12 @@ function checkLinks(links: unknown, path: string, errors: string[]): void {
   });
 }
 
+function checkEnumList(value: unknown, allowed: readonly string[], path: string, errors: string[]): void {
+  if (!Array.isArray(value) || value.length === 0 || value.some((v) => typeof v !== 'string' || !allowed.includes(v))) {
+    errors.push(`${path} must be a non-empty list of ${allowed.join(', ')}`);
+  }
+}
+
 function checkSection(s: unknown, path: string, errors: string[]): void {
   if (!isObject(s)) {
     errors.push(`${path} must be an object`);
@@ -81,6 +87,15 @@ function checkSection(s: unknown, path: string, errors: string[]): void {
       errors.push(`${path}.props.noteKey is required`);
     }
     checkLinks(props['links'], `${path}.props.links`, errors);
+  } else {
+    // Customer screens: a title key, plus the metals and payouts the tenant offers.
+    if (typeof props['titleKey'] !== 'string' || !props['titleKey']) {
+      errors.push(`${path}.props.titleKey is required`);
+    }
+    if (type === 'buy' || type === 'sip' || type === 'withdrawal') {
+      checkEnumList(props['metals'], METALS, `${path}.props.metals`, errors);
+    }
+    if (type === 'withdrawal') checkEnumList(props['payoutTypes'], PAYOUT_TYPES, `${path}.props.payoutTypes`, errors);
   }
 }
 
