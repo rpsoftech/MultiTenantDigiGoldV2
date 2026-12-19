@@ -1,0 +1,13 @@
+.git
+.github
+node_modules
+**/node_modules
+dist
+.nx
+.angular
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+docs

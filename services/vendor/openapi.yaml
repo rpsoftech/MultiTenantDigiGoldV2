@@ -1,0 +1,669 @@
+openapi: 3.0.3
+info:
+  title: Vendor Platform API
+  version: 0.1.0
+  description: |
+    The vendor side of the platform: published gold and silver rates, idempotent purchase orders,
+    per tenant settlement statements and a small operator panel. Money is integer paise, metal is integer
+    milligrams, rates are integer paise per gram. There is no floating point anywhere.
+
+    The platform never holds gold. An order is the vendor's record of a sale to a tenant at the latest rate.
+
+    ## Signed requests
+    Every `/v1` call carries three headers:
+
+    | Header | Value |
+    | --- | --- |
+    | `X-Vendor-Key` | The public key id of the tenant credential. |
+    | `X-Vendor-Timestamp` | Unix seconds. Accepted within the replay window (default 5 minutes) either side of server time. |
+    | `X-Vendor-Signature` | Lowercase hex HMAC-SHA256 of the string below, keyed with the credential secret. |
+
+    The signed string is six lines joined with `\n`: `VENDOR-HMAC-SHA256`, the timestamp, the upper case method,
+    the escaped path, the query with keys sorted (`url.Values.Encode`), and the lowercase hex SHA-256 of the body
+    (of the empty string when there is no body).
+
+    A bad key, a bad signature and a revoked credential all answer `401 unauthorized` with the same body.
+
+    ## Idempotency
+    `POST /v1/orders` requires an `Idempotency-Key` header of 8 to 128 printable ASCII characters. The same key
+    with the same request returns the stored order again (`200` and `Idempotent-Replay: true`), whatever the
+    rate has done since. The same key with a different request is `422 idempotency_key_reuse`. Keys are per tenant.
+
+    This file is the contract of the vendor service. It lives beside the service because the platform API
+    contract in `api/openapi.yaml` is checked against the platform API routes only.
+servers:
+  - url: http://localhost:8082
+    description: Local development
+tags:
+  - name: Operations
+    description: Liveness and readiness.
+  - name: Rates
+    description: The published rate feed.
+  - name: Orders
+    description: Idempotent purchase orders.
+  - name: Settlements
+    description: Per tenant statements.
+  - name: Operator
+    description: The operator panel. HTTP basic login. Changes also need the header `X-Operator-Request`.
+paths:
+  /healthz:
+    get:
+      tags: [Operations]
+      operationId: getHealth
+      summary: Liveness check
+      responses:
+        "200":
+          description: The process is alive.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Status" }
+  /readyz:
+    get:
+      tags: [Operations]
+      operationId: getReady
+      summary: Readiness check
+      description: Answers 200 when the database answers.
+      responses:
+        "200":
+          description: Ready.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Status" }
+        "503":
+          description: The database does not answer.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Status" }
+  /v1/rates/latest:
+    get:
+      tags: [Rates]
+      operationId: getLatestRate
+      summary: Latest rate for a metal
+      security: [{ signature: [] }]
+      parameters:
+        - $ref: "#/components/parameters/Metal"
+      responses:
+        "200":
+          description: The latest published rate.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Rate" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503":
+          description: No rate has been published for the metal (`no_rate`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /v1/rates/history:
+    get:
+      tags: [Rates]
+      operationId: listRateHistory
+      summary: Rate history for a metal
+      description: Newest first. `from` is inclusive and `to` exclusive.
+      security: [{ signature: [] }]
+      parameters:
+        - $ref: "#/components/parameters/Metal"
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: Rates.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rates]
+                properties:
+                  rates:
+                    type: array
+                    items: { $ref: "#/components/schemas/Rate" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /v1/orders:
+    post:
+      tags: [Orders]
+      operationId: placeOrder
+      summary: Place a purchase order
+      description: |
+        Fills `quantity_mg` of the metal at the latest published rate, immediately. The amount is
+        `quantity_mg * rate_paise_g / 1000`, rounded half up, in paise. An order is refused when the latest rate
+        is older than the freshness limit (`stale_rate`) or when the tenant is lapsed or suspended.
+      security: [{ signature: [] }]
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 8, maxLength: 128 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OrderRequest" }
+            example: { metal: gold, quantity_mg: 2500, reference: txn-1042 }
+      responses:
+        "201":
+          description: The order was created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "200":
+          description: The key was used before with the same request. The stored order is returned.
+          headers:
+            Idempotent-Replay:
+              schema: { type: string, enum: ["true"] }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "413":
+          description: The body is larger than 16 KiB (`body_too_large`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: The key was used with a different request (`idempotency_key_reuse`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "503":
+          description: No rate, or a stale rate (`no_rate`, `stale_rate`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+    get:
+      tags: [Orders]
+      operationId: listOrders
+      summary: List the tenant's orders
+      security: [{ signature: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: Newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [orders]
+                properties:
+                  orders:
+                    type: array
+                    items: { $ref: "#/components/schemas/Order" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /v1/orders/{id}:
+    get:
+      tags: [Orders]
+      operationId: getOrder
+      summary: Get one order
+      security: [{ signature: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      responses:
+        "200":
+          description: The order.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/settlements:
+    get:
+      tags: [Settlements]
+      operationId: listSettlements
+      summary: List the tenant's settlement statements
+      description: Newest period first. Lines are not included, fetch one statement for them.
+      security: [{ signature: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: Statements.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [settlements]
+                properties:
+                  settlements:
+                    type: array
+                    items: { $ref: "#/components/schemas/Settlement" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /v1/settlements/{id}:
+    get:
+      tags: [Settlements]
+      operationId: getSettlement
+      summary: Get one settlement statement with its lines
+      security: [{ signature: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      responses:
+        "200":
+          description: The statement.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Settlement" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /operator:
+    get:
+      tags: [Operator]
+      operationId: getOperatorPanel
+      summary: Operator panel page
+      security: [{ operatorBasic: [] }]
+      responses:
+        "200":
+          description: The HTML page.
+          content:
+            text/html:
+              schema: { type: string }
+        "401": { $ref: "#/components/responses/OperatorUnauthorized" }
+  /operator/api/tenants:
+    get:
+      tags: [Operator]
+      operationId: operatorListTenants
+      summary: List tenants
+      security: [{ operatorBasic: [] }]
+      responses:
+        "200":
+          description: Tenants.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tenants]
+                properties:
+                  tenants:
+                    type: array
+                    items: { $ref: "#/components/schemas/Tenant" }
+        "401": { $ref: "#/components/responses/OperatorUnauthorized" }
+  /operator/api/rates:
+    get:
+      tags: [Operator]
+      operationId: operatorListRates
+      summary: Rate history of both metals
+      security: [{ operatorBasic: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: Newest first, per metal.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  gold:
+                    type: array
+                    items: { $ref: "#/components/schemas/Rate" }
+                  silver:
+                    type: array
+                    items: { $ref: "#/components/schemas/Rate" }
+        "401": { $ref: "#/components/responses/OperatorUnauthorized" }
+    post:
+      tags: [Operator]
+      operationId: operatorPublishRate
+      summary: Publish a rate
+      description: |
+        Stores the rate and sends it to the rate service when forwarding is configured. A rate older than the
+        latest one for the metal is refused (`older_rate`). A forwarding failure does not undo the stored rate.
+      security: [{ operatorBasic: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/OperatorGuard" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [metal, rate_paise_g]
+              properties:
+                metal: { $ref: "#/components/schemas/Metal" }
+                rate_paise_g: { type: integer, format: int64, minimum: 1, maximum: 100000000 }
+                as_of: { type: string, format: date-time }
+      responses:
+        "201":
+          description: Stored.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rate, forwarded]
+                properties:
+                  rate: { $ref: "#/components/schemas/Rate" }
+                  forwarded: { type: boolean }
+                  forward_error: { type: string }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/OperatorUnauthorized" }
+        "403": { $ref: "#/components/responses/OperatorGuardMissing" }
+        "409":
+          description: A newer rate is already published (`older_rate`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /operator/api/tenants/{t}/clients:
+    get:
+      tags: [Operator]
+      operationId: operatorListClients
+      summary: List a tenant's credentials
+      security: [{ operatorBasic: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/TenantId" }
+      responses:
+        "200":
+          description: Credentials, never their secrets.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [clients]
+                properties:
+                  clients:
+                    type: array
+                    items: { $ref: "#/components/schemas/Client" }
+        "401": { $ref: "#/components/responses/OperatorUnauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [Operator]
+      operationId: operatorCreateClient
+      summary: Issue a credential
+      description: The secret is in this response only. It cannot be read back later.
+      security: [{ operatorBasic: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/TenantId" }
+        - { $ref: "#/components/parameters/OperatorGuard" }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                label: { type: string, maxLength: 100 }
+      responses:
+        "201":
+          description: The credential.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Client"
+                  - type: object
+                    required: [secret]
+                    properties:
+                      secret: { type: string }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/OperatorUnauthorized" }
+        "403": { $ref: "#/components/responses/OperatorGuardMissing" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /operator/api/tenants/{t}/clients/{c}/revoke:
+    post:
+      tags: [Operator]
+      operationId: operatorRevokeClient
+      summary: Revoke a credential
+      description: Revoking twice is harmless.
+      security: [{ operatorBasic: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/TenantId" }
+        - { name: c, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: "#/components/parameters/OperatorGuard" }
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        "200":
+          description: The credential, now inactive.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Client" }
+        "401": { $ref: "#/components/responses/OperatorUnauthorized" }
+        "403": { $ref: "#/components/responses/OperatorGuardMissing" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /operator/api/tenants/{t}/orders:
+    get:
+      tags: [Operator]
+      operationId: operatorListOrders
+      summary: A tenant's orders
+      security: [{ operatorBasic: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/TenantId" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: Newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [orders]
+                properties:
+                  orders:
+                    type: array
+                    items: { $ref: "#/components/schemas/Order" }
+        "401": { $ref: "#/components/responses/OperatorUnauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /operator/api/tenants/{t}/settlements:
+    get:
+      tags: [Operator]
+      operationId: operatorListSettlements
+      summary: A tenant's statements, with lines
+      security: [{ operatorBasic: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/TenantId" }
+      responses:
+        "200":
+          description: Newest period first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [settlements]
+                properties:
+                  settlements:
+                    type: array
+                    items: { $ref: "#/components/schemas/Settlement" }
+        "401": { $ref: "#/components/responses/OperatorUnauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [Operator]
+      operationId: operatorGenerateSettlement
+      summary: Generate a settlement statement
+      description: |
+        Closes the period `[period_start, period_end)` in India dates for the tenant. The period must end by
+        today and span at most 366 days. Orders in the period that no statement has claimed are claimed by this
+        one, so no order is ever counted twice. Asking again for the same period returns the same statement.
+      security: [{ operatorBasic: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/TenantId" }
+        - { $ref: "#/components/parameters/OperatorGuard" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [period_start, period_end]
+              properties:
+                period_start: { type: string, format: date }
+                period_end: { type: string, format: date }
+      responses:
+        "201":
+          description: A new statement.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Settlement" }
+        "200":
+          description: The statement of this period already existed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Settlement" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/OperatorUnauthorized" }
+        "403": { $ref: "#/components/responses/OperatorGuardMissing" }
+        "404": { $ref: "#/components/responses/NotFound" }
+components:
+  securitySchemes:
+    signature:
+      type: apiKey
+      in: header
+      name: X-Vendor-Signature
+      description: See the signed request rules in the description. Also send `X-Vendor-Key` and `X-Vendor-Timestamp`.
+    operatorBasic:
+      type: http
+      scheme: basic
+  parameters:
+    Metal:
+      name: metal
+      in: query
+      required: true
+      schema: { $ref: "#/components/schemas/Metal" }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 1000, default: 100 }
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    TenantId:
+      name: t
+      in: path
+      required: true
+      description: Public uuid of the tenant.
+      schema: { type: string, format: uuid }
+    OperatorGuard:
+      name: X-Operator-Request
+      in: header
+      required: true
+      schema: { type: string, enum: ["1"] }
+  responses:
+    BadRequest:
+      description: The request is not valid. The code says why (`bad_metal`, `bad_rate`, `bad_quantity`, `bad_reference`, `bad_idempotency_key`, `bad_period`, `bad_time`, `bad_body`).
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Unauthorized:
+      description: The signature is missing or wrong (`unauthorized`), or the timestamp is outside the window (`timestamp_out_of_window`).
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Forbidden:
+      description: The tenant is suspended (`tenant_suspended`) or lapsed and the call writes (`tenant_not_active`).
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: No such row for this tenant (`not_found`).
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    OperatorUnauthorized:
+      description: Operator login required.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    OperatorGuardMissing:
+      description: The header `X-Operator-Request` is missing (`forbidden`).
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+  schemas:
+    Status:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string }
+    Metal:
+      type: string
+      enum: [gold, silver]
+    Rate:
+      type: object
+      required: [id, metal, rate_paise_g, as_of, published_by, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        metal: { $ref: "#/components/schemas/Metal" }
+        rate_paise_g: { type: integer, format: int64, description: Paise per gram. }
+        as_of: { type: string, format: date-time }
+        published_by: { type: string }
+        created_at: { type: string, format: date-time }
+    OrderRequest:
+      type: object
+      required: [metal, quantity_mg]
+      additionalProperties: false
+      properties:
+        metal: { $ref: "#/components/schemas/Metal" }
+        quantity_mg: { type: integer, format: int64, minimum: 1, maximum: 100000000, description: Milligrams. }
+        reference: { type: string, maxLength: 64, description: The tenant's own reference for the order. }
+    Order:
+      type: object
+      required: [order_id, status, metal, quantity_mg, rate_paise_g, rate_as_of, amount_paise, settlement_id, created_at]
+      properties:
+        order_id: { type: string, format: uuid }
+        status: { type: string, enum: [filled] }
+        metal: { $ref: "#/components/schemas/Metal" }
+        quantity_mg: { type: integer, format: int64 }
+        rate_paise_g: { type: integer, format: int64 }
+        rate_as_of: { type: string, format: date-time }
+        amount_paise: { type: integer, format: int64 }
+        reference: { type: string }
+        settlement_id: { type: string, format: uuid, nullable: true, description: "The statement that settled the order, null while open." }
+        created_at: { type: string, format: date-time }
+    SettlementLine:
+      type: object
+      required: [metal, order_count, quantity_mg, amount_paise]
+      properties:
+        metal: { $ref: "#/components/schemas/Metal" }
+        order_count: { type: integer }
+        quantity_mg: { type: integer, format: int64 }
+        amount_paise: { type: integer, format: int64 }
+    Settlement:
+      type: object
+      required: [id, period_start, period_end, order_count, total_amount_paise, generated_at]
+      properties:
+        id: { type: string, format: uuid }
+        period_start: { type: string, format: date }
+        period_end: { type: string, format: date, description: Exclusive. }
+        order_count: { type: integer }
+        total_amount_paise: { type: integer, format: int64 }
+        generated_at: { type: string, format: date-time }
+        lines:
+          type: array
+          description: Per metal totals. Empty in a list.
+          items: { $ref: "#/components/schemas/SettlementLine" }
+    Tenant:
+      type: object
+      required: [id, name, status]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        status: { type: string, enum: [active, suspended, lapsed] }
+    Client:
+      type: object
+      required: [id, key_id, label, active, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        key_id: { type: string }
+        label: { type: string }
+        active: { type: boolean }
+        created_at: { type: string, format: date-time }
+        revoked_at: { type: string, format: date-time }
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string }
+            message: { type: string }

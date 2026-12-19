@@ -1,0 +1,138 @@
+name: Deploy checks
+
+on:
+  pull_request:
+    paths:
+      - "deploy/**"
+      - "scripts/**"
+      - ".github/workflows/**"
+      - "cliff.toml"
+      - ".dockerignore"
+      - "**/go.mod"
+      - "**/go.sum"
+      - "apps/web/package.json"
+      - "package-lock.json"
+  push:
+    branches: [main, "staging/**"]
+    paths:
+      - "deploy/**"
+      - "scripts/**"
+      - ".github/workflows/**"
+      - "cliff.toml"
+      - ".dockerignore"
+      - "**/go.mod"
+      - "**/go.sum"
+      - "apps/web/package.json"
+      - "package-lock.json"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  config:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compose, Caddy, scripts, secrets guard
+        run: deploy/tests/validate.sh
+
+  go-version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Image Go version satisfies every go.mod
+        run: deploy/tests/check-go-version.sh
+
+  image-build:
+    # Pull requests only. Pushes to main and staging build and push images in staging.yml.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: api
+            dockerfile: deploy/docker/api.Dockerfile
+            marker: apps/api/go.mod
+          - service: rates
+            dockerfile: deploy/docker/rates.Dockerfile
+            marker: services/rates/go.mod
+          - service: vendor
+            dockerfile: deploy/docker/vendor.Dockerfile
+            marker: services/vendor/go.mod
+          - service: web
+            dockerfile: deploy/docker/web.Dockerfile
+            marker: apps/web/package.json
+    steps:
+      - uses: actions/checkout@v4
+      - name: Service present
+        id: present
+        run: |
+          if [ -f "${{ matrix.marker }}" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::${{ matrix.service }} not built yet, skipping image"
+          fi
+      - if: steps.present.outputs.present == 'true'
+        uses: docker/setup-buildx-action@v3
+      - name: Build image (no push)
+        if: steps.present.outputs.present == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          push: false
+          tags: digigold-${{ matrix.service }}:ci
+          cache-from: type=gha,scope=${{ matrix.service }}
+          # Fork pull requests cannot write the cache; that must not fail the build.
+          cache-to: type=gha,scope=${{ matrix.service }},mode=max,ignore-error=true
+
+  workflows:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lint workflows
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color
+
+  dockerfiles:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lint Dockerfiles
+        run: |
+          for f in deploy/docker/*.Dockerfile; do
+            docker run --rm -i hadolint/hadolint:v2.12.0 hadolint --ignore DL3018 - < "$f"
+          done
+
+  shellcheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Shellcheck
+        run: docker run --rm -v "$PWD:/mnt" koalaman/shellcheck:v0.10.0 deploy/scripts/*.sh deploy/tests/*.sh scripts/*.sh scripts/tests/*.sh
+
+  changelog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Changelog config renders
+        uses: orhun/git-cliff-action@v4
+        with:
+          config: cliff.toml
+          args: --unreleased --strip header
+        env:
+          OUTPUT: /tmp/CHANGELOG.preview.md

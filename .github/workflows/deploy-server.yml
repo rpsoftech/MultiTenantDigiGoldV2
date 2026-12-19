@@ -1,0 +1,75 @@
+name: Deploy to server
+
+# Reusable. Syncs deploy files to the server and runs the deploy script.
+# Secrets come from the GitHub environment named in `environment`:
+#   DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS
+# Optional variable DEPLOY_PATH (default /opt/digigold).
+on:
+  workflow_call:
+    inputs:
+      environment:
+        required: true
+        type: string
+      tag:
+        description: Image tag, blank means previous release (rollback only)
+        required: false
+        default: ""
+        type: string
+      action:
+        description: deploy or rollback
+        required: false
+        default: deploy
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: ${{ inputs.environment }}
+    concurrency:
+      group: deploy-${{ inputs.environment }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check configuration
+        id: cfg
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          if [ -z "$HOST" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::DEPLOY_HOST not set for ${{ inputs.environment }}, skipping deploy"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Deploy
+        if: steps.cfg.outputs.configured == 'true'
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          SSH_USER: ${{ secrets.DEPLOY_USER }}
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/opt/digigold' }}
+          ENVIRONMENT: ${{ inputs.environment }}
+          TAG: ${{ inputs.tag }}
+          ACTION: ${{ inputs.action }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh_opts=(-i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes -o BatchMode=yes)
+          # Sync compose, caddy and scripts. Secrets stay on the server in .env.
+          # Values are validated by the script and quoted with %q below.
+          mkdir_cmd=$(printf 'mkdir -p %q && tar -C %q -xz' "$DEPLOY_PATH" "$DEPLOY_PATH")
+          # shellcheck disable=SC2029
+          tar -C deploy -cz compose caddy scripts \
+            | ssh "${ssh_opts[@]}" "$SSH_USER@$HOST" "$mkdir_cmd"
+          if [ "$ACTION" = rollback ]; then script=rollback.sh; else script=deploy.sh; fi
+          run_cmd=$(printf '%q %q %q' "$DEPLOY_PATH/scripts/$script" "$ENVIRONMENT" "$TAG")
+          # shellcheck disable=SC2029
+          ssh "${ssh_opts[@]}" "$SSH_USER@$HOST" "$run_cmd"

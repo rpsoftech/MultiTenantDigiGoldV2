@@ -1,0 +1,50 @@
+# Staging and production reverse proxy.
+# Certificates: automatic for PLATFORM_DOMAIN, on demand for tenant custom
+# domains. Caddy asks the api before issuing, so only domains of known tenants
+# get a certificate. The api must answer 200 for a known domain and 404 for
+# others on TLS_ASK_URL (see docs/deployment.md).
+{
+	email {$ACME_EMAIL}
+	acme_ca {$ACME_CA:https://acme-v02.api.letsencrypt.org/directory}
+
+	on_demand_tls {
+		ask {$TLS_ASK_URL:http://api:8080/internal/tls/ask}
+	}
+}
+
+(app) {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+
+	# The api resolves the tenant from the Host header, so pass it through.
+	handle /api/* {
+		reverse_proxy api:8080 {
+			header_up Host {host}
+		}
+	}
+
+	handle {
+		reverse_proxy web:4000 {
+			header_up Host {host}
+		}
+	}
+}
+
+# Platform own domain and its subdomains: normal certificates.
+{$PLATFORM_DOMAIN}, *.{$PLATFORM_DOMAIN} {
+	import app
+}
+
+# Any other host is a tenant custom domain: on-demand certificate.
+https:// {
+	tls {
+		on_demand
+	}
+	import app
+}

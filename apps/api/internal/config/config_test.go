@@ -1,0 +1,66 @@
+package config
+
+import (
+	"log/slog"
+	"testing"
+	"time"
+)
+
+func lookup(m map[string]string) func(string) (string, bool) {
+	return func(k string) (string, bool) { v, ok := m[k]; return v, ok }
+}
+
+func TestLoadDefaults(t *testing.T) {
+	cfg, err := LoadFrom(lookup(map[string]string{"DATABASE_URL": "postgres://x"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.HTTPAddr != ":8080" || cfg.DatabaseRole != "digigold_app" || cfg.LogLevel != slog.LevelInfo {
+		t.Fatalf("unexpected defaults: %+v", cfg)
+	}
+	if cfg.ShutdownTimeout != 15*time.Second || cfg.TenantCacheTTL != time.Minute || !cfg.LogJSON {
+		t.Fatalf("unexpected defaults: %+v", cfg)
+	}
+}
+
+func TestLoadOverrides(t *testing.T) {
+	cfg, err := LoadFrom(lookup(map[string]string{
+		"DATABASE_URL": "postgres://x", "HTTP_ADDR": ":9000", "LOG_LEVEL": "debug", "LOG_FORMAT": "text",
+		"SHUTDOWN_TIMEOUT": "2s", "TENANT_CACHE_TTL": "5m", "REDIS_URL": "redis://r", "APP_VERSION": "1.2.3", "TLS_ASK_TOKEN": "s3cret",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.HTTPAddr != ":9000" || cfg.LogLevel != slog.LevelDebug || cfg.LogJSON ||
+		cfg.ShutdownTimeout != 2*time.Second || cfg.TenantCacheTTL != 5*time.Minute ||
+		cfg.RedisURL != "redis://r" || cfg.Version != "1.2.3" || cfg.TLSAskToken != "s3cret" {
+		t.Fatalf("unexpected config: %+v", cfg)
+	}
+}
+
+func TestLoadErrors(t *testing.T) {
+	cases := map[string]map[string]string{
+		"missing database": {},
+		"bad log level":    {"DATABASE_URL": "x", "LOG_LEVEL": "loud"},
+		"bad duration":     {"DATABASE_URL": "x", "SHUTDOWN_TIMEOUT": "soon"},
+		"non positive ttl": {"DATABASE_URL": "x", "TENANT_CACHE_TTL": "0s"},
+	}
+	for name, env := range cases {
+		t.Run(name, func(t *testing.T) {
+			if _, err := LoadFrom(lookup(env)); err == nil {
+				t.Fatal("expected error")
+			}
+		})
+	}
+}
+
+func TestLoadWorkerSettings(t *testing.T) {
+	cfg, err := LoadFrom(lookup(map[string]string{"DATABASE_URL": "postgres://x"}))
+	if err != nil || cfg.WorkerAddr != ":8083" || cfg.SIPProvider != "" {
+		t.Fatalf("defaults: %v %+v", err, cfg)
+	}
+	cfg, err = LoadFrom(lookup(map[string]string{"DATABASE_URL": "postgres://x", "WORKER_HTTP_ADDR": ":9100", "SIP_PROVIDER": "FAKE", "EVENTS_REDIS_PREFIX": "stg:"}))
+	if err != nil || cfg.WorkerAddr != ":9100" || cfg.SIPProvider != "fake" || cfg.EventsPrefix != "stg:" {
+		t.Fatalf("overrides: %v %+v", err, cfg)
+	}
+}
