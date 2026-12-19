@@ -19,6 +19,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notifydelivery"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pricing"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenancy"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenantconfig"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/withdrawal"
 )
 
@@ -53,6 +54,9 @@ type Deps struct {
 	Withdrawal *withdrawal.Service
 	// KYC serves /v1/kyc. It needs Auth and is optional.
 	KYC *kyc.Service
+	// ProviderConfigs serves /v1/admin/provider-configs (the owner sets, rotates and revokes the tenant's own provider
+	// credentials). It needs Auth and is optional: it is set when SECRETS_KEYS is.
+	ProviderConfigs *tenantconfig.Service
 	// Notifications applies delivery status callbacks of message providers at /webhooks/notifications/:provider.
 	// Optional.
 	Notifications *notifydelivery.Ingestor
@@ -119,6 +123,9 @@ func New(d Deps) (*fiber.App, error) {
 
 	registerPricing(v1, d)
 	registerLedgerFlows(v1, d)
+	if d.ProviderConfigs != nil && d.Auth != nil {
+		tenantconfig.Routes(v1, d.ProviderConfigs, d.Auth, d.Logger)
+	}
 	return app, nil
 }
 

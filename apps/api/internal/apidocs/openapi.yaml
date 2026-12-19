@@ -34,6 +34,8 @@ tags:
     description: Redemption at the shop counter, by customer code. Nothing is sold online.
   - name: KYC
     description: Customer verification. Only masked values are stored; the full PAN is never kept.
+  - name: Provider credentials
+    description: The shop owner stores, rotates and revokes the tenant's own payment, messaging and ERP provider credentials. They are encrypted at rest and never returned.
   - name: Internal
     description: Routes for the edge proxy only. Never publish them to the internet.
   - name: Webhooks
@@ -1413,6 +1415,130 @@ paths:
                 $ref: "#/components/schemas/Error"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /v1/admin/provider-configs:
+    get:
+      tags: [Provider credentials]
+      operationId: listProviderConfigs
+      summary: List the tenant's provider credential slots (owner)
+      description: |
+        One entry per kind that was ever set. Credentials are never returned: an entry shows the provider, a masked hint
+        (the last four characters of one field, or `****` for a short value), a version that goes up on every change and the
+        time of the last change. A revoked slot stays listed with `status: revoked`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The slots of the tenant.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ProviderConfig"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/admin/provider-configs/{kind}:
+    put:
+      tags: [Provider credentials]
+      operationId: setProviderConfig
+      summary: Set or rotate the credentials of a kind (owner)
+      description: |
+        Stores the tenant's own credentials for a kind: `payment`, `whatsapp`, `sms`, `email` or `erp`. A second call for the
+        same kind rotates them. The fields are checked against the provider (unknown fields are refused, `*_url` fields must
+        be public https addresses), encrypted with the platform master key and written with an audit entry. The values are
+        write-only: no endpoint returns them.
+
+        Providers today: `whatsapp` takes `whatsapp_cloud` (`phone_number_id`, `access_token`, `app_secret`) or
+        `whatsapp_gateway` (`base_url`, `token`); `email` takes `smtp` (`host`, `from`, optional `port`, `username`,
+        `password`); `payment` takes `razorpay` (`key_id`, `key_secret`, optional `webhook_secret`); `erp` takes `jwelly`
+        (`base_url`, `api_key`).
+
+        Messaging kinds (`whatsapp`, `sms`, `email`) fall back to the platform default tenant's configuration when the tenant
+        has none. `payment` and `erp` never fall back: a tenant without its own gateway cannot take online payments.
+      parameters:
+        - name: kind
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [payment, whatsapp, sms, email, erp]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProviderConfigRequest"
+            example:
+              provider: whatsapp_cloud
+              credentials:
+                phone_number_id: "109876543210"
+                access_token: EAAG...
+                app_secret: 0a1b2c...
+      responses:
+        "200":
+          description: Stored. The answer is the masked slot.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderConfig"
+        "400":
+          description: "Unknown provider for the kind, or a missing, unknown or invalid field (`bad_request`, `bad_body`). The answer never repeats a value."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: "Unknown kind (`not_found`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    delete:
+      tags: [Provider credentials]
+      operationId: revokeProviderConfig
+      summary: Revoke the credentials of a kind (owner)
+      description: |
+        Destroys the stored credentials of the kind. The slot stays listed as `revoked` and the change is audited. After it
+        the tenant has no configuration of its own for that kind: messaging falls back to the platform default tenant, payment
+        and ERP stop working until new credentials are set.
+      parameters:
+        - name: kind
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [payment, whatsapp, sms, email, erp]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Revoked.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderConfig"
+        "404":
+          description: "Unknown kind, or no active configuration for it (`not_found`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
 components:
   securitySchemes:
     bearerAuth:
@@ -1962,3 +2088,44 @@ components:
           type: string
         body_url:
           type: string
+    ProviderConfigRequest:
+      type: object
+      required: [provider, credentials]
+      properties:
+        provider:
+          type: string
+          description: Provider name, one of those listed for the kind.
+          example: whatsapp_cloud
+        credentials:
+          type: object
+          additionalProperties:
+            type: string
+          description: Provider fields. Write-only, encrypted at rest, never returned.
+    ProviderConfig:
+      type: object
+      required: [uuid, kind, provider, status, version, rotated_at]
+      properties:
+        uuid:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [payment, whatsapp, sms, email, erp]
+        provider:
+          type: string
+        status:
+          type: string
+          enum: [active, revoked]
+        hint:
+          type: string
+          description: Masked end of one field, for example `****a1b2`. Empty when revoked.
+        version:
+          type: integer
+          description: Goes up on every set, rotation and revoke.
+        rotated_at:
+          type: string
+          format: date-time
+          description: When the credentials last changed.
+        revoked_at:
+          type: string
+          format: date-time

@@ -855,6 +855,24 @@ type PricingSetting struct {
 	MaxTxnPaiseFullKyc int64
 }
 
+type ProviderConfig struct {
+	ID         int64
+	Uuid       string
+	TenantID   int64
+	Kind       string
+	Provider   string
+	Status     string
+	KeyID      *string
+	WrappedDek []byte
+	Ciphertext []byte
+	Hint       string
+	Version    int32
+	RotatedAt  time.Time
+	RevokedAt  *time.Time
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+}
+
 type RateQuote struct {
 	ID              int64
 	Uuid            string
@@ -953,13 +971,14 @@ type SupportTicket struct {
 }
 
 type Tenant struct {
-	ID           int64
-	Uuid         string
-	Name         string
-	Status       TenantStatusT
-	BillingModel string
-	ExportUntil  *time.Time
-	CreatedAt    time.Time
+	ID                int64
+	Uuid              string
+	Name              string
+	Status            TenantStatusT
+	BillingModel      string
+	ExportUntil       *time.Time
+	CreatedAt         time.Time
+	IsPlatformDefault bool
 }
 
 type TenantDomain struct {

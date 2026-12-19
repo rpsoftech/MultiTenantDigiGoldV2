@@ -66,6 +66,7 @@ package (`<module>db`) is private to it.
 | `tenancy` | `tenants`, `tenant_domains`, `config_versions` | none |
 | `auth` | `customers`, `staff_users`, `auth_sessions`, `auth_rate_events`, `otp_challenges` | `otpdelivery`, `events` |
 | `audit` | `audit_logs` | none |
+| `tenantconfig` | `provider_configs` | `audit`, `auth` (roles), `tenancy` (platform default tenant), `secretbox` (shared) |
 | `ledger` | `wallets`, `ledger_entries`, `transactions`, `payments` | none |
 | `pricing` | `pricing_settings`, `rate_quotes` | none |
 | `counter` | `counter_credit_requests`, `counter_credit_otps` | `ledger`, `pricing`, `auth`, `audit`, `otpgate`, `notifydelivery` |

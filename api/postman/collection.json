@@ -5578,6 +5578,556 @@
       ]
     },
     {
+      "name": "Provider credentials",
+      "description": "The shop owner stores, rotates and revokes the tenant's own payment, messaging and ERP provider credentials. They are encrypted at rest and never returned.",
+      "item": [
+        {
+          "name": "List the tenant's provider credential slots (owner)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/provider-configs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "provider-configs"
+              ]
+            },
+            "description": "List the tenant's provider credential slots (owner)\n\nOne entry per kind that was ever set. Credentials are never returned: an entry shows the provider, a masked hint\n(the last four characters of one field, or `****` for a short value), a version that goes up on every change and the\ntime of the last change. A revoked slot stays listed with `status: revoked`."
+          },
+          "response": [
+            {
+              "name": "200 The slots of the tenant.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/provider-configs",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "provider-configs"
+                  ]
+                },
+                "description": "List the tenant's provider credential slots (owner)\n\nOne entry per kind that was ever set. Credentials are never returned: an entry shows the provider, a masked hint\n(the last four characters of one field, or `****` for a short value), a version that goes up on every change and the\ntime of the last change. A revoked slot stays listed with `status: revoked`."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/provider-configs",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "provider-configs"
+                  ]
+                },
+                "description": "List the tenant's provider credential slots (owner)\n\nOne entry per kind that was ever set. Credentials are never returned: an entry shows the provider, a masked hint\n(the last four characters of one field, or `****` for a short value), a version that goes up on every change and the\ntime of the last change. A revoked slot stays listed with `status: revoked`."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/provider-configs",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "provider-configs"
+                  ]
+                },
+                "description": "List the tenant's provider credential slots (owner)\n\nOne entry per kind that was ever set. Credentials are never returned: an entry shows the provider, a masked hint\n(the last four characters of one field, or `****` for a short value), a version that goes up on every change and the\ntime of the last change. A revoked slot stays listed with `status: revoked`."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "Set or rotate the credentials of a kind (owner)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/provider-configs/:kind",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "provider-configs",
+                ":kind"
+              ],
+              "variable": [
+                {
+                  "key": "kind",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Set or rotate the credentials of a kind (owner)\n\nStores the tenant's own credentials for a kind: `payment`, `whatsapp`, `sms`, `email` or `erp`. A second call for the\nsame kind rotates them. The fields are checked against the provider (unknown fields are refused, `*_url` fields must\nbe public https addresses), encrypted with the platform master key and written with an audit entry. The values are\nwrite-only: no endpoint returns them.\n\nProviders today: `whatsapp` takes `whatsapp_cloud` (`phone_number_id`, `access_token`, `app_secret`) or\n`whatsapp_gateway` (`base_url`, `token`); `email` takes `smtp` (`host`, `from`, optional `port`, `username`,\n`password`); `payment` takes `razorpay` (`key_id`, `key_secret`, optional `webhook_secret`); `erp` takes `jwelly`\n(`base_url`, `api_key`).\n\nMessaging kinds (`whatsapp`, `sms`, `email`) fall back to the platform default tenant's configuration when the tenant\nhas none. `payment` and `erp` never fall back: a tenant without its own gateway cannot take online payments."
+          },
+          "response": [
+            {
+              "name": "200 Stored. The answer is the masked slot.",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/provider-configs/:kind",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "provider-configs",
+                    ":kind"
+                  ],
+                  "variable": [
+                    {
+                      "key": "kind",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Set or rotate the credentials of a kind (owner)\n\nStores the tenant's own credentials for a kind: `payment`, `whatsapp`, `sms`, `email` or `erp`. A second call for the\nsame kind rotates them. The fields are checked against the provider (unknown fields are refused, `*_url` fields must\nbe public https addresses), encrypted with the platform master key and written with an audit entry. The values are\nwrite-only: no endpoint returns them.\n\nProviders today: `whatsapp` takes `whatsapp_cloud` (`phone_number_id`, `access_token`, `app_secret`) or\n`whatsapp_gateway` (`base_url`, `token`); `email` takes `smtp` (`host`, `from`, optional `port`, `username`,\n`password`); `payment` takes `razorpay` (`key_id`, `key_secret`, optional `webhook_secret`); `erp` takes `jwelly`\n(`base_url`, `api_key`).\n\nMessaging kinds (`whatsapp`, `sms`, `email`) fall back to the platform default tenant's configuration when the tenant\nhas none. `payment` and `erp` never fall back: a tenant without its own gateway cannot take online payments."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 Unknown provider for the kind, or a missing, unknown or invalid field (`bad_request`, `bad_body`). The answer never repeats a value.",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/provider-configs/:kind",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "provider-configs",
+                    ":kind"
+                  ],
+                  "variable": [
+                    {
+                      "key": "kind",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Set or rotate the credentials of a kind (owner)\n\nStores the tenant's own credentials for a kind: `payment`, `whatsapp`, `sms`, `email` or `erp`. A second call for the\nsame kind rotates them. The fields are checked against the provider (unknown fields are refused, `*_url` fields must\nbe public https addresses), encrypted with the platform master key and written with an audit entry. The values are\nwrite-only: no endpoint returns them.\n\nProviders today: `whatsapp` takes `whatsapp_cloud` (`phone_number_id`, `access_token`, `app_secret`) or\n`whatsapp_gateway` (`base_url`, `token`); `email` takes `smtp` (`host`, `from`, optional `port`, `username`,\n`password`); `payment` takes `razorpay` (`key_id`, `key_secret`, optional `webhook_secret`); `erp` takes `jwelly`\n(`base_url`, `api_key`).\n\nMessaging kinds (`whatsapp`, `sms`, `email`) fall back to the platform default tenant's configuration when the tenant\nhas none. `payment` and `erp` never fall back: a tenant without its own gateway cannot take online payments."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/provider-configs/:kind",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "provider-configs",
+                    ":kind"
+                  ],
+                  "variable": [
+                    {
+                      "key": "kind",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Set or rotate the credentials of a kind (owner)\n\nStores the tenant's own credentials for a kind: `payment`, `whatsapp`, `sms`, `email` or `erp`. A second call for the\nsame kind rotates them. The fields are checked against the provider (unknown fields are refused, `*_url` fields must\nbe public https addresses), encrypted with the platform master key and written with an audit entry. The values are\nwrite-only: no endpoint returns them.\n\nProviders today: `whatsapp` takes `whatsapp_cloud` (`phone_number_id`, `access_token`, `app_secret`) or\n`whatsapp_gateway` (`base_url`, `token`); `email` takes `smtp` (`host`, `from`, optional `port`, `username`,\n`password`); `payment` takes `razorpay` (`key_id`, `key_secret`, optional `webhook_secret`); `erp` takes `jwelly`\n(`base_url`, `api_key`).\n\nMessaging kinds (`whatsapp`, `sms`, `email`) fall back to the platform default tenant's configuration when the tenant\nhas none. `payment` and `erp` never fall back: a tenant without its own gateway cannot take online payments."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/provider-configs/:kind",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "provider-configs",
+                    ":kind"
+                  ],
+                  "variable": [
+                    {
+                      "key": "kind",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Set or rotate the credentials of a kind (owner)\n\nStores the tenant's own credentials for a kind: `payment`, `whatsapp`, `sms`, `email` or `erp`. A second call for the\nsame kind rotates them. The fields are checked against the provider (unknown fields are refused, `*_url` fields must\nbe public https addresses), encrypted with the platform master key and written with an audit entry. The values are\nwrite-only: no endpoint returns them.\n\nProviders today: `whatsapp` takes `whatsapp_cloud` (`phone_number_id`, `access_token`, `app_secret`) or\n`whatsapp_gateway` (`base_url`, `token`); `email` takes `smtp` (`host`, `from`, optional `port`, `username`,\n`password`); `payment` takes `razorpay` (`key_id`, `key_secret`, optional `webhook_secret`); `erp` takes `jwelly`\n(`base_url`, `api_key`).\n\nMessaging kinds (`whatsapp`, `sms`, `email`) fall back to the platform default tenant's configuration when the tenant\nhas none. `payment` and `erp` never fall back: a tenant without its own gateway cannot take online payments."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 Unknown kind (`not_found`).",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/provider-configs/:kind",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "provider-configs",
+                    ":kind"
+                  ],
+                  "variable": [
+                    {
+                      "key": "kind",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Set or rotate the credentials of a kind (owner)\n\nStores the tenant's own credentials for a kind: `payment`, `whatsapp`, `sms`, `email` or `erp`. A second call for the\nsame kind rotates them. The fields are checked against the provider (unknown fields are refused, `*_url` fields must\nbe public https addresses), encrypted with the platform master key and written with an audit entry. The values are\nwrite-only: no endpoint returns them.\n\nProviders today: `whatsapp` takes `whatsapp_cloud` (`phone_number_id`, `access_token`, `app_secret`) or\n`whatsapp_gateway` (`base_url`, `token`); `email` takes `smtp` (`host`, `from`, optional `port`, `username`,\n`password`); `payment` takes `razorpay` (`key_id`, `key_secret`, optional `webhook_secret`); `erp` takes `jwelly`\n(`base_url`, `api_key`).\n\nMessaging kinds (`whatsapp`, `sms`, `email`) fall back to the platform default tenant's configuration when the tenant\nhas none. `payment` and `erp` never fall back: a tenant without its own gateway cannot take online payments."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Revoke the credentials of a kind (owner)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/provider-configs/:kind",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "provider-configs",
+                ":kind"
+              ],
+              "variable": [
+                {
+                  "key": "kind",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Revoke the credentials of a kind (owner)\n\nDestroys the stored credentials of the kind. The slot stays listed as `revoked` and the change is audited. After it\nthe tenant has no configuration of its own for that kind: messaging falls back to the platform default tenant, payment\nand ERP stop working until new credentials are set."
+          },
+          "response": [
+            {
+              "name": "200 Revoked.",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/provider-configs/:kind",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "provider-configs",
+                    ":kind"
+                  ],
+                  "variable": [
+                    {
+                      "key": "kind",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Revoke the credentials of a kind (owner)\n\nDestroys the stored credentials of the kind. The slot stays listed as `revoked` and the change is audited. After it\nthe tenant has no configuration of its own for that kind: messaging falls back to the platform default tenant, payment\nand ERP stop working until new credentials are set."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/provider-configs/:kind",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "provider-configs",
+                    ":kind"
+                  ],
+                  "variable": [
+                    {
+                      "key": "kind",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Revoke the credentials of a kind (owner)\n\nDestroys the stored credentials of the kind. The slot stays listed as `revoked` and the change is audited. After it\nthe tenant has no configuration of its own for that kind: messaging falls back to the platform default tenant, payment\nand ERP stop working until new credentials are set."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/provider-configs/:kind",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "provider-configs",
+                    ":kind"
+                  ],
+                  "variable": [
+                    {
+                      "key": "kind",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Revoke the credentials of a kind (owner)\n\nDestroys the stored credentials of the kind. The slot stays listed as `revoked` and the change is audited. After it\nthe tenant has no configuration of its own for that kind: messaging falls back to the platform default tenant, payment\nand ERP stop working until new credentials are set."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 Unknown kind, or no active configuration for it (`not_found`).",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/provider-configs/:kind",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "provider-configs",
+                    ":kind"
+                  ],
+                  "variable": [
+                    {
+                      "key": "kind",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Revoke the credentials of a kind (owner)\n\nDestroys the stored credentials of the kind. The slot stays listed as `revoked` and the change is audited. After it\nthe tenant has no configuration of its own for that kind: messaging falls back to the platform default tenant, payment\nand ERP stop working until new credentials are set."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Internal",
       "description": "Routes for the edge proxy only. Never publish them to the internet.",
       "item": [
