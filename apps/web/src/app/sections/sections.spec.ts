@@ -127,3 +127,31 @@ describe('links with the same href', () => {
     expect(f.nativeElement.querySelectorAll('nav a').length).toBe(2);
   });
 });
+
+describe('PageRendererComponent customer sections', () => {
+  it('renders each customer section type from config, with its variant', async () => {
+    const { customerPages } = await import('@digigold/config-schema');
+    const { VAULT_API } = await import('../api/vault-api');
+    const { ApiClient } = await import('../api/api-client');
+    const vault = { balance: async () => ({ gold_mg: 1, silver_mg: 2 }), passbook: async () => [], sips: async () => [] };
+    const api = { rates: async () => [{ metal: 'gold', available: true, final_rate_paise_g: 100 }] };
+    TestBed.configureTestingModule({
+      providers: [{ provide: VAULT_API, useValue: vault }, { provide: ApiClient, useValue: api }],
+    });
+    const cfg = { ...sampleConfig('Acme'), pages: customerPages('Acme') };
+    for (const [page, selector, cls] of [
+      ['vault', 'app-balance-section section', 'v-card'],
+      ['vault', 'app-passbook-section section', 'v-list'],
+      ['buy', 'app-buy-section section', 'v-stacked'],
+      ['sip', 'app-sip-section section', 'v-card'],
+      ['withdraw', 'app-withdrawal-section section', 'v-steps'],
+    ] as const) {
+      const f = TestBed.createComponent(PageRendererComponent);
+      f.componentRef.setInput('config', cfg);
+      f.componentRef.setInput('page', page);
+      f.detectChanges();
+      await f.whenStable();
+      expect(f.nativeElement.querySelector(selector)?.classList, `${page} ${selector}`).toContain(cls);
+    }
+  });
+});
