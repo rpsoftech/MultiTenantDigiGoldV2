@@ -4,6 +4,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/counter"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/kyc"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/purchase"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/withdrawal"
 )
 
@@ -18,6 +19,9 @@ func registerLedgerFlows(v1 fiber.Router, d Deps) {
 	}
 	if d.Counter != nil {
 		counter.Routes(v1, d.Counter, d.Auth)
+	}
+	if d.Purchase != nil {
+		purchase.Routes(v1, d.Purchase, d.Auth)
 	}
 	if d.Withdrawal != nil {
 		withdrawal.Routes(v1, d.Withdrawal, d.Auth)

@@ -23,6 +23,8 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/kyc"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pricing"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/purchase"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/purchase/gateway"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/secretbox"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/server"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenancy"
@@ -106,6 +108,9 @@ type Env struct {
 	Withdrawal *withdrawal.Service
 	KYC        *kyc.Service
 	KYCFake    *kyc.Fake
+	// Purchase is the online purchase service. Gateway is the fake payment gateway it talks to, registered as "razorpay".
+	Purchase *purchase.Service
+	Gateway  *gateway.Fake
 	// ProviderConfigs is the per-tenant credential service, sealed with MasterKey ("k1"). Logs goes to ConfigLog.
 	ProviderConfigs *tenantconfig.Service
 	ConfigLog       *bytes.Buffer
@@ -174,10 +179,20 @@ func New(t *testing.T) *Env {
 	e.ConfigLog = &bytes.Buffer{}
 	cfgLog := slog.New(slog.NewTextHandler(e.ConfigLog, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	e.ProviderConfigs = &tenantconfig.Service{Pool: d.App, Keys: ring, Default: tenancy.PGStore{Pool: d.App}, Log: cfgLog, Now: e.Clock.Now}
+	gws := gateway.NewRegistry()
+	e.Gateway = &gateway.Fake{}
+	if err := gws.Register(e.Gateway); err != nil {
+		t.Fatal(err)
+	}
+	if e.Purchase, err = purchase.New(d.App, e.Pricing, e.ProviderConfigs, gws, e.Events.Notifier, Quiet); err != nil {
+		t.Fatal(err)
+	}
+	e.Purchase.Now = e.Clock.Now
+	purchase.Register(e.Events.Consumer, e.Purchase)
 	e.App, err = server.New(server.Deps{
 		Logger: cfgLog, DB: d.App, Auth: e.Auth, Pricing: e.Pricing, Counter: e.Counter, Withdrawal: e.Withdrawal, KYC: e.KYC,
-		ProviderConfigs: e.ProviderConfigs,
-		Resolver:        &tenancy.Resolver{Store: tenancy.PGStore{Pool: d.App}},
+		ProviderConfigs: e.ProviderConfigs, Purchase: e.Purchase,
+		Resolver: &tenancy.Resolver{Store: tenancy.PGStore{Pool: d.App}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -366,4 +381,19 @@ func (e *Env) Fund(t *testing.T, staff, customer Session, metal string, amountPa
 		t.Fatalf("fund confirm: %d %v", cf.Status, cf.Body)
 	}
 	return cf.Int("quantity_mg")
+}
+
+// PaymentCreds are the payment credentials a test gives a tenant. Each tenant gets its own.
+type PaymentCreds struct{ KeyID, KeySecret, WebhookSecret string }
+
+// ConfigurePayments stores Razorpay credentials for the tenant through the real credential service and returns them.
+func (e *Env) ConfigurePayments(t *testing.T, tn testutil.Tenant) PaymentCreds {
+	t.Helper()
+	c := PaymentCreds{KeyID: "rzp_test_" + tn.Domain, KeySecret: "keysecret-" + tn.Domain, WebhookSecret: "whsecret-" + tn.Domain}
+	_, err := e.ProviderConfigs.Set(e.Ctx(tn), tenantconfig.Actor{IP: "10.0.0.9"}, tenantconfig.KindPayment, "razorpay",
+		tenantconfig.Creds{"key_id": c.KeyID, "key_secret": c.KeySecret, "webhook_secret": c.WebhookSecret})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
 }

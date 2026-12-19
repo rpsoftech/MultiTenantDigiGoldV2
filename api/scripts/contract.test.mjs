@@ -57,11 +57,16 @@ test("every route registered by the server is in the spec", () => {
     routes.add(`${m[1].toLowerCase()} /v1/auth${m[2].replace(/:(\w+)/g, "{$1}")}`);
   }
   // Counter credits, withdrawals, KYC and provider credentials mount a group named g under their own prefix.
-  for (const [file, prefix] of [["counter", "/v1/counter/credits"], ["withdrawal", "/v1/withdrawals"], ["kyc", "/v1/kyc"], ["tenantconfig", "/v1/admin/provider-configs"]]) {
+  for (const [file, prefix] of [["counter", "/v1/counter/credits"], ["withdrawal", "/v1/withdrawals"], ["kyc", "/v1/kyc"], ["tenantconfig", "/v1/admin/provider-configs"], ["purchase", "/v1/purchases"]]) {
     const src2 = readFileSync(join(apiDir, "..", "apps", "api", "internal", file, "http.go"), "utf8");
     for (const m of src2.matchAll(/\bg\.(Get|Post|Put|Patch|Delete)\("([^"]*)"/g)) {
       routes.add(`${m[1].toLowerCase()} ${prefix}${m[2].replace(/:(\w+)/g, "{$1}")}`);
     }
+  }
+  // Purchase also registers its payment webhook on the /v1 router, as r.
+  const purchaseSrc = readFileSync(join(apiDir, "..", "apps", "api", "internal", "purchase", "http.go"), "utf8");
+  for (const m of purchaseSrc.matchAll(/\br\.(Get|Post|Put|Patch|Delete)\("([^"]+)"/g)) {
+    routes.add(`${m[1].toLowerCase()} /v1${m[2].replace(/:(\w+)/g, "{$1}")}`);
   }
   // Pricing registers its routes on the /v1 router it is handed, as r.
   const pricingSrc = readFileSync(join(apiDir, "..", "apps", "api", "internal", "pricing", "http.go"), "utf8");

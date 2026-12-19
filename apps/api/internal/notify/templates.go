@@ -15,6 +15,7 @@ const (
 	KindReceiptCounterCredit = "receipt.counter_credit"
 	KindReceiptWithdrawal    = "receipt.withdrawal"
 	KindPurchaseCompleted    = "purchase.completed"
+	KindPurchaseRefunded     = "purchase.refunded"
 	KindSIPExecuted          = "sip.executed"
 	KindSIPFailed            = "sip.failed"
 	KindSIPReminder          = "sip.reminder"
@@ -63,6 +64,11 @@ var templates = map[string]Template{
 		Params:  []string{"shop", "metal", "quantity", "paid", "date", "reference"},
 		Subject: "Your {metal} purchase",
 		Text:    "{shop}: you bought {quantity} of {metal} for {paid} on {date}. Reference {reference}."},
+	KindPurchaseRefunded: {Name: "purchase_refunded",
+		Params:  []string{"shop", "paid", "date", "reason"},
+		Subject: "Your payment was refunded",
+		Text: "{shop}: your payment of {paid} on {date} could not be used for a purchase ({reason}) and has been refunded " +
+			"in full. It reaches your account in a few days."},
 	KindSIPExecuted: {Name: "sip_executed",
 		Params:  []string{"shop", "metal", "quantity", "paid", "date", "reference"},
 		Subject: "Your {metal} SIP instalment",

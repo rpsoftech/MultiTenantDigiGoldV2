@@ -73,6 +73,7 @@ func openWithdrawal(t *testing.T, e *Env, staff, cust Session) (uuid, otp string
 }
 
 var moneyRoutes = []moneyRoute{
+	purchaseCreateRoute, purchaseConfirmRoute, purchaseWebhookRoute,
 	{
 		route: "POST /v1/counter/credits", replayStatuses: []int{200},
 		setup: func(t *testing.T, e *Env) scenario {
@@ -230,6 +231,7 @@ var ledgerWriters = map[string]struct{ pkg, test string }{
 	"counter":    {"internal/flowtest", "TestMoneyWritesAreIdempotent"},
 	"withdrawal": {"internal/flowtest", "TestMoneyWritesAreIdempotent"},
 	"sip":        {"internal/sip", "TestDebitHappyPathAndIdempotentRerun"},
+	"purchase":   {"internal/flowtest", "TestMoneyWritesAreIdempotent"},
 	"ledger":     {"internal/ledger", "TestReplayOfEveryPostingType"},
 }
 
