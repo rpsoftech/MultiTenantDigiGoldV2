@@ -451,7 +451,11 @@ func TestPeriodicJobsAreRegisteredDocumentedAndRunByTheWorker(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for job, call := range map[string]string{"events.consume": "Consumer.Run(", "sip.scheduler": "SIP.Run("} {
+	for job, call := range map[string]string{
+		"events.consume":       "Consumer.Run(",
+		"sip.scheduler":        "SIP.Run(",
+		"changelog.partitions": "Partitions.Run(",
+	} {
 		if !strings.Contains(string(serve), call) {
 			t.Errorf("wiring/worker.go does not start %s (%s)", job, call)
 		}
