@@ -4,8 +4,8 @@ Every write to a logged table is recorded in the change log, in the same transac
 log is the history of money, metal, KYC, pricing, margin, staff and tenant configuration: who changed what, when, and
 what the row looked like afterwards. It is not the audit log (`audit_logs`), which records business actions in words.
 
-This page covers the capture, which is built. Shipping old months to the archive, replay and per-tenant export and
-deletion come next; the plan is in the build plan doc linked from #58.
+This page covers the capture and shipping to the encrypted archive, which are built. The R2 adapter, replay, dropping
+shipped months, and per-tenant export and deletion come next; the plan is in the build plan doc linked from #58.
 
 ## How it works
 
@@ -35,7 +35,7 @@ deletion come next; the plan is in the build plan doc linked from #58.
 The API makes a new request id for every request (it never trusts one sent by the client), returns it in the
 `X-Request-ID` header and logs it with the request. Every request starts as `anonymous`; `auth.RequireAuth` turns it
 into the signed-in staff user or customer. The worker sets `system` with the job name (`events.consume`,
-`sip.scheduler`, `changelog.partitions`). A write made outside these paths, such as a migration or a manual fix in
+`sip.scheduler`, `changelog.partitions`, `changelog.ship`). A write made outside these paths, such as a migration or a manual fix in
 `psql`, is logged as `unknown`.
 
 ## Who can read and write it
@@ -57,12 +57,72 @@ Sessions, rate limit events, OTP challenges, the outbox (`events`), notification
 code writes yet (`fraud_flags`, `reconciliation_runs`, `support_tickets`, `webhook_endpoints`); those are decided when
 their feature lands.
 
-## Job
+## Jobs
 
 `changelog.partitions` runs in the worker once at start and then daily. It creates the monthly partitions from the
 current month to three months ahead and logs `ALERT change log entries in the default partition` when an entry landed
 in a month nobody created. A stopped worker therefore has about three months before entries reach the default
 partition.
+
+## Archive
+
+`changelog.ship` copies the log to an archive outside the database. It is off until `CHANGELOG_ARCHIVE` is set, and
+it never deletes entries: the database keeps every row until dropping shipped months lands.
+
+Every minute the job:
+
+1. Reads the entries of whole transactions above the watermark and below the oldest running transaction
+   (`pg_snapshot_xmin`), so a slow transaction is never skipped and a transaction is never split. One run ships up to
+   20 batches of 5000 transactions.
+2. Writes one file per tenant and month: JSON lines, zstd compressed, sealed with AES-256-GCM. Each file gets its own
+   data key, wrapped by the tenant's archive key, and the sealed bytes are bound to the tenant and the file's name, so
+   a file copied to another name or tenant does not open. Platform rows (tenant 0) go under `platform`.
+3. Reads each file back and checks its SHA-256 and that it opens to the same entries. A file that does not match logs
+   `ALERT change log archive file ...` and nothing is recorded.
+4. Records every file in `changelog.shipments` (tenant, month, transaction range, rows, size, SHA-256, object name)
+   and moves `changelog.watermark` in one transaction. If another worker moved the watermark first, the run fails and
+   the next one starts from the new watermark.
+
+A run that stops after writing files but before recording them leaves those files without a `shipments` row; the next
+run writes the same entries again, usually under the same name. Replay must therefore go by `changelog.shipments` and
+skip an entry it has already applied (same row and version).
+
+When the oldest unshipped entry is more than an hour old the job logs `ALERT change log shipping is behind`. The
+oldest running transaction is counted across every database on the PostgreSQL server, so a transaction left open
+anywhere on it (an idle `psql` session inside `BEGIN`, a stuck job) holds shipping back until it ends; this alert is
+how that shows.
+
+Files are named `changelog/<tenant uuid>/<yyyy>/<mm>/<first txid>-<last txid>.jsonl.zst.enc`, so a tenant's history
+can be listed, exported or deleted on its own.
+
+### Keys
+
+- `CHANGELOG_MASTER_KEYS` holds the master keys, as `id:base64,id2:base64` with 32 byte keys (the same form as
+  `SECRETS_KEYS`, but separate keys). `CHANGELOG_ACTIVE_KEY` names the one that seals new tenant keys; it can be left
+  out when there is one key.
+- Each tenant gets a random archive key the first time it ships. It is sealed by the active master key and kept in
+  `changelog.tenant_keys`. Destroying that row makes the tenant's archive unreadable, which is how tenant deletion will
+  work.
+- Keep the master keys somewhere other than the database and its backups. Losing them loses the archive.
+- Rotating a master key: add the new key, make it active, and keep the old one until the tenant keys are re-sealed
+  (re-sealing comes with the tenant lifecycle work; until then keep every master key that sealed a tenant key).
+
+### Settings
+
+| Setting | Value |
+| --- | --- |
+| `CHANGELOG_ARCHIVE` | `local` for files under a folder; empty for off. `r2` comes with the R2 adapter |
+| `CHANGELOG_ARCHIVE_DIR` | absolute folder for `local`; mount it on storage that outlives the container |
+| `CHANGELOG_MASTER_KEYS` | required when the archive is on |
+| `CHANGELOG_ACTIVE_KEY` | optional when there is one master key |
+
+A setting that is half there stops the worker at startup.
+
+### Who can touch it
+
+The API role cannot read or change `changelog.watermark`, `changelog.shipments` or `changelog.tenant_keys`. It can only
+call the job's functions (`changelog.ship_batch`, `changelog.record_shipments` and the key functions), which run as the
+owner. Tenant keys come back sealed; opening them needs the master keys, which only the worker has.
 
 ## Cost
 

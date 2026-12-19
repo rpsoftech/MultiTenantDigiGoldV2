@@ -39,7 +39,8 @@ var TableOwner = map[string]string{
 
 	// The change log lives in its own schema; its tables are named with the schema.
 	"changelog.tracked_tables": "changelog", "changelog.row_versions": "changelog", "changelog.entries": "changelog",
-	"changelog.entries_default": "changelog",
+	"changelog.entries_default": "changelog", "changelog.watermark": "changelog", "changelog.shipments": "changelog",
+	"changelog.tenant_keys": "changelog",
 
 	"notifications": "notifydelivery",
 
@@ -57,6 +58,7 @@ var PeriodicJobs = map[string][]string{
 	"events/consumer.go":      {"events.consume", "events.recover"},
 	"sip/scheduler.go":        {"sip.scheduler"},
 	"changelog/partitions.go": {"changelog.partitions"},
+	"changelog/ship.go":       {"changelog.ship"},
 }
 
 // ImportException allows module From to import the sqlc package of module To.
