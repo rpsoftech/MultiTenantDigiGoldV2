@@ -210,16 +210,18 @@ var moneyRoutes = []moneyRoute{
 
 // readOnlyWrites are state changing routes that never write the ledger. Each says why that is safe.
 var readOnlyWrites = map[string]string{
-	"POST /v1/quotes":                        "a rate lock: server priced, stored for a short time, moves no money or metal",
-	"POST /v1/auth/staff/login":              "session only",
-	"POST /v1/auth/customer/otp/request":     "login code only",
-	"POST /v1/auth/customer/otp/verify":      "session only",
-	"POST /v1/auth/refresh":                  "session only",
-	"POST /v1/auth/logout":                   "session only",
-	"POST /v1/auth/logout-all":               "session only",
-	"POST /v1/auth/sessions/:uuid/revoke":    "session only",
-	"POST /v1/kyc/verifications":             "identity checks, no balances",
-	"POST /webhooks/notifications/:provider": "delivery receipts for messages",
+	"POST /v1/quotes":                         "a rate lock: server priced, stored for a short time, moves no money or metal",
+	"POST /v1/auth/staff/login":               "session only",
+	"POST /v1/auth/customer/otp/request":      "login code only",
+	"POST /v1/auth/customer/otp/verify":       "session only",
+	"POST /v1/auth/refresh":                   "session only",
+	"POST /v1/auth/logout":                    "session only",
+	"POST /v1/auth/logout-all":                "session only",
+	"POST /v1/auth/sessions/:uuid/revoke":     "session only",
+	"POST /v1/kyc/verifications":              "identity checks, no balances",
+	"POST /webhooks/notifications/:provider":  "delivery receipts for messages",
+	"PUT /v1/admin/provider-configs/:kind":    "stores encrypted tenant provider credentials, no balances; owner only, covered by providerconfig_test.go",
+	"DELETE /v1/admin/provider-configs/:kind": "destroys encrypted tenant provider credentials, no balances; owner only, covered by providerconfig_test.go",
 }
 
 // ledgerWriters are the packages that call ledger.Post or ledger.Reverse, with the test that replays each.
