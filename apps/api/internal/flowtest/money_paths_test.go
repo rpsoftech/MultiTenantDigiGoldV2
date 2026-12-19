@@ -1,0 +1,522 @@
+package flowtest
+
+import (
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"io/fs"
+	"math/rand"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+)
+
+// This file guards every route and every code path that moves money or metal.
+//
+//   - moneyRoutes lists each state changing route. TestEveryWriteRouteIsClassified fails on a route that is in
+//     neither moneyRoutes nor readOnlyWrites, so a new endpoint cannot ship without a decision.
+//   - ledgerWriters lists each package that calls ledger.Post or ledger.Reverse. A new caller fails
+//     TestEveryLedgerWriterIsClassified until it is listed with the test that replays it.
+//   - TestMoneyWritesAreIdempotent replays every route of moneyRoutes with the same key, one after another and
+//     all at once, and expects one result and at most one ledger entry. It also replays as the other tenant.
+
+// scenario is one write route made ready to call. call(true) sends the same request as the other tenant.
+type scenario struct {
+	call func(other bool) Resp
+	// ids are the body fields that must be equal in every successful answer.
+	ids []string
+	// entries is how many ledger entries the write may add, however often it is sent.
+	entries int
+	// rows is a count query that must hold after the replays.
+	rows     string
+	wantRows int
+}
+
+type moneyRoute struct {
+	route string // "METHOD /path" as the router registers it
+	setup func(t *testing.T, e *Env) scenario
+	// replayStatuses are the statuses a repeated call may answer. A first call must be 2xx.
+	replayStatuses []int
+}
+
+func staffSessions(t *testing.T, e *Env) (a, b Session) {
+	return e.Staff(t, e.A, "s@a.test", "owner"), e.Staff(t, e.B, "s@b.test", "owner")
+}
+
+// openCredit makes a pending counter credit of 1 g of gold in tenant A.
+func openCredit(t *testing.T, e *Env, staff, cust Session) (uuid, otp string) {
+	t.Helper()
+	cr := e.Call(t, staff, "POST", "/v1/counter/credits", Key("open"), credit(cust, "gold", 600_000, 0))
+	if cr.Status != 201 {
+		t.Fatalf("create credit: %d %v", cr.Status, cr.Body)
+	}
+	code, ok := e.Notify.LastCode()
+	if !ok {
+		t.Fatal("no code")
+	}
+	return cr.Str("uuid"), code.OTP
+}
+
+// openWithdrawal makes a withdrawal request of 2 g in tenant A, funded first.
+func openWithdrawal(t *testing.T, e *Env, staff, cust Session) (uuid, otp string) {
+	t.Helper()
+	cr := e.Call(t, cust, "POST", "/v1/withdrawals", Key("open"), wd("gold", 2000, "cash"))
+	if cr.Status != 201 {
+		t.Fatalf("create withdrawal: %d %v", cr.Status, cr.Body)
+	}
+	return cr.Str("uuid"), cr.Str("otp")
+}
+
+var moneyRoutes = []moneyRoute{
+	{
+		route: "POST /v1/counter/credits", replayStatuses: []int{200},
+		setup: func(t *testing.T, e *Env) scenario {
+			staffA, staffB := staffSessions(t, e)
+			cust := e.Customer(t, e.A, "9876520001")
+			key := Key("create")
+			return scenario{
+				call: func(other bool) Resp {
+					if other {
+						return e.Call(t, staffB, "POST", "/v1/counter/credits", key, credit(cust, "gold", 600_000, 0))
+					}
+					return e.Call(t, staffA, "POST", "/v1/counter/credits", key, credit(cust, "gold", 600_000, 0))
+				},
+				ids: []string{"uuid"}, rows: `SELECT count(*) FROM counter_credit_requests`, wantRows: 1,
+			}
+		},
+	},
+	{
+		route: "POST /v1/counter/credits/:uuid/confirm", replayStatuses: []int{200},
+		setup: func(t *testing.T, e *Env) scenario {
+			staffA, staffB := staffSessions(t, e)
+			cust := e.Customer(t, e.A, "9876520002")
+			id, otp := openCredit(t, e, staffA, cust)
+			path := "/v1/counter/credits/" + id + "/confirm"
+			return scenario{
+				call: func(other bool) Resp {
+					if other {
+						return e.Call(t, staffB, "POST", path, "", map[string]any{"otp": otp})
+					}
+					return e.Call(t, staffA, "POST", path, "", map[string]any{"otp": otp})
+				},
+				ids: []string{"uuid", "transaction_uuid"}, entries: 1,
+				rows: `SELECT count(*) FROM transactions`, wantRows: 1,
+			}
+		},
+	},
+	{
+		route: "POST /v1/counter/credits/:uuid/cancel", replayStatuses: []int{200},
+		setup: func(t *testing.T, e *Env) scenario {
+			staffA, staffB := staffSessions(t, e)
+			cust := e.Customer(t, e.A, "9876520003")
+			id, _ := openCredit(t, e, staffA, cust)
+			path := "/v1/counter/credits/" + id + "/cancel"
+			return scenario{
+				call: func(other bool) Resp {
+					if other {
+						return e.Call(t, staffB, "POST", path, "", nil)
+					}
+					return e.Call(t, staffA, "POST", path, "", nil)
+				},
+				ids: []string{"uuid"}, rows: `SELECT count(*) FROM counter_credit_requests WHERE status = 'cancelled'`, wantRows: 1,
+			}
+		},
+	},
+	{
+		route: "POST /v1/withdrawals", replayStatuses: []int{200},
+		setup: func(t *testing.T, e *Env) scenario {
+			staffA, _ := staffSessions(t, e)
+			custA := e.Customer(t, e.A, "9876520004")
+			custB := e.Customer(t, e.B, "9876520004")
+			e.Fund(t, staffA, custA, "gold", 6_000_000)
+			key := Key("wd-create")
+			return scenario{
+				call: func(other bool) Resp {
+					if other {
+						return e.Call(t, custB, "POST", "/v1/withdrawals", key, wd("gold", 2000, "cash"))
+					}
+					return e.Call(t, custA, "POST", "/v1/withdrawals", key, wd("gold", 2000, "cash"))
+				},
+				ids: []string{"uuid"}, rows: `SELECT count(*) FROM withdrawal_requests`, wantRows: 1,
+				// the funding entry stays; the request itself adds none
+			}
+		},
+	},
+	{
+		route: "POST /v1/withdrawals/:uuid/accept", replayStatuses: []int{200},
+		setup: func(t *testing.T, e *Env) scenario {
+			staffA, staffB := staffSessions(t, e)
+			cust := e.Customer(t, e.A, "9876520005")
+			e.Fund(t, staffA, cust, "gold", 6_000_000)
+			id, _ := openWithdrawal(t, e, staffA, cust)
+			path := "/v1/withdrawals/" + id + "/accept"
+			return scenario{
+				call: func(other bool) Resp {
+					if other {
+						return e.Call(t, staffB, "POST", path, "", nil)
+					}
+					return e.Call(t, staffA, "POST", path, "", nil)
+				},
+				ids: []string{"uuid"}, rows: `SELECT count(*) FROM withdrawal_requests WHERE status = 'accepted'`, wantRows: 1,
+			}
+		},
+	},
+	{
+		route: "POST /v1/withdrawals/:uuid/complete", replayStatuses: []int{200},
+		setup: func(t *testing.T, e *Env) scenario {
+			staffA, staffB := staffSessions(t, e)
+			cust := e.Customer(t, e.A, "9876520006")
+			e.Fund(t, staffA, cust, "gold", 6_000_000)
+			id, otp := openWithdrawal(t, e, staffA, cust)
+			e.Call(t, staffA, "POST", "/v1/withdrawals/"+id+"/accept", "", nil)
+			path := "/v1/withdrawals/" + id + "/complete"
+			return scenario{
+				call: func(other bool) Resp {
+					if other {
+						return e.Call(t, staffB, "POST", path, "", map[string]any{"otp": otp})
+					}
+					return e.Call(t, staffA, "POST", path, "", map[string]any{"otp": otp})
+				},
+				ids: []string{"uuid", "transaction_uuid"}, entries: 1,
+				rows: `SELECT count(*) FROM transactions WHERE type = 'withdrawal'`, wantRows: 1,
+			}
+		},
+	},
+	{
+		route: "POST /v1/withdrawals/:uuid/reject", replayStatuses: []int{200, 409},
+		setup: func(t *testing.T, e *Env) scenario {
+			staffA, staffB := staffSessions(t, e)
+			cust := e.Customer(t, e.A, "9876520007")
+			e.Fund(t, staffA, cust, "gold", 6_000_000)
+			id, _ := openWithdrawal(t, e, staffA, cust)
+			path := "/v1/withdrawals/" + id + "/reject"
+			return scenario{
+				call: func(other bool) Resp {
+					if other {
+						return e.Call(t, staffB, "POST", path, "", map[string]any{"reason": "no"})
+					}
+					return e.Call(t, staffA, "POST", path, "", map[string]any{"reason": "no"})
+				},
+				ids: []string{"uuid"}, rows: `SELECT count(*) FROM withdrawal_requests WHERE status = 'rejected'`, wantRows: 1,
+			}
+		},
+	},
+}
+
+// readOnlyWrites are state changing routes that never write the ledger. Each says why that is safe.
+var readOnlyWrites = map[string]string{
+	"POST /v1/quotes":                        "a rate lock: server priced, stored for a short time, moves no money or metal",
+	"POST /v1/auth/staff/login":              "session only",
+	"POST /v1/auth/customer/otp/request":     "login code only",
+	"POST /v1/auth/customer/otp/verify":      "session only",
+	"POST /v1/auth/refresh":                  "session only",
+	"POST /v1/auth/logout":                   "session only",
+	"POST /v1/auth/logout-all":               "session only",
+	"POST /v1/auth/sessions/:uuid/revoke":    "session only",
+	"POST /v1/kyc/verifications":             "identity checks, no balances",
+	"POST /webhooks/notifications/:provider": "delivery receipts for messages",
+}
+
+// ledgerWriters are the packages that call ledger.Post or ledger.Reverse, with the test that replays each.
+// A package listed here with a test that does not exist fails TestEveryLedgerWriterIsClassified.
+var ledgerWriters = map[string]struct{ pkg, test string }{
+	"counter":    {"internal/flowtest", "TestMoneyWritesAreIdempotent"},
+	"withdrawal": {"internal/flowtest", "TestMoneyWritesAreIdempotent"},
+	"sip":        {"internal/sip", "TestDebitHappyPathAndIdempotentRerun"},
+	"ledger":     {"internal/ledger", "TestReplayOfEveryPostingType"},
+}
+
+func TestEveryWriteRouteIsClassified(t *testing.T) {
+	e := New(t)
+	known := map[string]bool{}
+	for _, r := range moneyRoutes {
+		known[r.route] = true
+	}
+	// Router groups register their middleware under every method, so a route counts only when a method has
+	// more entries on a path than QUERY, which nothing registers for real.
+	count := map[string]int{}
+	for _, r := range e.App.GetRoutes() {
+		count[r.Method+" "+r.Path]++
+	}
+	registered := map[string]bool{}
+	for k, n := range count {
+		method, path, _ := strings.Cut(k, " ")
+		switch method {
+		case "POST", "PUT", "PATCH", "DELETE":
+		default:
+			continue
+		}
+		if n <= count["QUERY "+path] {
+			continue
+		}
+		registered[k] = true
+		if _, ok := readOnlyWrites[k]; !ok && !known[k] {
+			t.Errorf("route %s changes state but is in neither moneyRoutes nor readOnlyWrites: add idempotency and replay coverage, or say why it moves no money", k)
+		}
+	}
+	for _, r := range moneyRoutes {
+		if !registered[r.route] {
+			t.Errorf("moneyRoutes lists %s, which is not registered", r.route)
+		}
+	}
+	for k := range readOnlyWrites {
+		// The quote routes need a customer resolver and the webhook route a provider registry, which the harness lacks.
+		if !registered[k] && k != "POST /v1/quotes" && !strings.HasPrefix(k, "POST /webhooks/") {
+			t.Errorf("readOnlyWrites lists %s, which is not registered", k)
+		}
+	}
+}
+
+// TestEveryLedgerWriterIsClassified walks the source: any package outside the ledger that posts to or reverses in
+// the ledger must be listed with a replay test that exists.
+func TestEveryLedgerWriterIsClassified(t *testing.T) {
+	root := filepath.Join("..", "..") // apps/api
+	fset := token.NewFileSet()
+	found := map[string]bool{}
+	err := filepath.WalkDir(filepath.Join(root, "internal"), func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return err
+		}
+		f, err := parser.ParseFile(fset, path, nil, 0)
+		if err != nil {
+			return err
+		}
+		ast.Inspect(f, func(n ast.Node) bool {
+			call, ok := n.(*ast.CallExpr)
+			if !ok {
+				return true
+			}
+			sel, ok := call.Fun.(*ast.SelectorExpr)
+			if !ok {
+				return true
+			}
+			if id, ok := sel.X.(*ast.Ident); ok && id.Name == "ledger" && (sel.Sel.Name == "Post" || sel.Sel.Name == "Reverse") {
+				found[filepath.Base(filepath.Dir(path))] = true
+			}
+			return true
+		})
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(found) < 3 {
+		t.Fatalf("scan found only %v: the walker is broken", found)
+	}
+	for pkg := range found {
+		w, ok := ledgerWriters[pkg]
+		if !ok {
+			t.Errorf("package %q writes the ledger and is not in ledgerWriters: add replay and concurrency coverage for it", pkg)
+			continue
+		}
+		if !testExists(t, filepath.Join(root, w.pkg), w.test) {
+			t.Errorf("ledgerWriters[%q] names %s in %s, which does not exist", pkg, w.test, w.pkg)
+		}
+	}
+	for pkg, w := range ledgerWriters {
+		if pkg != "ledger" && !found[pkg] {
+			t.Errorf("ledgerWriters lists %q, which no longer writes the ledger", pkg)
+		}
+		if !testExists(t, filepath.Join(root, w.pkg), w.test) {
+			t.Errorf("ledgerWriters[%q]: test %s is missing in %s", pkg, w.test, w.pkg)
+		}
+	}
+}
+
+func testExists(t *testing.T, dir, name string) bool {
+	t.Helper()
+	fset := token.NewFileSet()
+	pkgs, err := parser.ParseDir(fset, dir, func(fi fs.FileInfo) bool { return strings.HasSuffix(fi.Name(), "_test.go") }, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range pkgs {
+		for _, f := range p.Files {
+			for _, d := range f.Decls {
+				if fn, ok := d.(*ast.FuncDecl); ok && fn.Name.Name == name && fn.Recv == nil {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+func okStatus(s int) bool { return s >= 200 && s < 300 }
+
+func contains(list []int, v int) bool {
+	for _, x := range list {
+		if x == v {
+			return true
+		}
+	}
+	return false
+}
+
+// TestMoneyWritesAreIdempotent replays every money write: sequentially, then all at once in a fresh world, then as
+// the other tenant. The ledger gains the same entries however often the request is sent.
+func TestMoneyWritesAreIdempotent(t *testing.T) {
+	for _, mr := range moneyRoutes {
+		for _, mode := range []string{"sequential", "concurrent"} {
+			t.Run(mr.route+"/"+mode, func(t *testing.T) {
+				e := New(t)
+				sc := mr.setup(t, e)
+				before := e.Count(t, `SELECT count(*) FROM ledger_entries`)
+				balanceBefore := e.Count(t, `SELECT COALESCE(SUM(quantity_mg),0)::int FROM ledger_entries`)
+
+				first := sc.call(false)
+				if !okStatus(first.Status) {
+					t.Fatalf("first call: %d %v", first.Status, first.Body)
+				}
+				var answers []Resp
+				if mode == "sequential" {
+					for i := 0; i < 4; i++ {
+						answers = append(answers, sc.call(false))
+					}
+				} else {
+					answers = make([]Resp, 12)
+					var wg sync.WaitGroup
+					for i := range answers {
+						wg.Add(1)
+						go func() { defer wg.Done(); answers[i] = sc.call(false) }()
+					}
+					wg.Wait()
+				}
+				for i, a := range answers {
+					if !okStatus(a.Status) && !contains(mr.replayStatuses, a.Status) {
+						t.Fatalf("replay %d: %d %v", i, a.Status, a.Body)
+					}
+					if !okStatus(a.Status) {
+						continue
+					}
+					for _, id := range sc.ids {
+						if a.Str(id) == "" || a.Str(id) != first.Str(id) {
+							t.Fatalf("replay %d: %s %q, first %q", i, id, a.Str(id), first.Str(id))
+						}
+					}
+				}
+				if got := e.Count(t, `SELECT count(*) FROM ledger_entries`) - before; got != sc.entries {
+					t.Fatalf("%d ledger entries written, want %d", got, sc.entries)
+				}
+				delta := e.Count(t, `SELECT COALESCE(SUM(quantity_mg),0)::int FROM ledger_entries`) - balanceBefore
+				if sc.entries == 0 && delta != 0 {
+					t.Fatalf("balance moved by %d without an entry", delta)
+				}
+				if sc.rows != "" {
+					if got := e.Count(t, sc.rows); got != sc.wantRows {
+						t.Fatalf("%q = %d, want %d", sc.rows, got, sc.wantRows)
+					}
+				}
+
+				// The other tenant sending the same request finds nothing and changes nothing.
+				entries := e.Count(t, `SELECT count(*) FROM ledger_entries`)
+				txns := e.Count(t, `SELECT count(*) FROM transactions`)
+				if x := sc.call(true); okStatus(x.Status) {
+					t.Fatalf("other tenant got %d %v", x.Status, x.Body)
+				}
+				if e.Count(t, `SELECT count(*) FROM ledger_entries`) != entries || e.Count(t, `SELECT count(*) FROM transactions`) != txns {
+					t.Fatal("the other tenant's call wrote to the ledger")
+				}
+				if n := e.Count(t, `SELECT count(*) FROM ledger_entries l JOIN wallets w ON w.id = l.wallet_id WHERE w.tenant_id <> l.tenant_id`); n != 0 {
+					t.Fatalf("%d entries sit in another tenant's wallet", n)
+				}
+			})
+		}
+	}
+}
+
+// TestMoneyRoutesAreWellFormed keeps the table honest: every row has a setup, a status list and a unique route.
+func TestMoneyRoutesAreWellFormed(t *testing.T) {
+	seen := map[string]bool{}
+	for _, r := range moneyRoutes {
+		if r.setup == nil || len(r.replayStatuses) == 0 || !strings.Contains(r.route, " /v1/") || seen[r.route] {
+			t.Errorf("bad row %q", r.route)
+		}
+		seen[r.route] = true
+	}
+}
+
+// TestRandomMoneyFlowsKeepWalletsEqualToLedger drives the real HTTP flows in a seeded random order: fund, ask for
+// a withdrawal, complete or reject it, replay a step. The balance must equal what the answers imply and must never
+// go below zero.
+func TestRandomMoneyFlowsKeepWalletsEqualToLedger(t *testing.T) {
+	seed := time0Seed(t)
+	t.Cleanup(func() {
+		if t.Failed() {
+			t.Logf("failed with seed %d: rerun with MONEY_SEED=%d", seed, seed)
+		}
+	})
+	rng := rand.New(rand.NewSource(seed))
+	e := New(t)
+	staff := e.Staff(t, e.A, "s@a.test", "owner")
+	custs := []Session{e.Customer(t, e.A, "9876530101"), e.Customer(t, e.A, "9876530102")}
+	want := map[string]int64{}
+	steps := 40
+	if testing.Short() {
+		steps = 12
+	}
+	for step := 0; step < steps; step++ {
+		c := custs[rng.Intn(len(custs))]
+		metal := []string{"gold", "silver"}[rng.Intn(2)]
+		w := c.UUID + "/" + metal
+		switch rng.Intn(3) {
+		case 0:
+			paise := int64(60_000 * (1 + rng.Intn(20))) // whole tenths of a gram at the test rate
+			want[w] += e.Fund(t, staff, c, metal, paise)
+		default:
+			qty := int64(100 * (1 + rng.Intn(30)))
+			cr := e.Call(t, c, "POST", "/v1/withdrawals", Key("rw"), wd(metal, qty, "cash"))
+			if want[w] < qty {
+				if cr.Status == 201 {
+					t.Fatalf("step %d: asked for %d mg of %d and the request was accepted", step, qty, want[w])
+				}
+				break
+			}
+			if cr.Status != 201 {
+				t.Fatalf("step %d: %d %v", step, cr.Status, cr.Body)
+			}
+			base := "/v1/withdrawals/" + cr.Str("uuid")
+			if rng.Intn(3) == 0 {
+				if r := e.Call(t, staff, "POST", base+"/reject", "", map[string]any{"reason": "x"}); r.Status != 200 {
+					t.Fatalf("step %d reject: %d %v", step, r.Status, r.Body)
+				}
+				break
+			}
+			e.Call(t, staff, "POST", base+"/accept", "", nil)
+			for i := 0; i < 1+rng.Intn(3); i++ { // replays change nothing
+				if r := e.Call(t, staff, "POST", base+"/complete", "", map[string]any{"otp": cr.Str("otp")}); r.Status != 200 {
+					t.Fatalf("step %d complete: %d %v", step, r.Status, r.Body)
+				}
+			}
+			want[w] -= qty
+		}
+		for _, cc := range custs {
+			for _, m := range []string{"gold", "silver"} {
+				if got := e.BalanceMg(t, cc.UUID, m); got != want[cc.UUID+"/"+m] || got < 0 {
+					t.Fatalf("step %d: %s/%s balance %d, model %d", step, cc.UUID, m, got, want[cc.UUID+"/"+m])
+				}
+			}
+		}
+	}
+	if n := e.Count(t, `SELECT count(*) FROM (SELECT wallet_id FROM ledger_entries GROUP BY 1 HAVING SUM(quantity_mg) < 0) x`); n != 0 {
+		t.Fatalf("%d wallets negative", n)
+	}
+	// Entries that exist are exactly the postings: funding and completed withdrawals, once each.
+	if a, b := e.Count(t, `SELECT count(*) FROM ledger_entries`), e.Count(t, `SELECT count(*) FROM transactions`); a != b {
+		t.Fatalf("%d entries for %d transactions", a, b)
+	}
+}
+
+func time0Seed(t *testing.T) int64 {
+	if s := os.Getenv("MONEY_SEED"); s != "" {
+		v, err := strconv.ParseInt(s, 10, 64)
+		if err != nil {
+			t.Fatalf("MONEY_SEED: %v", err)
+		}
+		return v
+	}
+	return rand.Int63()
+}
