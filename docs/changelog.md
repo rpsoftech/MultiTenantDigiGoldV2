@@ -18,7 +18,8 @@ deletion come next; the plan is in the build plan doc linked from #58.
    are consecutive with no gaps, in commit order.
 4. Columns that hold secrets are dropped before the row is written: `staff_users.password_hash` and the `otp_hash` of
    counter credits and withdrawals, and the sealed credentials of `provider_configs` (key id, wrapped data key,
-   ciphertext; logged since 0015). An update that only changes a dropped column is not logged.
+   ciphertext; logged since 0015), the `key_hash` of `api_keys` (0016) and the sealed signing secret of
+   `webhook_endpoints` (0017). An update that only changes a dropped column is not logged.
 5. `changelog.entries` is partitioned by month (`created_at`, UTC). A default partition catches an entry whose month has
    no partition; the job below alerts when that happens.
 
@@ -54,7 +55,7 @@ so a new table cannot be left out by accident.
 
 Sessions, rate limit events, OTP challenges, the outbox (`events`), notifications, audit rows, the retired
 `counter_credit_otps`, `terms_versions` (platform wide, no tenant), the vendor tables (separate service), and tables no
-code writes yet (`fraud_flags`, `reconciliation_runs`, `support_tickets`, `webhook_endpoints`); those are decided when
+code writes yet (`fraud_flags`, `reconciliation_runs`, `support_tickets`); those are decided when
 their feature lands.
 
 ## Job

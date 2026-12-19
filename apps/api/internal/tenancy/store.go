@@ -47,6 +47,30 @@ func (s PGStore) ByDomain(ctx context.Context, domain string) (Tenant, error) {
 	return t, nil
 }
 
+// ByID reads the tenant of the context (db.WithTenantID): row-level security shows no other. It is for a caller that
+// found the tenant another way (an API key) and still has to honour its status.
+func (s PGStore) ByID(ctx context.Context, id int64) (Tenant, error) {
+	var t Tenant
+	err := s.Pool.WithTenantTx(db.WithTenantID(ctx, id), func(ctx context.Context, tx pgx.Tx) error {
+		r, err := tenancydb.New(tx).GetTenantByID(ctx, id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		t.ID, t.UUID, t.Name, t.Status, t.ExportUntil = r.ID, r.Uuid, r.Name, Status(r.Status), r.ExportUntil
+		return nil
+	})
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return Tenant{}, err
+		}
+		return Tenant{}, fmt.Errorf("tenancy: lookup tenant %d: %w", id, err)
+	}
+	return t, nil
+}
+
 // PlatformDefaultTenantID returns the id of the tenant flagged as the platform default, or 0 when none is flagged.
 // It needs no tenant in the context: the platform_default_lookup policy shows that one row to every session.
 func (s PGStore) PlatformDefaultTenantID(ctx context.Context) (int64, error) {

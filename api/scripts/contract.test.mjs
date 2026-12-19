@@ -63,6 +63,16 @@ test("every route registered by the server is in the spec", () => {
       routes.add(`${m[1].toLowerCase()} ${prefix}${m[2].replace(/:(\w+)/g, "{$1}")}`);
     }
   }
+  // API keys and webhooks: owner routes on groups g and d under /v1, key routes on ig under /integration/v1.
+  for (const [file, variable, prefix] of [
+    ["apikeys", "g", "/v1/admin/api-keys"], ["apikeys", "ig", "/integration/v1"],
+    ["webhooks", "g", "/v1/admin/webhooks"], ["webhooks", "d", "/v1/admin/webhook-deliveries"], ["webhooks", "ig", "/integration/v1"],
+  ]) {
+    const src3 = readFileSync(join(apiDir, "..", "apps", "api", "internal", file, "http.go"), "utf8");
+    for (const m of src3.matchAll(new RegExp(`\\b${variable}\\.(Get|Post|Put|Patch|Delete)\\("([^"]*)"`, "g"))) {
+      routes.add(`${m[1].toLowerCase()} ${prefix}${m[2].replace(/:(\w+)/g, "{$1}")}`);
+    }
+  }
   // Pricing registers its routes on the /v1 router it is handed, as r.
   const pricingSrc = readFileSync(join(apiDir, "..", "apps", "api", "internal", "pricing", "http.go"), "utf8");
   for (const m of pricingSrc.matchAll(/\br\.(Get|Post|Put|Patch|Delete)\("([^"]+)"/g)) {
