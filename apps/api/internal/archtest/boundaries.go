@@ -8,7 +8,7 @@ package archtest
 // module may use: config, db, httpx, txhttp, sqlq, server, wiring and the test helpers.
 var Modules = []string{
 	"apikeys", "audit", "auth", "changelog", "counter", "events", "kyc", "ledger", "notify", "notifydelivery",
-	"otpdelivery", "otpgate", "pricing", "sip", "tenancy", "tenantconfig", "withdrawal",
+	"otpdelivery", "otpgate", "pricing", "sip", "tenancy", "tenantconfig", "webhooks", "withdrawal",
 }
 
 // TableOwner says which module owns every table. A table that is not listed here fails the test, so a new
@@ -46,7 +46,7 @@ var TableOwner = map[string]string{
 	"notifications": "notifydelivery",
 
 	"fraud_flags": "future", "reconciliation_runs": "future", "support_tickets": "future",
-	"webhook_endpoints": "future",
+	"webhook_endpoints": "webhooks", "webhook_deliveries": "webhooks", "webhook_delivery_attempts": "webhooks",
 
 	"vendor_audit": "vendor", "vendor_clients": "vendor", "vendor_orders": "vendor", "vendor_purchases": "vendor",
 	"vendor_rates": "vendor", "vendor_settlement_lines": "vendor", "vendor_settlements": "vendor",

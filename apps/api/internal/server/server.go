@@ -23,6 +23,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pricing"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenancy"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenantconfig"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/webhooks"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/withdrawal"
 )
 
@@ -63,6 +64,9 @@ type Deps struct {
 	// APIKeys serves /v1/admin/api-keys (the owner makes and revokes keys) and the key authenticated routes under
 	// /integration/v1. It needs Auth and is optional.
 	APIKeys *apikeys.Service
+	// Webhooks serves /v1/admin/webhooks, /v1/admin/webhook-deliveries and the key authenticated delivery routes. It
+	// needs Auth and is optional; the key authenticated routes also need APIKeys.
+	Webhooks *webhooks.Service
 	// Notifications applies delivery status callbacks of message providers at /webhooks/notifications/:provider.
 	// Optional.
 	Notifications *notifydelivery.Ingestor
@@ -135,7 +139,13 @@ func New(d Deps) (*fiber.App, error) {
 	}
 	if d.APIKeys != nil && d.Auth != nil {
 		apikeys.Routes(v1, d.APIKeys, d.Auth, d.Logger)
-		apikeys.Mount(app, d.APIKeys, d.Logger)
+		integration := apikeys.Mount(app, d.APIKeys, d.Logger)
+		if d.Webhooks != nil {
+			webhooks.IntegrationRoutes(integration, d.Webhooks, d.Logger)
+		}
+	}
+	if d.Webhooks != nil && d.Auth != nil {
+		webhooks.Routes(v1, d.Webhooks, d.Auth, d.Logger)
 	}
 	return app, nil
 }

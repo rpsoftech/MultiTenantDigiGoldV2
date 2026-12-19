@@ -135,3 +135,10 @@ sql:
         <<: *go
         package: apikeysdb
         out: internal/apikeys/apikeysdb
+  - <<: *area
+    queries: internal/webhooks/queries
+    gen:
+      go:
+        <<: *go
+        package: webhooksdb
+        out: internal/webhooks/webhooksdb

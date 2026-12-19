@@ -69,6 +69,7 @@ package (`<module>db`) is private to it.
 | `audit` | `audit_logs` | none |
 | `tenantconfig` | `provider_configs` | `audit`, `auth` (roles), `tenancy` (platform default tenant), `secretbox` (shared) |
 | `apikeys` | `api_keys`, `api_key_usage` | `audit`, `auth` (roles), `tenancy` (tenant status) |
+| `webhooks` | `webhook_endpoints`, `webhook_deliveries`, `webhook_delivery_attempts` | `audit`, `auth` (roles), `apikeys` (scopes), `tenancy` (tenant status), `tenantconfig` (address rule), `events`, `secretbox` (shared) |
 | `ledger` | `wallets`, `ledger_entries`, `transactions`, `payments` | none |
 | `pricing` | `pricing_settings`, `rate_quotes` | none |
 | `counter` | `counter_credit_requests`, `counter_credit_otps` | `ledger`, `pricing`, `auth`, `audit`, `otpgate`, `notifydelivery` |

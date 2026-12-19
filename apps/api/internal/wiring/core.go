@@ -115,6 +115,9 @@ func (c *Core) APIDeps() (server.Deps, error) {
 	}
 	deps.Auth = svc
 	deps.APIKeys = &apikeys.Service{Pool: c.Pool, Tenants: tenancy.PGStore{Pool: c.Pool}, Log: log}
+	if deps.Webhooks, err = newWebhooks(cfg, c.Pool, c.Redis, log); err != nil {
+		return deps, err
+	}
 	deps.Notifications = ev.Ingestor
 	if err := wireLedgerFlows(&deps, cfg, c.Pool, deps.Pricing, ev, log); err != nil {
 		return deps, err
@@ -174,6 +177,11 @@ func (c *Core) NewWorker() (*Worker, error) {
 		log.Info("OTP_SENDER is not set: one time code delivery is off")
 	}
 	consumer := newConsumer(c.Pool, c.Redis, cfg.EventsPrefix, sender, np, log)
+	wh, err := newWebhooks(cfg, c.Pool, c.Redis, log)
+	if err != nil {
+		return nil, err
+	}
+	wh.Register(consumer)
 	w := &Worker{Consumer: consumer, Bus: &events.OutboxBus{
 		Bus: &events.Bus{Queue: queueFor(c.Redis, cfg.EventsPrefix), Log: log}, Consumer: consumer}}
 	if w.SIP, err = c.newSIP(np); err != nil {

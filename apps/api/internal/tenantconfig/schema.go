@@ -175,3 +175,7 @@ func checkURL(raw string) error {
 	}
 	return nil
 }
+
+// CheckPublicURL is the address rule of this package for other modules that call a tenant's addresses (webhooks):
+// https, no credentials in the address, a public host name or address.
+func CheckPublicURL(raw string) error { return checkURL(raw) }

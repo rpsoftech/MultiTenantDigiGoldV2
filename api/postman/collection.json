@@ -6716,6 +6716,1842 @@
               "_postman_previewlanguage": "text"
             }
           ]
+        },
+        {
+          "name": "The webhook delivery log (key scope webhooks:read)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/integration/v1/webhook-deliveries",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "integration",
+                "v1",
+                "webhook-deliveries"
+              ]
+            },
+            "description": "The webhook delivery log (key scope webhooks:read)"
+          },
+          "response": [
+            {
+              "name": "200 The deliveries of the key's tenant.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/integration/v1/webhook-deliveries",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "integration",
+                    "v1",
+                    "webhook-deliveries"
+                  ]
+                },
+                "description": "The webhook delivery log (key scope webhooks:read)"
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 Bad filter (`bad_request`).",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/integration/v1/webhook-deliveries",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "integration",
+                    "v1",
+                    "webhook-deliveries"
+                  ]
+                },
+                "description": "The webhook delivery log (key scope webhooks:read)"
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/integration/v1/webhook-deliveries",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "integration",
+                    "v1",
+                    "webhook-deliveries"
+                  ]
+                },
+                "description": "The webhook delivery log (key scope webhooks:read)"
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/integration/v1/webhook-deliveries",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "integration",
+                    "v1",
+                    "webhook-deliveries"
+                  ]
+                },
+                "description": "The webhook delivery log (key scope webhooks:read)"
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "Send a delivery again (key scope webhooks:write)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/integration/v1/webhook-deliveries/:uuid/resend",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "integration",
+                "v1",
+                "webhook-deliveries",
+                ":uuid",
+                "resend"
+              ]
+            },
+            "description": "Send a delivery again (key scope webhooks:write)"
+          },
+          "response": [
+            {
+              "name": "202 Queued.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/integration/v1/webhook-deliveries/:uuid/resend",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "integration",
+                    "v1",
+                    "webhook-deliveries",
+                    ":uuid",
+                    "resend"
+                  ]
+                },
+                "description": "Send a delivery again (key scope webhooks:write)"
+              },
+              "status": "202",
+              "code": 202,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/integration/v1/webhook-deliveries/:uuid/resend",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "integration",
+                    "v1",
+                    "webhook-deliveries",
+                    ":uuid",
+                    "resend"
+                  ]
+                },
+                "description": "Send a delivery again (key scope webhooks:write)"
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/integration/v1/webhook-deliveries/:uuid/resend",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "integration",
+                    "v1",
+                    "webhook-deliveries",
+                    ":uuid",
+                    "resend"
+                  ]
+                },
+                "description": "Send a delivery again (key scope webhooks:write)"
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/integration/v1/webhook-deliveries/:uuid/resend",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "integration",
+                    "v1",
+                    "webhook-deliveries",
+                    ":uuid",
+                    "resend"
+                  ]
+                },
+                "description": "Send a delivery again (key scope webhooks:write)"
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "409 Still being tried, or its endpoint is not active (`not_resendable`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/integration/v1/webhook-deliveries/:uuid/resend",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "integration",
+                    "v1",
+                    "webhook-deliveries",
+                    ":uuid",
+                    "resend"
+                  ]
+                },
+                "description": "Send a delivery again (key scope webhooks:write)"
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Webhooks (tenant)",
+      "description": "Signed webhooks to the tenant's own systems. The owner registers endpoints, sees every delivery try and can send one again.",
+      "item": [
+        {
+          "name": "List the tenant's webhook endpoints (owner)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/webhooks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "webhooks"
+              ]
+            },
+            "description": "List the tenant's webhook endpoints (owner)\n\nEndpoints of the tenant, newest first, with the catalogue of event types. The signing secret is never returned: an\nendpoint shows a masked hint of it and a version that goes up on every rotation."
+          },
+          "response": [
+            {
+              "name": "200 The endpoints and the event type catalogue.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/webhooks",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "webhooks"
+                  ]
+                },
+                "description": "List the tenant's webhook endpoints (owner)\n\nEndpoints of the tenant, newest first, with the catalogue of event types. The signing secret is never returned: an\nendpoint shows a masked hint of it and a version that goes up on every rotation."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/webhooks",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "webhooks"
+                  ]
+                },
+                "description": "List the tenant's webhook endpoints (owner)\n\nEndpoints of the tenant, newest first, with the catalogue of event types. The signing secret is never returned: an\nendpoint shows a masked hint of it and a version that goes up on every rotation."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/webhooks",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "webhooks"
+                  ]
+                },
+                "description": "List the tenant's webhook endpoints (owner)\n\nEndpoints of the tenant, newest first, with the catalogue of event types. The signing secret is never returned: an\nendpoint shows a masked hint of it and a version that goes up on every rotation."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "Register a webhook endpoint (owner)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/webhooks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "webhooks"
+              ]
+            },
+            "description": "Register a webhook endpoint (owner)\n\nThe address must be https, a public host, without credentials, a query string or a fragment: the signature proves the\nsender, so no secret needs to travel in the address. At most 20 endpoints per tenant. The signing secret is returned\n**once**, in `secret`, and stored sealed with the platform master key. `event_types` empty means every subscribable\ntype. The answer is not cacheable. See docs/webhooks.md for the delivery format and how to verify a signature."
+          },
+          "response": [
+            {
+              "name": "201 Registered. `secret` is shown only here.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/webhooks",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "webhooks"
+                  ]
+                },
+                "description": "Register a webhook endpoint (owner)\n\nThe address must be https, a public host, without credentials, a query string or a fragment: the signature proves the\nsender, so no secret needs to travel in the address. At most 20 endpoints per tenant. The signing secret is returned\n**once**, in `secret`, and stored sealed with the platform master key. `event_types` empty means every subscribable\ntype. The answer is not cacheable. See docs/webhooks.md for the delivery format and how to verify a signature."
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 Bad address, unknown event type, too long description, or the endpoint limit is reached (`bad_request`, `bad_body`). The answer never repeats a secret.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/webhooks",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "webhooks"
+                  ]
+                },
+                "description": "Register a webhook endpoint (owner)\n\nThe address must be https, a public host, without credentials, a query string or a fragment: the signature proves the\nsender, so no secret needs to travel in the address. At most 20 endpoints per tenant. The signing secret is returned\n**once**, in `secret`, and stored sealed with the platform master key. `event_types` empty means every subscribable\ntype. The answer is not cacheable. See docs/webhooks.md for the delivery format and how to verify a signature."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/webhooks",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "webhooks"
+                  ]
+                },
+                "description": "Register a webhook endpoint (owner)\n\nThe address must be https, a public host, without credentials, a query string or a fragment: the signature proves the\nsender, so no secret needs to travel in the address. At most 20 endpoints per tenant. The signing secret is returned\n**once**, in `secret`, and stored sealed with the platform master key. `event_types` empty means every subscribable\ntype. The answer is not cacheable. See docs/webhooks.md for the delivery format and how to verify a signature."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/webhooks",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "webhooks"
+                  ]
+                },
+                "description": "Register a webhook endpoint (owner)\n\nThe address must be https, a public host, without credentials, a query string or a fragment: the signature proves the\nsender, so no secret needs to travel in the address. At most 20 endpoints per tenant. The signing secret is returned\n**once**, in `secret`, and stored sealed with the platform master key. `event_types` empty means every subscribable\ntype. The answer is not cacheable. See docs/webhooks.md for the delivery format and how to verify a signature."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "503 The server has no master key to seal secrets with (`secrets_unavailable`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/webhooks",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "webhooks"
+                  ]
+                },
+                "description": "Register a webhook endpoint (owner)\n\nThe address must be https, a public host, without credentials, a query string or a fragment: the signature proves the\nsender, so no secret needs to travel in the address. At most 20 endpoints per tenant. The signing secret is returned\n**once**, in `secret`, and stored sealed with the platform master key. `event_types` empty means every subscribable\ntype. The answer is not cacheable. See docs/webhooks.md for the delivery format and how to verify a signature."
+              },
+              "status": "Service Unavailable",
+              "code": 503,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Remove a webhook endpoint (owner)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/webhooks/:uuid",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "webhooks",
+                ":uuid"
+              ]
+            },
+            "description": "Remove a webhook endpoint (owner)\n\nThe sealed secret is wiped. Deliveries that were still waiting end as failed (`endpoint_inactive`). The delivery log is kept."
+          },
+          "response": [
+            {
+              "name": "204 Removed.",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/webhooks/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "webhooks",
+                    ":uuid"
+                  ]
+                },
+                "description": "Remove a webhook endpoint (owner)\n\nThe sealed secret is wiped. Deliveries that were still waiting end as failed (`endpoint_inactive`). The delivery log is kept."
+              },
+              "status": "No Content",
+              "code": 204,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/webhooks/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "webhooks",
+                    ":uuid"
+                  ]
+                },
+                "description": "Remove a webhook endpoint (owner)\n\nThe sealed secret is wiped. Deliveries that were still waiting end as failed (`endpoint_inactive`). The delivery log is kept."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/webhooks/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "webhooks",
+                    ":uuid"
+                  ]
+                },
+                "description": "Remove a webhook endpoint (owner)\n\nThe sealed secret is wiped. Deliveries that were still waiting end as failed (`endpoint_inactive`). The delivery log is kept."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/webhooks/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "webhooks",
+                    ":uuid"
+                  ]
+                },
+                "description": "Remove a webhook endpoint (owner)\n\nThe sealed secret is wiped. Deliveries that were still waiting end as failed (`endpoint_inactive`). The delivery log is kept."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "Change a webhook endpoint (owner)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/webhooks/:uuid",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "webhooks",
+                ":uuid"
+              ]
+            },
+            "description": "Change a webhook endpoint (owner)\n\nChanges only the fields sent. `status` is `active` or `disabled`; a disabled endpoint gets no new deliveries. The secret is not touched."
+          },
+          "response": [
+            {
+              "name": "200 Changed.",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/webhooks/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "webhooks",
+                    ":uuid"
+                  ]
+                },
+                "description": "Change a webhook endpoint (owner)\n\nChanges only the fields sent. `status` is `active` or `disabled`; a disabled endpoint gets no new deliveries. The secret is not touched."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 Bad address, type or status (`bad_request`, `bad_body`).",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/webhooks/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "webhooks",
+                    ":uuid"
+                  ]
+                },
+                "description": "Change a webhook endpoint (owner)\n\nChanges only the fields sent. `status` is `active` or `disabled`; a disabled endpoint gets no new deliveries. The secret is not touched."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/webhooks/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "webhooks",
+                    ":uuid"
+                  ]
+                },
+                "description": "Change a webhook endpoint (owner)\n\nChanges only the fields sent. `status` is `active` or `disabled`; a disabled endpoint gets no new deliveries. The secret is not touched."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/webhooks/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "webhooks",
+                    ":uuid"
+                  ]
+                },
+                "description": "Change a webhook endpoint (owner)\n\nChanges only the fields sent. `status` is `active` or `disabled`; a disabled endpoint gets no new deliveries. The secret is not touched."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/webhooks/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "webhooks",
+                    ":uuid"
+                  ]
+                },
+                "description": "Change a webhook endpoint (owner)\n\nChanges only the fields sent. `status` is `active` or `disabled`; a disabled endpoint gets no new deliveries. The secret is not touched."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "Rotate the signing secret (owner)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/webhooks/:uuid/rotate-secret",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "webhooks",
+                ":uuid",
+                "rotate-secret"
+              ]
+            },
+            "description": "Rotate the signing secret (owner)\n\nMakes a new secret and returns it once. The old one stops signing at once: the next delivery, retries included, uses\nthe new one. Update the receiver first or accept both for a short while."
+          },
+          "response": [
+            {
+              "name": "200 Rotated. `secret` is shown only here.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/webhooks/:uuid/rotate-secret",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "webhooks",
+                    ":uuid",
+                    "rotate-secret"
+                  ]
+                },
+                "description": "Rotate the signing secret (owner)\n\nMakes a new secret and returns it once. The old one stops signing at once: the next delivery, retries included, uses\nthe new one. Update the receiver first or accept both for a short while."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/webhooks/:uuid/rotate-secret",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "webhooks",
+                    ":uuid",
+                    "rotate-secret"
+                  ]
+                },
+                "description": "Rotate the signing secret (owner)\n\nMakes a new secret and returns it once. The old one stops signing at once: the next delivery, retries included, uses\nthe new one. Update the receiver first or accept both for a short while."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/webhooks/:uuid/rotate-secret",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "webhooks",
+                    ":uuid",
+                    "rotate-secret"
+                  ]
+                },
+                "description": "Rotate the signing secret (owner)\n\nMakes a new secret and returns it once. The old one stops signing at once: the next delivery, retries included, uses\nthe new one. Update the receiver first or accept both for a short while."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/webhooks/:uuid/rotate-secret",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "webhooks",
+                    ":uuid",
+                    "rotate-secret"
+                  ]
+                },
+                "description": "Rotate the signing secret (owner)\n\nMakes a new secret and returns it once. The old one stops signing at once: the next delivery, retries included, uses\nthe new one. Update the receiver first or accept both for a short while."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "Send a test delivery (owner)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/webhooks/:uuid/test",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "webhooks",
+                ":uuid",
+                "test"
+              ]
+            },
+            "description": "Send a test delivery (owner)\n\nQueues one `webhook.test` delivery to an active endpoint, whatever it is subscribed to."
+          },
+          "response": [
+            {
+              "name": "202 Queued. Follow it in the delivery log.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/webhooks/:uuid/test",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "webhooks",
+                    ":uuid",
+                    "test"
+                  ]
+                },
+                "description": "Send a test delivery (owner)\n\nQueues one `webhook.test` delivery to an active endpoint, whatever it is subscribed to."
+              },
+              "status": "202",
+              "code": 202,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 The endpoint is disabled (`bad_request`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/webhooks/:uuid/test",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "webhooks",
+                    ":uuid",
+                    "test"
+                  ]
+                },
+                "description": "Send a test delivery (owner)\n\nQueues one `webhook.test` delivery to an active endpoint, whatever it is subscribed to."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/webhooks/:uuid/test",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "webhooks",
+                    ":uuid",
+                    "test"
+                  ]
+                },
+                "description": "Send a test delivery (owner)\n\nQueues one `webhook.test` delivery to an active endpoint, whatever it is subscribed to."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/webhooks/:uuid/test",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "webhooks",
+                    ":uuid",
+                    "test"
+                  ]
+                },
+                "description": "Send a test delivery (owner)\n\nQueues one `webhook.test` delivery to an active endpoint, whatever it is subscribed to."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/webhooks/:uuid/test",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "webhooks",
+                    ":uuid",
+                    "test"
+                  ]
+                },
+                "description": "Send a test delivery (owner)\n\nQueues one `webhook.test` delivery to an active endpoint, whatever it is subscribed to."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "The webhook delivery log (owner)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/webhook-deliveries",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "webhook-deliveries"
+              ]
+            },
+            "description": "The webhook delivery log (owner)\n\nNewest first. Shows status, tries, the last answer code and a short error code, never a response body."
+          },
+          "response": [
+            {
+              "name": "200 The deliveries.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/webhook-deliveries",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "webhook-deliveries"
+                  ]
+                },
+                "description": "The webhook delivery log (owner)\n\nNewest first. Shows status, tries, the last answer code and a short error code, never a response body."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 Bad filter (`bad_request`).",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/webhook-deliveries",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "webhook-deliveries"
+                  ]
+                },
+                "description": "The webhook delivery log (owner)\n\nNewest first. Shows status, tries, the last answer code and a short error code, never a response body."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/webhook-deliveries",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "webhook-deliveries"
+                  ]
+                },
+                "description": "The webhook delivery log (owner)\n\nNewest first. Shows status, tries, the last answer code and a short error code, never a response body."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/webhook-deliveries",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "webhook-deliveries"
+                  ]
+                },
+                "description": "The webhook delivery log (owner)\n\nNewest first. Shows status, tries, the last answer code and a short error code, never a response body."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "One delivery with its tries (owner)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/webhook-deliveries/:uuid",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "webhook-deliveries",
+                ":uuid"
+              ]
+            },
+            "description": "One delivery with its tries (owner)"
+          },
+          "response": [
+            {
+              "name": "200 The delivery and up to 100 of its latest tries.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/webhook-deliveries/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "webhook-deliveries",
+                    ":uuid"
+                  ]
+                },
+                "description": "One delivery with its tries (owner)"
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/webhook-deliveries/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "webhook-deliveries",
+                    ":uuid"
+                  ]
+                },
+                "description": "One delivery with its tries (owner)"
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/webhook-deliveries/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "webhook-deliveries",
+                    ":uuid"
+                  ]
+                },
+                "description": "One delivery with its tries (owner)"
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/webhook-deliveries/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "webhook-deliveries",
+                    ":uuid"
+                  ]
+                },
+                "description": "One delivery with its tries (owner)"
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "Send a delivery again (owner)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/webhook-deliveries/:uuid/resend",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "webhook-deliveries",
+                ":uuid",
+                "resend"
+              ]
+            },
+            "description": "Send a delivery again (owner)\n\nFor a delivery that is delivered or failed. It gets a fresh set of tries. The event id stays the same, so a receiver that\nalready handled the event can drop the repeat."
+          },
+          "response": [
+            {
+              "name": "202 Queued.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/webhook-deliveries/:uuid/resend",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "webhook-deliveries",
+                    ":uuid",
+                    "resend"
+                  ]
+                },
+                "description": "Send a delivery again (owner)\n\nFor a delivery that is delivered or failed. It gets a fresh set of tries. The event id stays the same, so a receiver that\nalready handled the event can drop the repeat."
+              },
+              "status": "202",
+              "code": 202,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/webhook-deliveries/:uuid/resend",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "webhook-deliveries",
+                    ":uuid",
+                    "resend"
+                  ]
+                },
+                "description": "Send a delivery again (owner)\n\nFor a delivery that is delivered or failed. It gets a fresh set of tries. The event id stays the same, so a receiver that\nalready handled the event can drop the repeat."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/webhook-deliveries/:uuid/resend",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "webhook-deliveries",
+                    ":uuid",
+                    "resend"
+                  ]
+                },
+                "description": "Send a delivery again (owner)\n\nFor a delivery that is delivered or failed. It gets a fresh set of tries. The event id stays the same, so a receiver that\nalready handled the event can drop the repeat."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/webhook-deliveries/:uuid/resend",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "webhook-deliveries",
+                    ":uuid",
+                    "resend"
+                  ]
+                },
+                "description": "Send a delivery again (owner)\n\nFor a delivery that is delivered or failed. It gets a fresh set of tries. The event id stays the same, so a receiver that\nalready handled the event can drop the repeat."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "409 Still being tried, or its endpoint is not active (`not_resendable`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/webhook-deliveries/:uuid/resend",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "webhook-deliveries",
+                    ":uuid",
+                    "resend"
+                  ]
+                },
+                "description": "Send a delivery again (owner)\n\nFor a delivery that is delivered or failed. It gets a fresh set of tries. The event id stays the same, so a receiver that\nalready handled the event can drop the repeat."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
         }
       ]
     },
