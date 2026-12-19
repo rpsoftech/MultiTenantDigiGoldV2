@@ -118,9 +118,9 @@ type Env struct {
 	// local test servers, so the address rule and the dial guard are relaxed (see webhooks_test.go); the
 	// rules themselves have their own tests.
 	Webhooks *webhooks.Service
-	App             *fiber.App
-	Events          *eventstest.World
-	tokens          []string
+	App      *fiber.App
+	Events   *eventstest.World
+	tokens   []string
 }
 
 // New builds the world. The test is skipped without TEST_DATABASE_URL.
@@ -185,13 +185,13 @@ func New(t *testing.T) *Env {
 	e.ProviderConfigs = &tenantconfig.Service{Pool: d.App, Keys: ring, Default: tenancy.PGStore{Pool: d.App}, Log: cfgLog, Now: e.Clock.Now}
 	e.APIKeys = &apikeys.Service{Pool: d.App, Tenants: tenancy.PGStore{Pool: d.App}, Log: cfgLog, Now: e.Clock.Now}
 	e.Webhooks = &webhooks.Service{Pool: d.App, Keys: ring, Tenants: tenancy.PGStore{Pool: d.App}, Bus: e.Events.Bus, Log: cfgLog, Now: e.Clock.Now,
-		Client: &http.Client{Timeout: 5 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
+		Client:   &http.Client{Timeout: 5 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 		CheckURL: func(string) error { return nil }}
 	e.Webhooks.Register(e.Events.Consumer)
 	e.App, err = server.New(server.Deps{
 		Logger: cfgLog, DB: d.App, Auth: e.Auth, Pricing: e.Pricing, Counter: e.Counter, Withdrawal: e.Withdrawal, KYC: e.KYC,
 		ProviderConfigs: e.ProviderConfigs, APIKeys: e.APIKeys, Webhooks: e.Webhooks,
-		Resolver:        &tenancy.Resolver{Store: tenancy.PGStore{Pool: d.App}},
+		Resolver: &tenancy.Resolver{Store: tenancy.PGStore{Pool: d.App}},
 	})
 	if err != nil {
 		t.Fatal(err)
