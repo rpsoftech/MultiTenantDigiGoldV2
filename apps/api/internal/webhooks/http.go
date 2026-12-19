@@ -45,10 +45,10 @@ func Routes(r fiber.Router, svc *Service, a *auth.Service, log *slog.Logger) {
 //
 //	GET  /webhook-deliveries                  scope webhooks:read
 //	POST /webhook-deliveries/:uuid/resend     scope webhooks:write
-func IntegrationRoutes(g fiber.Router, svc *Service, log *slog.Logger) {
+func IntegrationRoutes(ig fiber.Router, svc *Service, log *slog.Logger) {
 	h := handlers{svc: svc, log: log}
-	g.Get("/webhook-deliveries", apikeys.RequireScope(apikeys.ScopeWebhooksRead), h.deliveries)
-	g.Post("/webhook-deliveries/:uuid/resend", apikeys.RequireScope(apikeys.ScopeWebhooksWrite), h.resend)
+	ig.Get("/webhook-deliveries", apikeys.RequireScope(apikeys.ScopeWebhooksRead), h.deliveries)
+	ig.Post("/webhook-deliveries/:uuid/resend", apikeys.RequireScope(apikeys.ScopeWebhooksWrite), h.resend)
 }
 
 type handlers struct {

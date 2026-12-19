@@ -106,10 +106,10 @@ const IntegrationPrefix = "/integration/v1"
 // Mount returns the key authenticated router. Modules add their routes to it with RequireScope in front.
 // It also serves GET /whoami, which any valid key may call: what the key is, its scopes and its tenant.
 func Mount(app fiber.Router, svc *Service, log *slog.Logger) fiber.Router {
-	g := app.Group(IntegrationPrefix, svc.RequireKey(log))
-	g.Get("/whoami", func(c fiber.Ctx) error {
+	ig := app.Group(IntegrationPrefix, svc.RequireKey(log))
+	ig.Get("/whoami", func(c fiber.Ctx) error {
 		p, _ := PrincipalFrom(c.Context())
 		return c.JSON(fiber.Map{"key_uuid": p.KeyUUID, "prefix": p.Prefix, "scopes": p.Scopes, "tenant_uuid": p.TenantUUID})
 	})
-	return g
+	return ig
 }
