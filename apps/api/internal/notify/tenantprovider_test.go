@@ -110,3 +110,30 @@ func TestTenantProviderErrors(t *testing.T) {
 		t.Fatalf("broken settings: %v", err)
 	}
 }
+
+func TestTenantProviderCacheEvictsOneEntryAtTheBound(t *testing.T) {
+	var built []*recorder
+	src := &fakeSource{found: true, cfg: TenantConfig{Provider: "wa", Fields: map[string]string{"t": "x"}}}
+	tp := newTP("wa", nil, src, &built)
+	for i := 0; i < maxCachedProviders+10; i++ {
+		src.cfg.Key = "k" + strconvI(i)
+		if _, err := tp.Send(context.Background(), Message{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := len(tp.cache); n != maxCachedProviders {
+		t.Fatalf("cache holds %d, want it bounded at %d (not emptied)", n, maxCachedProviders)
+	}
+}
+
+func strconvI(i int) string {
+	const d = "0123456789"
+	if i == 0 {
+		return "0"
+	}
+	s := ""
+	for ; i > 0; i /= 10 {
+		s = string(d[i%10]) + s
+	}
+	return s
+}

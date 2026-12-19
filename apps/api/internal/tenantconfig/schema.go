@@ -163,7 +163,8 @@ func checkURL(raw string) error {
 	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil {
 		return errors.New("must be an https address without credentials in it")
 	}
-	host := strings.ToLower(u.Hostname())
+	// A trailing dot names the same host ("localhost." is localhost), so it is dropped before the checks.
+	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
 	if host == "localhost" || strings.HasSuffix(host, ".localhost") || strings.HasSuffix(host, ".local") ||
 		strings.HasSuffix(host, ".internal") || !strings.Contains(host, ".") && net.ParseIP(host) == nil {
 		return errors.New("must be a public host name")

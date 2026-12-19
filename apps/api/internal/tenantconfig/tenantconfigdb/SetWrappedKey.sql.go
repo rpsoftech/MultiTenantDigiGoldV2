@@ -14,6 +14,7 @@ const setWrappedKey = `-- name: SetWrappedKey :execrows
 UPDATE provider_configs
 SET key_id = $1, wrapped_dek = $2, updated_at = $3
 WHERE id = $4 AND tenant_id = $5 AND status = 'active' AND key_id = $6
+  AND version = $7
 `
 
 type SetWrappedKeyParams struct {
@@ -23,9 +24,11 @@ type SetWrappedKeyParams struct {
 	ID         int64
 	TenantID   int64
 	OldKeyID   *string
+	Version    int32
 }
 
-// Re-wraps the data key of a slot under another master key. The ciphertext and the version do not change.
+// Re-wraps the data key of a slot under another master key. The ciphertext and the version do not change. Guarded by
+// the version the caller read, so a stale data key never overwrites one written by a concurrent set.
 func (q *Queries) SetWrappedKey(ctx context.Context, arg SetWrappedKeyParams) (int64, error) {
 	result, err := q.db.Exec(ctx, setWrappedKey,
 		arg.KeyID,
@@ -34,6 +37,7 @@ func (q *Queries) SetWrappedKey(ctx context.Context, arg SetWrappedKeyParams) (i
 		arg.ID,
 		arg.TenantID,
 		arg.OldKeyID,
+		arg.Version,
 	)
 	if err != nil {
 		return 0, err

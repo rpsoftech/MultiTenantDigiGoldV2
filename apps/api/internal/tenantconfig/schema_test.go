@@ -104,7 +104,7 @@ func TestCredsNeverPrintOrEncode(t *testing.T) {
 }
 
 func TestURLFieldsMustBePublicHTTPS(t *testing.T) {
-	for _, u := range []string{"http://gw.example.com", "https://localhost", "https://127.0.0.1", "https://10.1.2.3/x", "https://192.168.0.5",
+	for _, u := range []string{"http://gw.example.com", "https://localhost", "https://localhost.", "https://db.internal.", "https://foo.local.", "https://LOCALHOST.", "https://127.0.0.1", "https://10.1.2.3/x", "https://192.168.0.5",
 		"https://169.254.169.254/latest", "https://[::1]/", "https://intranet", "https://db.internal", "https://user:pw@gw.example.com",
 		"ftp://gw.example.com", "gw.example.com", "https://0.0.0.0"} {
 		if _, err := Validate(KindWhatsApp, "whatsapp_gateway", Creds{"base_url": u, "token": "t"}); !errors.Is(err, ErrBadField) {

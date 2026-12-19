@@ -271,7 +271,7 @@ func (s *Service) rewrap(ctx context.Context, tenantID int64, kind Kind, row ten
 	}
 	err = s.Pool.WithTenantTx(db.WithTenantID(context.WithoutCancel(ctx), tenantID), func(ctx context.Context, tx pgx.Tx) error {
 		_, err := tenantconfigdb.New(tx).SetWrappedKey(ctx, tenantconfigdb.SetWrappedKeyParams{
-			ID: row.ID, TenantID: tenantID, KeyID: &next.KeyID, WrappedDek: next.WrappedDEK, Now: s.now(), OldKeyID: row.KeyID})
+			ID: row.ID, TenantID: tenantID, KeyID: &next.KeyID, WrappedDek: next.WrappedDEK, Now: s.now(), OldKeyID: row.KeyID, Version: row.Version})
 		return err
 	})
 	if err != nil {

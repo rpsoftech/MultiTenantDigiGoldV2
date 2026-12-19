@@ -42,6 +42,9 @@ type TenantProvider struct {
 	cache map[string]Provider
 }
 
+// maxCachedProviders bounds the providers built per provider name.
+const maxCachedProviders = 256
+
 var _ Provider = (*TenantProvider)(nil)
 
 // Name is the provider name, the same as the provider it stands for.
@@ -83,8 +86,14 @@ func (p *TenantProvider) provider(cfg TenantConfig) (Provider, error) {
 	if err != nil {
 		return nil, err
 	}
-	if p.cache == nil || len(p.cache) >= 256 {
+	if p.cache == nil {
 		p.cache = map[string]Provider{}
+	}
+	for k := range p.cache { // at the bound drop one entry, not the whole cache
+		if len(p.cache) < maxCachedProviders {
+			break
+		}
+		delete(p.cache, k)
 	}
 	p.cache[cfg.Key] = prov
 	return prov, nil
