@@ -11,9 +11,11 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/apidocs"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/counter"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/httpx"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/kyc"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notifydelivery"
@@ -96,6 +98,7 @@ func New(d Deps) (*fiber.App, error) {
 		WriteTimeout:     30 * time.Second,
 		IdleTimeout:      60 * time.Second,
 	})
+	app.Use(requestID())
 	app.Use(recoverer(d.Logger))
 	app.Use(accessLog(d.Logger))
 
@@ -204,11 +207,30 @@ func recoverer(log *slog.Logger) fiber.Handler {
 	}
 }
 
+// requestID gives every request a fresh id, returns it in the X-Request-ID header and stores it in the context, where
+// the access log and the change log read it. A client's own X-Request-ID is not trusted: the id lands in the audit
+// history, so the server makes it. Requests start as anonymous; RequireAuth replaces the actor once it knows the
+// caller.
+func requestID() fiber.Handler {
+	return func(c fiber.Ctx) error {
+		id, err := uuid.NewV7()
+		if err != nil {
+			id = uuid.New()
+		}
+		c.Set(fiber.HeaderXRequestID, id.String())
+		ctx := db.WithRequestID(c.Context(), id.String())
+		ctx = db.WithActor(ctx, db.Actor{Kind: db.ActorAnonymous})
+		c.SetContext(ctx)
+		return c.Next()
+	}
+}
+
 func accessLog(log *slog.Logger) fiber.Handler {
 	return func(c fiber.Ctx) error {
 		start := time.Now()
 		err := c.Next()
-		log.InfoContext(c.Context(), "request",
+		rid, _ := db.RequestIDFrom(c.Context())
+		log.InfoContext(c.Context(), "request", "request_id", rid,
 			"method", c.Method(), "path", c.Path(), "status", c.Response().StatusCode(),
 			"duration_ms", time.Since(start).Milliseconds())
 		return err

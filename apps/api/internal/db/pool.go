@@ -89,6 +89,16 @@ func (p *Pool) run(ctx context.Context, tenantID int64, fn func(ctx context.Cont
 			return fmt.Errorf("db: set tenant: %w", err)
 		}
 	}
+	actor, hasActor := ActorFrom(ctx)
+	reqID, hasReq := RequestIDFrom(ctx)
+	if hasActor || hasReq {
+		// Read by the change log trigger. Unset values are logged as an unknown actor or no request id.
+		if err = dbgen.New(tx).SetChangeContext(ctx, dbgen.SetChangeContextParams{
+			ActorKind: actor.Kind, ActorRef: actor.Ref, RequestID: reqID,
+		}); err != nil {
+			return fmt.Errorf("db: set change context: %w", err)
+		}
+	}
 	if err = fn(ctx, tx); err != nil {
 		return err
 	}

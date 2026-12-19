@@ -7,7 +7,7 @@ package archtest
 // (internal/notify/smtpmail is part of notify). Everything else under internal/ is shared infrastructure that any
 // module may use: config, db, httpx, txhttp, sqlq, server, wiring and the test helpers.
 var Modules = []string{
-	"audit", "auth", "counter", "events", "kyc", "ledger", "notify", "notifydelivery",
+	"audit", "auth", "changelog", "counter", "events", "kyc", "ledger", "notify", "notifydelivery",
 	"otpdelivery", "otpgate", "pricing", "sip", "tenancy", "tenantconfig", "withdrawal",
 }
 
@@ -37,6 +37,10 @@ var TableOwner = map[string]string{
 
 	"events": "events",
 
+	// The change log lives in its own schema; its tables are named with the schema.
+	"changelog.tracked_tables": "changelog", "changelog.row_versions": "changelog", "changelog.entries": "changelog",
+	"changelog.entries_default": "changelog",
+
 	"notifications": "notifydelivery",
 
 	"fraud_flags": "future", "reconciliation_runs": "future", "support_tickets": "future",
@@ -50,8 +54,9 @@ var TableOwner = map[string]string{
 // them all and the API runs none: the test fails when a file starts a ticker that is not listed here, or when
 // docs/architecture.md does not list a job with the binary that runs it.
 var PeriodicJobs = map[string][]string{
-	"events/consumer.go": {"events.consume", "events.recover"},
-	"sip/scheduler.go":   {"sip.scheduler"},
+	"events/consumer.go":      {"events.consume", "events.recover"},
+	"sip/scheduler.go":        {"sip.scheduler"},
+	"changelog/partitions.go": {"changelog.partitions"},
 }
 
 // ImportException allows module From to import the sqlc package of module To.

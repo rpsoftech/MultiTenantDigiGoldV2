@@ -434,7 +434,7 @@ func TestWorkerListsEveryJobItRuns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.Join(w.Jobs(), ","); got != "events.consume,events.recover" {
+	if got := strings.Join(w.Jobs(), ","); got != "events.consume,events.recover,changelog.partitions" {
 		t.Fatalf("jobs %s", got)
 	}
 	e.cfg.SIPProvider = "fake"
@@ -443,7 +443,7 @@ func TestWorkerListsEveryJobItRuns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.Join(w2.Jobs(), ","); got != "events.consume,events.recover,sip.scheduler" {
+	if got := strings.Join(w2.Jobs(), ","); got != "events.consume,events.recover,sip.scheduler,changelog.partitions" {
 		t.Fatalf("jobs %s", got)
 	}
 }

@@ -159,6 +159,9 @@ func (c *Consumer) recoverBatch() int32 {
 // Process claims one event and runs its handler. Only one caller gets the claim, however many consumers see the
 // same ref. An error is returned only for infrastructure trouble (the database); a failing handler is an outcome.
 func (c *Consumer) Process(ctx context.Context, ref Ref) (Result, error) {
+	// Writes made while handling the event are logged as this job's, with the event as the request.
+	ctx = db.WithActor(ctx, db.Actor{Kind: db.ActorSystem, Ref: "events.consume"})
+	ctx = db.WithRequestID(ctx, "event:"+ref.UUID)
 	tctx := db.WithTenantID(ctx, ref.TenantID)
 	now := c.now()
 	lease := now.Add(c.lease())

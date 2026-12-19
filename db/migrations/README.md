@@ -51,3 +51,9 @@ are untouched. The ids stay opaque to clients; do not rely on their order or tim
 - `sip_runs` is unique per `(sip_id, scheduled_for)`: a debit is planned once however many schedulers run.
 - Policy `sip_scan` on both tables opens a read to the scheduler while `app.sip_scan` is `on`, like `app.events_scan`
   for events. It only lets the scheduler find due work of all tenants; the work itself runs under the usual tenant policy.
+
+## Change log (0014)
+
+- Schema `changelog` with `entries` (monthly partitions plus a default), `row_versions` and `tracked_tables`. A
+  trigger on each logged table writes the entry in the same transaction; see [docs/changelog.md](../../docs/changelog.md).
+- To log a new table, or change its dropped columns, call `changelog.track(...)` in a new migration. Do not edit 0014.

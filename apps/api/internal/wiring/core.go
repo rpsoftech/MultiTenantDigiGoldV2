@@ -12,6 +12,7 @@ import (
 
 	"github.com/redis/go-redis/v9"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/changelog"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/config"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/events"
@@ -130,6 +131,8 @@ type Worker struct {
 	Bus events.EventBus
 	// SIP is the debit scheduler. Nil when SIP_PROVIDER is empty.
 	SIP *sip.Service
+	// Partitions keeps the change log's monthly partitions ahead (job changelog.partitions).
+	Partitions *changelog.Partitions
 }
 
 // Jobs names the periodic jobs this worker runs. docs/architecture.md lists the same names.
@@ -137,6 +140,9 @@ func (w *Worker) Jobs() []string {
 	jobs := []string{"events.consume", "events.recover"}
 	if w.SIP != nil {
 		jobs = append(jobs, "sip.scheduler")
+	}
+	if w.Partitions != nil {
+		jobs = append(jobs, "changelog.partitions")
 	}
 	return jobs
 }
@@ -171,6 +177,7 @@ func (c *Core) NewWorker() (*Worker, error) {
 	if w.SIP, err = c.newSIP(np); err != nil {
 		return nil, err
 	}
+	w.Partitions = &changelog.Partitions{DB: c.Pool, Log: log, MonthsAhead: changelog.MonthsAhead}
 	return w, nil
 }
 

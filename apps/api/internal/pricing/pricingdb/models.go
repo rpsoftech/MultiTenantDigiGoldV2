@@ -659,6 +659,54 @@ type AuthSession struct {
 	RevokeReason     *string
 }
 
+type ChangelogEntriesDefault struct {
+	ID            int64
+	TenantID      int64
+	TableName     string
+	RowKey        string
+	Op            string
+	RowVersion    int64
+	Data          []byte
+	ActorKind     string
+	ActorRef      *string
+	RequestID     *string
+	Txid          interface{}
+	SchemaVersion int32
+	CreatedAt     time.Time
+}
+
+type ChangelogEntry struct {
+	ID            int64
+	TenantID      int64
+	TableName     string
+	RowKey        string
+	Op            string
+	RowVersion    int64
+	Data          []byte
+	ActorKind     string
+	ActorRef      *string
+	RequestID     *string
+	Txid          interface{}
+	SchemaVersion int32
+	CreatedAt     time.Time
+}
+
+type ChangelogRowVersion struct {
+	TableName string
+	RowKey    string
+	TenantID  int64
+	Version   int64
+}
+
+type ChangelogTrackedTable struct {
+	TableName      string
+	KeyColumn      string
+	TenantColumn   string
+	DroppedColumns []string
+	SchemaVersion  int32
+	UpdatedAt      time.Time
+}
+
 type ConfigVersion struct {
 	ID            int64
 	TenantID      int64

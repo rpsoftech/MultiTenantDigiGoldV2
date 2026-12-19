@@ -40,12 +40,14 @@ func (c *Core) Serve(ctx context.Context, w *Worker, ln net.Listener) error {
 		}()
 	}
 	start("events", func() { _ = w.Consumer.Run(ctx) })
-	if w.SIP != nil {
-		start("sip", func() { w.SIP.Run(ctx, time.Minute) })
-	}
 	jobs := int32(1)
 	if w.SIP != nil {
-		jobs = 2
+		start("sip", func() { w.SIP.Run(ctx, time.Minute) })
+		jobs++
+	}
+	if w.Partitions != nil {
+		start("changelog.partitions", func() { w.Partitions.Run(ctx, 24*time.Hour) })
+		jobs++
 	}
 
 	app := fiber.New(fiber.Config{ErrorHandler: func(fc fiber.Ctx, _ error) error {
