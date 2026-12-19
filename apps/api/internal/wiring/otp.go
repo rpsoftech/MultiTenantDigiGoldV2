@@ -27,6 +27,7 @@ func newOTPSender(cfg config.Config, np notifyParts, log *slog.Logger) (notify.S
 		if np.WhatsAppFallback != nil {
 			ps.Fallbacks = []notify.Provider{np.WhatsAppFallback}
 		}
+		ps.Fallbacks = append(ps.Fallbacks, np.WhatsAppMore...)
 		return ps, nil
 	case "":
 		return nil, errors.New("OTP_SENDER is not set: configure a sender (OTP_SENDER=log for local use, or provider)")

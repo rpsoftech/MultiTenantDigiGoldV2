@@ -46,3 +46,21 @@ func (s PGStore) ByDomain(ctx context.Context, domain string) (Tenant, error) {
 	}
 	return t, nil
 }
+
+// PlatformDefaultTenantID returns the id of the tenant flagged as the platform default, or 0 when none is flagged.
+// It needs no tenant in the context: the platform_default_lookup policy shows that one row to every session.
+func (s PGStore) PlatformDefaultTenantID(ctx context.Context) (int64, error) {
+	var id int64
+	err := s.Pool.WithTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		got, err := tenancydb.New(tx).GetPlatformDefaultTenant(ctx)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		id = got
+		return err
+	})
+	if err != nil {
+		return 0, fmt.Errorf("tenancy: platform default tenant: %w", err)
+	}
+	return id, nil
+}

@@ -121,3 +121,10 @@ sql:
         <<: *go
         package: changelogdb
         out: internal/changelog/changelogdb
+  - <<: *area
+    queries: internal/tenantconfig/queries
+    gen:
+      go:
+        <<: *go
+        package: tenantconfigdb
+        out: internal/tenantconfig/tenantconfigdb

@@ -17,7 +17,8 @@ deletion come next; the plan is in the build plan doc linked from #58.
 3. Versions come from `changelog.row_versions`, updated while the write holds the row lock, so the versions of one row
    are consecutive with no gaps, in commit order.
 4. Columns that hold secrets are dropped before the row is written: `staff_users.password_hash` and the `otp_hash` of
-   counter credits and withdrawals. An update that only changes a dropped column is not logged.
+   counter credits and withdrawals, and the sealed credentials of `provider_configs` (key id, wrapped data key,
+   ciphertext; logged since 0015). An update that only changes a dropped column is not logged.
 5. `changelog.entries` is partitioned by month (`created_at`, UTC). A default partition catches an entry whose month has
    no partition; the job below alerts when that happens.
 

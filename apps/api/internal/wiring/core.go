@@ -91,7 +91,12 @@ func (c *Core) APIDeps() (server.Deps, error) {
 		log.Warn("AUTH_SECRET is not set: authentication routes are disabled")
 		return deps, nil
 	}
-	np, err := newNotifyParts(cfg, log)
+	tc, err := newTenantConfig(cfg, c.Pool, log)
+	if err != nil {
+		return deps, err
+	}
+	deps.ProviderConfigs = tc
+	np, err := newNotifyPartsWith(cfg, log, notifySource(tc))
 	if err != nil {
 		return deps, err
 	}
@@ -148,7 +153,11 @@ func (c *Core) NewWorker() (*Worker, error) {
 	if c.Redis == nil {
 		return nil, errors.New("the worker needs REDIS_URL: events travel through Redis")
 	}
-	np, err := newNotifyParts(cfg, log)
+	tc, err := newTenantConfig(cfg, c.Pool, log)
+	if err != nil {
+		return nil, err
+	}
+	np, err := newNotifyPartsWith(cfg, log, notifySource(tc))
 	if err != nil {
 		return nil, err
 	}

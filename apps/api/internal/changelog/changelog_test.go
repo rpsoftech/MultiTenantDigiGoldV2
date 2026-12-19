@@ -138,6 +138,11 @@ func TestOTPHashesAreDropped(t *testing.T) {
 			t.Errorf("%s must drop %s from the log, drops %v", tbl, col, dropped[tbl])
 		}
 	}
+	for _, col := range []string{"key_id", "wrapped_dek", "ciphertext"} {
+		if !contains(dropped["provider_configs"], col) {
+			t.Errorf("provider_configs must drop %s from the log, drops %v", col, dropped["provider_configs"])
+		}
+	}
 }
 
 // Writes through the pool carry the actor and the request id from the context; writes without one say unknown.
@@ -368,7 +373,7 @@ func TestLoggedTablesHoldNoUndroppedSecrets(t *testing.T) {
 		FROM changelog.tracked_tables t
 		JOIN pg_class c ON c.relname = t.table_name AND c.relnamespace = 'public'::regnamespace
 		JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
-		WHERE a.attname ~* '(password|passwd|secret|token|credential|api_key|private_key|^otp(_hash|_code)?$|_otp(_hash|_code)?$)'
+		WHERE a.attname ~* '(password|passwd|secret|token|credential|api_key|private_key|ciphertext|wrapped_dek|^otp(_hash|_code)?$|_otp(_hash|_code)?$)'
 		  AND NOT (a.attname = ANY (t.dropped_columns))`)
 	if err != nil {
 		t.Fatal(err)
