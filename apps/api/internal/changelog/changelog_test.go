@@ -359,6 +359,33 @@ func TestEveryTenantTableIsDecided(t *testing.T) {
 	}
 }
 
+// A logged table must not carry a column that looks like a secret unless the capture drops it, so a new
+// credential column cannot reach the log by accident.
+func TestLoggedTablesHoldNoUndroppedSecrets(t *testing.T) {
+	d := testutil.NewDB(t)
+	rows, err := d.Admin.Query(context.Background(), `
+		SELECT t.table_name, a.attname
+		FROM changelog.tracked_tables t
+		JOIN pg_class c ON c.relname = t.table_name AND c.relnamespace = 'public'::regnamespace
+		JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+		WHERE a.attname ~* '(password|passwd|secret|token|credential|api_key|private_key|^otp(_hash|_code)?$|_otp(_hash|_code)?$)'
+		  AND NOT (a.attname = ANY (t.dropped_columns))`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var table, col string
+		if err := rows.Scan(&table, &col); err != nil {
+			t.Fatal(err)
+		}
+		t.Errorf("%s.%s looks like a secret and is not dropped from the change log", table, col)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // The partition job finds nothing to do right after the migration, keeps three months ahead, and reports no
 // stray entries.
 func TestPartitionsAhead(t *testing.T) {
