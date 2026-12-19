@@ -36,6 +36,10 @@ tags:
     description: Customer verification. Only masked values are stored; the full PAN is never kept.
   - name: Provider credentials
     description: The shop owner stores, rotates and revokes the tenant's own payment, messaging and ERP provider credentials. They are encrypted at rest and never returned.
+  - name: API keys
+    description: Keys for a tenant's own systems. The owner makes and revokes them; each carries scopes and finds its tenant by itself.
+  - name: Integration
+    description: Routes for a tenant's own systems, called with an API key (not a login token). The tenant comes from the key, not from the host.
   - name: Internal
     description: Routes for the edge proxy only. Never publish them to the internet.
   - name: Webhooks
@@ -1539,12 +1543,167 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /v1/admin/api-keys:
+    get:
+      tags: [API keys]
+      operationId: listApiKeys
+      summary: List the tenant's API keys (owner)
+      description: |
+        Newest first, revoked keys included. A key is shown by its public prefix, scopes, status and last use; the key itself
+        and its hash are never returned. `scopes` lists every scope that can be granted.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The keys of the tenant.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, scopes]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ApiKey"
+                  scopes:
+                    type: array
+                    items:
+                      type: string
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags: [API keys]
+      operationId: createApiKey
+      summary: Make an API key (owner)
+      description: |
+        Returns the full key **once**, in `key`. Only its SHA-256 hash and the public prefix are stored, so a lost key cannot be
+        recovered: revoke it and make another. The answer is not cacheable. Send the key as `Authorization: Bearer <key>` (or
+        `X-API-Key`) to the routes under `/integration/v1`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, scopes]
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 80
+                scopes:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: string
+                    enum: [webhooks:read, webhooks:write]
+            example:
+              name: ERP sync
+              scopes: ["webhooks:read"]
+      responses:
+        "201":
+          description: Made. `key` is shown only here.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiKey"
+                  - type: object
+                    required: [key]
+                    properties:
+                      key:
+                        type: string
+                        description: "The full key, `dgk_<8 character prefix>_<64 hex characters>`."
+        "400":
+          description: "Empty or too long name, no scope, or an unknown scope (`bad_request`, `bad_body`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/admin/api-keys/{uuid}:
+    delete:
+      tags: [API keys]
+      operationId: revokeApiKey
+      summary: Revoke an API key (owner)
+      description: The key stops working on its next request. The row stays, marked revoked, and the change is audited.
+      parameters:
+        - name: uuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Revoked.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiKey"
+        "404":
+          description: "No such key for this tenant, or already revoked (`not_found`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /integration/v1/whoami:
+    get:
+      tags: [Integration]
+      operationId: integrationWhoami
+      summary: What this API key is
+      description: Any valid key may call it. Returns the key, its scopes and its tenant.
+      security:
+        - apiKeyAuth: []
+      responses:
+        "200":
+          description: The key.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [key_uuid, prefix, scopes, tenant_uuid]
+                properties:
+                  key_uuid:
+                    type: string
+                    format: uuid
+                  prefix:
+                    type: string
+                  scopes:
+                    type: array
+                    items:
+                      type: string
+                  tenant_uuid:
+                    type: string
+                    format: uuid
+        "401":
+          $ref: "#/components/responses/ApiKeyUnauthorized"
+        "403":
+          $ref: "#/components/responses/ApiKeyForbidden"
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       description: Opaque access token from a login or refresh call. It lives 15 minutes.
+    apiKeyAuth:
+      type: http
+      scheme: bearer
+      description: An API key (`dgk_...`) made by the shop owner. `X-API-Key` is accepted as well.
     internalTokenHeader:
       type: apiKey
       in: header
@@ -1566,6 +1725,18 @@ components:
             error:
               code: unauthorized
               message: sign in required
+    ApiKeyUnauthorized:
+      description: Missing, unknown, wrong or revoked API key (`unauthorized`). Every reason looks the same.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    ApiKeyForbidden:
+      description: "The key lacks the scope the route needs (`insufficient_scope`), or the shop is suspended or read only (`tenant_suspended`, `tenant_lapsed`)."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
     Forbidden:
       description: The signed in user may not do this (`forbidden`).
       content:
@@ -2088,6 +2259,35 @@ components:
           type: string
         body_url:
           type: string
+    ApiKey:
+      type: object
+      required: [uuid, name, prefix, scopes, status, created_at]
+      properties:
+        uuid:
+          type: string
+          format: uuid
+        name:
+          type: string
+        prefix:
+          type: string
+          description: Public handle of the key, safe to show and log.
+        scopes:
+          type: array
+          items:
+            type: string
+        status:
+          type: string
+          enum: [active, revoked]
+        created_at:
+          type: string
+          format: date-time
+        revoked_at:
+          type: string
+          format: date-time
+        last_used_at:
+          type: string
+          format: date-time
+          description: Updated at most once a minute.
     ProviderConfigRequest:
       type: object
       required: [provider, credentials]

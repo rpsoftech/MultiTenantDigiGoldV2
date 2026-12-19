@@ -13,6 +13,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/apidocs"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/apikeys"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/counter"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
@@ -59,6 +60,9 @@ type Deps struct {
 	// ProviderConfigs serves /v1/admin/provider-configs (the owner sets, rotates and revokes the tenant's own provider
 	// credentials). It needs Auth and is optional: it is set when SECRETS_KEYS is.
 	ProviderConfigs *tenantconfig.Service
+	// APIKeys serves /v1/admin/api-keys (the owner makes and revokes keys) and the key authenticated routes under
+	// /integration/v1. It needs Auth and is optional.
+	APIKeys *apikeys.Service
 	// Notifications applies delivery status callbacks of message providers at /webhooks/notifications/:provider.
 	// Optional.
 	Notifications *notifydelivery.Ingestor
@@ -128,6 +132,10 @@ func New(d Deps) (*fiber.App, error) {
 	registerLedgerFlows(v1, d)
 	if d.ProviderConfigs != nil && d.Auth != nil {
 		tenantconfig.Routes(v1, d.ProviderConfigs, d.Auth, d.Logger)
+	}
+	if d.APIKeys != nil && d.Auth != nil {
+		apikeys.Routes(v1, d.APIKeys, d.Auth, d.Logger)
+		apikeys.Mount(app, d.APIKeys, d.Logger)
 	}
 	return app, nil
 }

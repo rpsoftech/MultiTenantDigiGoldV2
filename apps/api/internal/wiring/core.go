@@ -11,6 +11,7 @@ import (
 	"os"
 
 	"github.com/redis/go-redis/v9"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/apikeys"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/changelog"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/config"
@@ -113,6 +114,7 @@ func (c *Core) APIDeps() (server.Deps, error) {
 		return deps, err
 	}
 	deps.Auth = svc
+	deps.APIKeys = &apikeys.Service{Pool: c.Pool, Tenants: tenancy.PGStore{Pool: c.Pool}, Log: log}
 	deps.Notifications = ev.Ingestor
 	if err := wireLedgerFlows(&deps, cfg, c.Pool, deps.Pricing, ev, log); err != nil {
 		return deps, err

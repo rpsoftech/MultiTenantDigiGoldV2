@@ -6128,6 +6128,598 @@
       ]
     },
     {
+      "name": "API keys",
+      "description": "Keys for a tenant's own systems. The owner makes and revokes them; each carries scopes and finds its tenant by itself.",
+      "item": [
+        {
+          "name": "List the tenant's API keys (owner)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/api-keys",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "api-keys"
+              ]
+            },
+            "description": "List the tenant's API keys (owner)\n\nNewest first, revoked keys included. A key is shown by its public prefix, scopes, status and last use; the key itself\nand its hash are never returned. `scopes` lists every scope that can be granted."
+          },
+          "response": [
+            {
+              "name": "200 The keys of the tenant.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/api-keys",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "api-keys"
+                  ]
+                },
+                "description": "List the tenant's API keys (owner)\n\nNewest first, revoked keys included. A key is shown by its public prefix, scopes, status and last use; the key itself\nand its hash are never returned. `scopes` lists every scope that can be granted."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/api-keys",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "api-keys"
+                  ]
+                },
+                "description": "List the tenant's API keys (owner)\n\nNewest first, revoked keys included. A key is shown by its public prefix, scopes, status and last use; the key itself\nand its hash are never returned. `scopes` lists every scope that can be granted."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/api-keys",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "api-keys"
+                  ]
+                },
+                "description": "List the tenant's API keys (owner)\n\nNewest first, revoked keys included. A key is shown by its public prefix, scopes, status and last use; the key itself\nand its hash are never returned. `scopes` lists every scope that can be granted."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "Make an API key (owner)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/api-keys",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "api-keys"
+              ]
+            },
+            "description": "Make an API key (owner)\n\nReturns the full key **once**, in `key`. Only its SHA-256 hash and the public prefix are stored, so a lost key cannot be\nrecovered: revoke it and make another. The answer is not cacheable. Send the key as `Authorization: Bearer <key>` (or\n`X-API-Key`) to the routes under `/integration/v1`."
+          },
+          "response": [
+            {
+              "name": "201 Made. `key` is shown only here.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/api-keys",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "api-keys"
+                  ]
+                },
+                "description": "Make an API key (owner)\n\nReturns the full key **once**, in `key`. Only its SHA-256 hash and the public prefix are stored, so a lost key cannot be\nrecovered: revoke it and make another. The answer is not cacheable. Send the key as `Authorization: Bearer <key>` (or\n`X-API-Key`) to the routes under `/integration/v1`."
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 Empty or too long name, no scope, or an unknown scope (`bad_request`, `bad_body`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/api-keys",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "api-keys"
+                  ]
+                },
+                "description": "Make an API key (owner)\n\nReturns the full key **once**, in `key`. Only its SHA-256 hash and the public prefix are stored, so a lost key cannot be\nrecovered: revoke it and make another. The answer is not cacheable. Send the key as `Authorization: Bearer <key>` (or\n`X-API-Key`) to the routes under `/integration/v1`."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/api-keys",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "api-keys"
+                  ]
+                },
+                "description": "Make an API key (owner)\n\nReturns the full key **once**, in `key`. Only its SHA-256 hash and the public prefix are stored, so a lost key cannot be\nrecovered: revoke it and make another. The answer is not cacheable. Send the key as `Authorization: Bearer <key>` (or\n`X-API-Key`) to the routes under `/integration/v1`."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/api-keys",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "api-keys"
+                  ]
+                },
+                "description": "Make an API key (owner)\n\nReturns the full key **once**, in `key`. Only its SHA-256 hash and the public prefix are stored, so a lost key cannot be\nrecovered: revoke it and make another. The answer is not cacheable. Send the key as `Authorization: Bearer <key>` (or\n`X-API-Key`) to the routes under `/integration/v1`."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "Revoke an API key (owner)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/api-keys/:uuid",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "api-keys",
+                ":uuid"
+              ],
+              "variable": [
+                {
+                  "key": "uuid",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Revoke an API key (owner)\n\nThe key stops working on its next request. The row stays, marked revoked, and the change is audited."
+          },
+          "response": [
+            {
+              "name": "200 Revoked.",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/api-keys/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "api-keys",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Revoke an API key (owner)\n\nThe key stops working on its next request. The row stays, marked revoked, and the change is audited."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/api-keys/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "api-keys",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Revoke an API key (owner)\n\nThe key stops working on its next request. The row stays, marked revoked, and the change is audited."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/api-keys/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "api-keys",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Revoke an API key (owner)\n\nThe key stops working on its next request. The row stays, marked revoked, and the change is audited."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 No such key for this tenant, or already revoked (`not_found`).",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/api-keys/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "api-keys",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Revoke an API key (owner)\n\nThe key stops working on its next request. The row stays, marked revoked, and the change is audited."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Integration",
+      "description": "Routes for a tenant's own systems, called with an API key (not a login token). The tenant comes from the key, not from the host.",
+      "item": [
+        {
+          "name": "What this API key is",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/integration/v1/whoami",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "integration",
+                "v1",
+                "whoami"
+              ]
+            },
+            "description": "What this API key is\n\nAny valid key may call it. Returns the key, its scopes and its tenant."
+          },
+          "response": [
+            {
+              "name": "200 The key.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/integration/v1/whoami",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "integration",
+                    "v1",
+                    "whoami"
+                  ]
+                },
+                "description": "What this API key is\n\nAny valid key may call it. Returns the key, its scopes and its tenant."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/integration/v1/whoami",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "integration",
+                    "v1",
+                    "whoami"
+                  ]
+                },
+                "description": "What this API key is\n\nAny valid key may call it. Returns the key, its scopes and its tenant."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/integration/v1/whoami",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "integration",
+                    "v1",
+                    "whoami"
+                  ]
+                },
+                "description": "What this API key is\n\nAny valid key may call it. Returns the key, its scopes and its tenant."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Internal",
       "description": "Routes for the edge proxy only. Never publish them to the internet.",
       "item": [

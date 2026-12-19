@@ -7,7 +7,7 @@ package archtest
 // (internal/notify/smtpmail is part of notify). Everything else under internal/ is shared infrastructure that any
 // module may use: config, db, httpx, txhttp, sqlq, server, wiring and the test helpers.
 var Modules = []string{
-	"audit", "auth", "changelog", "counter", "events", "kyc", "ledger", "notify", "notifydelivery",
+	"apikeys", "audit", "auth", "changelog", "counter", "events", "kyc", "ledger", "notify", "notifydelivery",
 	"otpdelivery", "otpgate", "pricing", "sip", "tenancy", "tenantconfig", "withdrawal",
 }
 
@@ -34,6 +34,8 @@ var TableOwner = map[string]string{
 	"kyc_verifications": "kyc", "customer_consents": "kyc", "terms_versions": "kyc",
 
 	"provider_configs": "tenantconfig",
+
+	"api_keys": "apikeys", "api_key_usage": "apikeys",
 
 	"events": "events",
 

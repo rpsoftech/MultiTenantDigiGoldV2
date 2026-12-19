@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/apikeys"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/counter"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
@@ -109,6 +110,8 @@ type Env struct {
 	// ProviderConfigs is the per-tenant credential service, sealed with MasterKey ("k1"). Logs goes to ConfigLog.
 	ProviderConfigs *tenantconfig.Service
 	ConfigLog       *bytes.Buffer
+	// APIKeys makes and checks API keys. Its logs go to ConfigLog too.
+	APIKeys *apikeys.Service
 	App             *fiber.App
 	Events          *eventstest.World
 	tokens          []string
@@ -174,9 +177,10 @@ func New(t *testing.T) *Env {
 	e.ConfigLog = &bytes.Buffer{}
 	cfgLog := slog.New(slog.NewTextHandler(e.ConfigLog, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	e.ProviderConfigs = &tenantconfig.Service{Pool: d.App, Keys: ring, Default: tenancy.PGStore{Pool: d.App}, Log: cfgLog, Now: e.Clock.Now}
+	e.APIKeys = &apikeys.Service{Pool: d.App, Tenants: tenancy.PGStore{Pool: d.App}, Log: cfgLog, Now: e.Clock.Now}
 	e.App, err = server.New(server.Deps{
 		Logger: cfgLog, DB: d.App, Auth: e.Auth, Pricing: e.Pricing, Counter: e.Counter, Withdrawal: e.Withdrawal, KYC: e.KYC,
-		ProviderConfigs: e.ProviderConfigs,
+		ProviderConfigs: e.ProviderConfigs, APIKeys: e.APIKeys,
 		Resolver:        &tenancy.Resolver{Store: tenancy.PGStore{Pool: d.App}},
 	})
 	if err != nil {
@@ -366,4 +370,18 @@ func (e *Env) Fund(t *testing.T, staff, customer Session, metal string, amountPa
 		t.Fatalf("fund confirm: %d %v", cf.Status, cf.Body)
 	}
 	return cf.Int("quantity_mg")
+}
+
+// TryCallKeyHeader sends GET /integration/v1/whoami with the key in the X-API-Key header and returns the status.
+func (e *Env) TryCallKeyHeader(t *testing.T, host, key string) int {
+	t.Helper()
+	req := httptest.NewRequest("GET", "/integration/v1/whoami", nil)
+	req.Host = host
+	req.Header.Set("X-API-Key", key)
+	resp, err := e.App.Test(req, fiber.TestConfig{Timeout: 30 * time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	return resp.StatusCode
 }

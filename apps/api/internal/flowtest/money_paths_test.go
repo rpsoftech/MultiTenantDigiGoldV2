@@ -222,6 +222,8 @@ var readOnlyWrites = map[string]string{
 	"POST /webhooks/notifications/:provider":  "delivery receipts for messages",
 	"PUT /v1/admin/provider-configs/:kind":    "stores encrypted tenant provider credentials, no balances; owner only, covered by providerconfig_test.go",
 	"DELETE /v1/admin/provider-configs/:kind": "destroys encrypted tenant provider credentials, no balances; owner only, covered by providerconfig_test.go",
+	"POST /v1/admin/api-keys":                 "makes an API key (hash stored, key shown once), no balances; owner only, covered by apikeys_test.go",
+	"DELETE /v1/admin/api-keys/:uuid":         "revokes an API key, no balances; owner only, covered by apikeys_test.go",
 }
 
 // ledgerWriters are the packages that call ledger.Post or ledger.Reverse, with the test that replays each.

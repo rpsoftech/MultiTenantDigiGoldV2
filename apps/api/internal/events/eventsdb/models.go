@@ -617,6 +617,26 @@ func (ns NullWdStatusT) Value() (driver.Value, error) {
 	return string(ns.WdStatusT), nil
 }
 
+type ApiKey struct {
+	ID        int64
+	Uuid      string
+	TenantID  int64
+	Name      string
+	Prefix    string
+	KeyHash   []byte
+	Scopes    []string
+	Status    string
+	CreatedBy *int64
+	CreatedAt time.Time
+	RevokedAt *time.Time
+}
+
+type ApiKeyUsage struct {
+	ApiKeyID   int64
+	TenantID   int64
+	LastUsedAt time.Time
+}
+
 type AuditLog struct {
 	ID                   int64
 	TenantID             *int64
