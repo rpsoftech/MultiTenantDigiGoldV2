@@ -35,9 +35,10 @@ fails when a file starts a ticker that is not registered here, and `wiring.Worke
 | `events.recover` | every 15 s republishes open events nobody processed (lost message, Redis outage, dead consumer) | worker |
 | `sip.scheduler` | every minute plans and runs SIP debits and reminders (only when `SIP_PROVIDER` is set) | worker |
 | `changelog.partitions` | daily keeps the change log's monthly partitions three months ahead and alerts on entries in the default partition ([changelog.md](changelog.md)) | worker |
+| `changelog.ship` | every minute copies finished change log entries to the encrypted archive, reads each file back to verify it, records it and moves the watermark; alerts when it falls an hour behind or a file does not verify. Off unless `CHANGELOG_ARCHIVE` is set ([changelog.md](changelog.md)) | worker |
 
 A panic in the event workers or the recovery job is logged as an alert and the loop restarts after a second. A panic in
-the SIP scheduler or the partition job stops that job: it is logged, `/readyz` reports `jobs: stopped`, and the rest of
+the SIP scheduler or a change log job stops that job: it is logged, `/readyz` reports `jobs: stopped`, and the rest of
 the worker keeps running until the container is restarted.
 
 A new partition or cleanup job (for example partitions of `events`, or deleting processed events) goes in this table
@@ -75,7 +76,7 @@ package (`<module>db`) is private to it.
 | `sip` | `sips`, `sip_runs` | `ledger`, `pricing`, `auth`, `audit`, `notifydelivery` |
 | `kyc` | `kyc_verifications`, `customer_consents`, `terms_versions` | `auth`, `audit`, `notifydelivery` |
 | `events` | `events` (the outbox) | none |
-| `changelog` | `changelog.*` (written only by the database trigger) | none |
+| `changelog` | `changelog.*` (entries written only by the database trigger; shipping state only through its own functions) | none |
 | `notifydelivery` | `notifications` | `notify`, `events` |
 | `otpdelivery` | none (codes live in Redis) | `notify`, `events` |
 | `notify` | none (provider interfaces and adapters) | none |

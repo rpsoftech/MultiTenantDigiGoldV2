@@ -14,7 +14,7 @@ import (
 )
 
 // Serve runs the worker until ctx ends: the event consumer with its recovery job, the SIP scheduler when there is
-// one, and a small HTTP server on ln with /healthz and /readyz. It then shuts down in order: the jobs stop taking
+// one, the change log jobs, and a small HTTP server on ln with /healthz and /readyz. It then shuts down in order: the jobs stop taking
 // work and get Cfg.ShutdownTimeout to finish what they hold, then the HTTP server closes within what is left of the
 // same budget. A clean stop returns nil.
 func (c *Core) Serve(ctx context.Context, w *Worker, ln net.Listener) error {
@@ -47,6 +47,10 @@ func (c *Core) Serve(ctx context.Context, w *Worker, ln net.Listener) error {
 	}
 	if w.Partitions != nil {
 		start("changelog.partitions", func() { w.Partitions.Run(ctx, 24*time.Hour) })
+		jobs++
+	}
+	if w.Shipper != nil {
+		start("changelog.ship", func() { w.Shipper.Run(ctx, time.Minute) })
 		jobs++
 	}
 

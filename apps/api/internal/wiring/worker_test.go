@@ -1,7 +1,9 @@
 package wiring_test
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -9,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	neturl "net/url"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -445,6 +448,75 @@ func TestWorkerListsEveryJobItRuns(t *testing.T) {
 	}
 	if got := strings.Join(w2.Jobs(), ","); got != "events.consume,events.recover,sip.scheduler,changelog.partitions" {
 		t.Fatalf("jobs %s", got)
+	}
+	e.cfg.SIPProvider = ""
+	e.cfg.Changelog = config.Changelog{Archive: "local", ArchiveDir: t.TempDir(), MasterKeys: changelogKeys}
+	w3, err := e.open(t).NewWorker()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(w3.Jobs(), ","); got != "events.consume,events.recover,changelog.partitions,changelog.ship" {
+		t.Fatalf("jobs %s", got)
+	}
+}
+
+// changelogKeys is one 32 byte test master key for the change log archive.
+var changelogKeys = "m1:" + base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{3}, 32))
+
+// A change log archive setting that is half there stops the worker at startup instead of quietly not archiving.
+func TestChangelogArchiveSettingsAreCheckedAtStartup(t *testing.T) {
+	e := newEnv(t)
+	dir := t.TempDir()
+	for _, tc := range []struct {
+		cc   config.Changelog
+		want string
+	}{
+		{config.Changelog{Archive: "local", MasterKeys: changelogKeys}, "CHANGELOG_ARCHIVE_DIR"},
+		{config.Changelog{Archive: "local", ArchiveDir: "relative/dir", MasterKeys: changelogKeys}, "absolute"},
+		{config.Changelog{Archive: "local", ArchiveDir: dir}, "CHANGELOG_MASTER_KEYS"},
+		{config.Changelog{Archive: "local", ArchiveDir: dir, MasterKeys: "m1:short"}, "CHANGELOG_MASTER_KEYS"},
+		{config.Changelog{Archive: "s3", ArchiveDir: dir, MasterKeys: changelogKeys}, "not supported"},
+	} {
+		e.cfg.Changelog = tc.cc
+		_, err := e.open(t).NewWorker()
+		if err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%+v: %v, want an error naming %s", tc.cc, err, tc.want)
+		}
+		if err != nil && strings.Contains(err.Error(), "AwMD") {
+			t.Errorf("the error shows key material: %v", err)
+		}
+	}
+}
+
+// With an archive configured, the running worker ships the change log to it.
+func TestWorkerShipsTheChangeLog(t *testing.T) {
+	e := newEnv(t)
+	dir := t.TempDir()
+	e.cfg.Changelog = config.Changelog{Archive: "local", ArchiveDir: dir, MasterKeys: changelogKeys}
+	c := e.open(t)
+	if _, err := e.db.Admin.Exec(context.Background(), `INSERT INTO tenants (name) VALUES ('Shop A')`); err != nil {
+		t.Fatal(err)
+	}
+	// The job runs at start and then every minute: let every open transaction on the server end first, so the first
+	// run can ship the insert.
+	waitFor(t, "the transaction horizon to pass the insert", func() bool {
+		var past bool
+		_ = e.db.Admin.QueryRow(context.Background(), `SELECT pg_snapshot_xmin(pg_current_snapshot()) >
+			(SELECT max(txid) FROM changelog.entries)`).Scan(&past)
+		return past
+	})
+	w, err := c.NewWorker()
+	if err != nil {
+		t.Fatal(err)
+	}
+	serve(t, c, w)
+	waitFor(t, "a change log file in the archive folder", func() bool {
+		files, _ := filepath.Glob(filepath.Join(dir, "changelog", "*", "*", "*", "*.jsonl.zst.enc"))
+		return len(files) > 0
+	})
+	var n int
+	if err := e.db.Admin.QueryRow(context.Background(), `SELECT count(*) FROM changelog.shipments`).Scan(&n); err != nil || n == 0 {
+		t.Fatalf("no shipment recorded: %d %v", n, err)
 	}
 }
 
