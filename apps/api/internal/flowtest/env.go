@@ -261,6 +261,20 @@ func (e *Env) Call(t *testing.T, s Session, method, path, key string, body any) 
 // CallTenant is Call with an explicit tenant and token, for requests that cross tenants on purpose.
 func (e *Env) CallTenant(t *testing.T, tn testutil.Tenant, token, method, path, key string, body any) Resp {
 	t.Helper()
+	r, err := e.TryCallTenant(tn, token, method, path, key, body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+// TryCall is Call for goroutines: it never touches t, so a transport error comes back to the test goroutine.
+func (e *Env) TryCall(s Session, method, path, key string, body any) (Resp, error) {
+	return e.TryCallTenant(s.Tenant, s.Token, method, path, key, body)
+}
+
+// TryCallTenant is CallTenant for goroutines: it returns the transport error instead of failing the test.
+func (e *Env) TryCallTenant(tn testutil.Tenant, token, method, path, key string, body any) (Resp, error) {
 	var rd io.Reader
 	if body != nil {
 		b, _ := json.Marshal(body)
@@ -279,13 +293,13 @@ func (e *Env) CallTenant(t *testing.T, tn testutil.Tenant, token, method, path, 
 	}
 	resp, err := e.App.Test(req, fiber.TestConfig{Timeout: 30 * time.Second})
 	if err != nil {
-		t.Fatal(err)
+		return Resp{}, err
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(resp.Body)
 	var m map[string]any
 	_ = json.Unmarshal(raw, &m)
-	return Resp{Status: resp.StatusCode, Body: m}
+	return Resp{Status: resp.StatusCode, Body: m}, nil
 }
 
 // Count runs a count query as the owner, bypassing row-level security.
