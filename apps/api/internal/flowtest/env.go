@@ -192,7 +192,7 @@ func New(t *testing.T) *Env {
 	e.App, err = server.New(server.Deps{
 		Logger: cfgLog, DB: d.App, Auth: e.Auth, Pricing: e.Pricing, Counter: e.Counter, Withdrawal: e.Withdrawal, KYC: e.KYC,
 		ProviderConfigs: e.ProviderConfigs, Purchase: e.Purchase,
-		Resolver:        &tenancy.Resolver{Store: tenancy.PGStore{Pool: d.App}},
+		Resolver: &tenancy.Resolver{Store: tenancy.PGStore{Pool: d.App}},
 	})
 	if err != nil {
 		t.Fatal(err)

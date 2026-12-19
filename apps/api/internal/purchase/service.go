@@ -668,7 +668,9 @@ func (s *Service) settle(ctx context.Context, provider string, pay gateway.Payme
 	return outcome, nil
 }
 
-func ledgerKey(provider, paymentID string) string { return "online_purchase:" + provider + ":" + paymentID }
+func ledgerKey(provider, paymentID string) string {
+	return "online_purchase:" + provider + ":" + paymentID
+}
 
 // savePayment writes the payment row: a first sight inserts, a payment seen as failed before is settled in place.
 func (s *Service) savePayment(ctx context.Context, qs *purchasedb.Queries, tenantID, purchaseID int64, prev purchasedb.PurchasePayment, hasPrev bool,
