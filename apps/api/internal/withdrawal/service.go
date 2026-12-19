@@ -509,6 +509,11 @@ func (s *Service) check(ctx context.Context, tx pgx.Tx, tenantID int64, now time
 		if !auth.EqualHash(w.otpHash, auth.HashOTP(s.Secret, tenantID, scope(w.UUID), otp)) {
 			return w, false, ErrInvalidOTP, nil
 		}
+		// A call that waited on the row lock while another completed it sees the new row but the joined transaction
+		// from before the wait, so its uuid and note are missing. A fresh read, under the lock we now hold, has both.
+		if w, err = scanWithdrawal(tx.QueryRow(ctx, queries.Q("GetWithdrawal"), requestUUID)); err != nil {
+			return w, false, nil, fmt.Errorf("withdrawal: reload: %w", err)
+		}
 		bal, err := ledger.Balance(ctx, tx, w.walletID)
 		if err != nil {
 			return w, false, nil, err

@@ -433,6 +433,11 @@ func (s *Service) Confirm(ctx context.Context, p auth.Principal, requestUUID, ot
 				result = ErrInvalidOTP
 				return nil
 			}
+			// A call that waited on the row lock while another confirmed it sees the new row but the joined
+			// transaction from before the wait, so its uuid is missing. A fresh read, under the lock we now hold, has it.
+			if c, err = scanCredit(tx.QueryRow(ctx, queries.Q("GetCredit"), requestUUID)); err != nil {
+				return fmt.Errorf("counter: reload request: %w", err)
+			}
 			out = c
 			out.Replayed = true
 			bal, err := ledger.BalanceFor(ctx, tx, c.customerID, c.Metal)
