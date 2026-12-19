@@ -8,7 +8,7 @@ package archtest
 // module may use: config, db, httpx, txhttp, sqlq, server, wiring and the test helpers.
 var Modules = []string{
 	"audit", "auth", "changelog", "counter", "events", "kyc", "ledger", "notify", "notifydelivery",
-	"otpdelivery", "otpgate", "pricing", "sip", "tenancy", "tenantconfig", "withdrawal",
+	"otpdelivery", "otpgate", "pricing", "purchase", "sip", "tenancy", "tenantconfig", "withdrawal",
 }
 
 // TableOwner says which module owns every table. A table that is not listed here fails the test, so a new
@@ -34,6 +34,8 @@ var TableOwner = map[string]string{
 	"kyc_verifications": "kyc", "customer_consents": "kyc", "terms_versions": "kyc",
 
 	"provider_configs": "tenantconfig",
+
+	"purchases": "purchase", "purchase_payments": "purchase",
 
 	"events": "events",
 
@@ -89,6 +91,8 @@ var TableExceptions = []TableException{
 	{From: "withdrawal", Table: "transactions", Why: "reads its transaction; becomes ledger.Transactions.Get"},
 	{From: "notifydelivery", Table: "ledger_entries", Why: "reads entries for receipts; becomes ledger.Transactions.Receipt"},
 	{From: "sip", Table: "payments", Why: "records the debit; becomes ledger.Payments.Record"},
+	{From: "purchase", Table: "customers", Why: "reads the customer id and uuid; becomes auth.Customers.Lookup"},
+	{From: "purchase", Table: "rate_quotes", Why: "reads the locked quote id; becomes pricing.Quotes.Get"},
 	{From: "withdrawal", Table: "wallets", Why: "reads the balance; becomes ledger.Wallets.Balance"},
 	{From: "notifydelivery", Table: "tenants", Why: "reads the tenant name for messages; becomes tenancy.Lookup"},
 	{From: "otpdelivery", Table: "otp_challenges", Why: "deletes the login challenge when delivery fails for good; becomes auth.OTP.Discard"},
