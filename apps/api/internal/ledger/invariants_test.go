@@ -76,6 +76,9 @@ func TestEveryTransactionTypeIsClassified(t *testing.T) {
 			t.Errorf("transaction type %q is not classified: add it to postable, with replay coverage, or to unpostable", v)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
 	for v := range postable {
 		if !seen[v] {
 			t.Errorf("postable type %q is not in txn_type_t", v)

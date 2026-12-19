@@ -21,11 +21,13 @@ import (
 //   - ledgerWriters lists each package that calls ledger.Post or ledger.Reverse. A new caller fails
 //     TestEveryLedgerWriterIsClassified until it is listed with the test that replays it.
 //   - TestMoneyWritesAreIdempotent replays every route of moneyRoutes with the same key, one after another and
-//     all at once, and expects one result and at most one ledger entry. It also replays as the other tenant.
+//     all at once (after a first call, and from the start), and expects one result and at most one ledger entry.
+//     It also replays as the other tenant.
 
-// scenario is one write route made ready to call. call(true) sends the same request as the other tenant.
+// scenario is one write route made ready to call. call(true) sends the same request as the other tenant. call never
+// touches t, so it is safe on any goroutine: a transport error comes back to the caller.
 type scenario struct {
-	call func(other bool) Resp
+	call func(other bool) (Resp, error)
 	// ids are the body fields that must be equal in every successful answer.
 	ids []string
 	// entries is how many ledger entries the write may add, however often it is sent.
@@ -78,11 +80,11 @@ var moneyRoutes = []moneyRoute{
 			cust := e.Customer(t, e.A, "9876520001")
 			key := Key("create")
 			return scenario{
-				call: func(other bool) Resp {
+				call: func(other bool) (Resp, error) {
 					if other {
-						return e.Call(t, staffB, "POST", "/v1/counter/credits", key, credit(cust, "gold", 600_000, 0))
+						return e.TryCall(staffB, "POST", "/v1/counter/credits", key, credit(cust, "gold", 600_000, 0))
 					}
-					return e.Call(t, staffA, "POST", "/v1/counter/credits", key, credit(cust, "gold", 600_000, 0))
+					return e.TryCall(staffA, "POST", "/v1/counter/credits", key, credit(cust, "gold", 600_000, 0))
 				},
 				ids: []string{"uuid"}, rows: `SELECT count(*) FROM counter_credit_requests`, wantRows: 1,
 			}
@@ -96,11 +98,11 @@ var moneyRoutes = []moneyRoute{
 			id, otp := openCredit(t, e, staffA, cust)
 			path := "/v1/counter/credits/" + id + "/confirm"
 			return scenario{
-				call: func(other bool) Resp {
+				call: func(other bool) (Resp, error) {
 					if other {
-						return e.Call(t, staffB, "POST", path, "", map[string]any{"otp": otp})
+						return e.TryCall(staffB, "POST", path, "", map[string]any{"otp": otp})
 					}
-					return e.Call(t, staffA, "POST", path, "", map[string]any{"otp": otp})
+					return e.TryCall(staffA, "POST", path, "", map[string]any{"otp": otp})
 				},
 				ids: []string{"uuid", "transaction_uuid"}, entries: 1,
 				rows: `SELECT count(*) FROM transactions`, wantRows: 1,
@@ -115,11 +117,11 @@ var moneyRoutes = []moneyRoute{
 			id, _ := openCredit(t, e, staffA, cust)
 			path := "/v1/counter/credits/" + id + "/cancel"
 			return scenario{
-				call: func(other bool) Resp {
+				call: func(other bool) (Resp, error) {
 					if other {
-						return e.Call(t, staffB, "POST", path, "", nil)
+						return e.TryCall(staffB, "POST", path, "", nil)
 					}
-					return e.Call(t, staffA, "POST", path, "", nil)
+					return e.TryCall(staffA, "POST", path, "", nil)
 				},
 				ids: []string{"uuid"}, rows: `SELECT count(*) FROM counter_credit_requests WHERE status = 'cancelled'`, wantRows: 1,
 			}
@@ -134,11 +136,11 @@ var moneyRoutes = []moneyRoute{
 			e.Fund(t, staffA, custA, "gold", 6_000_000)
 			key := Key("wd-create")
 			return scenario{
-				call: func(other bool) Resp {
+				call: func(other bool) (Resp, error) {
 					if other {
-						return e.Call(t, custB, "POST", "/v1/withdrawals", key, wd("gold", 2000, "cash"))
+						return e.TryCall(custB, "POST", "/v1/withdrawals", key, wd("gold", 2000, "cash"))
 					}
-					return e.Call(t, custA, "POST", "/v1/withdrawals", key, wd("gold", 2000, "cash"))
+					return e.TryCall(custA, "POST", "/v1/withdrawals", key, wd("gold", 2000, "cash"))
 				},
 				ids: []string{"uuid"}, rows: `SELECT count(*) FROM withdrawal_requests`, wantRows: 1,
 				// the funding entry stays; the request itself adds none
@@ -154,11 +156,11 @@ var moneyRoutes = []moneyRoute{
 			id, _ := openWithdrawal(t, e, staffA, cust)
 			path := "/v1/withdrawals/" + id + "/accept"
 			return scenario{
-				call: func(other bool) Resp {
+				call: func(other bool) (Resp, error) {
 					if other {
-						return e.Call(t, staffB, "POST", path, "", nil)
+						return e.TryCall(staffB, "POST", path, "", nil)
 					}
-					return e.Call(t, staffA, "POST", path, "", nil)
+					return e.TryCall(staffA, "POST", path, "", nil)
 				},
 				ids: []string{"uuid"}, rows: `SELECT count(*) FROM withdrawal_requests WHERE status = 'accepted'`, wantRows: 1,
 			}
@@ -174,11 +176,11 @@ var moneyRoutes = []moneyRoute{
 			e.Call(t, staffA, "POST", "/v1/withdrawals/"+id+"/accept", "", nil)
 			path := "/v1/withdrawals/" + id + "/complete"
 			return scenario{
-				call: func(other bool) Resp {
+				call: func(other bool) (Resp, error) {
 					if other {
-						return e.Call(t, staffB, "POST", path, "", map[string]any{"otp": otp})
+						return e.TryCall(staffB, "POST", path, "", map[string]any{"otp": otp})
 					}
-					return e.Call(t, staffA, "POST", path, "", map[string]any{"otp": otp})
+					return e.TryCall(staffA, "POST", path, "", map[string]any{"otp": otp})
 				},
 				ids: []string{"uuid", "transaction_uuid"}, entries: 1,
 				rows: `SELECT count(*) FROM transactions WHERE type = 'withdrawal'`, wantRows: 1,
@@ -194,11 +196,11 @@ var moneyRoutes = []moneyRoute{
 			id, _ := openWithdrawal(t, e, staffA, cust)
 			path := "/v1/withdrawals/" + id + "/reject"
 			return scenario{
-				call: func(other bool) Resp {
+				call: func(other bool) (Resp, error) {
 					if other {
-						return e.Call(t, staffB, "POST", path, "", map[string]any{"reason": "no"})
+						return e.TryCall(staffB, "POST", path, "", map[string]any{"reason": "no"})
 					}
-					return e.Call(t, staffA, "POST", path, "", map[string]any{"reason": "no"})
+					return e.TryCall(staffA, "POST", path, "", map[string]any{"reason": "no"})
 				},
 				ids: []string{"uuid"}, rows: `SELECT count(*) FROM withdrawal_requests WHERE status = 'rejected'`, wantRows: 1,
 			}
@@ -264,7 +266,7 @@ func TestEveryWriteRouteIsClassified(t *testing.T) {
 	}
 	for k := range readOnlyWrites {
 		// The quote routes need a customer resolver and the webhook route a provider registry, which the harness lacks.
-		if !registered[k] && k != "POST /v1/quotes" && !strings.HasPrefix(k, "POST /webhooks/") {
+		if !registered[k] && k != "POST /v1/quotes" && k != "POST /webhooks/notifications/:provider" {
 			t.Errorf("readOnlyWrites lists %s, which is not registered", k)
 		}
 	}
@@ -356,34 +358,64 @@ func contains(list []int, v int) bool {
 	return false
 }
 
-// TestMoneyWritesAreIdempotent replays every money write: sequentially, then all at once in a fresh world, then as
-// the other tenant. The ledger gains the same entries however often the request is sent.
+// TestMoneyWritesAreIdempotent replays every money write: sequentially, then all at once after a first call, then
+// all at once from the start in a fresh world, so the first state change itself is raced. It also replays as the
+// other tenant. The ledger gains the same entries however often the request is sent.
 func TestMoneyWritesAreIdempotent(t *testing.T) {
 	for _, mr := range moneyRoutes {
-		for _, mode := range []string{"sequential", "concurrent"} {
+		for _, mode := range []string{"sequential", "concurrent", "concurrent-from-start"} {
 			t.Run(mr.route+"/"+mode, func(t *testing.T) {
 				e := New(t)
 				sc := mr.setup(t, e)
 				before := e.Count(t, `SELECT count(*) FROM ledger_entries`)
 				balanceBefore := e.Count(t, `SELECT COALESCE(SUM(quantity_mg),0)::int FROM ledger_entries`)
+				call := func(other bool) Resp {
+					t.Helper()
+					r, err := sc.call(other)
+					if err != nil {
+						t.Fatal(err)
+					}
+					return r
+				}
 
-				first := sc.call(false)
-				if !okStatus(first.Status) {
-					t.Fatalf("first call: %d %v", first.Status, first.Body)
+				var first Resp
+				if mode != "concurrent-from-start" {
+					first = call(false)
+					if !okStatus(first.Status) {
+						t.Fatalf("first call: %d %v", first.Status, first.Body)
+					}
 				}
 				var answers []Resp
 				if mode == "sequential" {
 					for i := 0; i < 4; i++ {
-						answers = append(answers, sc.call(false))
+						answers = append(answers, call(false))
 					}
 				} else {
+					// The goroutines only send; every check runs here, on the test goroutine, after Wait.
 					answers = make([]Resp, 12)
+					errs := make([]error, len(answers))
 					var wg sync.WaitGroup
 					for i := range answers {
 						wg.Add(1)
-						go func() { defer wg.Done(); answers[i] = sc.call(false) }()
+						go func() { defer wg.Done(); answers[i], errs[i] = sc.call(false) }()
 					}
 					wg.Wait()
+					for i, err := range errs {
+						if err != nil {
+							t.Fatalf("call %d: %v", i, err)
+						}
+					}
+				}
+				if mode == "concurrent-from-start" {
+					for _, a := range answers {
+						if okStatus(a.Status) {
+							first = a
+							break
+						}
+					}
+					if !okStatus(first.Status) {
+						t.Fatalf("no call of %d succeeded: first answer %d %v", len(answers), answers[0].Status, answers[0].Body)
+					}
 				}
 				for i, a := range answers {
 					if !okStatus(a.Status) && !contains(mr.replayStatuses, a.Status) {
@@ -414,7 +446,7 @@ func TestMoneyWritesAreIdempotent(t *testing.T) {
 				// The other tenant sending the same request finds nothing and changes nothing.
 				entries := e.Count(t, `SELECT count(*) FROM ledger_entries`)
 				txns := e.Count(t, `SELECT count(*) FROM transactions`)
-				if x := sc.call(true); okStatus(x.Status) {
+				if x := call(true); okStatus(x.Status) {
 					t.Fatalf("other tenant got %d %v", x.Status, x.Body)
 				}
 				if e.Count(t, `SELECT count(*) FROM ledger_entries`) != entries || e.Count(t, `SELECT count(*) FROM transactions`) != txns {
