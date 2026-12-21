@@ -718,6 +718,28 @@ type ChangelogRowVersion struct {
 	Version   int64
 }
 
+type ChangelogShipment struct {
+	ID         int64
+	TenantID   int64
+	Month      time.Time
+	TxidFrom   interface{}
+	TxidTo     interface{}
+	RowCount   int32
+	SizeBytes  int64
+	Sha256     string
+	ObjectKey  string
+	VerifiedAt time.Time
+	CreatedAt  time.Time
+}
+
+type ChangelogTenantKey struct {
+	TenantID   int64
+	KeyID      string
+	WrappedDek []byte
+	Ciphertext []byte
+	CreatedAt  time.Time
+}
+
 type ChangelogTrackedTable struct {
 	TableName      string
 	KeyColumn      string
@@ -725,6 +747,12 @@ type ChangelogTrackedTable struct {
 	DroppedColumns []string
 	SchemaVersion  int32
 	UpdatedAt      time.Time
+}
+
+type ChangelogWatermark struct {
+	ID        bool
+	Txid      interface{}
+	UpdatedAt time.Time
 }
 
 type ConfigVersion struct {

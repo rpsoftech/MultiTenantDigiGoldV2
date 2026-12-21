@@ -27,6 +27,7 @@ type Config struct {
 	Notify          Notify
 	KYC             KYC
 	Secrets         Secrets
+	Changelog       Changelog
 	AuthSecret      string // keys the OTP hash; at least 32 characters. Empty disables the auth routes
 	MigrationsDir   string
 	LogLevel        slog.Level
@@ -66,6 +67,17 @@ type Notify struct {
 type Secrets struct {
 	Keys   string
 	Active string
+}
+
+// Changelog turns on shipping the change log to its encrypted archive (worker job changelog.ship). Archive is
+// "local" (files under ArchiveDir) or empty for off; "r2" comes with the R2 adapter. MasterKeys seal each tenant's
+// archive key, in the same "id:base64,id2:base64" form as SECRETS_KEYS but kept apart from them; ActiveKey names the
+// key that seals new tenant keys. See docs/changelog.md.
+type Changelog struct {
+	Archive    string
+	ArchiveDir string
+	MasterKeys string
+	ActiveKey  string
 }
 
 // KYC picks the verification provider and holds its settings. Provider is a registry name: "setu", or "fake" (local
@@ -124,6 +136,12 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 			SMTPFrom:                   get("SMTP_FROM", ""),
 		},
 		Secrets: Secrets{Keys: get("SECRETS_KEYS", ""), Active: get("SECRETS_ACTIVE_KEY", "")},
+		Changelog: Changelog{
+			Archive:    strings.ToLower(get("CHANGELOG_ARCHIVE", "")),
+			ArchiveDir: get("CHANGELOG_ARCHIVE_DIR", ""),
+			MasterKeys: get("CHANGELOG_MASTER_KEYS", ""),
+			ActiveKey:  get("CHANGELOG_ACTIVE_KEY", ""),
+		},
 		KYC: KYC{
 			Provider:              strings.ToLower(get("KYC_PROVIDER", "")),
 			SetuBaseURL:           get("SETU_BASE_URL", ""),

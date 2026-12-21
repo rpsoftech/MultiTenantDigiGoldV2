@@ -54,6 +54,19 @@ func TestLoadErrors(t *testing.T) {
 	}
 }
 
+func TestLoadChangelogSettings(t *testing.T) {
+	cfg, err := LoadFrom(lookup(map[string]string{"DATABASE_URL": "postgres://x"}))
+	if err != nil || cfg.Changelog != (Changelog{}) {
+		t.Fatalf("shipping must be off by default: %v %+v", err, cfg.Changelog)
+	}
+	cfg, err = LoadFrom(lookup(map[string]string{"DATABASE_URL": "postgres://x", "CHANGELOG_ARCHIVE": "LOCAL",
+		"CHANGELOG_ARCHIVE_DIR": "/srv/archive", "CHANGELOG_MASTER_KEYS": "k1:abc", "CHANGELOG_ACTIVE_KEY": "k1"}))
+	want := Changelog{Archive: "local", ArchiveDir: "/srv/archive", MasterKeys: "k1:abc", ActiveKey: "k1"}
+	if err != nil || cfg.Changelog != want {
+		t.Fatalf("overrides: %v %+v", err, cfg.Changelog)
+	}
+}
+
 func TestLoadWorkerSettings(t *testing.T) {
 	cfg, err := LoadFrom(lookup(map[string]string{"DATABASE_URL": "postgres://x"}))
 	if err != nil || cfg.WorkerAddr != ":8083" || cfg.SIPProvider != "" {

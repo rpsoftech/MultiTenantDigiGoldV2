@@ -9,16 +9,19 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"path/filepath"
 
 	"github.com/redis/go-redis/v9"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/apikeys"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/changelog"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/changelog/archive"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/config"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/events"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pricing"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/secretbox"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/server"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/sip"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenancy"
@@ -138,6 +141,8 @@ type Worker struct {
 	SIP *sip.Service
 	// Partitions keeps the change log's monthly partitions ahead (job changelog.partitions).
 	Partitions *changelog.Partitions
+	// Shipper copies the change log to its encrypted archive (job changelog.ship). Nil when CHANGELOG_ARCHIVE is empty.
+	Shipper *changelog.Shipper
 }
 
 // Jobs names the periodic jobs this worker runs. docs/architecture.md lists the same names.
@@ -148,6 +153,9 @@ func (w *Worker) Jobs() []string {
 	}
 	if w.Partitions != nil {
 		jobs = append(jobs, "changelog.partitions")
+	}
+	if w.Shipper != nil {
+		jobs = append(jobs, "changelog.ship")
 	}
 	return jobs
 }
@@ -188,7 +196,38 @@ func (c *Core) NewWorker() (*Worker, error) {
 		return nil, err
 	}
 	w.Partitions = &changelog.Partitions{DB: c.Pool, Log: log, MonthsAhead: changelog.MonthsAhead}
+	if w.Shipper, err = newShipper(cfg, c.Pool, log); err != nil {
+		return nil, err
+	}
 	return w, nil
+}
+
+// newShipper builds the change log shipping job, or returns nil when CHANGELOG_ARCHIVE is empty. A setting that is
+// half there is a startup error, never a silent skip: an archive that quietly stops is the failure this job exists
+// to prevent.
+func newShipper(cfg config.Config, pool *db.Pool, log *slog.Logger) (*changelog.Shipper, error) {
+	cc := cfg.Changelog
+	var store archive.Store
+	switch cc.Archive {
+	case "":
+		log.Info("CHANGELOG_ARCHIVE is not set: the change log stays in the database only and is not archived")
+		return nil, nil
+	case "local":
+		if cc.ArchiveDir == "" || !filepath.IsAbs(cc.ArchiveDir) {
+			return nil, errors.New("CHANGELOG_ARCHIVE=local needs CHANGELOG_ARCHIVE_DIR, an absolute folder path")
+		}
+		store = archive.Local{Dir: cc.ArchiveDir}
+	default:
+		return nil, fmt.Errorf("CHANGELOG_ARCHIVE %q is not supported", cc.Archive)
+	}
+	if cc.MasterKeys == "" {
+		return nil, errors.New("CHANGELOG_ARCHIVE needs CHANGELOG_MASTER_KEYS: the archive is always encrypted")
+	}
+	keys, err := secretbox.ParseKeys(cc.MasterKeys, cc.ActiveKey)
+	if err != nil {
+		return nil, fmt.Errorf("CHANGELOG_MASTER_KEYS: %w", err)
+	}
+	return &changelog.Shipper{DB: pool, Store: store, Keys: keys, Log: log}, nil
 }
 
 // newSIP builds the SIP scheduler, or returns nil when no payment provider is configured. The only provider today is
