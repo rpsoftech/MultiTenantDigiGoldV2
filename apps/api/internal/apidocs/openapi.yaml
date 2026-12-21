@@ -4006,7 +4006,7 @@ components:
     InvoiceCursor:
       name: cursor
       in: query
-      description: The `next_cursor` of the previous page.
+      description: "The `next_cursor` of the previous page. It is opaque, so pass it back unchanged. A cursor that was changed is `bad_request`."
       schema:
         type: string
     DeliveryLimit:
