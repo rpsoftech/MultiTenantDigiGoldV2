@@ -206,19 +206,22 @@ func (h handlers) issue(c fiber.Ctx) error {
 
 func (h handlers) list(staff bool) fiber.Handler {
 	return func(c fiber.Ctx) error {
-		limit, cursor := 0, int64(0)
+		limit := 0
 		var err error
 		if v := c.Query("limit"); v != "" {
 			if limit, err = strconv.Atoi(v); err != nil || limit < 1 || limit > MaxListLimit {
 				return httpx.Error(c, fiber.StatusBadRequest, "bad_request", "limit must be between 1 and "+strconv.Itoa(MaxListLimit))
 			}
 		}
+		var after *Cursor
 		if v := c.Query("cursor"); v != "" {
-			if cursor, err = strconv.ParseInt(v, 10, 64); err != nil || cursor < 1 {
+			cur, err := ParseCursor(v)
+			if err != nil {
 				return httpx.Error(c, fiber.StatusBadRequest, "bad_request", "cursor is not valid")
 			}
+			after = &cur
 		}
-		rows, next, err := h.svc.ListInvoices(c.Context(), actor(c, staff), limit, cursor)
+		rows, next, err := h.svc.ListInvoices(c.Context(), actor(c, staff), limit, after)
 		if err != nil {
 			return h.fail(c, err)
 		}
@@ -227,8 +230,8 @@ func (h handlers) list(staff bool) fiber.Handler {
 			items = append(items, toInvoiceJSON(r))
 		}
 		body := fiber.Map{"items": items}
-		if next > 0 {
-			body["next_cursor"] = strconv.FormatInt(next, 10)
+		if next != nil {
+			body["next_cursor"] = next.Encode()
 		}
 		return c.JSON(body)
 	}

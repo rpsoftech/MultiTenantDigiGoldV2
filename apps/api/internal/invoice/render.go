@@ -44,7 +44,7 @@ func RenderInvoice(in Invoice) []byte {
 	d.add(rule())
 	d.add(fmt.Sprintf("%-26s %-5s %12s %14s %16s", "Item", "HSN", "Weight (g)", "Rate (Rs/g)", "Value (Rs)"))
 	d.add(rule())
-	d.add(fmt.Sprintf("%-26s %-5s %12s %14s %16s", strings.ToUpper(in.Metal[:1])+in.Metal[1:]+" (digital)", in.HSN, Grams(in.QuantityMg), Rupees(in.RatePaiseG), Rupees(in.GrossPaise)))
+	d.add(fmt.Sprintf("%-26s %-5s %12s %14s %16s", metalTitle(in.Metal)+" (digital)", in.HSN, Grams(in.QuantityMg), Rupees(in.RatePaiseG), Rupees(in.GrossPaise)))
 	d.add(rule())
 	row := func(label string, paise int64) { d.add(fmt.Sprintf("%-60s %16s", label, Rupees(paise))) }
 	row("Value including GST", in.GrossPaise)
@@ -104,4 +104,12 @@ func RenderStatement(st Statement) []byte {
 	}
 	d.add(rule())
 	return d.bytes()
+}
+
+// metalTitle writes a metal name with a capital: gold is Gold. An empty name stays empty.
+func metalTitle(m string) string {
+	if m == "" {
+		return ""
+	}
+	return strings.ToUpper(m[:1]) + m[1:]
 }

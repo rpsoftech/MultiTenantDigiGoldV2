@@ -3754,7 +3754,7 @@ paths:
             default: 50
         - name: cursor
           in: query
-          description: The `next_cursor` of the previous page. Opaque; any other value is `bad_request`.
+          description: "The `next_cursor` of the previous page. It is opaque, so pass it back unchanged. A cursor that was changed is `bad_request`." Opaque; any other value is `bad_request`.
           schema:
             type: string
       responses:

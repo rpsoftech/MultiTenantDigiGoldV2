@@ -2,9 +2,11 @@ package flowtest
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -748,5 +750,124 @@ func TestLinksAreRefusedWithoutAKey(t *testing.T) {
 	}
 	if code, _, _ := e.fetch(t, e.A, "/v1/documents/x.y"); code != 503 {
 		t.Fatalf("%d", code)
+	}
+}
+
+func TestInvoiceListPagesWithOpaqueCursorAndTies(t *testing.T) {
+	w := newInvoiceWorld(t, true)
+	e := w.e
+	// The test clock does not move, so every invoice below is issued at the same instant: the order within a tie must still
+	// be stable, and paging must neither skip nor repeat a document.
+	var want []string
+	for i := 0; i < 5; i++ {
+		c := e.Customer(t, e.A, fmt.Sprintf("98765011%02d", i))
+		want = append(want, w.issue(t, c, w.buy(t, c, 51_500)).Str("uuid"))
+	}
+	if n := e.Count(t, `SELECT count(DISTINCT issued_at) FROM invoices`); n != 1 {
+		t.Fatalf("%d distinct issue times, the test wants a tie", n)
+	}
+	seen := map[string]bool{}
+	var order []string
+	cursor := ""
+	for page := 0; page < 10; page++ {
+		path := "/v1/admin/invoices?limit=2"
+		if cursor != "" {
+			path += "&cursor=" + cursor
+		}
+		r := e.Call(t, w.owner, "GET", path, "", nil)
+		if r.Status != 200 {
+			t.Fatalf("%d %v", r.Status, r.Body)
+		}
+		for _, it := range invItems(r) {
+			id := it.(map[string]any)["uuid"].(string)
+			if seen[id] {
+				t.Fatalf("%s came twice", id)
+			}
+			seen[id] = true
+			order = append(order, id)
+		}
+		cursor = r.Str("next_cursor")
+		if cursor == "" {
+			break
+		}
+		// The cursor is opaque: it is not a number and holds no internal id.
+		if _, err := strconv.Atoi(cursor); err == nil {
+			t.Fatalf("cursor %s is a number", cursor)
+		}
+		if page == 0 && len(invItems(r)) != 2 {
+			t.Fatalf("first page has %d", len(invItems(r)))
+		}
+	}
+	if len(order) != 5 {
+		t.Fatalf("paged through %d of 5: %v", len(order), order)
+	}
+	for _, id := range want {
+		if !seen[id] {
+			t.Fatalf("%s was skipped", id)
+		}
+	}
+	// Newest first inside a tie: uuids come in descending order.
+	for i := 1; i < len(order); i++ {
+		if order[i-1] < order[i] {
+			t.Fatalf("not descending: %v", order)
+		}
+	}
+	// A cursor that was changed, or an old style number, is refused.
+	good := e.Call(t, w.owner, "GET", "/v1/admin/invoices?limit=1", "", nil).Str("next_cursor")
+	for _, bad := range []string{"5", "abc", good + "x", good[:len(good)-3], "MTIzfG5vdC1hLXV1aWQ"} {
+		if r := e.Call(t, w.owner, "GET", "/v1/admin/invoices?cursor="+bad, "", nil); r.Status != 400 {
+			t.Fatalf("cursor %q: %d", bad, r.Status)
+		}
+	}
+	// A cursor of one shop does not open another shop's list: it only marks a position, the rows still come from the tenant.
+	ownerB := e.Staff(t, e.B, "o@b.test", "owner")
+	if r := e.CallTenant(t, e.B, ownerB.Token, "GET", "/v1/admin/invoices?cursor="+good, "", nil); r.Status != 200 || len(invItems(r)) != 0 {
+		t.Fatalf("%d %v", r.Status, r.Body)
+	}
+}
+
+func TestInvoiceListNamesTheInvoiceACreditNoteCancels(t *testing.T) {
+	w := newInvoiceWorld(t, true)
+	e := w.e
+	cust := e.Customer(t, e.A, "9876501201")
+	txn := w.buy(t, cust, 103_000)
+	inv := w.issue(t, cust, txn)
+	w.reverse(t, e.A, txn)
+	if cn := e.Call(t, w.owner, "POST", "/v1/admin/invoices/"+inv.Str("uuid")+"/credit-note", "", nil); cn.Status != 201 {
+		t.Fatalf("%d", cn.Status)
+	}
+	for _, path := range []string{"/v1/invoices", "/v1/admin/invoices"} {
+		tok := cust
+		if strings.Contains(path, "admin") {
+			tok = w.owner
+		}
+		found := false
+		for _, it := range invItems(e.Call(t, tok, "GET", path, "", nil)) {
+			m := it.(map[string]any)
+			if m["kind"] == "credit_note" {
+				found = true
+				if m["original_number"] != inv.Str("number") {
+					t.Fatalf("%s: %v", path, m)
+				}
+			} else if _, has := m["original_number"]; has {
+				t.Fatalf("%s: an invoice names an original: %v", path, m)
+			}
+		}
+		if !found {
+			t.Fatalf("%s: no credit note listed", path)
+		}
+	}
+}
+
+func TestStatementForAnUnknownCustomerIsNotFound(t *testing.T) {
+	w := newInvoiceWorld(t, true)
+	e := w.e
+	e.Clock.Set(time.Date(2026, 11, 2, 6, 30, 0, 0, time.UTC))
+	_, err := e.Invoice.IssueStatement(e.Ctx(e.A), invoice.Actor{CustomerID: 987654321}, "2026-09")
+	if !errors.Is(err, invoice.ErrNotFound) {
+		t.Fatalf("%v", err)
+	}
+	if e.Count(t, `SELECT count(*) FROM statements`) != 0 {
+		t.Fatal("a statement was written")
 	}
 }

@@ -2,9 +2,11 @@ package invoice
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"log/slog"
+	"strconv"
 	"strings"
 	"time"
 
@@ -368,31 +370,67 @@ func (s *Service) Invoice(ctx context.Context, a Actor, invoiceUUID string) (Inv
 	return out, err
 }
 
-// ListInvoices lists documents newest first. A customer sees their own; staff see the tenant's. cursor is the id of the
-// last row of the previous page (0 for the first page); the second result is the cursor of the next page, 0 at the end.
-func (s *Service) ListInvoices(ctx context.Context, a Actor, limit int, cursor int64) ([]Invoice, int64, error) {
+// ErrBadCursor is a page cursor that this server did not make, or that was changed.
+var ErrBadCursor = errors.New("invoice: cursor is not valid")
+
+// Cursor is the position after the last document of a page: where to continue. It is opaque to clients (base64 of the
+// issue time and the public uuid) and never holds an internal id.
+type Cursor struct {
+	At   time.Time
+	UUID string
+}
+
+// Encode writes the cursor as a URL safe string.
+func (c Cursor) Encode() string {
+	return base64.RawURLEncoding.EncodeToString([]byte(strconv.FormatInt(c.At.UTC().UnixMicro(), 10) + "|" + c.UUID))
+}
+
+// ParseCursor reads what Encode wrote. Anything else is ErrBadCursor.
+func ParseCursor(s string) (Cursor, error) {
+	raw, err := base64.RawURLEncoding.DecodeString(s)
+	if err != nil || len(s) > 200 {
+		return Cursor{}, ErrBadCursor
+	}
+	micro, id, ok := strings.Cut(string(raw), "|")
+	n, perr := strconv.ParseInt(micro, 10, 64)
+	if _, uerr := uuid.Parse(id); !ok || perr != nil || uerr != nil || n <= 0 {
+		return Cursor{}, ErrBadCursor
+	}
+	return Cursor{At: time.UnixMicro(n).UTC(), UUID: strings.ToLower(id)}, nil
+}
+
+// ListInvoices lists documents newest first (issue time, then uuid, so documents issued at the same instant keep a stable
+// order). A customer sees their own; staff see the tenant's. after is where the previous page ended, nil for the first
+// page; the second result is the cursor of the next page, nil at the end. A credit note carries the number of its invoice.
+func (s *Service) ListInvoices(ctx context.Context, a Actor, limit int, after *Cursor) ([]Invoice, *Cursor, error) {
 	tenantID, err := tenantOf(ctx)
 	if err != nil {
-		return nil, 0, err
+		return nil, nil, err
 	}
 	if limit <= 0 {
 		limit = DefaultListLimit
 	}
 	limit = min(limit, MaxListLimit)
 	var out []Invoice
-	var next int64
+	var next *Cursor
 	err = s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		rows, err := invoicedb.New(tx).ListInvoices(ctx, invoicedb.ListInvoicesParams{TenantID: tenantID, CustomerID: a.CustomerID,
-			BeforeID: cursor, MaxRows: int32(limit + 1)})
+		p := invoicedb.ListInvoicesParams{TenantID: tenantID, CustomerID: a.CustomerID, MaxRows: int32(limit + 1)}
+		if after != nil {
+			p.BeforeAt, p.BeforeUuid = &after.At, &after.UUID
+		}
+		rows, err := invoicedb.New(tx).ListInvoices(ctx, p)
 		if err != nil {
 			return err
 		}
 		if len(rows) > limit {
-			next = rows[limit-1].ID
+			last := rows[limit-1].Invoice
+			next = &Cursor{At: last.IssuedAt, UUID: last.Uuid}
 			rows = rows[:limit]
 		}
 		for _, r := range rows {
-			out = append(out, fromRow(r))
+			inv := fromRow(r.Invoice)
+			inv.OriginalNumber = deref(r.OriginalNumber)
+			out = append(out, inv)
 		}
 		return nil
 	})
@@ -434,6 +472,9 @@ func (s *Service) IssueStatement(ctx context.Context, a Actor, month string) (St
 			return err
 		}
 		cust, err := q.GetCustomerRef(ctx, invoicedb.GetCustomerRefParams{TenantID: tenantID, ID: a.CustomerID})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
 		if err != nil {
 			return err
 		}

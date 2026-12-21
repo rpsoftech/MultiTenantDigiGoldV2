@@ -57,3 +57,20 @@ func TestDeriveKeyIsBoundToItsUse(t *testing.T) {
 		t.Fatal("an empty secret must give no key")
 	}
 }
+
+func TestListCursorIsOpaqueAndChecked(t *testing.T) {
+	at := time.Date(2026, 9, 10, 6, 30, 0, 123456000, time.UTC)
+	c := Cursor{At: at, UUID: "018f0000-0000-7000-8000-00000000000a"}
+	enc := c.Encode()
+	got, err := ParseCursor(enc)
+	if err != nil || !got.At.Equal(at) || got.UUID != c.UUID {
+		t.Fatalf("%+v %v", got, err)
+	}
+	for _, bad := range []string{"", "5", "12345", "!!!", strings.Repeat("A", 300), enc + "x", enc[:len(enc)-4],
+		// well formed base64 of the wrong thing
+		"MTIzfG5vdC1hLXV1aWQ", "LTV8MDE4ZjAwMDAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDBh"} {
+		if _, err := ParseCursor(bad); !errors.Is(err, ErrBadCursor) {
+			t.Errorf("%q was accepted (%v)", bad, err)
+		}
+	}
+}

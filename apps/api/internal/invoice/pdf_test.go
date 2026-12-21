@@ -118,3 +118,13 @@ func TestRenderStatement(t *testing.T) {
 		t.Fatal("an empty month says nothing")
 	}
 }
+
+func TestRenderInvoiceWithoutAMetalDoesNotPanic(t *testing.T) {
+	in := sampleInvoice()
+	in.Metal = ""
+	b := RenderInvoice(in)
+	checkPDF(t, b, 1)
+	if metalTitle("") != "" || metalTitle("silver") != "Silver" {
+		t.Fatal(metalTitle(""), metalTitle("silver"))
+	}
+}
