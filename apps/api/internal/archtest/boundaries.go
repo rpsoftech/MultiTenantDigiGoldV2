@@ -8,7 +8,7 @@ package archtest
 // module may use: config, db, httpx, txhttp, sqlq, server, wiring and the test helpers.
 var Modules = []string{
 	"apikeys", "audit", "auth", "changelog", "counter", "events", "fraud", "kyc", "ledger", "notify", "notifydelivery",
-	"otpdelivery", "otpgate", "pricing", "purchase", "recon", "sip", "tenancy", "tenantconfig", "webhooks", "withdrawal",
+	"otpdelivery", "otpgate", "pricing", "purchase", "recon", "sip", "support", "tenancy", "tenantconfig", "webhooks", "withdrawal",
 }
 
 // TableOwner says which module owns every table. A table that is not listed here fails the test, so a new
@@ -49,7 +49,10 @@ var TableOwner = map[string]string{
 	"notifications": "notifydelivery",
 
 	"fraud_flags": "fraud", "fraud_settings": "fraud", "fraud_decisions": "fraud",
-	"reconciliation_runs": "future", "support_tickets": "future",
+	"reconciliation_runs": "future",
+
+	"support_tickets": "support", "support_ticket_messages": "support", "support_ticket_transitions": "support",
+
 	"webhook_endpoints": "webhooks", "webhook_deliveries": "webhooks", "webhook_delivery_attempts": "webhooks",
 
 	"vendor_audit": "vendor", "vendor_clients": "vendor", "vendor_orders": "vendor", "vendor_purchases": "vendor",
@@ -102,6 +105,7 @@ var TableExceptions = []TableException{
 	{From: "purchase", Table: "rate_quotes", Why: "reads the locked quote id; becomes pricing.Quotes.Get"},
 	{From: "withdrawal", Table: "wallets", Why: "reads the balance; becomes ledger.Wallets.Balance"},
 	{From: "notifydelivery", Table: "tenants", Why: "reads the tenant name for messages; becomes tenancy.Lookup"},
+	{From: "support", Table: "tenants", Why: "copies the tenant's public uuid onto a new ticket, so platform support can name the tenant without reading tenants; becomes tenancy.Lookup"},
 	{From: "recon", Table: "tenants", Why: "the worker lists the active tenants to reconcile; becomes tenancy.ListActive"},
 	{From: "otpdelivery", Table: "otp_challenges", Why: "deletes the login challenge when delivery fails for good; becomes auth.OTP.Discard"},
 	{From: "fraud", Table: "customers", Why: "reads the public uuid and compares identifiers inside one tenant for the duplicate scan; becomes auth.Customers.Lookup"},

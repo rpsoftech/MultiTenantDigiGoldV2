@@ -32,6 +32,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/recon"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/secretbox"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/server"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/support"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenancy"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenantconfig"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/testutil"
@@ -126,6 +127,9 @@ type Env struct {
 	// local test servers, so the address rule and the dial guard are relaxed (see webhooks_test.go); the
 	// rules themselves have their own tests.
 	Webhooks *webhooks.Service
+	// Support is the ticket service. Its logs go to ConfigLog. The platform support routes are mounted with a test
+	// sign in: CallPlatform sends the platform user in two headers.
+	Support *support.Service
 	// Fraud is the fraud service behind /v1/admin/fraud. It is not attached to Withdrawal (Withdrawal.Risk) by default, so
 	// the other flow tests run without checks; the fraud tests attach it with e.Withdrawal.Risk = e.Fraud.
 	Fraud *fraud.Service
@@ -217,10 +221,15 @@ func New(t *testing.T) *Env {
 		CheckURL: func(string) error { return nil }}
 	e.Webhooks.Register(e.Events.Consumer)
 	e.Fraud = &fraud.Service{Pool: d.App, Bus: e.Events.Bus, Log: cfgLog, Now: e.Clock.Now}
+	if e.Support, err = support.New(d.App, e.Events.Notifier, cfgLog); err != nil {
+		t.Fatal(err)
+	}
+	e.Support.Now = e.Clock.Now
 	e.App, err = server.New(server.Deps{
 		Logger: cfgLog, DB: d.App, Auth: e.Auth, Pricing: e.Pricing, Counter: e.Counter, Withdrawal: e.Withdrawal, KYC: e.KYC,
-		ProviderConfigs: e.ProviderConfigs, APIKeys: e.APIKeys, Webhooks: e.Webhooks, Fraud: e.Fraud, Purchase: e.Purchase, Recon: e.Recon,
-		Resolver: &tenancy.Resolver{Store: tenancy.PGStore{Pool: d.App}},
+		ProviderConfigs: e.ProviderConfigs, APIKeys: e.APIKeys, Webhooks: e.Webhooks, Fraud: e.Fraud, Purchase: e.Purchase, Recon: e.Recon, Support: e.Support,
+		SupportPlatformAuth: testPlatformAuth,
+		Resolver:            &tenancy.Resolver{Store: tenancy.PGStore{Pool: d.App}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -438,4 +447,46 @@ func (e *Env) TryCallKeyHeader(t *testing.T, host, key string) int {
 	}
 	defer resp.Body.Close()
 	return resp.StatusCode
+}
+
+// testPlatformAuth stands in for the platform sign in, which does not exist yet: the platform user is read from
+// two headers. It is only ever wired in this harness.
+func testPlatformAuth(c fiber.Ctx) error {
+	id := c.Get("X-Test-Platform-User")
+	if id == "" {
+		return c.SendStatus(fiber.StatusUnauthorized)
+	}
+	c.SetContext(support.WithPlatformUser(c.Context(), support.PlatformUser{UUID: id, Role: c.Get("X-Test-Platform-Role")}))
+	return c.Next()
+}
+
+// CallPlatform sends a JSON request to the platform support routes as the platform user with the given role.
+func (e *Env) CallPlatform(t *testing.T, userUUID, role, method, path, key string, body any) Resp {
+	t.Helper()
+	var rd io.Reader
+	if body != nil {
+		b, _ := json.Marshal(body)
+		rd = bytes.NewReader(b)
+	}
+	req := httptest.NewRequest(method, path, rd)
+	req.Host = "platform.test"
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	if userUUID != "" {
+		req.Header.Set("X-Test-Platform-User", userUUID)
+		req.Header.Set("X-Test-Platform-Role", role)
+	}
+	if key != "" {
+		req.Header.Set("Idempotency-Key", key)
+	}
+	resp, err := e.App.Test(req, fiber.TestConfig{Timeout: 30 * time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(resp.Body)
+	var m map[string]any
+	_ = json.Unmarshal(raw, &m)
+	return Resp{Status: resp.StatusCode, Body: m}
 }
