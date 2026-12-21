@@ -150,6 +150,13 @@ sql:
         package: webhooksdb
         out: internal/webhooks/webhooksdb
   - <<: *area
+    queries: internal/fraud/queries
+    gen:
+      go:
+        <<: *go
+        package: frauddb
+        out: internal/fraud/frauddb
+  - <<: *area
     queries: internal/recon/queries
     gen:
       go:

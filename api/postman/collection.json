@@ -5658,7 +5658,7 @@
               "_postman_previewlanguage": "json"
             },
             {
-              "name": "409 Not accepted yet (`not_accepted`) or already closed (`not_open`).",
+              "name": "409 Not accepted yet (`not_accepted`), already closed (`not_open`), or on hold for a fraud review (`on_hold`; the owner resolves the flag first).",
               "originalRequest": {
                 "method": "POST",
                 "header": [
@@ -11298,6 +11298,1159 @@
                   ]
                 },
                 "description": "Every version of one business day's report (owner, accountant)\n\nNewest first, without findings. A new version exists only when a re-run came to a different result."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Fraud",
+      "description": "Fraud checks. The owner reviews flags (velocity, duplicate accounts, unusual withdrawals), resolves them with a note and sets the tenant's limits. A flag on a withdrawal request may hold it; nothing here touches the ledger.",
+      "item": [
+        {
+          "name": "List fraud flags (owner)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/fraud/flags?status=&rule=&customer=&limit=&cursor=",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "fraud",
+                "flags"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "rule",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "customer",
+                  "value": "",
+                  "description": "Only flags about this customer (uuid).",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "description": "The `next_cursor` of the previous page. Opaque; any other value is `bad_request`.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "List fraud flags (owner)\n\nFlags of the tenant, newest first. Filters combine. Page with `cursor`; the answer has `next_cursor` while there is more."
+          },
+          "response": [
+            {
+              "name": "200 A page of flags.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/fraud/flags?status=&rule=&customer=&limit=&cursor=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "fraud",
+                    "flags"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "rule",
+                      "value": "",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "customer",
+                      "value": "",
+                      "description": "Only flags about this customer (uuid).",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "cursor",
+                      "value": "",
+                      "description": "The `next_cursor` of the previous page. Opaque; any other value is `bad_request`.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "List fraud flags (owner)\n\nFlags of the tenant, newest first. Filters combine. Page with `cursor`; the answer has `next_cursor` while there is more."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 A filter or the cursor is not valid (`bad_request`).",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/fraud/flags?status=&rule=&customer=&limit=&cursor=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "fraud",
+                    "flags"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "rule",
+                      "value": "",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "customer",
+                      "value": "",
+                      "description": "Only flags about this customer (uuid).",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "cursor",
+                      "value": "",
+                      "description": "The `next_cursor` of the previous page. Opaque; any other value is `bad_request`.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "List fraud flags (owner)\n\nFlags of the tenant, newest first. Filters combine. Page with `cursor`; the answer has `next_cursor` while there is more."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/fraud/flags?status=&rule=&customer=&limit=&cursor=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "fraud",
+                    "flags"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "rule",
+                      "value": "",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "customer",
+                      "value": "",
+                      "description": "Only flags about this customer (uuid).",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "cursor",
+                      "value": "",
+                      "description": "The `next_cursor` of the previous page. Opaque; any other value is `bad_request`.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "List fraud flags (owner)\n\nFlags of the tenant, newest first. Filters combine. Page with `cursor`; the answer has `next_cursor` while there is more."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/fraud/flags?status=&rule=&customer=&limit=&cursor=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "fraud",
+                    "flags"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "rule",
+                      "value": "",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "customer",
+                      "value": "",
+                      "description": "Only flags about this customer (uuid).",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "cursor",
+                      "value": "",
+                      "description": "The `next_cursor` of the previous page. Opaque; any other value is `bad_request`.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "List fraud flags (owner)\n\nFlags of the tenant, newest first. Filters combine. Page with `cursor`; the answer has `next_cursor` while there is more."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "One fraud flag with its decision record (owner)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/fraud/flags/:uuid",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "fraud",
+                "flags",
+                ":uuid"
+              ]
+            },
+            "description": "One fraud flag with its decision record (owner)"
+          },
+          "response": [
+            {
+              "name": "200 The flag and, in `decisions`, what happened to it, oldest first.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/fraud/flags/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "fraud",
+                    "flags",
+                    ":uuid"
+                  ]
+                },
+                "description": "One fraud flag with its decision record (owner)"
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/fraud/flags/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "fraud",
+                    "flags",
+                    ":uuid"
+                  ]
+                },
+                "description": "One fraud flag with its decision record (owner)"
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/fraud/flags/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "fraud",
+                    "flags",
+                    ":uuid"
+                  ]
+                },
+                "description": "One fraud flag with its decision record (owner)"
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/fraud/flags/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "fraud",
+                    "flags",
+                    ":uuid"
+                  ]
+                },
+                "description": "One fraud flag with its decision record (owner)"
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "Resolve a fraud flag with a note (owner)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/fraud/flags/:uuid/resolve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "fraud",
+                "flags",
+                ":uuid",
+                "resolve"
+              ]
+            },
+            "description": "Resolve a fraud flag with a note (owner)\n\n`dismissed` says it was a false alarm and releases a hold on the withdrawal request. `confirmed` says it is real: a hold\nbecomes a block and the request can only be rejected. Neither writes the ledger. A resolved flag cannot be resolved\nagain. The decision (reason code, rule version, settings version, inputs, the owner) is recorded and audited."
+          },
+          "response": [
+            {
+              "name": "200 The resolved flag.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/fraud/flags/:uuid/resolve",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "fraud",
+                    "flags",
+                    ":uuid",
+                    "resolve"
+                  ]
+                },
+                "description": "Resolve a fraud flag with a note (owner)\n\n`dismissed` says it was a false alarm and releases a hold on the withdrawal request. `confirmed` says it is real: a hold\nbecomes a block and the request can only be rejected. Neither writes the ledger. A resolved flag cannot be resolved\nagain. The decision (reason code, rule version, settings version, inputs, the owner) is recorded and audited."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 Unknown resolution, empty or too long note (`bad_request`, `bad_body`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/fraud/flags/:uuid/resolve",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "fraud",
+                    "flags",
+                    ":uuid",
+                    "resolve"
+                  ]
+                },
+                "description": "Resolve a fraud flag with a note (owner)\n\n`dismissed` says it was a false alarm and releases a hold on the withdrawal request. `confirmed` says it is real: a hold\nbecomes a block and the request can only be rejected. Neither writes the ledger. A resolved flag cannot be resolved\nagain. The decision (reason code, rule version, settings version, inputs, the owner) is recorded and audited."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/fraud/flags/:uuid/resolve",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "fraud",
+                    "flags",
+                    ":uuid",
+                    "resolve"
+                  ]
+                },
+                "description": "Resolve a fraud flag with a note (owner)\n\n`dismissed` says it was a false alarm and releases a hold on the withdrawal request. `confirmed` says it is real: a hold\nbecomes a block and the request can only be rejected. Neither writes the ledger. A resolved flag cannot be resolved\nagain. The decision (reason code, rule version, settings version, inputs, the owner) is recorded and audited."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/fraud/flags/:uuid/resolve",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "fraud",
+                    "flags",
+                    ":uuid",
+                    "resolve"
+                  ]
+                },
+                "description": "Resolve a fraud flag with a note (owner)\n\n`dismissed` says it was a false alarm and releases a hold on the withdrawal request. `confirmed` says it is real: a hold\nbecomes a block and the request can only be rejected. Neither writes the ledger. A resolved flag cannot be resolved\nagain. The decision (reason code, rule version, settings version, inputs, the owner) is recorded and audited."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/fraud/flags/:uuid/resolve",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "fraud",
+                    "flags",
+                    ":uuid",
+                    "resolve"
+                  ]
+                },
+                "description": "Resolve a fraud flag with a note (owner)\n\n`dismissed` says it was a false alarm and releases a hold on the withdrawal request. `confirmed` says it is real: a hold\nbecomes a block and the request can only be rejected. Neither writes the ledger. A resolved flag cannot be resolved\nagain. The decision (reason code, rule version, settings version, inputs, the owner) is recorded and audited."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "409 The flag was already resolved (`already_resolved`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/fraud/flags/:uuid/resolve",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "fraud",
+                    "flags",
+                    ":uuid",
+                    "resolve"
+                  ]
+                },
+                "description": "Resolve a fraud flag with a note (owner)\n\n`dismissed` says it was a false alarm and releases a hold on the withdrawal request. `confirmed` says it is real: a hold\nbecomes a block and the request can only be rejected. Neither writes the ledger. A resolved flag cannot be resolved\nagain. The decision (reason code, rule version, settings version, inputs, the owner) is recorded and audited."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "The fraud limits in force (owner)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/fraud/settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "fraud",
+                "settings"
+              ]
+            },
+            "description": "The fraud limits in force (owner)\n\nA tenant that never saved limits runs on the built in defaults, version 0, `default` true."
+          },
+          "response": [
+            {
+              "name": "200 The limits and their version.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/fraud/settings",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "fraud",
+                    "settings"
+                  ]
+                },
+                "description": "The fraud limits in force (owner)\n\nA tenant that never saved limits runs on the built in defaults, version 0, `default` true."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/fraud/settings",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "fraud",
+                    "settings"
+                  ]
+                },
+                "description": "The fraud limits in force (owner)\n\nA tenant that never saved limits runs on the built in defaults, version 0, `default` true."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/fraud/settings",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "fraud",
+                    "settings"
+                  ]
+                },
+                "description": "The fraud limits in force (owner)\n\nA tenant that never saved limits runs on the built in defaults, version 0, `default` true."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "Save new fraud limits as the next version (owner)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/fraud/settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "fraud",
+                "settings"
+              ]
+            },
+            "description": "Save new fraud limits as the next version (owner)\n\nEvery save is a new version; old versions are kept and each flag records the version that raised it. A field left out\ntakes its built in default. Every limit is checked; a bad one saves nothing."
+          },
+          "response": [
+            {
+              "name": "200 The saved version.",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/fraud/settings",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "fraud",
+                    "settings"
+                  ]
+                },
+                "description": "Save new fraud limits as the next version (owner)\n\nEvery save is a new version; old versions are kept and each flag records the version that raised it. A field left out\ntakes its built in default. Every limit is checked; a bad one saves nothing."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 A limit is out of range (`bad_request`, `bad_body`); the message names the field.",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/fraud/settings",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "fraud",
+                    "settings"
+                  ]
+                },
+                "description": "Save new fraud limits as the next version (owner)\n\nEvery save is a new version; old versions are kept and each flag records the version that raised it. A field left out\ntakes its built in default. Every limit is checked; a bad one saves nothing."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/fraud/settings",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "fraud",
+                    "settings"
+                  ]
+                },
+                "description": "Save new fraud limits as the next version (owner)\n\nEvery save is a new version; old versions are kept and each flag records the version that raised it. A field left out\ntakes its built in default. Every limit is checked; a bad one saves nothing."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/fraud/settings",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "fraud",
+                    "settings"
+                  ]
+                },
+                "description": "Save new fraud limits as the next version (owner)\n\nEvery save is a new version; old versions are kept and each flag records the version that raised it. A field left out\ntakes its built in default. Every limit is checked; a bad one saves nothing."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "Saved versions of the fraud limits (owner)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/fraud/settings/history?limit=",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "fraud",
+                "settings",
+                "history"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Saved versions of the fraud limits (owner)"
+          },
+          "response": [
+            {
+              "name": "200 Versions, newest first.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/fraud/settings/history?limit=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "fraud",
+                    "settings",
+                    "history"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Saved versions of the fraud limits (owner)"
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/fraud/settings/history?limit=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "fraud",
+                    "settings",
+                    "history"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Saved versions of the fraud limits (owner)"
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/fraud/settings/history?limit=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "fraud",
+                    "settings",
+                    "history"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Saved versions of the fraud limits (owner)"
               },
               "status": "Forbidden",
               "code": 403,

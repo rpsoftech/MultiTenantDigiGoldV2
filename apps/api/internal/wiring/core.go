@@ -19,6 +19,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/config"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/events"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/fraud"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pricing"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/recon"
@@ -133,6 +134,10 @@ func (c *Core) APIDeps() (server.Deps, error) {
 	if err := wireKYC(&deps, cfg, c.Pool, ev, log); err != nil {
 		return deps, err
 	}
+	deps.Fraud = newFraud(cfg, c.Pool, c.Redis, log)
+	if deps.Withdrawal != nil {
+		deps.Withdrawal.Risk = deps.Fraud
+	}
 	if err := wirePurchase(&deps, c.Pool, deps.Pricing, tc, ev, log); err != nil {
 		return deps, err
 	}
@@ -152,6 +157,8 @@ type Worker struct {
 	Partitions *changelog.Partitions
 	// Shipper copies the change log to its encrypted archive (job changelog.ship). Nil when CHANGELOG_ARCHIVE is empty.
 	Shipper *changelog.Shipper
+	// Fraud runs the periodic fraud scan (job fraud.scan).
+	Fraud *fraud.Service
 	// Recon is the daily reconciliation job (job recon.daily).
 	Recon *recon.Service
 }
@@ -167,6 +174,9 @@ func (w *Worker) Jobs() []string {
 	}
 	if w.Shipper != nil {
 		jobs = append(jobs, "changelog.ship")
+	}
+	if w.Fraud != nil {
+		jobs = append(jobs, "fraud.scan")
 	}
 	if w.Recon != nil {
 		jobs = append(jobs, "recon.daily")
@@ -217,6 +227,7 @@ func (c *Core) NewWorker() (*Worker, error) {
 	if w.Shipper, err = newShipper(cfg, c.Pool, log); err != nil {
 		return nil, err
 	}
+	w.Fraud = newFraud(cfg, c.Pool, c.Redis, log)
 	if w.Recon, err = newReconJob(c.Pool, tc, log); err != nil {
 		return nil, err
 	}

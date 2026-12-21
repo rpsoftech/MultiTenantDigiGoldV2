@@ -141,6 +141,8 @@ object that holds ids and display values, never secrets. Treat both as an API: o
 | `notification.send` (transaction backed kinds) | 1 | `{"kind": "<kind>", "reference": "<transaction uuid>"}` |
 | `purchase.refund_requested` | 1 | `{"payment_uuid": "<uuid>", "reason": "<why>"}` |
 | `event.failed` | 1 | see the section on locking |
+| `fraud.flag.raised` | 1 | `{"flag_uuid", "rule", "reason", "rule_version", "severity", "customer_uuid", "subject_uuid", "hold", "raised_at"}` (see [fraud.md](fraud.md)) |
+| `fraud.flag.resolved` | 1 | `{"flag_uuid", "rule", "reason", "resolution", "hold", "subject_uuid", "resolved_at"}` |
 | `webhook.send` | 1 | `{"delivery_id": "<uuid>"}` (internal, see [webhooks.md](webhooks.md)) |
 | `notification.send` (other kinds) | 1 | `{"kind": "<kind>", "customer_uuid": "<uuid>", "params": {"<name>": "<display value>"}}` |
 

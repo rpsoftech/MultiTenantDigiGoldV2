@@ -72,6 +72,7 @@ test("every route registered by the server is in the spec", () => {
   for (const [file, variable, prefix] of [
     ["apikeys", "g", "/v1/admin/api-keys"], ["apikeys", "ig", "/integration/v1"],
     ["webhooks", "g", "/v1/admin/webhooks"], ["webhooks", "d", "/v1/admin/webhook-deliveries"], ["webhooks", "ig", "/integration/v1"],
+    ["fraud", "g", "/v1/admin/fraud"],
   ]) {
     const src3 = readFileSync(join(apiDir, "..", "apps", "api", "internal", file, "http.go"), "utf8");
     for (const m of src3.matchAll(new RegExp(`\\b${variable}\\.(Get|Post|Put|Patch|Delete)\\("([^"]*)"`, "g"))) {

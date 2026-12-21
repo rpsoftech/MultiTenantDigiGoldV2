@@ -46,6 +46,8 @@ tags:
     description: Signed webhooks to the tenant's own systems. The owner registers endpoints, sees every delivery try and can send one again.
   - name: Reconciliation
     description: Daily reports that compare the shop's payment gateway with its purchases and ledger. Read only; a finding never changes the ledger.
+  - name: Fraud
+    description: Fraud checks. The owner reviews flags (velocity, duplicate accounts, unusual withdrawals), resolves them with a note and sets the tenant's limits. A flag on a withdrawal request may hold it; nothing here touches the ledger.
   - name: Internal
     description: Routes for the edge proxy only. Never publish them to the internet.
   - name: Webhooks
@@ -1475,7 +1477,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: "Not accepted yet (`not_accepted`) or already closed (`not_open`)."
+          description: "Not accepted yet (`not_accepted`), already closed (`not_open`), or on hold for a fraud review (`on_hold`; the owner resolves the flag first)."
           content:
             application/json:
               schema:
@@ -2394,10 +2396,10 @@ paths:
                   type: array
                   items:
                     type: string
-                    enum: [event.failed]
+                    enum: [event.failed, fraud.flag.raised, fraud.flag.resolved]
             example:
               url: https://erp.example.com/hooks/digigold
-              event_types: [event.failed]
+              event_types: [event.failed, fraud.flag.raised]
       responses:
         "201":
           description: Registered. `secret` is shown only here.
@@ -2455,7 +2457,7 @@ paths:
                   type: array
                   items:
                     type: string
-                    enum: [event.failed]
+                    enum: [event.failed, fraud.flag.raised, fraud.flag.resolved]
                 status:
                   type: string
                   enum: [active, disabled]
@@ -2834,6 +2836,236 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /v1/admin/fraud/flags:
+    get:
+      tags: [Fraud]
+      operationId: listFraudFlags
+      summary: List fraud flags (owner)
+      description: Flags of the tenant, newest first. Filters combine. Page with `cursor`; the answer has `next_cursor` while there is more.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [open, dismissed, confirmed]
+        - name: rule
+          in: query
+          schema:
+            type: string
+            enum: [velocity, duplicate_account, unusual_withdrawal]
+        - name: customer
+          in: query
+          description: Only flags about this customer (uuid).
+          schema:
+            type: string
+            format: uuid
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - name: cursor
+          in: query
+          description: The `next_cursor` of the previous page. Opaque; any other value is `bad_request`.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: A page of flags.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/FraudFlag"
+                  next_cursor:
+                    type: string
+        "400":
+          description: "A filter or the cursor is not valid (`bad_request`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/admin/fraud/flags/{uuid}:
+    get:
+      tags: [Fraud]
+      operationId: getFraudFlag
+      summary: One fraud flag with its decision record (owner)
+      parameters:
+        - $ref: "#/components/parameters/WebhookUuid"
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The flag and, in `decisions`, what happened to it, oldest first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FraudFlag"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/admin/fraud/flags/{uuid}/resolve:
+    post:
+      tags: [Fraud]
+      operationId: resolveFraudFlag
+      summary: Resolve a fraud flag with a note (owner)
+      description: |
+        `dismissed` says it was a false alarm and releases a hold on the withdrawal request. `confirmed` says it is real: a hold
+        becomes a block and the request can only be rejected. Neither writes the ledger. A resolved flag cannot be resolved
+        again. The decision (reason code, rule version, settings version, inputs, the owner) is recorded and audited.
+      parameters:
+        - $ref: "#/components/parameters/WebhookUuid"
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [resolution, note]
+              properties:
+                resolution:
+                  type: string
+                  enum: [dismissed, confirmed]
+                note:
+                  type: string
+                  minLength: 1
+                  maxLength: 1000
+            example:
+              resolution: dismissed
+              note: Customer is buying a gift, checked by phone.
+      responses:
+        "200":
+          description: The resolved flag.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FraudFlag"
+        "400":
+          description: "Unknown resolution, empty or too long note (`bad_request`, `bad_body`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "The flag was already resolved (`already_resolved`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/admin/fraud/settings:
+    get:
+      tags: [Fraud]
+      operationId: getFraudSettings
+      summary: The fraud limits in force (owner)
+      description: A tenant that never saved limits runs on the built in defaults, version 0, `default` true.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The limits and their version.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FraudSettingsVersion"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    put:
+      tags: [Fraud]
+      operationId: saveFraudSettings
+      summary: Save new fraud limits as the next version (owner)
+      description: |
+        Every save is a new version; old versions are kept and each flag records the version that raised it. A field left out
+        takes its built in default. Every limit is checked; a bad one saves nothing.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [settings]
+              properties:
+                settings:
+                  $ref: "#/components/schemas/FraudSettings"
+                note:
+                  type: string
+                  maxLength: 500
+      responses:
+        "200":
+          description: The saved version.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FraudSettingsVersion"
+        "400":
+          description: "A limit is out of range (`bad_request`, `bad_body`); the message names the field."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/admin/fraud/settings/history:
+    get:
+      tags: [Fraud]
+      operationId: listFraudSettingsHistory
+      summary: Saved versions of the fraud limits (owner)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        "200":
+          description: Versions, newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/FraudSettingsVersion"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
 components:
   securitySchemes:
     bearerAuth:
@@ -3150,6 +3382,159 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PurchasePayment"
+    FraudFlag:
+      type: object
+      required: [uuid, rule, severity, reason_code, rule_version, settings_version, status, hold, inputs, created_at]
+      properties:
+        uuid:
+          type: string
+          format: uuid
+        rule:
+          type: string
+          enum: [velocity, duplicate_account, unusual_withdrawal]
+        severity:
+          type: string
+          enum: [low, medium, high]
+        reason_code:
+          type: string
+          description: "Stable code: `velocity_txn_count`, `velocity_daily_buy`, `velocity_withdrawal_requests`, `duplicate_kyc`, `duplicate_shared_contact`, `duplicate_shared_email`, `withdrawal_large`, `withdrawal_recent_buy`."
+        rule_version:
+          type: integer
+        settings_version:
+          type: integer
+          description: The version of the tenant's limits that raised it (0 is the defaults).
+        status:
+          type: string
+          enum: [open, dismissed, confirmed]
+        hold:
+          type: string
+          enum: [none, held, released, blocked]
+          description: The state of the hold on the withdrawal request. `held` and `blocked` stop accept and complete.
+        inputs:
+          type: object
+          additionalProperties: true
+          description: A summary of what the rule looked at, counts, limits and public uuids. Never a phone number, e-mail address or KYC value.
+        customer_uuid:
+          type: string
+          format: uuid
+        withdrawal_uuid:
+          type: string
+          format: uuid
+          description: Set when the flag is about a redemption request.
+        created_at:
+          type: string
+          format: date-time
+        resolved_at:
+          type: string
+          format: date-time
+        resolution_note:
+          type: string
+        decisions:
+          type: array
+          description: Only on the single flag. Append-only record, oldest first.
+          items:
+            type: object
+            required: [uuid, decision, hold, reason_code, rule_version, settings_version, inputs, actor_type, created_at]
+            properties:
+              uuid:
+                type: string
+                format: uuid
+              decision:
+                type: string
+                enum: [raised, dismissed, confirmed]
+              hold:
+                type: string
+                enum: [none, held, released, blocked]
+              reason_code:
+                type: string
+              rule_version:
+                type: integer
+              settings_version:
+                type: integer
+              inputs:
+                type: object
+                additionalProperties: true
+              actor_type:
+                type: string
+                enum: [system, staff]
+              note:
+                type: string
+              created_at:
+                type: string
+                format: date-time
+    FraudSettings:
+      type: object
+      properties:
+        velocity:
+          type: object
+          properties:
+            enabled:
+              type: boolean
+            window_minutes:
+              type: integer
+              minimum: 1
+              maximum: 1440
+            max_transactions:
+              type: integer
+              minimum: 1
+              maximum: 10000
+            max_daily_buy_paise:
+              type: integer
+              format: int64
+              minimum: 1
+            max_daily_withdrawal_requests:
+              type: integer
+              minimum: 1
+              maximum: 1000
+            hold_withdrawals:
+              type: boolean
+        withdrawal:
+          type: object
+          properties:
+            enabled:
+              type: boolean
+            gold_large_mg:
+              type: integer
+              format: int64
+              minimum: 1
+            silver_large_mg:
+              type: integer
+              format: int64
+              minimum: 1
+            recent_buy_hours:
+              type: integer
+              minimum: 1
+              maximum: 720
+            recent_buy_percent:
+              type: integer
+              minimum: 1
+              maximum: 100
+            hold:
+              type: boolean
+        duplicates:
+          type: object
+          properties:
+            enabled:
+              type: boolean
+            lookback_hours:
+              type: integer
+              minimum: 1
+              maximum: 8760
+    FraudSettingsVersion:
+      type: object
+      required: [version, default, settings]
+      properties:
+        version:
+          type: integer
+        default:
+          type: boolean
+        settings:
+          $ref: "#/components/schemas/FraudSettings"
+        note:
+          type: string
+        created_at:
+          type: string
+          format: date-time
     StaffLoginRequest:
       type: object
       required: [email, password]
