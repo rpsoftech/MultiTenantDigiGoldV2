@@ -78,6 +78,9 @@ type Payment struct {
 	// PaidAt is the gateway's own time of the payment. Zero when it did not say.
 	PaidAt        time.Time
 	FailureReason string
+	// AmountRefundedPaise is how much of the payment the gateway has given back, zero when nothing. Only the
+	// reconciliation reads it; the purchase flow decides on State and AmountPaise.
+	AmountRefundedPaise int64
 }
 
 // EventKind is what a webhook is about, after the adapter has translated it.
@@ -124,6 +127,9 @@ type Gateway interface {
 	// no network call. A bad signature is ErrBadSignature and nothing is parsed before it passes.
 	VerifyWebhook(c Creds, h http.Header, body []byte) (Event, error)
 	FetchPayment(ctx context.Context, c Creds, paymentID string) (Payment, error)
+	// ListPayments returns every payment the gateway created in [from, to), all states, for the daily reconciliation.
+	// It pages internally. A list that cannot be read in full is an error (ErrUnavailable), never a short answer.
+	ListPayments(ctx context.Context, c Creds, from, to time.Time) ([]Payment, error)
 	Refund(ctx context.Context, c Creds, r RefundRequest) (Refund, error)
 }
 

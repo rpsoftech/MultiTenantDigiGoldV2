@@ -48,6 +48,8 @@ tags:
     description: Support tickets. A customer writes to the shop, shop staff write to the platform. Replies are append-only and every status change is recorded.
   - name: Support (platform)
     description: Platform support users work the tickets that tenants wrote to the platform. Customer tickets are never visible here.
+  - name: Reconciliation
+    description: Daily reports that compare the shop's payment gateway with its purchases and ledger. Read only; a finding never changes the ledger.
   - name: Internal
     description: Routes for the edge proxy only. Never publish them to the internet.
   - name: Webhooks
@@ -3009,6 +3011,51 @@ paths:
                 $ref: "#/components/schemas/SupportTicketList"
         "400":
           description: Unknown status, or a uuid that is not one (`bad_request`).
+  /v1/admin/reconciliation/reports:
+    get:
+      tags: [Reconciliation]
+      operationId: listReconciliationReports
+      summary: The current reconciliation report of each day (owner, accountant)
+      description: |
+        One entry per business day, the highest version of that day, newest day first, without findings. A business day is a
+        calendar day in India time (IST). Days the job has not reconciled yet are absent.
+      parameters:
+        - name: from
+          in: query
+          description: First business day, YYYY-MM-DD. Default 31 days back.
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          description: Last business day, YYYY-MM-DD. Default today (IST).
+          schema:
+            type: string
+            format: date
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 31
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The reports.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ReconciliationReport"
+        "400":
+          description: "A bad date or limit (`bad_request`)."
           content:
             application/json:
               schema:
@@ -3034,6 +3081,23 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SupportTicket"
+  /v1/admin/reconciliation/reports/{uuid}:
+    get:
+      tags: [Reconciliation]
+      operationId: getReconciliationReport
+      summary: One reconciliation report with its findings (owner, accountant)
+      description: Any version of any day of this shop. A report of another shop is `not_found`.
+      parameters:
+        - $ref: "#/components/parameters/WebhookUuid"
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The report and its findings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReconciliationReport"
         "404":
           $ref: "#/components/responses/NotFound"
         "401":
@@ -3072,6 +3136,36 @@ paths:
                 $ref: "#/components/schemas/SupportTicket"
         "400":
           description: Text invalid or no Idempotency-Key (`bad_request`, `idempotency_key_required`).
+  /v1/admin/reconciliation/days/{date}/versions:
+    get:
+      tags: [Reconciliation]
+      operationId: listReconciliationVersions
+      summary: Every version of one business day's report (owner, accountant)
+      description: Newest first, without findings. A new version exists only when a re-run came to a different result.
+      parameters:
+        - name: date
+          in: path
+          required: true
+          schema:
+            type: string
+            format: date
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The versions, possibly none.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ReconciliationReport"
+        "400":
+          description: "A bad date (`bad_request`)."
           content:
             application/json:
               schema:
@@ -3277,6 +3371,130 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
   schemas:
+    ReconciliationReport:
+      type: object
+      description: |
+        One day's comparison of the shop's payment gateway with its purchases and ledger. It holds our public ids, the gateway's
+        payment ids, amounts in paise and metal in milligrams. It never holds a gateway payload, a credential or customer data.
+      required: [uuid, business_date, version, is_current, status, gateway_check, vendor_check, window_start, window_end, generated_at, summary]
+      properties:
+        uuid:
+          type: string
+          format: uuid
+        business_date:
+          type: string
+          format: date
+          description: The business day in India time (IST).
+        version:
+          type: integer
+          minimum: 1
+          description: A re-run writes a new version only when its result differs from the latest version. Older versions are kept.
+        is_current:
+          type: boolean
+          description: True for the highest version of the day.
+        status:
+          type: string
+          enum: [completed, skipped, failed]
+          description: completed is a full comparison, skipped is a shop with no payment gateway, failed is a run that could not finish (see failure_code).
+        gateway_check:
+          type: string
+          enum: [checked, no_gateway, failed]
+        vendor_check:
+          type: string
+          enum: [not_available]
+          description: The ledger is not compared with vendor orders yet, because the vendor auto-purchase hand-off does not exist. This is not a clean result.
+        provider:
+          type: string
+          description: The payment provider that was compared.
+        failure_code:
+          type: string
+          description: A short machine code for a failed run, for example gateway_unavailable. Never gateway text.
+        window_start:
+          type: string
+          format: date-time
+          description: Start of the business day (inclusive), midnight IST, in UTC.
+        window_end:
+          type: string
+          format: date-time
+          description: End of the business day (exclusive), in UTC.
+        generated_at:
+          type: string
+          format: date-time
+        summary:
+          type: object
+          required: [gateway_payments, recorded_payments, ledger_credits, gateway_captured_paise, ledger_credited_paise, ledger_credited_gold_mg, ledger_credited_silver_mg, finding_count, critical_count]
+          properties:
+            gateway_payments:
+              type: integer
+            recorded_payments:
+              type: integer
+            ledger_credits:
+              type: integer
+            gateway_captured_paise:
+              type: integer
+              format: int64
+            ledger_credited_paise:
+              type: integer
+              format: int64
+            ledger_credited_gold_mg:
+              type: integer
+              format: int64
+            ledger_credited_silver_mg:
+              type: integer
+              format: int64
+            finding_count:
+              type: integer
+            critical_count:
+              type: integer
+        findings:
+          type: array
+          description: Only on the single report route.
+          items:
+            $ref: "#/components/schemas/ReconciliationFinding"
+    ReconciliationFinding:
+      type: object
+      required: [uuid, type, severity, provider, provider_payment_id]
+      properties:
+        uuid:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [missing_credit, credit_without_captured_payment, amount_mismatch, metal_mismatch, duplicate_credit, refunded_but_credited, captured_unrecorded]
+        severity:
+          type: string
+          enum: [critical, high, medium]
+        provider:
+          type: string
+        provider_payment_id:
+          type: string
+          description: The gateway's id of the payment.
+        purchase_uuid:
+          type: string
+          format: uuid
+        payment_uuid:
+          type: string
+          format: uuid
+        transaction_uuid:
+          type: string
+          format: uuid
+        metal:
+          type: string
+          enum: [gold, silver]
+        expected_paise:
+          type: integer
+          format: int64
+          description: What the gateway says.
+        actual_paise:
+          type: integer
+          format: int64
+          description: What we hold.
+        expected_mg:
+          type: integer
+          format: int64
+        actual_mg:
+          type: integer
+          format: int64
     PurchaseRequest:
       type: object
       required: [metal, displayed_rate_paise_g]

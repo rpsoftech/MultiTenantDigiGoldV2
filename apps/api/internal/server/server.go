@@ -22,6 +22,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notifydelivery"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pricing"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/purchase"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/recon"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/support"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenancy"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenantconfig"
@@ -60,6 +61,8 @@ type Deps struct {
 	Withdrawal *withdrawal.Service
 	// Purchase serves /v1/purchases and the payment webhook. It needs Auth and per-tenant provider credentials, and is optional.
 	Purchase *purchase.Service
+	// Recon serves the read routes of the daily reconciliation reports under /v1/admin/reconciliation. It needs Auth.
+	Recon *recon.Service
 	// KYC serves /v1/kyc. It needs Auth and is optional.
 	KYC *kyc.Service
 	// ProviderConfigs serves /v1/admin/provider-configs (the owner sets, rotates and revokes the tenant's own provider
@@ -161,6 +164,9 @@ func New(d Deps) (*fiber.App, error) {
 	}
 	if d.Support != nil && d.SupportPlatformAuth != nil {
 		support.PlatformRoutes(app.Group("/platform/v1"), d.Support, d.SupportPlatformAuth)
+	}
+	if d.Recon != nil && d.Auth != nil {
+		recon.Routes(v1, d.Recon, d.Auth)
 	}
 	return app, nil
 }

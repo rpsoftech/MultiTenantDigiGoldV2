@@ -23,10 +23,12 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/eventstest"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/kyc"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/ledger"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pricing"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/purchase"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/purchase/gateway"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/recon"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/secretbox"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/server"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/support"
@@ -127,9 +129,12 @@ type Env struct {
 	// Support is the ticket service. Its logs go to ConfigLog. The platform support routes are mounted with a test
 	// sign in: CallPlatform sends the platform user in two headers.
 	Support *support.Service
-	App     *fiber.App
-	Events  *eventstest.World
-	tokens  []string
+	// Recon is the daily reconciliation, on the fake gateway and the real purchase rows and ledger. Its logs go to ReconLog.
+	Recon    *recon.Service
+	ReconLog *bytes.Buffer
+	App      *fiber.App
+	Events   *eventstest.World
+	tokens   []string
 }
 
 // New builds the world. The test is skipped without TEST_DATABASE_URL.
@@ -202,6 +207,10 @@ func New(t *testing.T) *Env {
 	}
 	e.Purchase.Now = e.Clock.Now
 	purchase.Register(e.Events.Consumer, e.Purchase)
+	e.ReconLog = &bytes.Buffer{}
+	e.Recon = &recon.Service{DB: d.App, Creds: e.ProviderConfigs, Gateways: e.Purchase.Gateways, Payments: recon.PurchaseSource{Svc: e.Purchase},
+		Ledger: recon.LedgerSource{R: ledger.Reader{DB: d.App}}, Vendor: recon.NoVendor{}, Now: e.Clock.Now,
+		Log: slog.New(slog.NewTextHandler(e.ReconLog, &slog.HandlerOptions{Level: slog.LevelDebug}))}
 	e.APIKeys = &apikeys.Service{Pool: d.App, Tenants: tenancy.PGStore{Pool: d.App}, Log: cfgLog, Now: e.Clock.Now}
 	e.Webhooks = &webhooks.Service{Pool: d.App, Keys: ring, Tenants: tenancy.PGStore{Pool: d.App}, Bus: e.Events.Bus, Log: cfgLog, Now: e.Clock.Now,
 		Client:   &http.Client{Timeout: 5 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
@@ -213,7 +222,7 @@ func New(t *testing.T) *Env {
 	e.Support.Now = e.Clock.Now
 	e.App, err = server.New(server.Deps{
 		Logger: cfgLog, DB: d.App, Auth: e.Auth, Pricing: e.Pricing, Counter: e.Counter, Withdrawal: e.Withdrawal, KYC: e.KYC,
-		ProviderConfigs: e.ProviderConfigs, APIKeys: e.APIKeys, Webhooks: e.Webhooks, Purchase: e.Purchase, Support: e.Support,
+		ProviderConfigs: e.ProviderConfigs, APIKeys: e.APIKeys, Webhooks: e.Webhooks, Purchase: e.Purchase, Recon: e.Recon, Support: e.Support,
 		SupportPlatformAuth: testPlatformAuth,
 		Resolver:            &tenancy.Resolver{Store: tenancy.PGStore{Pool: d.App}},
 	})

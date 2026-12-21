@@ -12179,87 +12179,6 @@
               },
               "status": "Bad Request",
               "code": 400,
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "",
-              "_postman_previewlanguage": "json"
-            },
-            {
-              "name": "401",
-              "originalRequest": {
-                "method": "GET",
-                "header": [
-                  {
-                    "key": "Accept",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/platform/v1/support/tickets?tenant=",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "platform",
-                    "v1",
-                    "support",
-                    "tickets"
-                  ],
-                  "query": [
-                    {
-                      "key": "tenant",
-                      "value": "",
-                      "description": "Only the tickets of this tenant (its public uuid).",
-                      "disabled": true
-                    }
-                  ]
-                },
-                "description": "List the tickets raised to the platform (platform support)\n\nTickets that tenants wrote to the platform, of every tenant, newest activity first. Customer tickets are never in\nit. Every tenant that appears in a page gets an audit row in its own trail. Not tenant scoped: it is reached on the\nplatform host. The platform sign in is not part of this API yet, so the routes are mounted only where it is wired."
-              },
-              "status": "Unauthorized",
-              "code": 401,
-              "header": [],
-              "body": "",
-              "_postman_previewlanguage": "text"
-            },
-            {
-              "name": "403",
-              "originalRequest": {
-                "method": "GET",
-                "header": [
-                  {
-                    "key": "Accept",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/platform/v1/support/tickets?tenant=",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "platform",
-                    "v1",
-                    "support",
-                    "tickets"
-                  ],
-                  "query": [
-                    {
-                      "key": "tenant",
-                      "value": "",
-                      "description": "Only the tickets of this tenant (its public uuid).",
-                      "disabled": true
-                    }
-                  ]
-                },
-                "description": "List the tickets raised to the platform (platform support)\n\nTickets that tenants wrote to the platform, of every tenant, newest activity first. Customer tickets are never in\nit. Every tenant that appears in a page gets an audit row in its own trail. Not tenant scoped: it is reached on the\nplatform host. The platform sign in is not part of this API yet, so the routes are mounted only where it is wired."
-              },
-              "status": "Forbidden",
-              "code": 403,
               "header": [],
               "body": "",
               "_postman_previewlanguage": "text"
@@ -12327,99 +12246,6 @@
               ],
               "body": "",
               "_postman_previewlanguage": "json"
-            },
-            {
-              "name": "401",
-              "originalRequest": {
-                "method": "GET",
-                "header": [
-                  {
-                    "key": "Accept",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/platform/v1/support/tickets/:uuid",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "platform",
-                    "v1",
-                    "support",
-                    "tickets",
-                    ":uuid"
-                  ]
-                },
-                "description": "Read one ticket raised to the platform (platform support)\n\nAudited in the tenant's trail, in the same transaction. A customer ticket is `not_found` whatever its uuid."
-              },
-              "status": "Unauthorized",
-              "code": 401,
-              "header": [],
-              "body": "",
-              "_postman_previewlanguage": "text"
-            },
-            {
-              "name": "403",
-              "originalRequest": {
-                "method": "GET",
-                "header": [
-                  {
-                    "key": "Accept",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/platform/v1/support/tickets/:uuid",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "platform",
-                    "v1",
-                    "support",
-                    "tickets",
-                    ":uuid"
-                  ]
-                },
-                "description": "Read one ticket raised to the platform (platform support)\n\nAudited in the tenant's trail, in the same transaction. A customer ticket is `not_found` whatever its uuid."
-              },
-              "status": "Forbidden",
-              "code": 403,
-              "header": [],
-              "body": "",
-              "_postman_previewlanguage": "text"
-            },
-            {
-              "name": "404",
-              "originalRequest": {
-                "method": "GET",
-                "header": [
-                  {
-                    "key": "Accept",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/platform/v1/support/tickets/:uuid",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "platform",
-                    "v1",
-                    "support",
-                    "tickets",
-                    ":uuid"
-                  ]
-                },
-                "description": "Read one ticket raised to the platform (platform support)\n\nAudited in the tenant's trail, in the same transaction. A customer ticket is `not_found` whatever its uuid."
-              },
-              "status": "Not Found",
-              "code": 404,
-              "header": [],
-              "body": "",
-              "_postman_previewlanguage": "text"
             }
           ]
         },
@@ -12552,203 +12378,6 @@
               },
               "status": "Bad Request",
               "code": 400,
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "",
-              "_postman_previewlanguage": "json"
-            },
-            {
-              "name": "401",
-              "originalRequest": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Accept",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/platform/v1/support/tickets/:uuid/replies",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "platform",
-                    "v1",
-                    "support",
-                    "tickets",
-                    ":uuid",
-                    "replies"
-                  ]
-                },
-                "description": "Answer a ticket raised to the platform (platform support)\n\nAppend-only, audited with the platform user and role. Same rules as the tenant side reply; the platform is the answering side."
-              },
-              "status": "Unauthorized",
-              "code": 401,
-              "header": [],
-              "body": "",
-              "_postman_previewlanguage": "text"
-            },
-            {
-              "name": "403",
-              "originalRequest": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Accept",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/platform/v1/support/tickets/:uuid/replies",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "platform",
-                    "v1",
-                    "support",
-                    "tickets",
-                    ":uuid",
-                    "replies"
-                  ]
-                },
-                "description": "Answer a ticket raised to the platform (platform support)\n\nAppend-only, audited with the platform user and role. Same rules as the tenant side reply; the platform is the answering side."
-              },
-              "status": "Forbidden",
-              "code": 403,
-              "header": [],
-              "body": "",
-              "_postman_previewlanguage": "text"
-            },
-            {
-              "name": "404",
-              "originalRequest": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Accept",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/platform/v1/support/tickets/:uuid/replies",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "platform",
-                    "v1",
-                    "support",
-                    "tickets",
-                    ":uuid",
-                    "replies"
-                  ]
-                },
-                "description": "Answer a ticket raised to the platform (platform support)\n\nAppend-only, audited with the platform user and role. Same rules as the tenant side reply; the platform is the answering side."
-              },
-              "status": "Not Found",
-              "code": 404,
-              "header": [],
-              "body": "",
-              "_postman_previewlanguage": "text"
-            },
-            {
-              "name": "409",
-              "originalRequest": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Accept",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/platform/v1/support/tickets/:uuid/replies",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "platform",
-                    "v1",
-                    "support",
-                    "tickets",
-                    ":uuid",
-                    "replies"
-                  ]
-                },
-                "description": "Answer a ticket raised to the platform (platform support)\n\nAppend-only, audited with the platform user and role. Same rules as the tenant side reply; the platform is the answering side."
-              },
-              "status": "Conflict",
-              "code": 409,
-              "header": [],
-              "body": "",
-              "_postman_previewlanguage": "text"
-            },
-            {
-              "name": "413",
-              "originalRequest": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Accept",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/platform/v1/support/tickets/:uuid/replies",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "platform",
-                    "v1",
-                    "support",
-                    "tickets",
-                    ":uuid",
-                    "replies"
-                  ]
-                },
-                "description": "Answer a ticket raised to the platform (platform support)\n\nAppend-only, audited with the platform user and role. Same rules as the tenant side reply; the platform is the answering side."
-              },
-              "status": "413",
-              "code": 413,
-              "header": [],
-              "body": "",
-              "_postman_previewlanguage": "text"
-            },
-            {
-              "name": "429",
-              "originalRequest": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Accept",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/platform/v1/support/tickets/:uuid/replies",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "platform",
-                    "v1",
-                    "support",
-                    "tickets",
-                    ":uuid",
-                    "replies"
-                  ]
-                },
-                "description": "Answer a ticket raised to the platform (platform support)\n\nAppend-only, audited with the platform user and role. Same rules as the tenant side reply; the platform is the answering side."
-              },
-              "status": "Too Many Requests",
-              "code": 429,
               "header": [],
               "body": "",
               "_postman_previewlanguage": "text"
@@ -12980,6 +12609,784 @@
               },
               "status": "Conflict",
               "code": 409,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Reconciliation",
+      "description": "Daily reports that compare the shop's payment gateway with its purchases and ledger. Read only; a finding never changes the ledger.",
+      "item": [
+        {
+          "name": "The current reconciliation report of each day (owner, accountant)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/reconciliation/reports?from=&to=&limit=",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "reconciliation",
+                "reports"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "",
+                  "description": "First business day, YYYY-MM-DD. Default 31 days back.",
+                  "disabled": true
+                },
+                {
+                  "key": "to",
+                  "value": "",
+                  "description": "Last business day, YYYY-MM-DD. Default today (IST).",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "The current reconciliation report of each day (owner, accountant)\n\nOne entry per business day, the highest version of that day, newest day first, without findings. A business day is a\ncalendar day in India time (IST). Days the job has not reconciled yet are absent."
+          },
+          "response": [
+            {
+              "name": "200 The reports.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/reconciliation/reports?from=&to=&limit=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "reconciliation",
+                    "reports"
+                  ],
+                  "query": [
+                    {
+                      "key": "from",
+                      "value": "",
+                      "description": "First business day, YYYY-MM-DD. Default 31 days back.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "to",
+                      "value": "",
+                      "description": "Last business day, YYYY-MM-DD. Default today (IST).",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "The current reconciliation report of each day (owner, accountant)\n\nOne entry per business day, the highest version of that day, newest day first, without findings. A business day is a\ncalendar day in India time (IST). Days the job has not reconciled yet are absent."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 A bad date or limit (`bad_request`).",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/reconciliation/reports?from=&to=&limit=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "reconciliation",
+                    "reports"
+                  ],
+                  "query": [
+                    {
+                      "key": "from",
+                      "value": "",
+                      "description": "First business day, YYYY-MM-DD. Default 31 days back.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "to",
+                      "value": "",
+                      "description": "Last business day, YYYY-MM-DD. Default today (IST).",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "The current reconciliation report of each day (owner, accountant)\n\nOne entry per business day, the highest version of that day, newest day first, without findings. A business day is a\ncalendar day in India time (IST). Days the job has not reconciled yet are absent."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/reconciliation/reports?from=&to=&limit=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "reconciliation",
+                    "reports"
+                  ],
+                  "query": [
+                    {
+                      "key": "from",
+                      "value": "",
+                      "description": "First business day, YYYY-MM-DD. Default 31 days back.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "to",
+                      "value": "",
+                      "description": "Last business day, YYYY-MM-DD. Default today (IST).",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "The current reconciliation report of each day (owner, accountant)\n\nOne entry per business day, the highest version of that day, newest day first, without findings. A business day is a\ncalendar day in India time (IST). Days the job has not reconciled yet are absent."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/reconciliation/reports?from=&to=&limit=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "reconciliation",
+                    "reports"
+                  ],
+                  "query": [
+                    {
+                      "key": "from",
+                      "value": "",
+                      "description": "First business day, YYYY-MM-DD. Default 31 days back.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "to",
+                      "value": "",
+                      "description": "Last business day, YYYY-MM-DD. Default today (IST).",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "The current reconciliation report of each day (owner, accountant)\n\nOne entry per business day, the highest version of that day, newest day first, without findings. A business day is a\ncalendar day in India time (IST). Days the job has not reconciled yet are absent."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "One reconciliation report with its findings (owner, accountant)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/reconciliation/reports/:uuid",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "reconciliation",
+                "reports",
+                ":uuid"
+              ]
+            },
+            "description": "One reconciliation report with its findings (owner, accountant)\n\nAny version of any day of this shop. A report of another shop is `not_found`."
+          },
+          "response": [
+            {
+              "name": "200 The report and its findings.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/reconciliation/reports/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "reconciliation",
+                    "reports",
+                    ":uuid"
+                  ]
+                },
+                "description": "One reconciliation report with its findings (owner, accountant)\n\nAny version of any day of this shop. A report of another shop is `not_found`."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/reconciliation/reports/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "reconciliation",
+                    "reports",
+                    ":uuid"
+                  ]
+                },
+                "description": "One reconciliation report with its findings (owner, accountant)\n\nAny version of any day of this shop. A report of another shop is `not_found`."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/reconciliation/reports/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "reconciliation",
+                    "reports",
+                    ":uuid"
+                  ]
+                },
+                "description": "One reconciliation report with its findings (owner, accountant)\n\nAny version of any day of this shop. A report of another shop is `not_found`."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/reconciliation/reports/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "reconciliation",
+                    "reports",
+                    ":uuid"
+                  ]
+                },
+                "description": "One reconciliation report with its findings (owner, accountant)\n\nAny version of any day of this shop. A report of another shop is `not_found`."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "Every version of one business day's report (owner, accountant)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/reconciliation/days/:date/versions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "reconciliation",
+                "days",
+                ":date",
+                "versions"
+              ],
+              "variable": [
+                {
+                  "key": "date",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Every version of one business day's report (owner, accountant)\n\nNewest first, without findings. A new version exists only when a re-run came to a different result."
+          },
+          "response": [
+            {
+              "name": "200 The versions, possibly none.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/reconciliation/days/:date/versions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "reconciliation",
+                    "days",
+                    ":date",
+                    "versions"
+                  ],
+                  "variable": [
+                    {
+                      "key": "date",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Every version of one business day's report (owner, accountant)\n\nNewest first, without findings. A new version exists only when a re-run came to a different result."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 A bad date (`bad_request`).",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/reconciliation/days/:date/versions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "reconciliation",
+                    "days",
+                    ":date",
+                    "versions"
+                  ],
+                  "variable": [
+                    {
+                      "key": "date",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Every version of one business day's report (owner, accountant)\n\nNewest first, without findings. A new version exists only when a re-run came to a different result."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/reconciliation/days/:date/versions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "reconciliation",
+                    "days",
+                    ":date",
+                    "versions"
+                  ],
+                  "variable": [
+                    {
+                      "key": "date",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Every version of one business day's report (owner, accountant)\n\nNewest first, without findings. A new version exists only when a re-run came to a different result."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/reconciliation/days/:date/versions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "reconciliation",
+                    "days",
+                    ":date",
+                    "versions"
+                  ],
+                  "variable": [
+                    {
+                      "key": "date",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Every version of one business day's report (owner, accountant)\n\nNewest first, without findings. A new version exists only when a re-run came to a different result."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/reconciliation/days/:date/versions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "reconciliation",
+                    "days",
+                    ":date",
+                    "versions"
+                  ],
+                  "variable": [
+                    {
+                      "key": "date",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Every version of one business day's report (owner, accountant)\n\nNewest first, without findings. A new version exists only when a re-run came to a different result."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "409",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/reconciliation/days/:date/versions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "reconciliation",
+                    "days",
+                    ":date",
+                    "versions"
+                  ],
+                  "variable": [
+                    {
+                      "key": "date",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Every version of one business day's report (owner, accountant)\n\nNewest first, without findings. A new version exists only when a re-run came to a different result."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "413",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/reconciliation/days/:date/versions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "reconciliation",
+                    "days",
+                    ":date",
+                    "versions"
+                  ],
+                  "variable": [
+                    {
+                      "key": "date",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Every version of one business day's report (owner, accountant)\n\nNewest first, without findings. A new version exists only when a re-run came to a different result."
+              },
+              "status": "413",
+              "code": 413,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "429",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/reconciliation/days/:date/versions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "reconciliation",
+                    "days",
+                    ":date",
+                    "versions"
+                  ],
+                  "variable": [
+                    {
+                      "key": "date",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Every version of one business day's report (owner, accountant)\n\nNewest first, without findings. A new version exists only when a re-run came to a different result."
+              },
+              "status": "Too Many Requests",
+              "code": 429,
               "header": [],
               "body": "",
               "_postman_previewlanguage": "text"

@@ -107,12 +107,13 @@ type rzpPayment struct {
 	Status           string `json:"status"`
 	CreatedAt        int64  `json:"created_at"`
 	Captured         bool   `json:"captured"`
+	AmountRefunded   int64  `json:"amount_refunded"`
 	ErrorDescription string `json:"error_description"`
 }
 
 func (p rzpPayment) toPayment() Payment {
 	out := Payment{ID: p.ID, OrderID: p.OrderID, AmountPaise: p.Amount, Currency: strings.ToUpper(p.Currency), FailureReason: p.ErrorDescription,
-		State: PaymentPending}
+		AmountRefundedPaise: p.AmountRefunded, State: PaymentPending}
 	switch p.Status {
 	case "captured":
 		out.State = PaymentCaptured
@@ -248,6 +249,48 @@ func (r *Razorpay) FetchPayment(ctx context.Context, c Creds, paymentID string) 
 		return Payment{}, fmt.Errorf("%w: wrong payment returned", ErrUnavailable)
 	}
 	return out.toPayment(), nil
+}
+
+// Listing limits: Razorpay allows 100 payments a page. A day with more than listPageLimit pages is refused rather than
+// cut short, so a report never claims to have seen everything when it did not.
+const (
+	listPageSize  = 100
+	listPageLimit = 200
+)
+
+// ListPayments implements Gateway. Razorpay's from and to are whole seconds and both ends count, so the half open
+// range [from, to) asks for to-1s.
+func (r *Razorpay) ListPayments(ctx context.Context, c Creds, from, to time.Time) ([]Payment, error) {
+	if !to.After(from) {
+		return nil, fmt.Errorf("%w: empty time range", ErrRejected)
+	}
+	var all []Payment
+	for page := 0; page < listPageLimit; page++ {
+		q := url.Values{}
+		q.Set("from", fmt.Sprint(from.Unix()))
+		q.Set("to", fmt.Sprint(to.Unix()-1))
+		q.Set("count", fmt.Sprint(listPageSize))
+		q.Set("skip", fmt.Sprint(page*listPageSize))
+		var out struct {
+			Items []rzpPayment `json:"items"`
+		}
+		if err := r.do(ctx, c, http.MethodGet, "/v1/payments?"+q.Encode(), nil, nil, &out); err != nil {
+			if errors.Is(err, ErrNotFound) {
+				return nil, fmt.Errorf("%w: payment list not found", ErrUnavailable)
+			}
+			return nil, err
+		}
+		for _, it := range out.Items {
+			if it.ID == "" {
+				return nil, fmt.Errorf("%w: a listed payment has no id", ErrUnavailable)
+			}
+			all = append(all, it.toPayment())
+		}
+		if len(out.Items) < listPageSize {
+			return all, nil
+		}
+	}
+	return nil, fmt.Errorf("%w: more than %d payments in one range", ErrUnavailable, listPageSize*listPageLimit)
 }
 
 // Refund implements Gateway. The refund key goes in Razorpay's refund idempotency header.
