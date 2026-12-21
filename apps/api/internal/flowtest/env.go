@@ -121,10 +121,10 @@ type Env struct {
 	Webhooks *webhooks.Service
 	// Fraud is the fraud service behind /v1/admin/fraud. It is not attached to Withdrawal (Withdrawal.Risk) by default, so
 	// the other flow tests run without checks; the fraud tests attach it with e.Withdrawal.Risk = e.Fraud.
-	Fraud *fraud.Service
-	App   *fiber.App
-	Events   *eventstest.World
-	tokens   []string
+	Fraud  *fraud.Service
+	App    *fiber.App
+	Events *eventstest.World
+	tokens []string
 }
 
 // New builds the world. The test is skipped without TEST_DATABASE_URL.
