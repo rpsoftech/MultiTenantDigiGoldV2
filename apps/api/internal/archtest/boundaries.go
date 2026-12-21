@@ -7,8 +7,8 @@ package archtest
 // (internal/notify/smtpmail is part of notify). Everything else under internal/ is shared infrastructure that any
 // module may use: config, db, httpx, txhttp, sqlq, server, wiring and the test helpers.
 var Modules = []string{
-	"audit", "auth", "changelog", "counter", "events", "kyc", "ledger", "notify", "notifydelivery",
-	"otpdelivery", "otpgate", "pricing", "purchase", "sip", "tenancy", "tenantconfig", "withdrawal",
+	"apikeys", "audit", "auth", "changelog", "counter", "events", "kyc", "ledger", "notify", "notifydelivery",
+	"otpdelivery", "otpgate", "pricing", "purchase", "sip", "tenancy", "tenantconfig", "webhooks", "withdrawal",
 }
 
 // TableOwner says which module owns every table. A table that is not listed here fails the test, so a new
@@ -36,17 +36,19 @@ var TableOwner = map[string]string{
 	"provider_configs": "tenantconfig",
 
 	"purchases": "purchase", "purchase_payments": "purchase",
+	"api_keys": "apikeys", "api_key_usage": "apikeys",
 
 	"events": "events",
 
 	// The change log lives in its own schema; its tables are named with the schema.
 	"changelog.tracked_tables": "changelog", "changelog.row_versions": "changelog", "changelog.entries": "changelog",
-	"changelog.entries_default": "changelog",
+	"changelog.entries_default": "changelog", "changelog.watermark": "changelog", "changelog.shipments": "changelog",
+	"changelog.tenant_keys": "changelog",
 
 	"notifications": "notifydelivery",
 
 	"fraud_flags": "future", "reconciliation_runs": "future", "support_tickets": "future",
-	"webhook_endpoints": "future",
+	"webhook_endpoints": "webhooks", "webhook_deliveries": "webhooks", "webhook_delivery_attempts": "webhooks",
 
 	"vendor_audit": "vendor", "vendor_clients": "vendor", "vendor_orders": "vendor", "vendor_purchases": "vendor",
 	"vendor_rates": "vendor", "vendor_settlement_lines": "vendor", "vendor_settlements": "vendor",
@@ -59,6 +61,7 @@ var PeriodicJobs = map[string][]string{
 	"events/consumer.go":      {"events.consume", "events.recover"},
 	"sip/scheduler.go":        {"sip.scheduler"},
 	"changelog/partitions.go": {"changelog.partitions"},
+	"changelog/ship.go":       {"changelog.ship"},
 }
 
 // ImportException allows module From to import the sqlc package of module To.

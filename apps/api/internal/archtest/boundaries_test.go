@@ -455,6 +455,7 @@ func TestPeriodicJobsAreRegisteredDocumentedAndRunByTheWorker(t *testing.T) {
 		"events.consume":       "Consumer.Run(",
 		"sip.scheduler":        "SIP.Run(",
 		"changelog.partitions": "Partitions.Run(",
+		"changelog.ship":       "Shipper.Run(",
 	} {
 		if !strings.Contains(string(serve), call) {
 			t.Errorf("wiring/worker.go does not start %s (%s)", job, call)

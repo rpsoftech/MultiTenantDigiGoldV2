@@ -617,6 +617,26 @@ func (ns NullWdStatusT) Value() (driver.Value, error) {
 	return string(ns.WdStatusT), nil
 }
 
+type ApiKey struct {
+	ID        int64
+	Uuid      string
+	TenantID  int64
+	Name      string
+	Prefix    string
+	KeyHash   []byte
+	Scopes    []string
+	Status    string
+	CreatedBy *int64
+	CreatedAt time.Time
+	RevokedAt *time.Time
+}
+
+type ApiKeyUsage struct {
+	ApiKeyID   int64
+	TenantID   int64
+	LastUsedAt time.Time
+}
+
 type AuditLog struct {
 	ID                   int64
 	TenantID             *int64
@@ -698,6 +718,28 @@ type ChangelogRowVersion struct {
 	Version   int64
 }
 
+type ChangelogShipment struct {
+	ID         int64
+	TenantID   int64
+	Month      time.Time
+	TxidFrom   interface{}
+	TxidTo     interface{}
+	RowCount   int32
+	SizeBytes  int64
+	Sha256     string
+	ObjectKey  string
+	VerifiedAt time.Time
+	CreatedAt  time.Time
+}
+
+type ChangelogTenantKey struct {
+	TenantID   int64
+	KeyID      string
+	WrappedDek []byte
+	Ciphertext []byte
+	CreatedAt  time.Time
+}
+
 type ChangelogTrackedTable struct {
 	TableName      string
 	KeyColumn      string
@@ -705,6 +747,12 @@ type ChangelogTrackedTable struct {
 	DroppedColumns []string
 	SchemaVersion  int32
 	UpdatedAt      time.Time
+}
+
+type ChangelogWatermark struct {
+	ID        bool
+	Txid      interface{}
+	UpdatedAt time.Time
 }
 
 type ConfigVersion struct {
@@ -1208,13 +1256,52 @@ type WalletBalance struct {
 	BalanceMg int64
 }
 
+type WebhookDelivery struct {
+	ID             int64
+	Uuid           string
+	TenantID       int64
+	EndpointID     int64
+	EventUuid      string
+	EventType      string
+	Payload        []byte
+	Status         string
+	Attempts       int32
+	ResendCount    int32
+	LastStatusCode *int32
+	LastError      *string
+	CreatedAt      time.Time
+	LastAttemptAt  *time.Time
+	DeliveredAt    *time.Time
+}
+
+type WebhookDeliveryAttempt struct {
+	ID         int64
+	TenantID   int64
+	DeliveryID int64
+	AttemptNo  int32
+	StartedAt  time.Time
+	DurationMs int32
+	StatusCode *int32
+	Error      *string
+}
+
 type WebhookEndpoint struct {
-	ID       int64
-	TenantID int64
-	Url      string
-	Secret   string
-	Events   []string
-	Active   bool
+	ID             int64
+	TenantID       int64
+	Url            string
+	Uuid           string
+	Description    string
+	EventTypes     []string
+	Status         string
+	KeyID          *string
+	WrappedDek     []byte
+	Ciphertext     []byte
+	SigningHint    string
+	SigningVersion int32
+	RotatedAt      time.Time
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	CreatedBy      *int64
 }
 
 type WithdrawalRequest struct {

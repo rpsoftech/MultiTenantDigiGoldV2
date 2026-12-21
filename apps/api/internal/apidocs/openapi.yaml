@@ -38,6 +38,12 @@ tags:
     description: Customer verification. Only masked values are stored; the full PAN is never kept.
   - name: Provider credentials
     description: The shop owner stores, rotates and revokes the tenant's own payment, messaging and ERP provider credentials. They are encrypted at rest and never returned.
+  - name: API keys
+    description: Keys for a tenant's own systems. The owner makes and revokes them; each carries scopes and finds its tenant by itself.
+  - name: Integration
+    description: Routes for a tenant's own systems, called with an API key (not a login token). The tenant comes from the key, not from the host.
+  - name: Webhooks (tenant)
+    description: Signed webhooks to the tenant's own systems. The owner registers endpoints, sees every delivery try and can send one again.
   - name: Internal
     description: Routes for the edge proxy only. Never publish them to the internet.
   - name: Webhooks
@@ -1775,12 +1781,561 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /v1/admin/api-keys:
+    get:
+      tags: [API keys]
+      operationId: listApiKeys
+      summary: List the tenant's API keys (owner)
+      description: |
+        Newest first, revoked keys included. A key is shown by its public prefix, scopes, status and last use; the key itself
+        and its hash are never returned. `scopes` lists every scope that can be granted.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The keys of the tenant.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, scopes]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ApiKey"
+                  scopes:
+                    type: array
+                    items:
+                      type: string
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags: [API keys]
+      operationId: createApiKey
+      summary: Make an API key (owner)
+      description: |
+        Returns the full key **once**, in `key`. Only its SHA-256 hash and the public prefix are stored, so a lost key cannot be
+        recovered: revoke it and make another. The answer is not cacheable. Send the key as `Authorization: Bearer <key>` (or
+        `X-API-Key`) to the routes under `/integration/v1`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, scopes]
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 80
+                scopes:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: string
+                    enum: [webhooks:read, webhooks:write]
+            example:
+              name: ERP sync
+              scopes: ["webhooks:read"]
+      responses:
+        "201":
+          description: Made. `key` is shown only here.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiKey"
+                  - type: object
+                    required: [key]
+                    properties:
+                      key:
+                        type: string
+                        description: "The full key, `dgk_<8 character prefix>_<64 hex characters>`."
+        "400":
+          description: "Empty or too long name, no scope, or an unknown scope (`bad_request`, `bad_body`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/admin/api-keys/{uuid}:
+    delete:
+      tags: [API keys]
+      operationId: revokeApiKey
+      summary: Revoke an API key (owner)
+      description: The key stops working on its next request. The row stays, marked revoked, and the change is audited.
+      parameters:
+        - name: uuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Revoked.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiKey"
+        "404":
+          description: "No such key for this tenant, or already revoked (`not_found`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /integration/v1/whoami:
+    get:
+      tags: [Integration]
+      operationId: integrationWhoami
+      summary: What this API key is
+      description: Any valid key may call it. Returns the key, its scopes and its tenant.
+      security:
+        - apiKeyAuth: []
+      responses:
+        "200":
+          description: The key.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [key_uuid, prefix, scopes, tenant_uuid]
+                properties:
+                  key_uuid:
+                    type: string
+                    format: uuid
+                  prefix:
+                    type: string
+                  scopes:
+                    type: array
+                    items:
+                      type: string
+                  tenant_uuid:
+                    type: string
+                    format: uuid
+        "401":
+          $ref: "#/components/responses/ApiKeyUnauthorized"
+        "403":
+          $ref: "#/components/responses/ApiKeyForbidden"
+  /v1/admin/webhooks:
+    get:
+      tags: [Webhooks (tenant)]
+      operationId: listWebhookEndpoints
+      summary: List the tenant's webhook endpoints (owner)
+      description: |
+        Endpoints of the tenant, newest first, with the catalogue of event types. The signing secret is never returned: an
+        endpoint shows a masked hint of it and a version that goes up on every rotation.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The endpoints and the event type catalogue.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, event_types]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/WebhookEndpoint"
+                  event_types:
+                    type: array
+                    items:
+                      type: object
+                      required: [type, description, subscribable]
+                      properties:
+                        type:
+                          type: string
+                        description:
+                          type: string
+                        subscribable:
+                          type: boolean
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags: [Webhooks (tenant)]
+      operationId: createWebhookEndpoint
+      summary: Register a webhook endpoint (owner)
+      description: |
+        The address must be https, a public host, without credentials, a query string or a fragment: the signature proves the
+        sender, so no secret needs to travel in the address. At most 20 endpoints per tenant. The signing secret is returned
+        **once**, in `secret`, and stored sealed with the platform master key. `event_types` empty means every subscribable
+        type. The answer is not cacheable. See docs/webhooks.md for the delivery format and how to verify a signature.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              properties:
+                url:
+                  type: string
+                  format: uri
+                description:
+                  type: string
+                  maxLength: 200
+                event_types:
+                  type: array
+                  items:
+                    type: string
+                    enum: [event.failed]
+            example:
+              url: https://erp.example.com/hooks/digigold
+              event_types: [event.failed]
+      responses:
+        "201":
+          description: Registered. `secret` is shown only here.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/WebhookEndpoint"
+                  - type: object
+                    required: [secret]
+                    properties:
+                      secret:
+                        type: string
+                        description: "The signing secret, `whsec_` and 64 hex characters."
+        "400":
+          description: "Bad address, unknown event type, too long description, or the endpoint limit is reached (`bad_request`, `bad_body`). The answer never repeats a secret."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: "The server has no master key to seal secrets with (`secrets_unavailable`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/admin/webhooks/{uuid}:
+    patch:
+      tags: [Webhooks (tenant)]
+      operationId: updateWebhookEndpoint
+      summary: Change a webhook endpoint (owner)
+      description: Changes only the fields sent. `status` is `active` or `disabled`; a disabled endpoint gets no new deliveries. The secret is not touched.
+      parameters:
+        - $ref: "#/components/parameters/WebhookUuid"
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                url:
+                  type: string
+                  format: uri
+                description:
+                  type: string
+                  maxLength: 200
+                event_types:
+                  type: array
+                  items:
+                    type: string
+                    enum: [event.failed]
+                status:
+                  type: string
+                  enum: [active, disabled]
+      responses:
+        "200":
+          description: Changed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookEndpoint"
+        "400":
+          description: "Bad address, type or status (`bad_request`, `bad_body`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    delete:
+      tags: [Webhooks (tenant)]
+      operationId: deleteWebhookEndpoint
+      summary: Remove a webhook endpoint (owner)
+      description: The sealed secret is wiped. Deliveries that were still waiting end as failed (`endpoint_inactive`). The delivery log is kept.
+      parameters:
+        - $ref: "#/components/parameters/WebhookUuid"
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Removed.
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/admin/webhooks/{uuid}/rotate-secret:
+    post:
+      tags: [Webhooks (tenant)]
+      operationId: rotateWebhookSecret
+      summary: Rotate the signing secret (owner)
+      description: |
+        Makes a new secret and returns it once. The old one stops signing at once: the next delivery, retries included, uses
+        the new one. Update the receiver first or accept both for a short while.
+      parameters:
+        - $ref: "#/components/parameters/WebhookUuid"
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Rotated. `secret` is shown only here.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/WebhookEndpoint"
+                  - type: object
+                    required: [secret]
+                    properties:
+                      secret:
+                        type: string
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/admin/webhooks/{uuid}/test:
+    post:
+      tags: [Webhooks (tenant)]
+      operationId: testWebhookEndpoint
+      summary: Send a test delivery (owner)
+      description: Queues one `webhook.test` delivery to an active endpoint, whatever it is subscribed to.
+      parameters:
+        - $ref: "#/components/parameters/WebhookUuid"
+      security:
+        - bearerAuth: []
+      responses:
+        "202":
+          description: Queued. Follow it in the delivery log.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [delivery_uuid]
+                properties:
+                  delivery_uuid:
+                    type: string
+                    format: uuid
+        "400":
+          description: "The endpoint is disabled (`bad_request`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/admin/webhook-deliveries:
+    get:
+      tags: [Webhooks (tenant)]
+      operationId: listWebhookDeliveries
+      summary: The webhook delivery log (owner)
+      description: Newest first. Shows status, tries, the last answer code and a short error code, never a response body.
+      parameters:
+        - $ref: "#/components/parameters/DeliveryEndpoint"
+        - $ref: "#/components/parameters/DeliveryStatus"
+        - $ref: "#/components/parameters/DeliveryLimit"
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The deliveries.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookDeliveryList"
+        "400":
+          description: "Bad filter (`bad_request`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/admin/webhook-deliveries/{uuid}:
+    get:
+      tags: [Webhooks (tenant)]
+      operationId: getWebhookDelivery
+      summary: One delivery with its tries (owner)
+      parameters:
+        - $ref: "#/components/parameters/WebhookUuid"
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The delivery and up to 100 of its latest tries.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/WebhookDelivery"
+                  - type: object
+                    required: [attempt_log]
+                    properties:
+                      attempt_log:
+                        type: array
+                        items:
+                          type: object
+                          required: [attempt, started_at, duration_ms]
+                          properties:
+                            attempt:
+                              type: integer
+                            started_at:
+                              type: string
+                              format: date-time
+                            duration_ms:
+                              type: integer
+                            status_code:
+                              type: integer
+                            error:
+                              type: string
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/admin/webhook-deliveries/{uuid}/resend:
+    post:
+      tags: [Webhooks (tenant)]
+      operationId: resendWebhookDelivery
+      summary: Send a delivery again (owner)
+      description: |
+        For a delivery that is delivered or failed. It gets a fresh set of tries. The event id stays the same, so a receiver that
+        already handled the event can drop the repeat.
+      parameters:
+        - $ref: "#/components/parameters/WebhookUuid"
+      security:
+        - bearerAuth: []
+      responses:
+        "202":
+          description: Queued.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResendAccepted"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "Still being tried, or its endpoint is not active (`not_resendable`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /integration/v1/webhook-deliveries:
+    get:
+      tags: [Integration]
+      operationId: integrationListWebhookDeliveries
+      summary: The webhook delivery log (key scope webhooks:read)
+      parameters:
+        - $ref: "#/components/parameters/DeliveryEndpoint"
+        - $ref: "#/components/parameters/DeliveryStatus"
+        - $ref: "#/components/parameters/DeliveryLimit"
+      security:
+        - apiKeyAuth: []
+      responses:
+        "200":
+          description: The deliveries of the key's tenant.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookDeliveryList"
+        "400":
+          description: "Bad filter (`bad_request`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/ApiKeyUnauthorized"
+        "403":
+          $ref: "#/components/responses/ApiKeyForbidden"
+  /integration/v1/webhook-deliveries/{uuid}/resend:
+    post:
+      tags: [Integration]
+      operationId: integrationResendWebhookDelivery
+      summary: Send a delivery again (key scope webhooks:write)
+      parameters:
+        - $ref: "#/components/parameters/WebhookUuid"
+      security:
+        - apiKeyAuth: []
+      responses:
+        "202":
+          description: Queued.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResendAccepted"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "Still being tried, or its endpoint is not active (`not_resendable`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/ApiKeyUnauthorized"
+        "403":
+          $ref: "#/components/responses/ApiKeyForbidden"
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       description: Opaque access token from a login or refresh call. It lives 15 minutes.
+    apiKeyAuth:
+      type: http
+      scheme: bearer
+      description: An API key (`dgk_...`) made by the shop owner. `X-API-Key` is accepted as well.
     internalTokenHeader:
       type: apiKey
       in: header
@@ -1791,7 +2346,42 @@ components:
       in: query
       name: token
       description: Same secret as a query parameter, for proxies that cannot set headers.
+  parameters:
+    WebhookUuid:
+      name: uuid
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    DeliveryEndpoint:
+      name: endpoint
+      in: query
+      schema:
+        type: string
+        format: uuid
+      description: Only deliveries to this endpoint.
+    DeliveryStatus:
+      name: status
+      in: query
+      schema:
+        type: string
+        enum: [pending, delivered, failed]
+    DeliveryLimit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 500
+        default: 100
   responses:
+    NotFound:
+      description: Not found for this tenant (`not_found`).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
     Unauthorized:
       description: Missing, expired or revoked access token (`unauthorized`).
       content:
@@ -1802,6 +2392,18 @@ components:
             error:
               code: unauthorized
               message: sign in required
+    ApiKeyUnauthorized:
+      description: Missing, unknown, wrong or revoked API key (`unauthorized`). Every reason looks the same.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    ApiKeyForbidden:
+      description: "The key lacks the scope the route needs (`insufficient_scope`), or the shop is suspended or read only (`tenant_suspended`, `tenant_lapsed`)."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
     Forbidden:
       description: The signed in user may not do this (`forbidden`).
       content:
@@ -2427,6 +3029,120 @@ components:
           type: string
         body_url:
           type: string
+    ApiKey:
+      type: object
+      required: [uuid, name, prefix, scopes, status, created_at]
+      properties:
+        uuid:
+          type: string
+          format: uuid
+        name:
+          type: string
+        prefix:
+          type: string
+          description: Public handle of the key, safe to show and log.
+        scopes:
+          type: array
+          items:
+            type: string
+        status:
+          type: string
+          enum: [active, revoked]
+        created_at:
+          type: string
+          format: date-time
+        revoked_at:
+          type: string
+          format: date-time
+        last_used_at:
+          type: string
+          format: date-time
+          description: Updated at most once a minute.
+    WebhookEndpoint:
+      type: object
+      required: [uuid, url, description, event_types, status, secret_hint, secret_version, rotated_at, created_at]
+      properties:
+        uuid:
+          type: string
+          format: uuid
+        url:
+          type: string
+        description:
+          type: string
+        event_types:
+          type: array
+          items:
+            type: string
+          description: Empty means every subscribable type.
+        status:
+          type: string
+          enum: [active, disabled]
+        secret_hint:
+          type: string
+          description: "`****` and the last four characters of the signing secret."
+        secret_version:
+          type: integer
+        rotated_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+    WebhookDelivery:
+      type: object
+      required: [uuid, endpoint_uuid, event_id, event_type, status, attempts, resends, created_at]
+      properties:
+        uuid:
+          type: string
+          format: uuid
+        endpoint_uuid:
+          type: string
+          format: uuid
+        event_id:
+          type: string
+          format: uuid
+          description: The id the receiver sees in `X-Webhook-Id`. Constant across tries and re-sends.
+        event_type:
+          type: string
+        status:
+          type: string
+          enum: [pending, delivered, failed]
+        attempts:
+          type: integer
+        resends:
+          type: integer
+        last_status_code:
+          type: integer
+        last_error:
+          type: string
+          description: "A code, not text: `http_status`, `timeout`, `connect`, `blocked_address`, `blocked_url`, `network`, `endpoint_inactive`, `retries_exhausted`, `secret_unavailable`."
+        created_at:
+          type: string
+          format: date-time
+        last_attempt_at:
+          type: string
+          format: date-time
+        delivered_at:
+          type: string
+          format: date-time
+    WebhookDeliveryList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/WebhookDelivery"
+    ResendAccepted:
+      type: object
+      required: [delivery_uuid, status]
+      properties:
+        delivery_uuid:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [pending]
     ProviderConfigRequest:
       type: object
       required: [provider, credentials]

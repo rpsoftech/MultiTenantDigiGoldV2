@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net/http"
 	"net/http/httptest"
 	"sync"
 	"sync/atomic"
@@ -16,6 +17,7 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/apikeys"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/counter"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
@@ -30,6 +32,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenancy"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenantconfig"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/testutil"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/webhooks"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/withdrawal"
 )
 
@@ -114,9 +117,15 @@ type Env struct {
 	// ProviderConfigs is the per-tenant credential service, sealed with MasterKey ("k1"). Logs goes to ConfigLog.
 	ProviderConfigs *tenantconfig.Service
 	ConfigLog       *bytes.Buffer
-	App             *fiber.App
-	Events          *eventstest.World
-	tokens          []string
+	// APIKeys makes and checks API keys. Its logs go to ConfigLog too.
+	APIKeys *apikeys.Service
+	// Webhooks is the webhook service. Its consumer handlers are registered on Events.Consumer. Receivers are
+	// local test servers, so the address rule and the dial guard are relaxed (see webhooks_test.go); the
+	// rules themselves have their own tests.
+	Webhooks *webhooks.Service
+	App      *fiber.App
+	Events   *eventstest.World
+	tokens   []string
 }
 
 // New builds the world. The test is skipped without TEST_DATABASE_URL.
@@ -189,9 +198,14 @@ func New(t *testing.T) *Env {
 	}
 	e.Purchase.Now = e.Clock.Now
 	purchase.Register(e.Events.Consumer, e.Purchase)
+	e.APIKeys = &apikeys.Service{Pool: d.App, Tenants: tenancy.PGStore{Pool: d.App}, Log: cfgLog, Now: e.Clock.Now}
+	e.Webhooks = &webhooks.Service{Pool: d.App, Keys: ring, Tenants: tenancy.PGStore{Pool: d.App}, Bus: e.Events.Bus, Log: cfgLog, Now: e.Clock.Now,
+		Client:   &http.Client{Timeout: 5 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
+		CheckURL: func(string) error { return nil }}
+	e.Webhooks.Register(e.Events.Consumer)
 	e.App, err = server.New(server.Deps{
 		Logger: cfgLog, DB: d.App, Auth: e.Auth, Pricing: e.Pricing, Counter: e.Counter, Withdrawal: e.Withdrawal, KYC: e.KYC,
-		ProviderConfigs: e.ProviderConfigs, Purchase: e.Purchase,
+		ProviderConfigs: e.ProviderConfigs, APIKeys: e.APIKeys, Webhooks: e.Webhooks, Purchase: e.Purchase,
 		Resolver: &tenancy.Resolver{Store: tenancy.PGStore{Pool: d.App}},
 	})
 	if err != nil {
@@ -396,4 +410,18 @@ func (e *Env) ConfigurePayments(t *testing.T, tn testutil.Tenant) PaymentCreds {
 		t.Fatal(err)
 	}
 	return c
+}
+
+// TryCallKeyHeader sends GET /integration/v1/whoami with the key in the X-API-Key header and returns the status.
+func (e *Env) TryCallKeyHeader(t *testing.T, host, key string) int {
+	t.Helper()
+	req := httptest.NewRequest("GET", "/integration/v1/whoami", nil)
+	req.Host = host
+	req.Header.Set("X-API-Key", key)
+	resp, err := e.App.Test(req, fiber.TestConfig{Timeout: 30 * time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	return resp.StatusCode
 }

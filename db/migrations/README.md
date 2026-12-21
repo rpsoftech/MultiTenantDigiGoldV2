@@ -57,3 +57,6 @@ are untouched. The ids stay opaque to clients; do not rely on their order or tim
 - Schema `changelog` with `entries` (monthly partitions plus a default), `row_versions` and `tracked_tables`. A
   trigger on each logged table writes the entry in the same transaction; see [docs/changelog.md](../../docs/changelog.md).
 - To log a new table, or change its dropped columns, call `changelog.track(...)` in a new migration. Do not edit 0014.
+- 0016 adds shipping: `watermark`, `shipments` and `tenant_keys`, reached only through `changelog.ship_batch`,
+  `changelog.record_shipments`, `changelog.tenant_key` and `changelog.put_tenant_key` (security definer). The API role
+  has no grants on the tables themselves.

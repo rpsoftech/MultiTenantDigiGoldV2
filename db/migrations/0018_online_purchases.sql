@@ -1,4 +1,4 @@
--- 0016_online_purchases.sql
+-- 0018_online_purchases.sql
 -- Online purchases: a customer pays through the tenant's own payment gateway account and the metal is credited
 -- through the ledger once the gateway says the money is captured.
 --
