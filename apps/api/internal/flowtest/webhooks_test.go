@@ -455,9 +455,17 @@ func TestTestDeliveryAndDisabledEndpoint(t *testing.T) {
 	if err := webhooks.Verify(secret, h.Get(webhooks.HeaderTimestamp), h.Get(webhooks.HeaderSignature), reqs[0].Body, e.Clock.Now(), webhooks.ReplayWindow); err != nil {
 		t.Fatal(err)
 	}
+	// A test send is a staff action on the endpoint: the audit trail names the person and the endpoint.
+	if n := e.Count(t, `SELECT count(*) FROM audit_logs a JOIN webhook_endpoints w ON w.id = a.entity_id
+		WHERE a.action = 'webhook_endpoint.test' AND a.entity = 'webhook_endpoint' AND a.actor_type = 'staff' AND a.actor_id IS NOT NULL AND w.uuid = $1`, id); n != 1 {
+		t.Fatalf("audit rows for the test send = %d, want 1", n)
+	}
 	e.Call(t, owner, "PATCH", hooksPath+"/"+id, "", map[string]any{"status": "disabled"})
 	if r := e.Call(t, owner, "POST", hooksPath+"/"+id+"/test", "", nil); r.Status != 400 {
 		t.Fatalf("test on a disabled endpoint = %d", r.Status)
+	}
+	if n := e.Count(t, `SELECT count(*) FROM audit_logs WHERE action = 'webhook_endpoint.test'`); n != 1 {
+		t.Fatalf("a refused test send left an audit row: %d", n)
 	}
 	e.registerFailingTypes(t)
 	e.failEvent(t, e.A, failingTypes.visible)
@@ -552,6 +560,11 @@ func TestIntegrationRoutesNeedScopesAndStayInTheTenant(t *testing.T) {
 	}
 	if n := e.Count(t, `SELECT count(*) FROM audit_logs WHERE action = 'webhook_delivery.resend' AND actor_type = 'api_key' AND actor_id IS NULL AND detail ? 'api_key'`); n != 1 {
 		t.Fatalf("audit rows naming the key = %d", n)
+	}
+	// The row names the delivery it acted on, not 0.
+	if n := e.Count(t, `SELECT count(*) FROM audit_logs a JOIN webhook_deliveries d ON d.id = a.entity_id
+		WHERE a.action = 'webhook_delivery.resend' AND a.entity = 'webhook_delivery' AND d.uuid = $1`, idA); n != 1 {
+		t.Fatalf("audit rows pointing at the delivery = %d, want 1", n)
 	}
 	// Filters on the list.
 	if r := call(e.A, readA, "GET", "/webhook-deliveries?status=nonsense"); r.Status != 400 {

@@ -189,11 +189,14 @@ func (s *Service) send(ctx context.Context, ev events.Event) error {
 	}
 	err = s.Pool.WithTenantTx(context.WithoutCancel(ctx), func(ctx context.Context, tx pgx.Tx) error {
 		q := webhooksdb.New(tx)
-		if _, err := q.FinishAttempt(ctx, webhooksdb.FinishAttemptParams{TenantID: tenantID, ID: row.ID, Ok: ok,
-			StatusCode: code, Error: errPtr, Now: &started}); err != nil {
+		// The try number comes from the row itself, counted in the same statement: another worker may have settled
+		// a try since this one read the row.
+		attemptNo, err := q.FinishAttempt(ctx, webhooksdb.FinishAttemptParams{TenantID: tenantID, ID: row.ID, Ok: ok,
+			StatusCode: code, Error: errPtr, Now: &started})
+		if err != nil {
 			return err
 		}
-		return q.RecordAttempt(ctx, webhooksdb.RecordAttemptParams{TenantID: tenantID, DeliveryID: row.ID, AttemptNo: row.Attempts + 1,
+		return q.RecordAttempt(ctx, webhooksdb.RecordAttemptParams{TenantID: tenantID, DeliveryID: row.ID, AttemptNo: attemptNo,
 			StartedAt: started, DurationMs: took, StatusCode: code, Error: errPtr})
 	})
 	if errors.Is(err, pgx.ErrNoRows) {

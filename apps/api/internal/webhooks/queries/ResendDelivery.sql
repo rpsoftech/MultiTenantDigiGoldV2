@@ -4,4 +4,4 @@ UPDATE webhook_deliveries d SET status = 'pending', resend_count = resend_count 
 FROM webhook_endpoints e
 WHERE d.tenant_id = sqlc.arg(tenant_id) AND d.uuid = sqlc.arg(uuid)::uuid AND d.status <> 'pending'
   AND e.id = d.endpoint_id AND e.status = 'active'
-RETURNING d.uuid::text AS uuid;
+RETURNING d.id, d.uuid::text AS uuid;

@@ -14,7 +14,7 @@ UPDATE webhook_deliveries d SET status = 'pending', resend_count = resend_count 
 FROM webhook_endpoints e
 WHERE d.tenant_id = $1 AND d.uuid = $2::uuid AND d.status <> 'pending'
   AND e.id = d.endpoint_id AND e.status = 'active'
-RETURNING d.uuid::text AS uuid
+RETURNING d.id, d.uuid::text AS uuid
 `
 
 type ResendDeliveryParams struct {
@@ -22,10 +22,15 @@ type ResendDeliveryParams struct {
 	Uuid     string
 }
 
+type ResendDeliveryRow struct {
+	ID   int64
+	Uuid string
+}
+
 // Puts a finished delivery back to pending for a fresh set of tries. A pending delivery is refused (it is still going).
-func (q *Queries) ResendDelivery(ctx context.Context, arg ResendDeliveryParams) (string, error) {
+func (q *Queries) ResendDelivery(ctx context.Context, arg ResendDeliveryParams) (ResendDeliveryRow, error) {
 	row := q.db.QueryRow(ctx, resendDelivery, arg.TenantID, arg.Uuid)
-	var uuid string
-	err := row.Scan(&uuid)
-	return uuid, err
+	var i ResendDeliveryRow
+	err := row.Scan(&i.ID, &i.Uuid)
+	return i, err
 }

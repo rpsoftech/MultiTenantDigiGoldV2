@@ -64,6 +64,8 @@ type Principal struct {
 	Scopes     []string
 	TenantID   int64 // internal: stays on the server
 	TenantUUID string
+	// TenantStatus is the shop's state when the key was used. A lapsed shop may still be read.
+	TenantStatus tenancy.Status
 }
 
 func (s *Service) now() time.Time {
@@ -226,7 +228,7 @@ func (s *Service) Authenticate(ctx context.Context, plain, method string) (Princ
 		return Principal{}, err
 	}
 	s.touch(ctx, row.TenantID, row.ID)
-	return Principal{KeyUUID: row.Uuid, Prefix: prefix, Scopes: row.Scopes, TenantID: row.TenantID, TenantUUID: tenant.UUID}, nil
+	return Principal{KeyUUID: row.Uuid, Prefix: prefix, Scopes: row.Scopes, TenantID: row.TenantID, TenantUUID: tenant.UUID, TenantStatus: tenant.Status}, nil
 }
 
 // touch records the use. It is best effort and throttled in the query: a failure never refuses the request.

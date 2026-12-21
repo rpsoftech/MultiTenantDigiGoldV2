@@ -45,7 +45,7 @@ func (s *Service) RequireKey(log *slog.Logger) fiber.Handler {
 		}
 		ctx := context.WithValue(c.Context(), principalKey{}, p)
 		ctx = db.WithTenantID(ctx, p.TenantID)
-		ctx = tenancy.NewContext(ctx, tenancy.Tenant{ID: p.TenantID, UUID: p.TenantUUID, Status: tenancy.StatusActive})
+		ctx = tenancy.NewContext(ctx, tenancy.Tenant{ID: p.TenantID, UUID: p.TenantUUID, Status: p.TenantStatus})
 		// The change log records the key as the author of what it writes.
 		ctx = db.WithActor(ctx, db.Actor{Kind: db.ActorSystem, Ref: "api_key:" + p.KeyUUID})
 		c.SetContext(ctx)

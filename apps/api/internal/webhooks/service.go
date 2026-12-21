@@ -424,7 +424,7 @@ func (s *Service) Delete(ctx context.Context, a Actor, endpointUUID string) erro
 
 // Test queues a sample delivery (webhook.test) to one endpoint, whatever it is subscribed to. It returns the
 // delivery's uuid.
-func (s *Service) Test(ctx context.Context, endpointUUID string) (string, error) {
+func (s *Service) Test(ctx context.Context, a Actor, endpointUUID string) (string, error) {
 	tenantID, ok := db.TenantID(ctx)
 	if !ok {
 		return "", db.ErrNoTenant
@@ -446,7 +446,11 @@ func (s *Service) Test(ctx context.Context, endpointUUID string) (string, error)
 		}
 		payload := []byte(`{"message":"This is a test delivery."}`)
 		result, ref, err = s.enqueue(ctx, tx, tenantID, ep.ID, uuid.Must(uuid.NewV7()).String(), EventTest, payload)
-		return err
+		if err != nil {
+			return err
+		}
+		return audit.Append(ctx, tx, tenantID, s.now(), a.entry("webhook_endpoint.test", "webhook_endpoint", ep.ID,
+			map[string]any{"delivery": result}))
 	})
 	if err != nil {
 		if errors.Is(err, ErrNotFound) || errors.Is(err, ErrBadInput) {
@@ -614,18 +618,18 @@ func (s *Service) Resend(ctx context.Context, a Actor, deliveryUUID string) erro
 		} else if err != nil {
 			return err
 		}
-		id, err := q.ResendDelivery(ctx, webhooksdb.ResendDeliveryParams{TenantID: tenantID, Uuid: deliveryUUID})
+		d, err := q.ResendDelivery(ctx, webhooksdb.ResendDeliveryParams{TenantID: tenantID, Uuid: deliveryUUID})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotResendable
 		}
 		if err != nil {
 			return err
 		}
-		ref, err = events.SaveV(ctx, tx, tenantID, SendEventType, 1, map[string]string{"delivery_id": id})
+		ref, err = events.SaveV(ctx, tx, tenantID, SendEventType, 1, map[string]string{"delivery_id": d.Uuid})
 		if err != nil {
 			return err
 		}
-		return audit.Append(ctx, tx, tenantID, now, a.entry("webhook_delivery.resend", "webhook_delivery", 0, map[string]any{"delivery": id}))
+		return audit.Append(ctx, tx, tenantID, now, a.entry("webhook_delivery.resend", "webhook_delivery", d.ID, map[string]any{"delivery": d.Uuid}))
 	})
 	if errors.Is(err, ErrNotFound) || errors.Is(err, ErrNotResendable) {
 		return err

@@ -4,6 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -233,4 +236,46 @@ func repeat(r rune, n int) []rune {
 		out[i] = r
 	}
 	return out
+}
+
+// A second worker may settle a try between this worker's read of the delivery and its own write. The try number
+// must come from the counter the update returns, or the two collide on UNIQUE (delivery_id, attempt_no).
+func TestSendNumbersTheTryFromTheCounterNotFromTheRowItRead(t *testing.T) {
+	w := newWorld(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		// Another worker finishes its own try of the same delivery while this request is in flight.
+		_, err := w.d.Admin.Exec(context.Background(), `WITH d AS (
+			UPDATE webhook_deliveries SET attempts = attempts + 1 RETURNING id, tenant_id, attempts)
+			INSERT INTO webhook_delivery_attempts (tenant_id, delivery_id, attempt_no, started_at, duration_ms, status_code)
+			SELECT tenant_id, id, attempts, now(), 1, 500 FROM d`)
+		if err != nil {
+			t.Error(err)
+		}
+		rw.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer srv.Close()
+	w.svc.Client = srv.Client()
+	if _, _, err := w.svc.Create(w.ctx(w.a), Actor{}, CreateInput{URL: srv.URL + "/in"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.svc.fanOutFailed(w.ctx(w.a), notice(w.a, visibleFailure(w.a))); err != nil {
+		t.Fatal(err)
+	}
+	var id string
+	if err := w.d.Admin.QueryRow(context.Background(), `SELECT uuid::text FROM webhook_deliveries`).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	payload, _ := json.Marshal(sendJob{DeliveryID: id})
+	err := w.svc.send(w.ctx(w.a), events.Event{TenantID: w.a.ID, Type: SendEventType, Payload: payload})
+	if err == nil || strings.Contains(err.Error(), "record attempt") {
+		t.Fatalf("send = %v, want the plain 500 failure and no clash on the try number", err)
+	}
+	var tries, last, attempts int
+	if err := w.d.Admin.QueryRow(context.Background(), `SELECT count(*), max(attempt_no), (SELECT attempts FROM webhook_deliveries) FROM webhook_delivery_attempts`).
+		Scan(&tries, &last, &attempts); err != nil {
+		t.Fatal(err)
+	}
+	if tries != 2 || last != 2 || attempts != 2 {
+		t.Fatalf("tries %d, last try number %d, counter %d; want 2, 2, 2", tries, last, attempts)
+	}
 }

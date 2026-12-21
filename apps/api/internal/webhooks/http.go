@@ -203,7 +203,7 @@ func (h handlers) test(c fiber.Ctx) error {
 	if !ok {
 		return txhttp.NotFound(c)
 	}
-	d, err := h.svc.Test(c.Context(), id)
+	d, err := h.svc.Test(c.Context(), actor(c), id)
 	if err != nil {
 		return h.fail(c, err)
 	}
