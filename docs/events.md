@@ -77,6 +77,7 @@ consumer defaults (5 tries, 2 s doubling to 5 min).
 | --- | --- | --- | --- |
 | `otp.login`, `otp.counter_credit`, `otp.withdrawal` | 3 | 1 s doubling, at most 10 s (`events.PolicyShort`) | no, platform only |
 | `notification.send` | default (5) | default | yes |
+| `purchase.refund_requested` | 10 | 10 s doubling, at most 15 min | yes |
 | `event.failed` | 3 (5 with the webhook fan out registered by the worker, 2 s doubling, at most 1 min) | 1 s doubling, at most 10 s | no |
 | `webhook.send` | 8 | 30 s doubling, at most 1 h | no (its failure notice is platform only, so a webhook never reports itself) |
 | payment and ledger effects (none yet) | 10 | 10 s doubling, at most 15 min (`events.PolicyMoney`) | yes |
@@ -138,6 +139,7 @@ object that holds ids and display values, never secrets. Treat both as an API: o
 | --- | --- | --- |
 | `otp.login`, `otp.counter_credit`, `otp.withdrawal` | 1 | `{"challenge_id": "<uuid>"}` |
 | `notification.send` (transaction backed kinds) | 1 | `{"kind": "<kind>", "reference": "<transaction uuid>"}` |
+| `purchase.refund_requested` | 1 | `{"payment_uuid": "<uuid>", "reason": "<why>"}` |
 | `event.failed` | 1 | see the section on locking |
 | `fraud.flag.raised` | 1 | `{"flag_uuid", "rule", "reason", "rule_version", "severity", "customer_uuid", "subject_uuid", "hold", "raised_at"}` (see [fraud.md](fraud.md)) |
 | `fraud.flag.resolved` | 1 | `{"flag_uuid", "rule", "reason", "resolution", "hold", "subject_uuid", "resolved_at"}` |
@@ -170,6 +172,7 @@ use public UUIDs.
 | `otp.login` | `{"challenge_id": "<uuid>"}` | customer login code request | sends the code through `notify.Sender`, deletes it |
 | `otp.counter_credit` | `{"challenge_id": "<uuid>"}` | counter credit created | same |
 | `otp.withdrawal` | `{"challenge_id": "<uuid>"}` | withdrawal request created | same |
+| `purchase.refund_requested` | `{"payment_uuid": "<uuid>", "reason": "<why>"}` | a captured online payment that cannot be credited (late, wrong amount, duplicate) | calls the shop's gateway to refund it in full, outside any transaction, then marks the payment refunded and queues the customer's notice (worker only) |
 | `notification.send` | `{"kind": "receipt.withdrawal", "reference": "<transaction uuid>"}` or `{"kind": "sip.failed", "customer_uuid": "<uuid>", "params": {...}}` | counter credit confirmed, withdrawal completed, SIP reminders, instalments, failures and cancels, and later purchases | writes one `notifications` row per channel and sends it through the providers (see `docs/notifications.md`) |
 
 ### One time code delivery

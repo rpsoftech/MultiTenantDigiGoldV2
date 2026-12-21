@@ -77,6 +77,7 @@ package (`<module>db`) is private to it.
 | `pricing` | `pricing_settings`, `rate_quotes` | none |
 | `counter` | `counter_credit_requests`, `counter_credit_otps` | `ledger`, `pricing`, `auth`, `audit`, `otpgate`, `notifydelivery` |
 | `withdrawal` | `withdrawal_requests` | `ledger`, `pricing`, `auth`, `audit`, `otpgate`, `notifydelivery` |
+| `purchase` | `purchases`, `purchase_payments` | `ledger`, `pricing`, `auth`, `audit`, `notifydelivery`, `tenantconfig` |
 | `sip` | `sips`, `sip_runs` | `ledger`, `pricing`, `auth`, `audit`, `notifydelivery` |
 | `kyc` | `kyc_verifications`, `customer_consents`, `terms_versions` | `auth`, `audit`, `notifydelivery` |
 | `events` | `events` (the outbox) | none |
@@ -119,9 +120,9 @@ fails when an entry is no longer needed, so the list can only shrink. There are 
 | Reader | Table (owner) | Today | Becomes |
 | --- | --- | --- | --- |
 | `auth`, `notifydelivery`, `otpdelivery` | `audit_logs` (audit) | write audit rows | `audit.Record(ctx, tx, entry)` |
-| `counter`, `withdrawal`, `pricing`, `sip`, `notifydelivery` | `customers` (auth) | read or lock the customer | `auth.Customers` lookup / lock |
+| `counter`, `withdrawal`, `pricing`, `purchase`, `sip`, `notifydelivery` | `customers` (auth) | read or lock the customer | `auth.Customers` lookup / lock |
 | `kyc` | `customers` (auth) | marks the customer verified | `auth.Customers.MarkVerified` |
-| `counter`, `sip` | `rate_quotes` (pricing) | read the locked quote | `pricing.Quotes.Get` |
+| `counter`, `purchase`, `sip` | `rate_quotes` (pricing) | read the locked quote | `pricing.Quotes.Get` |
 | `counter`, `withdrawal`, `notifydelivery` | `transactions` (ledger) | read a transaction | `ledger.Transactions.Get` |
 | `notifydelivery` | `ledger_entries` (ledger) | receipt lines | `ledger.Transactions.Receipt` |
 | `sip` | `payments` (ledger) | records the debit | `ledger.Payments.Record` |

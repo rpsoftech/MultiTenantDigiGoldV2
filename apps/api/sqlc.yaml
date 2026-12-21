@@ -129,6 +129,13 @@ sql:
         package: tenantconfigdb
         out: internal/tenantconfig/tenantconfigdb
   - <<: *area
+    queries: internal/purchase/queries
+    gen:
+      go:
+        <<: *go
+        package: purchasedb
+        out: internal/purchase/purchasedb
+  - <<: *area
     queries: internal/apikeys/queries
     gen:
       go:

@@ -1009,6 +1009,50 @@ type ProviderConfig struct {
 	UpdatedAt  time.Time
 }
 
+type Purchase struct {
+	ID                 int64
+	Uuid               string
+	TenantID           int64
+	CustomerID         int64
+	Metal              MetalT
+	PriceMode          PriceModeT
+	QuoteID            int64
+	AmountPaise        int64
+	QuantityMg         int64
+	RequestAmountPaise *int64
+	RequestQuantityMg  *int64
+	RatePaiseG         int64
+	LockExpiresAt      time.Time
+	Status             string
+	Provider           string
+	ProviderOrderID    *string
+	CheckoutKey        *string
+	IdempotencyKey     string
+	TransactionID      *int64
+	TransactionUuid    *string
+	PaidAt             *time.Time
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
+}
+
+type PurchasePayment struct {
+	ID                int64
+	Uuid              string
+	TenantID          int64
+	PurchaseID        int64
+	Provider          string
+	ProviderPaymentID string
+	AmountPaise       int64
+	Status            string
+	SettleReason      *string
+	ProviderRefundID  *string
+	TransactionID     *int64
+	GatewayPaidAt     *time.Time
+	RefundedAt        *time.Time
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+}
+
 type RateQuote struct {
 	ID              int64
 	Uuid            string
@@ -1080,6 +1124,41 @@ type SipRun struct {
 	ProviderPaymentID *string
 	CompletedAt       *time.Time
 	UpdatedAt         time.Time
+}
+
+type StaffMfaChallenge struct {
+	ID         int64
+	Uuid       string
+	TenantID   int64
+	StaffID    int64
+	TokenHash  string
+	Purpose    string
+	ExpiresAt  time.Time
+	Attempts   int16
+	ConsumedAt *time.Time
+	Ip         *netip.Addr
+	CreatedAt  time.Time
+}
+
+type StaffRecoveryCode struct {
+	ID        int64
+	TenantID  int64
+	StaffID   int64
+	CodeHash  string
+	CreatedAt time.Time
+	UsedAt    *time.Time
+}
+
+type StaffTotp struct {
+	ID          int64
+	TenantID    int64
+	StaffID     int64
+	KeyID       string
+	WrappedDek  []byte
+	Ciphertext  []byte
+	CreatedAt   time.Time
+	ConfirmedAt *time.Time
+	LastStep    int64
 }
 
 type StaffUser struct {

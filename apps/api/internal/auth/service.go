@@ -15,6 +15,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/events"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/otpdelivery"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/secretbox"
 )
 
 // Errors returned by the service. Handlers map them to HTTP statuses.
@@ -26,6 +27,15 @@ var (
 	ErrForbidden          = errors.New("auth: forbidden")
 	ErrNotFound           = errors.New("auth: not found")
 	ErrSendFailed         = errors.New("auth: could not send code")
+	// ErrInvalidCode is a wrong two factor code or recovery code.
+	ErrInvalidCode = errors.New("auth: invalid code")
+	// ErrMFAUnavailable means a second factor is required but cannot be checked (no master keys configured). Login
+	// fails closed instead of skipping the check.
+	ErrMFAUnavailable = errors.New("auth: two factor is not available")
+	// ErrAlreadyEnrolled is returned when two factor is already set up.
+	ErrAlreadyEnrolled = errors.New("auth: two factor already set up")
+	// ErrNotEnrolled is returned when a code is needed but two factor was never set up.
+	ErrNotEnrolled = errors.New("auth: two factor not set up")
 )
 
 // RateLimitedError says a limit was hit and how long to wait.
@@ -68,6 +78,19 @@ type Config struct {
 	OTPVerifyPerIP     int
 	StaffFailPerEmail  int // failed staff logins
 	StaffFailPerIP     int
+
+	// Keys seals TOTP secrets at rest (the same master keys as the provider credentials). Without it no one can
+	// enrol, and a role in TOTPRequiredRoles cannot sign in at all: it fails closed.
+	Keys *secretbox.Keyring
+	// TOTPRequiredRoles are the staff roles that must use a second factor. Staff of other roles use one when they
+	// have set it up.
+	TOTPRequiredRoles []string
+	// TOTPIssuer is the name the authenticator app shows. Defaults to "DigiGold".
+	TOTPIssuer       string
+	MFAChallengeTTL  time.Duration // how long a password step stays valid for the code step
+	MFAMaxAttempts   int16         // wrong codes one challenge allows
+	TOTPFailPerStaff int           // failed codes per staff member in the window
+	TOTPFailPerIP    int
 }
 
 // DefaultConfig returns the production defaults.
@@ -87,6 +110,11 @@ func DefaultConfig() Config {
 		OTPVerifyPerIP:     30,
 		StaffFailPerEmail:  5,
 		StaffFailPerIP:     20,
+		TOTPIssuer:         "DigiGold",
+		MFAChallengeTTL:    5 * time.Minute,
+		MFAMaxAttempts:     5,
+		TOTPFailPerStaff:   5,
+		TOTPFailPerIP:      20,
 	}
 }
 
@@ -120,6 +148,15 @@ func (c Config) withDefaults() Config {
 	c.OTPVerifyPerIP = pickN(c.OTPVerifyPerIP, d.OTPVerifyPerIP)
 	c.StaffFailPerEmail = pickN(c.StaffFailPerEmail, d.StaffFailPerEmail)
 	c.StaffFailPerIP = pickN(c.StaffFailPerIP, d.StaffFailPerIP)
+	c.MFAChallengeTTL = pick(c.MFAChallengeTTL, d.MFAChallengeTTL)
+	if c.MFAMaxAttempts <= 0 {
+		c.MFAMaxAttempts = d.MFAMaxAttempts
+	}
+	c.TOTPFailPerStaff = pickN(c.TOTPFailPerStaff, d.TOTPFailPerStaff)
+	c.TOTPFailPerIP = pickN(c.TOTPFailPerIP, d.TOTPFailPerIP)
+	if c.TOTPIssuer == "" {
+		c.TOTPIssuer = d.TOTPIssuer
+	}
 	return c
 }
 
@@ -167,6 +204,10 @@ type Tokens struct {
 	Subject          Subject   `json:"subject"`
 	// IsNewCustomer is true when this login created the account.
 	IsNewCustomer bool `json:"is_new_customer,omitempty"`
+	// MFA is set instead of tokens when a staff password was right but a second step is still needed.
+	MFA *MFAChallenge `json:"mfa,omitempty"`
+	// RecoveryCodes are shown once, when two factor is confirmed. They are never readable again.
+	RecoveryCodes []string `json:"recovery_codes,omitempty"`
 }
 
 // Principal is the authenticated caller of a request.
@@ -234,6 +275,20 @@ func (s *Service) StaffLogin(ctx context.Context, email, password string, m Meta
 				actor = &staffID
 			}
 			return s.audit(ctx, tx, now, tenantID, SubjectStaff, actor, "staff_login_failed", nil, m.IP, map[string]any{"email": email})
+		}
+
+		// A second step comes first when the role needs it or the member set it up.
+		step, err := s.secondStep(ctx, tx, now, tenantID, staffID, role, m)
+		if err != nil {
+			if errors.Is(err, ErrMFAUnavailable) {
+				result = err
+				return s.audit(ctx, tx, now, tenantID, SubjectStaff, &staffID, "staff_login_blocked", nil, m.IP, map[string]any{"reason": "two_factor_unavailable"})
+			}
+			return err
+		}
+		if step != nil {
+			out = Tokens{MFA: step, Subject: Subject{Type: SubjectStaff, UUID: uuid, Role: &role}}
+			return s.audit(ctx, tx, now, tenantID, SubjectStaff, &staffID, "staff_login_password_ok", nil, m.IP, map[string]any{"role": role, "next": step.Status})
 		}
 
 		out, err = s.openSession(ctx, tx, now, tenantID, Subject{Type: SubjectStaff, UUID: uuid, Role: &role}, staffID, 0, s.cfg.StaffRefreshTTL, m)

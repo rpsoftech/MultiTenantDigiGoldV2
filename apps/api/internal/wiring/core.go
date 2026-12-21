@@ -113,7 +113,11 @@ func (c *Core) APIDeps() (server.Deps, error) {
 		return deps, errors.New("AUTH_SECRET is set but REDIS_URL is not: one time codes are held in Redis until they are delivered")
 	}
 	ev := newEventParts(c.Pool, c.Redis, cfg.EventsPrefix, np, log)
-	svc, err := auth.NewService(c.Pool, ev.Dispatcher, auth.Config{Secret: []byte(cfg.AuthSecret)}, log)
+	authCfg, err := staffTOTPConfig(cfg, log)
+	if err != nil {
+		return deps, err
+	}
+	svc, err := auth.NewService(c.Pool, ev.Dispatcher, authCfg, log)
 	if err != nil {
 		return deps, err
 	}
@@ -132,6 +136,9 @@ func (c *Core) APIDeps() (server.Deps, error) {
 	deps.Fraud = newFraud(cfg, c.Pool, c.Redis, log)
 	if deps.Withdrawal != nil {
 		deps.Withdrawal.Risk = deps.Fraud
+	}
+	if err := wirePurchase(&deps, c.Pool, deps.Pricing, tc, ev, log); err != nil {
+		return deps, err
 	}
 	return deps, nil
 }
@@ -195,6 +202,10 @@ func (c *Core) NewWorker() (*Worker, error) {
 		log.Info("OTP_SENDER is not set: one time code delivery is off")
 	}
 	consumer := newConsumer(c.Pool, c.Redis, cfg.EventsPrefix, sender, np, log)
+	notifier := newEventParts(c.Pool, c.Redis, cfg.EventsPrefix, np, log).Notifier
+	if err := registerPurchaseRefunds(consumer, c.Pool, tc, notifier, log); err != nil {
+		return nil, err
+	}
 	wh, err := newWebhooks(cfg, c.Pool, c.Redis, log)
 	if err != nil {
 		return nil, err
