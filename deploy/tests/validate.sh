@@ -79,7 +79,7 @@ for env in local staging production; do
   cfg=$(docker compose --project-directory deploy/compose \
     -f deploy/compose/compose.yml -f "deploy/compose/compose.$env.yml" --profile migrate config 2>/dev/null || true)
   mig=$(printf '%s\n' "$cfg" | awk '/^  migrate:/{f=1;next} /^  [a-z]+:/{f=0} f')
-  if printf '%s\n' "$mig" | grep -q 'MIGRATIONS_DIR' && printf '%s\n' "$mig" | grep -q 'DATABASE_URL' \
+  if ! printf '%s\n' "$mig" | grep -q 'MIGRATIONS_DIR' && printf '%s\n' "$mig" | grep -q 'DATABASE_URL' \
     && printf '%s\n' "$mig" | grep -q 'migrate$'; then
     ok "compose $env migrate service"; else bad "compose $env migrate service (env or command missing)"; fi
   # "up" must not start the one-off migrate service.
@@ -94,7 +94,26 @@ uline=$(grep -n 'up -d' deploy/scripts/deploy.sh | head -1 | cut -d: -f1)
 if [ -n "$mline" ] && [ -n "$uline" ] && [ "$mline" -lt "$uline" ]; then
   ok "deploy.sh migrates before up"; else bad "deploy.sh must run the migrate container before up -d"; fi
 if grep -q 'flock' deploy/scripts/deploy.sh; then ok "deploy.sh takes a deploy lock"; else bad "deploy.sh needs a deploy lock"; fi
-if deploy/tests/deploy-migrate.sh; then ok "deploy.sh behaviour with fake docker"; else bad "deploy.sh behaviour with fake docker"; fi
+if bash deploy/tests/deploy-migrate.sh; then ok "deploy.sh behaviour with fake docker"; else bad "deploy.sh behaviour with fake docker"; fi
+
+# A server .env copied from .env.example must not change where the migrate container reads migrations.
+if grep -q '^MIGRATIONS_DIR=' .env.example; then bad ".env.example sets MIGRATIONS_DIR uncommented"; else ok ".env.example leaves MIGRATIONS_DIR unset"; fi
+if grep -q '^ENV MIGRATIONS_DIR=/' deploy/docker/api.Dockerfile; then ok "image MIGRATIONS_DIR is absolute"; else bad "image MIGRATIONS_DIR must be absolute"; fi
+envcopy=$(mktemp "deploy/tests/envcopy.XXXXXX")
+grep -vE '^\s*#|^\s*$' .env.example | grep -E '^[A-Z_]+=' > "$envcopy" || true
+printf 'AUTH_SECRET=%s\nRATES_INGEST_TOKEN=t\nVENDOR_SECRET_KEY=%s\nDATABASE_URL=postgres://u:p@db/x\nREDIS_URL=redis://r\nACME_EMAIL=o@example.test\nPLATFORM_DOMAIN=p.example.test\nIMAGE_REGISTRY=ghcr.io/example\nAPP_ENV=test\n' \
+  "$AUTH_SECRET" "$VENDOR_SECRET_KEY" >> "$envcopy"
+# The shell values above would win over the env file, so drop them for this render.
+rendered=$(unset APP_ENV DATABASE_URL REDIS_URL POSTGRES_PASSWORD ACME_EMAIL PLATFORM_DOMAIN IMAGE_REGISTRY \
+  VENDOR_SECRET_KEY AUTH_SECRET RATES_INGEST_TOKEN; IMAGE_TAG=v0.0.0 docker compose --project-directory deploy/compose \
+  --env-file "$envcopy" -f deploy/compose/compose.yml -f deploy/compose/compose.staging.yml --profile migrate config 2>/dev/null || true)
+rm -f "$envcopy"
+if [ -n "$rendered" ] && ! printf '%s\n' "$rendered" | grep -q 'MIGRATIONS_DIR'; then
+  ok "env file copied from .env.example does not override MIGRATIONS_DIR"; else bad "MIGRATIONS_DIR reaches a container from the env file"; fi
+
+# Every script and test must be executable in git (a lost bit breaks CI on Linux).
+nonexec=$(git ls-files -s deploy/tests/*.sh deploy/scripts/*.sh | awk '$1 != "100755" {print $4}')
+if [ -z "$nonexec" ]; then ok "deploy scripts are executable in git"; else bad "not executable in git: $nonexec"; fi
 
 # Required variables: compose refuses to render without each of them, and each is in .env.example.
 for var in AUTH_SECRET DATABASE_URL REDIS_URL RATES_INGEST_TOKEN VENDOR_SECRET_KEY APP_ENV; do
@@ -104,7 +123,7 @@ for var in AUTH_SECRET DATABASE_URL REDIS_URL RATES_INGEST_TOKEN VENDOR_SECRET_K
   if grep -q "^$var=" .env.example; then ok ".env.example lists $var"; else bad ".env.example lacks $var"; fi
 done
 # Optional settings the services read must still be passed through and documented.
-for var in DATABASE_ROLE TRUSTED_PROXIES KYC_PROVIDER SECRETS_KEYS MARKET_HOLIDAYS MIGRATIONS_DIR; do
+for var in DATABASE_ROLE TRUSTED_PROXIES KYC_PROVIDER SECRETS_KEYS MARKET_HOLIDAYS; do
   if grep -q "$var" deploy/compose/compose.yml; then ok "compose passes $var"; else bad "compose does not pass $var"; fi
   if grep -q "^$var=" .env.example; then ok ".env.example lists $var"; else bad ".env.example lacks $var"; fi
 done

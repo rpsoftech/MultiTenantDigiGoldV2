@@ -45,6 +45,7 @@ services:
 
   # One-off migration run. The "migrate" profile keeps "up" from starting it; deploy.sh runs it with
   # "compose run --rm migrate" before "up". It needs the database only, as the owner role in DATABASE_URL.
+  # MIGRATIONS_DIR is deliberately not passed: the image sets it (/app/db/migrations) and a server .env must not override it.
   migrate:
     <<: *service
     restart: "no"
@@ -55,7 +56,6 @@ services:
     environment:
       APP_ENV: ${APP_ENV:?set APP_ENV}
       DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
-      MIGRATIONS_DIR: ${MIGRATIONS_DIR:-/app/db/migrations}
       LOG_LEVEL: ${LOG_LEVEL:-info}
 
   # The worker is the api image with another entrypoint: event consumer, outbox recovery and the SIP scheduler.
