@@ -128,3 +128,17 @@ sql:
         <<: *go
         package: tenantconfigdb
         out: internal/tenantconfig/tenantconfigdb
+  - <<: *area
+    queries: internal/apikeys/queries
+    gen:
+      go:
+        <<: *go
+        package: apikeysdb
+        out: internal/apikeys/apikeysdb
+  - <<: *area
+    queries: internal/webhooks/queries
+    gen:
+      go:
+        <<: *go
+        package: webhooksdb
+        out: internal/webhooks/webhooksdb
