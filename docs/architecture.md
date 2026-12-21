@@ -34,6 +34,7 @@ fails when a file starts a ticker that is not registered here, and `wiring.Worke
 | `events.consume` | claims published events and runs their handlers (continuous, not timed) | worker |
 | `events.recover` | every 15 s republishes open events nobody processed (lost message, Redis outage, dead consumer) | worker |
 | `sip.scheduler` | every minute plans and runs SIP debits and reminders (only when `SIP_PROVIDER` is set) | worker |
+| `recon.daily` | hourly checks each active tenant's closed days (IST) and writes the daily reconciliation report of a day that has none or whose last run failed ([reconciliation.md](reconciliation.md)) | worker |
 | `changelog.partitions` | daily keeps the change log's monthly partitions three months ahead and alerts on entries in the default partition ([changelog.md](changelog.md)) | worker |
 | `changelog.ship` | every minute copies finished change log entries to the encrypted archive, reads each file back to verify it, records it and moves the watermark; alerts when it falls an hour behind or a file does not verify. Off unless `CHANGELOG_ARCHIVE` is set ([changelog.md](changelog.md)) | worker |
 

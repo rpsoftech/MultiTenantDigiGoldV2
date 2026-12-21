@@ -36,7 +36,7 @@ shipped months, and per-tenant export and deletion come next; the plan is in the
 The API makes a new request id for every request (it never trusts one sent by the client), returns it in the
 `X-Request-ID` header and logs it with the request. Every request starts as `anonymous`; `auth.RequireAuth` turns it
 into the signed-in staff user or customer. The worker sets `system` with the job name (`events.consume`,
-`sip.scheduler`, `changelog.partitions`, `changelog.ship`). A write made outside these paths, such as a migration or a manual fix in
+`sip.scheduler`, `changelog.partitions`, `changelog.ship`, `recon.daily`). A write made outside these paths, such as a migration or a manual fix in
 `psql`, is logged as `unknown`.
 
 ## Who can read and write it

@@ -1033,6 +1033,52 @@ type RateQuote struct {
 	MarginValue     int64
 }
 
+type ReconFinding struct {
+	ID                int64
+	Uuid              string
+	TenantID          int64
+	ReportID          int64
+	FindingType       string
+	Severity          string
+	Provider          string
+	ProviderPaymentID string
+	PurchaseUuid      *string
+	PaymentUuid       *string
+	TransactionUuid   *string
+	Metal             NullMetalT
+	ExpectedPaise     *int64
+	ActualPaise       *int64
+	ExpectedMg        *int64
+	ActualMg          *int64
+	CreatedAt         time.Time
+}
+
+type ReconReport struct {
+	ID                     int64
+	Uuid                   string
+	TenantID               int64
+	BusinessDate           time.Time
+	Version                int32
+	Status                 string
+	GatewayCheck           string
+	VendorCheck            string
+	Provider               *string
+	WindowStart            time.Time
+	WindowEnd              time.Time
+	GatewayPayments        int32
+	RecordedPayments       int32
+	LedgerCredits          int32
+	GatewayCapturedPaise   int64
+	LedgerCreditedPaise    int64
+	LedgerCreditedGoldMg   int64
+	LedgerCreditedSilverMg int64
+	FindingCount           int32
+	CriticalCount          int32
+	FailureCode            *string
+	Fingerprint            string
+	GeneratedAt            time.Time
+}
+
 type ReconciliationRun struct {
 	ID         int64
 	TenantID   *int64
@@ -1084,6 +1130,41 @@ type SipRun struct {
 	ProviderPaymentID *string
 	CompletedAt       *time.Time
 	UpdatedAt         time.Time
+}
+
+type StaffMfaChallenge struct {
+	ID         int64
+	Uuid       string
+	TenantID   int64
+	StaffID    int64
+	TokenHash  string
+	Purpose    string
+	ExpiresAt  time.Time
+	Attempts   int16
+	ConsumedAt *time.Time
+	Ip         *netip.Addr
+	CreatedAt  time.Time
+}
+
+type StaffRecoveryCode struct {
+	ID        int64
+	TenantID  int64
+	StaffID   int64
+	CodeHash  string
+	CreatedAt time.Time
+	UsedAt    *time.Time
+}
+
+type StaffTotp struct {
+	ID          int64
+	TenantID    int64
+	StaffID     int64
+	KeyID       string
+	WrappedDek  []byte
+	Ciphertext  []byte
+	CreatedAt   time.Time
+	ConfirmedAt *time.Time
+	LastStep    int64
 }
 
 type StaffUser struct {

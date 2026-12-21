@@ -54,6 +54,11 @@ func (c *Core) Serve(ctx context.Context, w *Worker, ln net.Listener) error {
 		jobs++
 	}
 
+	if w.Recon != nil {
+		start("recon.daily", func() { w.Recon.Run(ctx, time.Hour) })
+		jobs++
+	}
+
 	app := fiber.New(fiber.Config{ErrorHandler: func(fc fiber.Ctx, _ error) error {
 		return fc.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"status": "error"})
 	}})
