@@ -64,7 +64,7 @@ var ExportExcluded = map[string]string{
 	"webhook_endpoints":         "signing secrets",
 	"webhook_deliveries":        "delivery plumbing",
 	"webhook_delivery_attempts": "delivery plumbing",
-	"invoice_counters":          "number sequences, rebuilt from the invoices",
+	"invoice_counters":          "number sequences only, derived data",
 	"events":                    "the event outbox",
 	"notifications":             "message delivery queue",
 	"counter_credit_otps":       "one time code hashes",
