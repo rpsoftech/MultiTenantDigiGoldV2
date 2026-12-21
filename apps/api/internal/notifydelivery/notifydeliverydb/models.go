@@ -1086,6 +1086,41 @@ type SipRun struct {
 	UpdatedAt         time.Time
 }
 
+type StaffMfaChallenge struct {
+	ID         int64
+	Uuid       string
+	TenantID   int64
+	StaffID    int64
+	TokenHash  string
+	Purpose    string
+	ExpiresAt  time.Time
+	Attempts   int16
+	ConsumedAt *time.Time
+	Ip         *netip.Addr
+	CreatedAt  time.Time
+}
+
+type StaffRecoveryCode struct {
+	ID        int64
+	TenantID  int64
+	StaffID   int64
+	CodeHash  string
+	CreatedAt time.Time
+	UsedAt    *time.Time
+}
+
+type StaffTotp struct {
+	ID          int64
+	TenantID    int64
+	StaffID     int64
+	KeyID       string
+	WrappedDek  []byte
+	Ciphertext  []byte
+	CreatedAt   time.Time
+	ConfirmedAt *time.Time
+	LastStep    int64
+}
+
 type StaffUser struct {
 	ID           int64
 	Uuid         string

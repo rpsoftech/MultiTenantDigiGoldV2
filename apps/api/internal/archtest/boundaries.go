@@ -18,7 +18,7 @@ var TableOwner = map[string]string{
 	"tenants": "tenancy", "tenant_domains": "tenancy", "config_versions": "tenancy",
 
 	"customers": "auth", "staff_users": "auth", "auth_sessions": "auth", "auth_rate_events": "auth",
-	"otp_challenges": "auth",
+	"otp_challenges": "auth", "staff_totp": "auth", "staff_recovery_codes": "auth", "staff_mfa_challenges": "auth",
 
 	"audit_logs": "audit",
 

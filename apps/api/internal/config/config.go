@@ -28,6 +28,7 @@ type Config struct {
 	KYC             KYC
 	Secrets         Secrets
 	Changelog       Changelog
+	StaffTOTPRoles  string // staff roles that must use an authenticator code, comma separated; "none" turns it off; empty means owner when SECRETS_KEYS is set
 	AuthSecret      string // keys the OTP hash; at least 32 characters. Empty disables the auth routes
 	MigrationsDir   string
 	LogLevel        slog.Level
@@ -107,18 +108,19 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 	var errs []error
 
 	cfg := Config{
-		HTTPAddr:      get("HTTP_ADDR", ":8080"),
-		EventsPrefix:  get("EVENTS_REDIS_PREFIX", ""),
-		WorkerAddr:    get("WORKER_HTTP_ADDR", ":8083"),
-		SIPProvider:   strings.ToLower(get("SIP_PROVIDER", "")),
-		DatabaseURL:   get("DATABASE_URL", ""),
-		DatabaseRole:  get("DATABASE_ROLE", "digigold_app"),
-		RedisURL:      get("REDIS_URL", ""),
-		TLSAskToken:   get("TLS_ASK_TOKEN", ""),
-		AuthSecret:    get("AUTH_SECRET", ""),
-		Env:           strings.ToLower(get("APP_ENV", "")),
-		OTPSender:     strings.ToLower(get("OTP_SENDER", "")),
-		MigrationsDir: get("MIGRATIONS_DIR", "db/migrations"),
+		HTTPAddr:       get("HTTP_ADDR", ":8080"),
+		EventsPrefix:   get("EVENTS_REDIS_PREFIX", ""),
+		WorkerAddr:     get("WORKER_HTTP_ADDR", ":8083"),
+		SIPProvider:    strings.ToLower(get("SIP_PROVIDER", "")),
+		DatabaseURL:    get("DATABASE_URL", ""),
+		DatabaseRole:   get("DATABASE_ROLE", "digigold_app"),
+		RedisURL:       get("REDIS_URL", ""),
+		TLSAskToken:    get("TLS_ASK_TOKEN", ""),
+		AuthSecret:     get("AUTH_SECRET", ""),
+		StaffTOTPRoles: strings.ToLower(get("STAFF_TOTP_ROLES", "")),
+		Env:            strings.ToLower(get("APP_ENV", "")),
+		OTPSender:      strings.ToLower(get("OTP_SENDER", "")),
+		MigrationsDir:  get("MIGRATIONS_DIR", "db/migrations"),
 		Notify: Notify{
 			WhatsAppProvider:           strings.ToLower(get("NOTIFY_WHATSAPP_PROVIDER", "")),
 			WhatsAppFallbackProvider:   strings.ToLower(get("NOTIFY_WHATSAPP_FALLBACK_PROVIDER", "")),

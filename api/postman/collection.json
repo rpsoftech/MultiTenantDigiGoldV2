@@ -405,7 +405,7 @@
           },
           "response": [
             {
-              "name": "200 Signed in.",
+              "name": "200 Signed in (tokens), or the password was right and a second step is needed: then the answer has `mfa`\ninstead of tokens. `mfa.status` is `required` (send a code to the totp route) or `enrollment_required`\n(the role must use two factor and has not set it up: use the totp setup and confirm routes). The\n`mfa.token` lives 5 minutes.",
               "originalRequest": {
                 "method": "POST",
                 "header": [
@@ -532,6 +532,1300 @@
                   ]
                 },
                 "description": "Staff login\n\nEmail and password of a staff member of the tenant that owns the request domain. Roles are `owner`,\n`counter_staff` and `accountant`. After 5 failed attempts per email (20 per client address) in 15 minutes\nthe route answers 429."
+              },
+              "status": "Too Many Requests",
+              "code": 429,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"rate_limited\",\n    \"message\": \"too many attempts, try again later\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "503 A second factor is required but the server has no master keys to check it (`two_factor_unavailable`). Sign in fails closed.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/staff/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "staff",
+                    "login"
+                  ]
+                },
+                "description": "Staff login\n\nEmail and password of a staff member of the tenant that owns the request domain. Roles are `owner`,\n`counter_staff` and `accountant`. After 5 failed attempts per email (20 per client address) in 15 minutes\nthe route answers 429."
+              },
+              "status": "Service Unavailable",
+              "code": 503,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"two_factor_unavailable\",\n    \"message\": \"two factor sign in is not available, contact support\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Staff login, second step",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/staff/login/totp",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "staff",
+                "login",
+                "totp"
+              ]
+            },
+            "description": "Staff login, second step\n\nCompletes a staff login that answered `mfa.status = required`. Send the `mfa.token` of the login and either an\nauthenticator `code` or one `recovery_code`, not both. A code works once; a recovery code works once and is\naudited. Failed codes are rate limited and audited."
+          },
+          "response": [
+            {
+              "name": "200 Signed in.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/staff/login/totp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "staff",
+                    "login",
+                    "totp"
+                  ]
+                },
+                "description": "Staff login, second step\n\nCompletes a staff login that answered `mfa.status = required`. Send the `mfa.token` of the login and either an\nauthenticator `code` or one `recovery_code`, not both. A code works once; a recovery code works once and is\naudited. Failed codes are rate limited and audited."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"token_type\": \"Bearer\",\n  \"access_token\": \"dga_Zm9vYmFy\",\n  \"access_expires_at\": \"2026-01-01T10:15:00Z\",\n  \"refresh_token\": \"dgr_YmFyYmF6\",\n  \"refresh_expires_at\": \"2026-01-08T10:00:00Z\",\n  \"subject\": {\n    \"type\": \"staff\",\n    \"uuid\": \"3f2b8c1e-7a4d-4e9b-9c55-1d2f6a8b0c11\",\n    \"role\": \"owner\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 The body is invalid (`bad_request`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/staff/login/totp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "staff",
+                    "login",
+                    "totp"
+                  ]
+                },
+                "description": "Staff login, second step\n\nCompletes a staff login that answered `mfa.status = required`. Send the `mfa.token` of the login and either an\nauthenticator `code` or one `recovery_code`, not both. A code works once; a recovery code works once and is\naudited. Failed codes are rate limited and audited."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"bad_request\",\n    \"message\": \"invalid request body\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401 A wrong, replayed or expired code (`invalid_code`), or the second step token is unknown, expired or used up (`unauthorized`). A wrong code counts against the limits below.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/staff/login/totp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "staff",
+                    "login",
+                    "totp"
+                  ]
+                },
+                "description": "Staff login, second step\n\nCompletes a staff login that answered `mfa.status = required`. Send the `mfa.token` of the login and either an\nauthenticator `code` or one `recovery_code`, not both. A code works once; a recovery code works once and is\naudited. Failed codes are rate limited and audited."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"invalid_code\",\n    \"message\": \"wrong or expired code\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "429 Too many wrong codes (`rate_limited`). The `Retry-After` header says how many seconds to wait. The limits are 5 per staff member and 20 per client address in 15 minutes, and one second step token allows 5 wrong codes.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/staff/login/totp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "staff",
+                    "login",
+                    "totp"
+                  ]
+                },
+                "description": "Staff login, second step\n\nCompletes a staff login that answered `mfa.status = required`. Send the `mfa.token` of the login and either an\nauthenticator `code` or one `recovery_code`, not both. A code works once; a recovery code works once and is\naudited. Failed codes are rate limited and audited."
+              },
+              "status": "Too Many Requests",
+              "code": 429,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"rate_limited\",\n    \"message\": \"too many attempts, try again later\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Staff login, start two factor setup",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/staff/login/totp/setup",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "staff",
+                "login",
+                "totp",
+                "setup"
+              ]
+            },
+            "description": "Staff login, start two factor setup\n\nFor a login that answered `mfa.status = enrollment_required` (a role that must use two factor and has not set\nit up). Returns a new secret, shown once. Add it to an authenticator app, then call the confirm route."
+          },
+          "response": [
+            {
+              "name": "200 The secret and the link for the QR code. Not cached.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/staff/login/totp/setup",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "staff",
+                    "login",
+                    "totp",
+                    "setup"
+                  ]
+                },
+                "description": "Staff login, start two factor setup\n\nFor a login that answered `mfa.status = enrollment_required` (a role that must use two factor and has not set\nit up). Returns a new secret, shown once. Add it to an authenticator app, then call the confirm route."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"secret\": \"JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP\",\n  \"otpauth_uri\": \"otpauth://totp/DigiGold:owner@example.com?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=DigiGold\"\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 The body is invalid (`bad_request`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/staff/login/totp/setup",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "staff",
+                    "login",
+                    "totp",
+                    "setup"
+                  ]
+                },
+                "description": "Staff login, start two factor setup\n\nFor a login that answered `mfa.status = enrollment_required` (a role that must use two factor and has not set\nit up). Returns a new secret, shown once. Add it to an authenticator app, then call the confirm route."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"bad_request\",\n    \"message\": \"invalid request body\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401 A wrong, replayed or expired code (`invalid_code`), or the second step token is unknown, expired or used up (`unauthorized`). A wrong code counts against the limits below.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/staff/login/totp/setup",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "staff",
+                    "login",
+                    "totp",
+                    "setup"
+                  ]
+                },
+                "description": "Staff login, start two factor setup\n\nFor a login that answered `mfa.status = enrollment_required` (a role that must use two factor and has not set\nit up). Returns a new secret, shown once. Add it to an authenticator app, then call the confirm route."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"invalid_code\",\n    \"message\": \"wrong or expired code\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "503 A second factor is required but the server has no master keys to check it (`two_factor_unavailable`). Sign in fails closed.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/staff/login/totp/setup",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "staff",
+                    "login",
+                    "totp",
+                    "setup"
+                  ]
+                },
+                "description": "Staff login, start two factor setup\n\nFor a login that answered `mfa.status = enrollment_required` (a role that must use two factor and has not set\nit up). Returns a new secret, shown once. Add it to an authenticator app, then call the confirm route."
+              },
+              "status": "Service Unavailable",
+              "code": 503,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"two_factor_unavailable\",\n    \"message\": \"two factor sign in is not available, contact support\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Staff login, finish two factor setup",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/staff/login/totp/confirm",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "staff",
+                "login",
+                "totp",
+                "confirm"
+              ]
+            },
+            "description": "Staff login, finish two factor setup\n\nSends the first code of the new secret. On success two factor is on, the session opens and the one time\nrecovery codes come back in the same answer. Store them: they are never shown again."
+          },
+          "response": [
+            {
+              "name": "200 Signed in, with the recovery codes. Not cached.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/staff/login/totp/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "staff",
+                    "login",
+                    "totp",
+                    "confirm"
+                  ]
+                },
+                "description": "Staff login, finish two factor setup\n\nSends the first code of the new secret. On success two factor is on, the session opens and the one time\nrecovery codes come back in the same answer. Store them: they are never shown again."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"token_type\": \"Bearer\",\n  \"access_token\": \"dga_Zm9vYmFy\",\n  \"access_expires_at\": \"2026-01-01T10:15:00Z\",\n  \"refresh_token\": \"dgr_YmFyYmF6\",\n  \"refresh_expires_at\": \"2026-01-08T10:00:00Z\",\n  \"subject\": {\n    \"type\": \"staff\",\n    \"uuid\": \"3f2b8c1e-7a4d-4e9b-9c55-1d2f6a8b0c11\",\n    \"role\": \"owner\"\n  },\n  \"recovery_codes\": [\n    \"K7QM2-9XWDA\",\n    \"B3N8P-4TRHC\"\n  ]\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 The body is invalid (`bad_request`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/staff/login/totp/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "staff",
+                    "login",
+                    "totp",
+                    "confirm"
+                  ]
+                },
+                "description": "Staff login, finish two factor setup\n\nSends the first code of the new secret. On success two factor is on, the session opens and the one time\nrecovery codes come back in the same answer. Store them: they are never shown again."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"bad_request\",\n    \"message\": \"invalid request body\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401 A wrong, replayed or expired code (`invalid_code`), or the second step token is unknown, expired or used up (`unauthorized`). A wrong code counts against the limits below.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/staff/login/totp/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "staff",
+                    "login",
+                    "totp",
+                    "confirm"
+                  ]
+                },
+                "description": "Staff login, finish two factor setup\n\nSends the first code of the new secret. On success two factor is on, the session opens and the one time\nrecovery codes come back in the same answer. Store them: they are never shown again."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"invalid_code\",\n    \"message\": \"wrong or expired code\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "409 Two factor is already set up (`already_enrolled`), or was never started (`not_enrolled`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/staff/login/totp/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "staff",
+                    "login",
+                    "totp",
+                    "confirm"
+                  ]
+                },
+                "description": "Staff login, finish two factor setup\n\nSends the first code of the new secret. On success two factor is on, the session opens and the one time\nrecovery codes come back in the same answer. Store them: they are never shown again."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"already_enrolled\",\n    \"message\": \"two factor is already set up\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "429 Too many wrong codes (`rate_limited`). The `Retry-After` header says how many seconds to wait. The limits are 5 per staff member and 20 per client address in 15 minutes, and one second step token allows 5 wrong codes.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/staff/login/totp/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "staff",
+                    "login",
+                    "totp",
+                    "confirm"
+                  ]
+                },
+                "description": "Staff login, finish two factor setup\n\nSends the first code of the new secret. On success two factor is on, the session opens and the one time\nrecovery codes come back in the same answer. Store them: they are never shown again."
+              },
+              "status": "Too Many Requests",
+              "code": 429,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"rate_limited\",\n    \"message\": \"too many attempts, try again later\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Start two factor setup (signed in)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/staff/totp/setup",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "staff",
+                "totp",
+                "setup"
+              ]
+            },
+            "description": "Start two factor setup (signed in)\n\nStarts two factor for the signed in staff member. Replaces an earlier setup that was never confirmed. Once\nconfirmed, two factor cannot be started again (`already_enrolled`)."
+          },
+          "response": [
+            {
+              "name": "200 The secret and the link for the QR code. Not cached.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/staff/totp/setup",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "staff",
+                    "totp",
+                    "setup"
+                  ]
+                },
+                "description": "Start two factor setup (signed in)\n\nStarts two factor for the signed in staff member. Replaces an earlier setup that was never confirmed. Once\nconfirmed, two factor cannot be started again (`already_enrolled`)."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"secret\": \"JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP\",\n  \"otpauth_uri\": \"otpauth://totp/DigiGold:owner@example.com?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=DigiGold\"\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401 Missing, expired or revoked access token (`unauthorized`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/staff/totp/setup",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "staff",
+                    "totp",
+                    "setup"
+                  ]
+                },
+                "description": "Start two factor setup (signed in)\n\nStarts two factor for the signed in staff member. Replaces an earlier setup that was never confirmed. Once\nconfirmed, two factor cannot be started again (`already_enrolled`)."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"unauthorized\",\n    \"message\": \"sign in required\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "403 Not a staff session (`forbidden`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/staff/totp/setup",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "staff",
+                    "totp",
+                    "setup"
+                  ]
+                },
+                "description": "Start two factor setup (signed in)\n\nStarts two factor for the signed in staff member. Replaces an earlier setup that was never confirmed. Once\nconfirmed, two factor cannot be started again (`already_enrolled`)."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"forbidden\",\n    \"message\": \"not allowed\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "409 Two factor is already set up (`already_enrolled`), or was never started (`not_enrolled`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/staff/totp/setup",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "staff",
+                    "totp",
+                    "setup"
+                  ]
+                },
+                "description": "Start two factor setup (signed in)\n\nStarts two factor for the signed in staff member. Replaces an earlier setup that was never confirmed. Once\nconfirmed, two factor cannot be started again (`already_enrolled`)."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"already_enrolled\",\n    \"message\": \"two factor is already set up\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "503 A second factor is required but the server has no master keys to check it (`two_factor_unavailable`). Sign in fails closed.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/staff/totp/setup",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "staff",
+                    "totp",
+                    "setup"
+                  ]
+                },
+                "description": "Start two factor setup (signed in)\n\nStarts two factor for the signed in staff member. Replaces an earlier setup that was never confirmed. Once\nconfirmed, two factor cannot be started again (`already_enrolled`)."
+              },
+              "status": "Service Unavailable",
+              "code": 503,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"two_factor_unavailable\",\n    \"message\": \"two factor sign in is not available, contact support\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Finish two factor setup (signed in)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/staff/totp/confirm",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "staff",
+                "totp",
+                "confirm"
+              ]
+            },
+            "description": "Finish two factor setup (signed in)\n\nSends the first code of the new secret. Turns two factor on and returns the one time recovery codes."
+          },
+          "response": [
+            {
+              "name": "200 Two factor is on. Not cached.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/staff/totp/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "staff",
+                    "totp",
+                    "confirm"
+                  ]
+                },
+                "description": "Finish two factor setup (signed in)\n\nSends the first code of the new secret. Turns two factor on and returns the one time recovery codes."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"recovery_codes\": [\n    \"K7QM2-9XWDA\",\n    \"B3N8P-4TRHC\"\n  ]\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 The body is invalid (`bad_request`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/staff/totp/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "staff",
+                    "totp",
+                    "confirm"
+                  ]
+                },
+                "description": "Finish two factor setup (signed in)\n\nSends the first code of the new secret. Turns two factor on and returns the one time recovery codes."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"bad_request\",\n    \"message\": \"invalid request body\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401 A wrong, replayed or expired code (`invalid_code`), or the second step token is unknown, expired or used up (`unauthorized`). A wrong code counts against the limits below.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/staff/totp/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "staff",
+                    "totp",
+                    "confirm"
+                  ]
+                },
+                "description": "Finish two factor setup (signed in)\n\nSends the first code of the new secret. Turns two factor on and returns the one time recovery codes."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"invalid_code\",\n    \"message\": \"wrong or expired code\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "403 Not a staff session (`forbidden`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/staff/totp/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "staff",
+                    "totp",
+                    "confirm"
+                  ]
+                },
+                "description": "Finish two factor setup (signed in)\n\nSends the first code of the new secret. Turns two factor on and returns the one time recovery codes."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"forbidden\",\n    \"message\": \"not allowed\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "409 Two factor is already set up (`already_enrolled`), or was never started (`not_enrolled`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/staff/totp/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "staff",
+                    "totp",
+                    "confirm"
+                  ]
+                },
+                "description": "Finish two factor setup (signed in)\n\nSends the first code of the new secret. Turns two factor on and returns the one time recovery codes."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"already_enrolled\",\n    \"message\": \"two factor is already set up\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "429 Too many wrong codes (`rate_limited`). The `Retry-After` header says how many seconds to wait. The limits are 5 per staff member and 20 per client address in 15 minutes, and one second step token allows 5 wrong codes.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/staff/totp/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "staff",
+                    "totp",
+                    "confirm"
+                  ]
+                },
+                "description": "Finish two factor setup (signed in)\n\nSends the first code of the new secret. Turns two factor on and returns the one time recovery codes."
+              },
+              "status": "Too Many Requests",
+              "code": 429,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"rate_limited\",\n    \"message\": \"too many attempts, try again later\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Replace the recovery codes",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/staff/totp/recovery-codes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "staff",
+                "totp",
+                "recovery-codes"
+              ]
+            },
+            "description": "Replace the recovery codes\n\nMakes a new set of recovery codes and invalidates the old ones. Needs a current authenticator code."
+          },
+          "response": [
+            {
+              "name": "200 The new codes. Not cached.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/staff/totp/recovery-codes",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "staff",
+                    "totp",
+                    "recovery-codes"
+                  ]
+                },
+                "description": "Replace the recovery codes\n\nMakes a new set of recovery codes and invalidates the old ones. Needs a current authenticator code."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"recovery_codes\": [\n    \"K7QM2-9XWDA\",\n    \"B3N8P-4TRHC\"\n  ]\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 The body is invalid (`bad_request`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/staff/totp/recovery-codes",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "staff",
+                    "totp",
+                    "recovery-codes"
+                  ]
+                },
+                "description": "Replace the recovery codes\n\nMakes a new set of recovery codes and invalidates the old ones. Needs a current authenticator code."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"bad_request\",\n    \"message\": \"invalid request body\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401 A wrong, replayed or expired code (`invalid_code`), or the second step token is unknown, expired or used up (`unauthorized`). A wrong code counts against the limits below.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/staff/totp/recovery-codes",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "staff",
+                    "totp",
+                    "recovery-codes"
+                  ]
+                },
+                "description": "Replace the recovery codes\n\nMakes a new set of recovery codes and invalidates the old ones. Needs a current authenticator code."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"invalid_code\",\n    \"message\": \"wrong or expired code\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "403 Not a staff session (`forbidden`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/staff/totp/recovery-codes",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "staff",
+                    "totp",
+                    "recovery-codes"
+                  ]
+                },
+                "description": "Replace the recovery codes\n\nMakes a new set of recovery codes and invalidates the old ones. Needs a current authenticator code."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"forbidden\",\n    \"message\": \"not allowed\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "409 Two factor is already set up (`already_enrolled`), or was never started (`not_enrolled`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/staff/totp/recovery-codes",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "staff",
+                    "totp",
+                    "recovery-codes"
+                  ]
+                },
+                "description": "Replace the recovery codes\n\nMakes a new set of recovery codes and invalidates the old ones. Needs a current authenticator code."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"already_enrolled\",\n    \"message\": \"two factor is already set up\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "429 Too many wrong codes (`rate_limited`). The `Retry-After` header says how many seconds to wait. The limits are 5 per staff member and 20 per client address in 15 minutes, and one second step token allows 5 wrong codes.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/staff/totp/recovery-codes",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "staff",
+                    "totp",
+                    "recovery-codes"
+                  ]
+                },
+                "description": "Replace the recovery codes\n\nMakes a new set of recovery codes and invalidates the old ones. Needs a current authenticator code."
               },
               "status": "Too Many Requests",
               "code": 429,
