@@ -32,6 +32,8 @@ tags:
     description: Counter credits. Staff credit metal a customer paid for at the shop, confirmed by a customer code.
   - name: Withdrawals
     description: Redemption at the shop counter, by customer code. Nothing is sold online.
+  - name: Purchases
+    description: Online purchases paid through the shop's own payment gateway account. The server prices and locks; the metal is credited once, when the gateway confirms the money.
   - name: KYC
     description: Customer verification. Only masked values are stored; the full PAN is never kept.
   - name: Provider credentials
@@ -179,11 +181,17 @@ paths:
               example: {email: owner@example.com, password: correct horse battery}
         responses:
           "200":
-            description: Signed in.
+            description: |
+              Signed in (tokens), or the password was right and a second step is needed: then the answer has `mfa`
+              instead of tokens. `mfa.status` is `required` (send a code to the totp route) or `enrollment_required`
+              (the role must use two factor and has not set it up: use the totp setup and confirm routes). The
+              `mfa.token` lives 5 minutes.
             content:
               application/json:
                 schema:
-                  $ref: "#/components/schemas/Tokens"
+                  oneOf:
+                    - $ref: "#/components/schemas/Tokens"
+                    - $ref: "#/components/schemas/StaffMfaStep"
                 example: {token_type: Bearer, access_token: dga_Zm9vYmFy, access_expires_at: "2026-01-01T10:15:00Z", refresh_token: dgr_YmFyYmF6, refresh_expires_at: "2026-01-08T10:00:00Z", subject: {type: staff, uuid: 3f2b8c1e-7a4d-4e9b-9c55-1d2f6a8b0c11, role: owner}}
           "400":
             description: The body is missing the email or password (`bad_request`).
@@ -207,6 +215,392 @@ paths:
                     message: wrong email or password
           "429":
             description: Too many attempts (`rate_limited`). The `Retry-After` header says how many seconds to wait.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: rate_limited
+                    message: too many attempts, try again later
+          "503":
+            description: A second factor is required but the server has no master keys to check it (`two_factor_unavailable`). Sign in fails closed.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: two_factor_unavailable
+                    message: two factor sign in is not available, contact support
+  /v1/auth/staff/login/totp:
+    post:
+        tags: [Auth]
+        operationId: staffLoginTotp
+        summary: Staff login, second step
+        description: |
+          Completes a staff login that answered `mfa.status = required`. Send the `mfa.token` of the login and either an
+          authenticator `code` or one `recovery_code`, not both. A code works once; a recovery code works once and is
+          audited. Failed codes are rate limited and audited.
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffTotpRequest"
+              example: {mfa_token: dgm_Zm9vYmFy, code: "123456"}
+        responses:
+          "200":
+            description: Signed in.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Tokens"
+                example: {token_type: Bearer, access_token: dga_Zm9vYmFy, access_expires_at: "2026-01-01T10:15:00Z", refresh_token: dgr_YmFyYmF6, refresh_expires_at: "2026-01-08T10:00:00Z", subject: {type: staff, uuid: 3f2b8c1e-7a4d-4e9b-9c55-1d2f6a8b0c11, role: owner}}
+          "400":
+            description: The body is invalid (`bad_request`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: bad_request
+                    message: invalid request body
+          "401":
+            description: A wrong, replayed or expired code (`invalid_code`), or the second step token is unknown, expired or used up (`unauthorized`). A wrong code counts against the limits below.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: invalid_code
+                    message: wrong or expired code
+          "429":
+            description: Too many wrong codes (`rate_limited`). The `Retry-After` header says how many seconds to wait. The limits are 5 per staff member and 20 per client address in 15 minutes, and one second step token allows 5 wrong codes.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: rate_limited
+                    message: too many attempts, try again later
+  /v1/auth/staff/login/totp/setup:
+    post:
+        tags: [Auth]
+        operationId: staffLoginTotpSetup
+        summary: Staff login, start two factor setup
+        description: |
+          For a login that answered `mfa.status = enrollment_required` (a role that must use two factor and has not set
+          it up). Returns a new secret, shown once. Add it to an authenticator app, then call the confirm route.
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffMfaToken"
+              example: {mfa_token: dgm_Zm9vYmFy}
+        responses:
+          "200":
+            description: The secret and the link for the QR code. Not cached.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/TotpEnrollment"
+                example: {secret: JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP, otpauth_uri: "otpauth://totp/DigiGold:owner@example.com?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=DigiGold"}
+          "400":
+            description: The body is invalid (`bad_request`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: bad_request
+                    message: invalid request body
+          "401":
+            description: A wrong, replayed or expired code (`invalid_code`), or the second step token is unknown, expired or used up (`unauthorized`). A wrong code counts against the limits below.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: invalid_code
+                    message: wrong or expired code
+          "503":
+            description: A second factor is required but the server has no master keys to check it (`two_factor_unavailable`). Sign in fails closed.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: two_factor_unavailable
+                    message: two factor sign in is not available, contact support
+  /v1/auth/staff/login/totp/confirm:
+    post:
+        tags: [Auth]
+        operationId: staffLoginTotpConfirm
+        summary: Staff login, finish two factor setup
+        description: |
+          Sends the first code of the new secret. On success two factor is on, the session opens and the one time
+          recovery codes come back in the same answer. Store them: they are never shown again.
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffTotpConfirmRequest"
+              example: {mfa_token: dgm_Zm9vYmFy, code: "123456"}
+        responses:
+          "200":
+            description: Signed in, with the recovery codes. Not cached.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Tokens"
+                example: {token_type: Bearer, access_token: dga_Zm9vYmFy, access_expires_at: "2026-01-01T10:15:00Z", refresh_token: dgr_YmFyYmF6, refresh_expires_at: "2026-01-08T10:00:00Z", subject: {type: staff, uuid: 3f2b8c1e-7a4d-4e9b-9c55-1d2f6a8b0c11, role: owner}, recovery_codes: [K7QM2-9XWDA, B3N8P-4TRHC]}
+          "400":
+            description: The body is invalid (`bad_request`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: bad_request
+                    message: invalid request body
+          "401":
+            description: A wrong, replayed or expired code (`invalid_code`), or the second step token is unknown, expired or used up (`unauthorized`). A wrong code counts against the limits below.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: invalid_code
+                    message: wrong or expired code
+          "409":
+            description: Two factor is already set up (`already_enrolled`), or was never started (`not_enrolled`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: already_enrolled
+                    message: two factor is already set up
+          "429":
+            description: Too many wrong codes (`rate_limited`). The `Retry-After` header says how many seconds to wait. The limits are 5 per staff member and 20 per client address in 15 minutes, and one second step token allows 5 wrong codes.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: rate_limited
+                    message: too many attempts, try again later
+  /v1/auth/staff/totp/setup:
+    post:
+        tags: [Auth]
+        operationId: staffTotpSetup
+        summary: Start two factor setup (signed in)
+        description: |
+          Starts two factor for the signed in staff member. Replaces an earlier setup that was never confirmed. Once
+          confirmed, two factor cannot be started again (`already_enrolled`).
+        security:
+          - bearerAuth: []
+        responses:
+          "200":
+            description: The secret and the link for the QR code. Not cached.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/TotpEnrollment"
+                example: {secret: JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP, otpauth_uri: "otpauth://totp/DigiGold:owner@example.com?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=DigiGold"}
+          "401":
+            description: Missing, expired or revoked access token (`unauthorized`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: unauthorized
+                    message: sign in required
+          "403":
+            description: Not a staff session (`forbidden`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: forbidden
+                    message: not allowed
+          "409":
+            description: Two factor is already set up (`already_enrolled`), or was never started (`not_enrolled`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: already_enrolled
+                    message: two factor is already set up
+          "503":
+            description: A second factor is required but the server has no master keys to check it (`two_factor_unavailable`). Sign in fails closed.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: two_factor_unavailable
+                    message: two factor sign in is not available, contact support
+  /v1/auth/staff/totp/confirm:
+    post:
+        tags: [Auth]
+        operationId: staffTotpConfirm
+        summary: Finish two factor setup (signed in)
+        description: |
+          Sends the first code of the new secret. Turns two factor on and returns the one time recovery codes.
+        security:
+          - bearerAuth: []
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffCodeRequest"
+              example: {code: "123456"}
+        responses:
+          "200":
+            description: Two factor is on. Not cached.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/RecoveryCodes"
+                example: {recovery_codes: [K7QM2-9XWDA, B3N8P-4TRHC]}
+          "400":
+            description: The body is invalid (`bad_request`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: bad_request
+                    message: invalid request body
+          "401":
+            description: A wrong, replayed or expired code (`invalid_code`), or the second step token is unknown, expired or used up (`unauthorized`). A wrong code counts against the limits below.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: invalid_code
+                    message: wrong or expired code
+          "403":
+            description: Not a staff session (`forbidden`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: forbidden
+                    message: not allowed
+          "409":
+            description: Two factor is already set up (`already_enrolled`), or was never started (`not_enrolled`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: already_enrolled
+                    message: two factor is already set up
+          "429":
+            description: Too many wrong codes (`rate_limited`). The `Retry-After` header says how many seconds to wait. The limits are 5 per staff member and 20 per client address in 15 minutes, and one second step token allows 5 wrong codes.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: rate_limited
+                    message: too many attempts, try again later
+  /v1/auth/staff/totp/recovery-codes:
+    post:
+        tags: [Auth]
+        operationId: staffTotpRecoveryCodes
+        summary: Replace the recovery codes
+        description: |
+          Makes a new set of recovery codes and invalidates the old ones. Needs a current authenticator code.
+        security:
+          - bearerAuth: []
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffCodeRequest"
+              example: {code: "123456"}
+        responses:
+          "200":
+            description: The new codes. Not cached.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/RecoveryCodes"
+                example: {recovery_codes: [K7QM2-9XWDA, B3N8P-4TRHC]}
+          "400":
+            description: The body is invalid (`bad_request`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: bad_request
+                    message: invalid request body
+          "401":
+            description: A wrong, replayed or expired code (`invalid_code`), or the second step token is unknown, expired or used up (`unauthorized`). A wrong code counts against the limits below.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: invalid_code
+                    message: wrong or expired code
+          "403":
+            description: Not a staff session (`forbidden`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: forbidden
+                    message: not allowed
+          "409":
+            description: Two factor is already set up (`already_enrolled`), or was never started (`not_enrolled`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: already_enrolled
+                    message: two factor is already set up
+          "429":
+            description: Too many wrong codes (`rate_limited`). The `Retry-After` header says how many seconds to wait. The limits are 5 per staff member and 20 per client address in 15 minutes, and one second step token allows 5 wrong codes.
             content:
               application/json:
                 schema:
@@ -1175,6 +1569,240 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /v1/purchases:
+    post:
+      tags: [Purchases]
+      operationId: createPurchase
+      summary: Start an online purchase (customer)
+      description: |
+        The signed in customer starts buying gold or silver with an online payment. The server prices the order itself
+        (`amount_paise` or `quantity_mg`, exactly one), locks that price for 2 to 3 minutes, stores the purchase and opens an
+        order with the shop's own payment gateway account for exactly the locked amount. The customer's checkout then pays
+        that order with `order_id` and `checkout_key`.
+
+        `displayed_rate_paise_g` is the final rate per gram the customer saw. It decides nothing: if it is further from the
+        server's rate than the slippage limit (0.5% by default) the call is refused with `price_moved`, so the customer
+        sees the real price before paying. The quantity credited is the locked quantity, whatever the gateway charges later.
+
+        There is no platform payment account. A shop that has not stored its own payment credentials cannot take online
+        payments (`payment_not_configured`).
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: 8 to 100 visible characters. A retry with the same key and body returns the first purchase and opens no second order.
+          schema:
+            type: string
+            minLength: 8
+            maxLength: 100
+            example: 7f3c2a10-5b1e-4c55-9d0e-1a2b3c4d5e6f
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PurchaseRequest"
+            example:
+              metal: gold
+              amount_paise: 600000
+              displayed_rate_paise_g: 600000
+      responses:
+        "201":
+          description: Purchase created and the gateway order opened.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Purchase"
+        "200":
+          description: Same Idempotency-Key as an earlier call. The first purchase (if its gateway order was missing, it is opened now while the price lock holds).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Purchase"
+        "400":
+          description: "Invalid input, no Idempotency-Key, or no `displayed_rate_paise_g`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: "`price_moved` (the displayed rate is too far from the server's) or `idempotency_key_reused`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "410":
+          description: "`lock_expired`: a retry came after the price lock ran out and the gateway order was never opened."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: "`payment_not_configured` (the shop has no payment credentials), or a pricing limit such as `kyc_required`, `below_minimum` or `over_limit`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          description: "`gateway_unavailable`: the gateway did not open the order. Retry with the same key."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Prices are paused (closed market or stale rate), or the shop's payment provider is not supported here.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/purchases/{uuid}:
+    get:
+      tags: [Purchases]
+      operationId: getPurchase
+      summary: Read one of the customer's purchases
+      description: Another customer's purchase is `404`. `state` is derived from the order and its payments.
+      parameters:
+        - name: uuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The purchase.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Purchase"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: No such purchase for this customer.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/purchases/{uuid}/confirm:
+    post:
+      tags: [Purchases]
+      operationId: confirmPurchase
+      summary: Hand over the checkout's payment proof (customer)
+      description: |
+        After paying, the customer's checkout returns a payment id and a signature. The server checks the signature with
+        the shop's key, asks the gateway what the payment really is (amount, order, state), and settles it. The gateway's
+        webhook does the same, and the two can arrive in any order or together: the metal is credited once. Safe to repeat.
+
+        A payment the gateway still calls pending changes nothing and the purchase is returned as it is (poll `GET`). A
+        payment that was captured but cannot be credited (it came after the price lock ran out, or for another amount than
+        the order) is refunded in full automatically: the purchase shows `refund_pending`, then `refunded`.
+      parameters:
+        - name: uuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PurchaseConfirmRequest"
+      responses:
+        "200":
+          description: The purchase after settling.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Purchase"
+        "400":
+          description: Invalid input.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: No such purchase for this customer.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: "`bad_payment_proof`: the signature does not match, or the payment belongs to another order."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          description: "`gateway_unavailable`. Retry."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/webhooks/payments/{provider}:
+    post:
+      tags: [Webhooks]
+      operationId: receivePaymentEvent
+      summary: Payment and refund events from the shop's gateway
+      description: |
+        Called by the shop's own payment gateway account. The shop sets this URL, on its own domain, as the webhook URL
+        in its gateway dashboard and stores the gateway's webhook secret with its payment credentials. The tenant is the
+        one that owns the request host; no login is needed. The server checks the signature (Razorpay sends it in
+        `X-Razorpay-Signature`) with that tenant's webhook secret before it reads or writes anything.
+
+        Every way of failing the check (no payment configuration, another provider, no webhook secret, a signature made with
+        another shop's secret, a wrong signature) is the same `401 invalid_webhook`.
+
+        A verified event for an order the tenant does not know, or one this platform has no use for, is answered `200` with
+        `status: ignored`. `payment.captured` credits the metal once per payment id (a repeat is `applied` and changes
+        nothing). `payment.failed` is recorded and credits nothing. `refund.processed` and `refund.failed` follow the refunds
+        this platform asked for.
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          description: Registry name of the shop's payment provider.
+          schema:
+            type: string
+            example: razorpay
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: The event was verified.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    enum: [applied, ignored]
+        "401":
+          description: "`invalid_webhook`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /v1/rates:
     get:
       tags: [Pricing]
@@ -2649,6 +3277,109 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
   schemas:
+    PurchaseRequest:
+      type: object
+      required: [metal, displayed_rate_paise_g]
+      description: Give exactly one of `amount_paise` and `quantity_mg`.
+      properties:
+        metal:
+          type: string
+          enum: [gold, silver]
+        amount_paise:
+          type: integer
+          format: int64
+          description: What to spend, GST included, in paise.
+        quantity_mg:
+          type: integer
+          format: int64
+          description: What to buy, in milligrams.
+        displayed_rate_paise_g:
+          type: integer
+          format: int64
+          description: The final rate per gram the customer saw, in paise. Only checked against the server's rate.
+    PurchaseConfirmRequest:
+      type: object
+      required: [payment_id, signature]
+      properties:
+        payment_id:
+          type: string
+          description: The gateway's payment id from the checkout result.
+        signature:
+          type: string
+          description: The gateway's signature over the order id and payment id from the checkout result.
+    PurchasePayment:
+      type: object
+      required: [uuid, status, amount_paise]
+      properties:
+        uuid:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [failed, credited, refund_due, refunded, refund_failed]
+        amount_paise:
+          type: integer
+          format: int64
+        reason:
+          type: string
+          description: Why a captured payment is refunded (`amount_mismatch`, `price lock expired`, `duplicate payment`).
+    Purchase:
+      type: object
+      required: [uuid, state, metal, price_mode, amount_paise, quantity_mg, rate_paise_g, lock_expires_at, created_at, provider, payments]
+      properties:
+        uuid:
+          type: string
+          format: uuid
+        state:
+          type: string
+          enum: [awaiting_payment, paid, expired, refund_pending, refunded, refund_failed]
+          description: |
+            `awaiting_payment` the order is open; `paid` the metal is credited; `expired` the price lock ran out with no
+            money captured; `refund_pending` money was captured but cannot be credited and a full refund is on its way;
+            `refunded` the refund was made; `refund_failed` the gateway did not take the refund and staff must act.
+        metal:
+          type: string
+        price_mode:
+          type: string
+          enum: [dynamic, fixed]
+        amount_paise:
+          type: integer
+          format: int64
+          description: The locked amount the order was opened for.
+        quantity_mg:
+          type: integer
+          format: int64
+          description: The locked quantity credited on payment. It never changes.
+        rate_paise_g:
+          type: integer
+          format: int64
+        lock_expires_at:
+          type: string
+          format: date-time
+          description: A payment the gateway says was made after this time is refunded, not credited.
+        created_at:
+          type: string
+          format: date-time
+        provider:
+          type: string
+          example: razorpay
+        order_id:
+          type: string
+          description: The gateway order the checkout pays.
+        checkout_key:
+          type: string
+          description: The public key the checkout needs (a key id, never a secret).
+        transaction_uuid:
+          type: string
+          format: uuid
+          description: The ledger transaction of the credit, once paid.
+        paid_at:
+          type: string
+          format: date-time
+        payments:
+          type: array
+          items:
+            $ref: "#/components/schemas/PurchasePayment"
     StaffLoginRequest:
       type: object
       required: [email, password]
@@ -2658,6 +3389,75 @@ components:
         password:
           type: string
           format: password
+    StaffMfaStep:
+      type: object
+      required: [mfa, subject]
+      properties:
+        mfa:
+          type: object
+          required: [status, token, expires_at]
+          properties:
+            status:
+              type: string
+              enum: [required, enrollment_required]
+            token:
+              type: string
+              description: Opaque, short lived. Send it to the totp routes.
+            expires_at:
+              type: string
+              format: date-time
+        subject:
+          $ref: "#/components/schemas/Subject"
+    StaffMfaToken:
+      type: object
+      required: [mfa_token]
+      properties:
+        mfa_token:
+          type: string
+    StaffTotpRequest:
+      type: object
+      required: [mfa_token]
+      properties:
+        mfa_token:
+          type: string
+        code:
+          type: string
+          description: Six digit code of the authenticator app. Send this or `recovery_code`.
+        recovery_code:
+          type: string
+          description: One recovery code, for example `K7QM2-9XWDA`. Case and the dash do not matter.
+    StaffTotpConfirmRequest:
+      type: object
+      required: [mfa_token, code]
+      properties:
+        mfa_token:
+          type: string
+        code:
+          type: string
+    StaffCodeRequest:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+    TotpEnrollment:
+      type: object
+      required: [secret, otpauth_uri]
+      properties:
+        secret:
+          type: string
+          description: Base32 secret, shown once.
+        otpauth_uri:
+          type: string
+          description: The `otpauth://` link for the QR code.
+    RecoveryCodes:
+      type: object
+      required: [recovery_codes]
+      properties:
+        recovery_codes:
+          type: array
+          items:
+            type: string
     OtpRequest:
       type: object
       required: [phone]
@@ -2724,6 +3524,11 @@ components:
         is_new_customer:
           type: boolean
           description: Customer login only. True when this login created the account.
+        recovery_codes:
+          type: array
+          items:
+            type: string
+          description: Only in the answer that finishes two factor setup at login. Shown once.
     Me:
       type: object
       required: [session, subject]

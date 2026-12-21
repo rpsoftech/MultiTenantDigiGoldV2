@@ -21,6 +21,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/kyc"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notifydelivery"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pricing"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/purchase"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/support"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenancy"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenantconfig"
@@ -57,6 +58,8 @@ type Deps struct {
 	// Counter serves /v1/counter/credits and Withdrawal serves /v1/withdrawals. Both need Auth and are optional.
 	Counter    *counter.Service
 	Withdrawal *withdrawal.Service
+	// Purchase serves /v1/purchases and the payment webhook. It needs Auth and per-tenant provider credentials, and is optional.
+	Purchase *purchase.Service
 	// KYC serves /v1/kyc. It needs Auth and is optional.
 	KYC *kyc.Service
 	// ProviderConfigs serves /v1/admin/provider-configs (the owner sets, rotates and revokes the tenant's own provider

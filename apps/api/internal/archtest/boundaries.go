@@ -8,7 +8,7 @@ package archtest
 // module may use: config, db, httpx, txhttp, sqlq, server, wiring and the test helpers.
 var Modules = []string{
 	"apikeys", "audit", "auth", "changelog", "counter", "events", "kyc", "ledger", "notify", "notifydelivery",
-	"otpdelivery", "otpgate", "pricing", "sip", "support", "tenancy", "tenantconfig", "webhooks", "withdrawal",
+	"otpdelivery", "otpgate", "pricing", "purchase", "sip", "support", "tenancy", "tenantconfig", "webhooks", "withdrawal",
 }
 
 // TableOwner says which module owns every table. A table that is not listed here fails the test, so a new
@@ -18,7 +18,7 @@ var TableOwner = map[string]string{
 	"tenants": "tenancy", "tenant_domains": "tenancy", "config_versions": "tenancy",
 
 	"customers": "auth", "staff_users": "auth", "auth_sessions": "auth", "auth_rate_events": "auth",
-	"otp_challenges": "auth",
+	"otp_challenges": "auth", "staff_totp": "auth", "staff_recovery_codes": "auth", "staff_mfa_challenges": "auth",
 
 	"audit_logs": "audit",
 
@@ -35,6 +35,7 @@ var TableOwner = map[string]string{
 
 	"provider_configs": "tenantconfig",
 
+	"purchases": "purchase", "purchase_payments": "purchase",
 	"api_keys": "apikeys", "api_key_usage": "apikeys",
 
 	"events": "events",
@@ -96,6 +97,8 @@ var TableExceptions = []TableException{
 	{From: "withdrawal", Table: "transactions", Why: "reads its transaction; becomes ledger.Transactions.Get"},
 	{From: "notifydelivery", Table: "ledger_entries", Why: "reads entries for receipts; becomes ledger.Transactions.Receipt"},
 	{From: "sip", Table: "payments", Why: "records the debit; becomes ledger.Payments.Record"},
+	{From: "purchase", Table: "customers", Why: "reads the customer id and uuid; becomes auth.Customers.Lookup"},
+	{From: "purchase", Table: "rate_quotes", Why: "reads the locked quote id; becomes pricing.Quotes.Get"},
 	{From: "withdrawal", Table: "wallets", Why: "reads the balance; becomes ledger.Wallets.Balance"},
 	{From: "notifydelivery", Table: "tenants", Why: "reads the tenant name for messages; becomes tenancy.Lookup"},
 	{From: "support", Table: "tenants", Why: "copies the tenant's public uuid onto a new ticket, so platform support can name the tenant without reading tenants; becomes tenancy.Lookup"},
