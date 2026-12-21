@@ -123,8 +123,8 @@ type Env struct {
 	// sign in: CallPlatform sends the platform user in two headers.
 	Support *support.Service
 	App     *fiber.App
-	Events   *eventstest.World
-	tokens   []string
+	Events  *eventstest.World
+	tokens  []string
 }
 
 // New builds the world. The test is skipped without TEST_DATABASE_URL.
@@ -200,7 +200,7 @@ func New(t *testing.T) *Env {
 		Logger: cfgLog, DB: d.App, Auth: e.Auth, Pricing: e.Pricing, Counter: e.Counter, Withdrawal: e.Withdrawal, KYC: e.KYC,
 		ProviderConfigs: e.ProviderConfigs, APIKeys: e.APIKeys, Webhooks: e.Webhooks, Support: e.Support,
 		SupportPlatformAuth: testPlatformAuth,
-		Resolver: &tenancy.Resolver{Store: tenancy.PGStore{Pool: d.App}},
+		Resolver:            &tenancy.Resolver{Store: tenancy.PGStore{Pool: d.App}},
 	})
 	if err != nil {
 		t.Fatal(err)
