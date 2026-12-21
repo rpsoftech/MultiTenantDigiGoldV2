@@ -49,6 +49,9 @@ func defaultSendPolicy() events.Policy {
 func (s *Service) Register(c *events.Consumer) {
 	c.Handle(EventFailed, events.Handler{Run: s.fanOutFailed,
 		Policy: events.Policy{MaxAttempts: 5, Backoff: events.ExpBackoff(2*time.Second, time.Minute)}})
+	fraudPolicy := events.Policy{MaxAttempts: 5, Backoff: events.ExpBackoff(2*time.Second, time.Minute)}
+	c.Handle(EventFraudRaised, events.Handler{Run: s.fanOutFraud(EventFraudRaised), Policy: fraudPolicy})
+	c.Handle(EventFraudResolved, events.Handler{Run: s.fanOutFraud(EventFraudResolved), Policy: fraudPolicy})
 	pol := s.SendPolicy
 	if pol.MaxAttempts <= 0 && pol.Backoff == nil {
 		pol = defaultSendPolicy()

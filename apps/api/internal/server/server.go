@@ -17,6 +17,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/counter"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/fraud"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/httpx"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/kyc"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notifydelivery"
@@ -79,6 +80,8 @@ type Deps struct {
 	// context); those routes exist only when it is set, which waits for the platform sign in.
 	Support             *support.Service
 	SupportPlatformAuth fiber.Handler
+	// Fraud serves /v1/admin/fraud (the owner reviews flags and sets the limits). It needs Auth and is optional.
+	Fraud *fraud.Service
 	// Notifications applies delivery status callbacks of message providers at /webhooks/notifications/:provider.
 	// Optional.
 	Notifications *notifydelivery.Ingestor
@@ -164,6 +167,9 @@ func New(d Deps) (*fiber.App, error) {
 	}
 	if d.Support != nil && d.SupportPlatformAuth != nil {
 		support.PlatformRoutes(app.Group("/platform/v1"), d.Support, d.SupportPlatformAuth)
+	}
+	if d.Fraud != nil && d.Auth != nil {
+		fraud.Routes(v1, d.Fraud, d.Auth, d.Logger)
 	}
 	if d.Recon != nil && d.Auth != nil {
 		recon.Routes(v1, d.Recon, d.Auth)

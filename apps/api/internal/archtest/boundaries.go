@@ -7,7 +7,7 @@ package archtest
 // (internal/notify/smtpmail is part of notify). Everything else under internal/ is shared infrastructure that any
 // module may use: config, db, httpx, txhttp, sqlq, server, wiring and the test helpers.
 var Modules = []string{
-	"apikeys", "audit", "auth", "changelog", "counter", "events", "kyc", "ledger", "notify", "notifydelivery",
+	"apikeys", "audit", "auth", "changelog", "counter", "events", "fraud", "kyc", "ledger", "notify", "notifydelivery",
 	"otpdelivery", "otpgate", "pricing", "purchase", "recon", "sip", "support", "tenancy", "tenantconfig", "webhooks", "withdrawal",
 }
 
@@ -48,7 +48,8 @@ var TableOwner = map[string]string{
 
 	"notifications": "notifydelivery",
 
-	"fraud_flags": "future", "reconciliation_runs": "future",
+	"fraud_flags": "fraud", "fraud_settings": "fraud", "fraud_decisions": "fraud",
+	"reconciliation_runs": "future",
 
 	"support_tickets": "support", "support_ticket_messages": "support", "support_ticket_transitions": "support",
 
@@ -67,6 +68,7 @@ var PeriodicJobs = map[string][]string{
 	"recon/job.go":            {"recon.daily"},
 	"changelog/partitions.go": {"changelog.partitions"},
 	"changelog/ship.go":       {"changelog.ship"},
+	"fraud/service.go":        {"fraud.scan"},
 }
 
 // ImportException allows module From to import the sqlc package of module To.
@@ -106,5 +108,10 @@ var TableExceptions = []TableException{
 	{From: "support", Table: "tenants", Why: "copies the tenant's public uuid onto a new ticket, so platform support can name the tenant without reading tenants; becomes tenancy.Lookup"},
 	{From: "recon", Table: "tenants", Why: "the worker lists the active tenants to reconcile; becomes tenancy.ListActive"},
 	{From: "otpdelivery", Table: "otp_challenges", Why: "deletes the login challenge when delivery fails for good; becomes auth.OTP.Discard"},
+	{From: "fraud", Table: "customers", Why: "reads the public uuid and compares identifiers inside one tenant for the duplicate scan; becomes auth.Customers.Lookup"},
+	{From: "fraud", Table: "transactions", Why: "counts and sums a customer's money movements for velocity; becomes ledger.Transactions.Activity"},
+	{From: "fraud", Table: "wallets", Why: "tells which metal a movement belongs to; becomes ledger.Transactions.Activity"},
+	{From: "fraud", Table: "withdrawal_requests", Why: "counts a customer's redemption requests; becomes withdrawal.Requests.Count"},
+	{From: "fraud", Table: "tenants", Why: "lists the active tenants for the scan job; becomes tenancy.ActiveIDs"},
 	{From: "otpdelivery", Table: "counter_credit_requests", Why: "cancels the counter credit when delivery fails for good; becomes counter.Cancel"},
 }

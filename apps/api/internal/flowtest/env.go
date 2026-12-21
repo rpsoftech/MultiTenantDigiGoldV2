@@ -22,6 +22,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/counter"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/eventstest"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/fraud"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/kyc"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/ledger"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
@@ -129,6 +130,9 @@ type Env struct {
 	// Support is the ticket service. Its logs go to ConfigLog. The platform support routes are mounted with a test
 	// sign in: CallPlatform sends the platform user in two headers.
 	Support *support.Service
+	// Fraud is the fraud service behind /v1/admin/fraud. It is not attached to Withdrawal (Withdrawal.Risk) by default, so
+	// the other flow tests run without checks; the fraud tests attach it with e.Withdrawal.Risk = e.Fraud.
+	Fraud *fraud.Service
 	// Recon is the daily reconciliation, on the fake gateway and the real purchase rows and ledger. Its logs go to ReconLog.
 	Recon    *recon.Service
 	ReconLog *bytes.Buffer
@@ -216,13 +220,14 @@ func New(t *testing.T) *Env {
 		Client:   &http.Client{Timeout: 5 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 		CheckURL: func(string) error { return nil }}
 	e.Webhooks.Register(e.Events.Consumer)
+	e.Fraud = &fraud.Service{Pool: d.App, Bus: e.Events.Bus, Log: cfgLog, Now: e.Clock.Now}
 	if e.Support, err = support.New(d.App, e.Events.Notifier, cfgLog); err != nil {
 		t.Fatal(err)
 	}
 	e.Support.Now = e.Clock.Now
 	e.App, err = server.New(server.Deps{
 		Logger: cfgLog, DB: d.App, Auth: e.Auth, Pricing: e.Pricing, Counter: e.Counter, Withdrawal: e.Withdrawal, KYC: e.KYC,
-		ProviderConfigs: e.ProviderConfigs, APIKeys: e.APIKeys, Webhooks: e.Webhooks, Purchase: e.Purchase, Recon: e.Recon, Support: e.Support,
+		ProviderConfigs: e.ProviderConfigs, APIKeys: e.APIKeys, Webhooks: e.Webhooks, Fraud: e.Fraud, Purchase: e.Purchase, Recon: e.Recon, Support: e.Support,
 		SupportPlatformAuth: testPlatformAuth,
 		Resolver:            &tenancy.Resolver{Store: tenancy.PGStore{Pool: d.App}},
 	})

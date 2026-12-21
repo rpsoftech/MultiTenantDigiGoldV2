@@ -165,6 +165,8 @@ func (h handlers) fail(c fiber.Ctx, err error) error {
 		return httpx.Error(c, fiber.StatusUnprocessableEntity, "insufficient_balance", "not enough balance for this withdrawal")
 	case errors.Is(err, ErrNotOpen):
 		return httpx.Error(c, fiber.StatusConflict, "not_open", "this request is closed")
+	case errors.Is(err, ErrOnHold):
+		return httpx.Error(c, fiber.StatusConflict, "on_hold", "this request is on hold until the shop has reviewed it")
 	case errors.Is(err, ErrNotAccepted):
 		return httpx.Error(c, fiber.StatusConflict, "not_accepted", "accept the request first")
 	case errors.Is(err, ErrInvalidOTP):

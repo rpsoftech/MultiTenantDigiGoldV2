@@ -322,7 +322,7 @@ func TestEveryTenantTableIsDecided(t *testing.T) {
 		"notifications":              "delivery state; the business write is logged",
 		"audit_logs":                 "audit rows are themselves the record",
 		"counter_credit_otps":        "retired by 0005, replaced by counter_credit_requests",
-		"fraud_flags":                "no code writes it yet; decide when fraud checks land",
+		"fraud_decisions":            "append-only decision record of the fraud checks, a log of its own (the flags and limits are logged)",
 		"reconciliation_runs":        "no code writes it yet; decide when reconciliation lands",
 		"support_ticket_transitions": "append-only history of status changes, the log itself; the ticket is logged (support_tickets)",
 		"api_key_usage":              "last use time of a key, written on use; the key itself is logged (api_keys)",

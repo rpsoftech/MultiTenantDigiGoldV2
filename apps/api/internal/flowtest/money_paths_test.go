@@ -237,6 +237,8 @@ var readOnlyWrites = map[string]string{
 	"POST /v1/admin/webhooks/:uuid/test":                   "queues a sample delivery to the tenant's own receiver, no balances; owner only, covered by webhooks_test.go",
 	"DELETE /v1/admin/webhooks/:uuid":                      "removes a webhook endpoint and wipes its secret, no balances; owner only, covered by webhooks_test.go",
 	"POST /v1/admin/webhook-deliveries/:uuid/resend":       "sends a logged webhook delivery again; the receiver dedupes on the event id, no balances; owner only, covered by webhooks_test.go",
+	"POST /v1/admin/fraud/flags/:uuid/resolve":             "closes a fraud flag with a note and lifts or blocks a hold on a withdrawal request; the ledger is never written; owner only, covered by fraud_test.go",
+	"PUT /v1/admin/fraud/settings":                         "saves the tenant's fraud limits as a new version, no balances; owner only, covered by fraud_test.go",
 	"POST /integration/v1/webhook-deliveries/:uuid/resend": "same re-send by API key with the webhooks:write scope, no balances; covered by webhooks_test.go",
 	"POST /v1/support/tickets":                             "opens a support ticket (a customer to the tenant, tenant staff to the platform), no balances; idempotent on the key, covered by support_test.go",
 	"POST /v1/support/tickets/:uuid/replies":               "appends a reply to a support ticket, no balances; idempotent on the key, covered by support_test.go",

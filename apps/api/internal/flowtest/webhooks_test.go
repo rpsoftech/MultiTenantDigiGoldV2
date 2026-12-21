@@ -147,7 +147,7 @@ func TestWebhookEndpointLifecycleOverHTTP(t *testing.T) {
 	if items, _ := l.Body["items"].([]any); l.Status != 200 || len(items) != 1 {
 		t.Fatalf("list: %d %v", l.Status, l.Body)
 	}
-	if cat, _ := l.Body["event_types"].([]any); len(cat) != 2 {
+	if cat, _ := l.Body["event_types"].([]any); len(cat) != 4 {
 		t.Fatalf("catalogue = %v", l.Body["event_types"])
 	}
 

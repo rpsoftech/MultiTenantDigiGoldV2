@@ -53,6 +53,10 @@ func (c *Core) Serve(ctx context.Context, w *Worker, ln net.Listener) error {
 		start("changelog.ship", func() { w.Shipper.Run(ctx, time.Minute) })
 		jobs++
 	}
+	if w.Fraud != nil {
+		start("fraud.scan", func() { w.Fraud.Run(ctx, 5*time.Minute) })
+		jobs++
+	}
 
 	if w.Recon != nil {
 		start("recon.daily", func() { w.Recon.Run(ctx, time.Hour) })

@@ -9,6 +9,8 @@ Webhooks tell a tenant's own systems that something happened, without the tenant
 | Type | Sent when | Subscribable |
 | --- | --- | --- |
 | `event.failed` | An event of **this tenant** of a tenant visible kind (payment, SIP, KYC, notification) used up its retries or failed for good. | yes |
+| `fraud.flag.raised` | A fraud check raised a flag for the tenant to review ([fraud.md](fraud.md)). `data` has the flag uuid, rule, `reason` (the reason code), rule version, severity, customer uuid, `subject_uuid` (the withdrawal request) when the flag is about one, `hold` and `raised_at`. No contact detail, KYC value or amount. | yes |
+| `fraud.flag.resolved` | The owner dismissed or confirmed a flag. | yes |
 | `webhook.test` | The owner asks for a sample (`POST /v1/admin/webhooks/:uuid/test`). | no (always sent to the endpoint asked) |
 
 Rules that hold for every type:
