@@ -55,3 +55,24 @@ describe('LoginComponent', () => {
     expect(wrong.el.textContent).toContain('⟦error.invalidPhone⟧');
   });
 });
+
+describe('LoginComponent double submit', () => {
+  it('sends one code request and one verify however often submit fires', async () => {
+    let release!: (v: unknown) => void;
+    const api = {
+      requestOtp: vi.fn().mockReturnValue(new Promise((r) => (release = r))),
+      verifyOtp: vi.fn().mockReturnValue(new Promise(() => {})),
+    };
+    const { f } = setup(api);
+    await settle(f);
+    f.componentInstance.phone.set('9876543210');
+    const a = f.componentInstance.sendCode();
+    await f.componentInstance.sendCode();
+    expect(api.requestOtp).toHaveBeenCalledTimes(1);
+    release({});
+    await a;
+    void f.componentInstance.verify();
+    await f.componentInstance.verify();
+    expect(api.verifyOtp).toHaveBeenCalledTimes(1);
+  });
+});

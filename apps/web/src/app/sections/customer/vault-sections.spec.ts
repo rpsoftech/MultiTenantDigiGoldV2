@@ -108,3 +108,53 @@ describe('sip', () => {
     expect(el.querySelectorAll('.cs-list li').length).toBe(0);
   });
 });
+
+describe('sip review fixes', () => {
+  const typeAmount = (el: HTMLElement, v: string) => {
+    const i = el.querySelector<HTMLInputElement>('#sip-amount')!;
+    i.value = v;
+    i.dispatchEvent(new Event('input'));
+  };
+  const send = (el: HTMLElement) => el.querySelector('form')!.dispatchEvent(new Event('submit'));
+
+  it('shows a loading indicator while the plans are pending', async () => {
+    const { f, seen } = make(SipSectionComponent, sipSec, { sips: () => new Promise(() => {}) });
+    const el = await settle(f);
+    expect(el.querySelector('[role=status]')?.textContent).toBe('⟦common.loading⟧');
+    expectAllTranslated(el, seen);
+  });
+
+  it('a retry of the same request reuses the key; a changed request gets a new one', async () => {
+    const createSip = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError(422, 'below_minimum'))
+      .mockRejectedValueOnce(new ApiError(0, 'network'))
+      .mockResolvedValue({ uuid: 's', metal: 'silver', amount_paise: 30000, status: 'active' });
+    const { f } = make(SipSectionComponent, sipSec, { sips: async () => [], createSip });
+    const el = await settle(f);
+    typeAmount(el, '1');
+    send(el);
+    await settle(f);
+    typeAmount(el, '300');
+    send(el);
+    await settle(f);
+    send(el);
+    await settle(f);
+    const keys = createSip.mock.calls.map((c) => c[1]);
+    expect(keys[1]).not.toBe(keys[0]);
+    expect(keys[2]).toBe(keys[1]);
+  });
+
+  it('ignores a second create while the first is in flight', async () => {
+    let release!: (v: unknown) => void;
+    const createSip = vi.fn().mockReturnValue(new Promise((r) => (release = r)));
+    const { f } = make(SipSectionComponent, sipSec, { sips: async () => [], createSip });
+    await settle(f);
+    f.componentInstance.amountText.set('100');
+    const first = f.componentInstance.create();
+    await f.componentInstance.create();
+    expect(createSip).toHaveBeenCalledTimes(1);
+    release({ uuid: 's', metal: 'silver', amount_paise: 10000, status: 'active' });
+    await first;
+  });
+});

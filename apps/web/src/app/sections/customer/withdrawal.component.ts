@@ -33,7 +33,7 @@ import { ErrorBannerComponent } from './error-banner.component';
           <label for="wd-metal">{{ 'buy.metal' | t }}</label>
           <select id="wd-metal" (change)="metal.set($any($event.target).value); changed()">
             @for (m of section().props.metals; track m) {
-              <option [value]="m">{{ 'metal.' + m | t }}</option>
+              <option [value]="m" [selected]="m === (metal() ?? section().props.metals[0])">{{ 'metal.' + m | t }}</option>
             }
           </select>
           <label for="wd-qty">{{ 'withdrawal.grams' | t }}</label>
@@ -42,7 +42,7 @@ import { ErrorBannerComponent } from './error-banner.component';
           <label for="wd-payout">{{ 'withdrawal.payout' | t }}</label>
           <select id="wd-payout" (change)="payout.set($any($event.target).value); changed()">
             @for (p of section().props.payoutTypes; track p) {
-              <option [value]="p">{{ 'payout.' + p | t }}</option>
+              <option [value]="p" [selected]="p === (payout() ?? section().props.payoutTypes[0])">{{ 'payout.' + p | t }}</option>
             }
           </select>
           <app-error-banner [messageKey]="error()" />
@@ -75,6 +75,7 @@ export class WithdrawalSectionComponent {
   }
 
   async submit(): Promise<void> {
+    if (this.busy()) return;
     this.error.set(null);
     const mg = gramsToMg(this.gramsText());
     if (mg === null) return this.error.set('error.invalidQuantity');
@@ -100,6 +101,8 @@ export class WithdrawalSectionComponent {
   reset(): void {
     this.created.set(null);
     this.gramsText.set('');
+    this.metal.set(null);
+    this.payout.set(null);
     this.key = newKey();
   }
 }

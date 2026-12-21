@@ -119,3 +119,27 @@ describe('errorKey', () => {
     expect(errorKey(new Error('boom'))).toBe('error.generic');
   });
 });
+
+describe('ApiClient parallel refresh', () => {
+  const tick = () => new Promise((r) => setTimeout(r));
+
+  it('a refresh spent by the first caller is not spent twice, and the session survives', async () => {
+    const { api, http, auth } = setup();
+    auth.set(tokens('1'));
+    const a = api.call('GET', '/v1/auth/me');
+    const b = api.call('GET', '/v1/withdrawals');
+    await tick();
+    http.expectOne('/v1/auth/me').flush({}, { status: 401, statusText: 'x' });
+    http.expectOne('/v1/withdrawals').flush({}, { status: 401, statusText: 'x' });
+    await tick();
+    const refreshes = http.match('/v1/auth/refresh');
+    expect(refreshes.length).toBe(1);
+    refreshes[0]!.flush(tokens('2'));
+    await tick();
+    http.expectOne('/v1/auth/me').flush({ ok: 1 });
+    http.expectOne('/v1/withdrawals').flush({ withdrawals: [] });
+    await expect(a).resolves.toEqual({ ok: 1 });
+    await expect(b).resolves.toEqual({ withdrawals: [] });
+    expect(auth.signedIn()).toBe(true);
+  });
+});

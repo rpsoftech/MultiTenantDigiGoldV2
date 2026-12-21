@@ -108,3 +108,43 @@ describe('WithdrawalSectionComponent', () => {
     expect(createWithdrawal).not.toHaveBeenCalled();
   });
 });
+
+describe('WithdrawalSectionComponent review fixes', () => {
+  beforeEach(() => {
+    t = 0;
+    vi.useFakeTimers();
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('after a reset the form shows and submits the first metal and payout again', async () => {
+    const { f, el, createWithdrawal } = setup();
+    await settle(f);
+    const pick = (id: string, v: string) => {
+      const s = el.querySelector<HTMLSelectElement>(id)!;
+      s.value = v;
+      s.dispatchEvent(new Event('change'));
+    };
+    pick('#wd-metal', 'gold');
+    pick('#wd-payout', 'cash');
+    await fill(f, '2.5');
+    expect(createWithdrawal.mock.calls[0][0]).toMatchObject({ metal: 'gold', payout_type: 'cash' });
+    f.componentInstance.reset();
+    await settle(f);
+    expect(el.querySelector<HTMLSelectElement>('#wd-metal')!.value).toBe('silver');
+    expect(el.querySelector<HTMLSelectElement>('#wd-payout')!.value).toBe('coin');
+    await fill(f, '1');
+    expect(createWithdrawal.mock.calls[1][0]).toMatchObject({ metal: 'silver', payout_type: 'coin' });
+  });
+
+  it('ignores a second submit while the first is in flight', async () => {
+    let release!: (v: unknown) => void;
+    const { f, createWithdrawal } = setup(vi.fn().mockReturnValue(new Promise((r) => (release = r))));
+    await settle(f);
+    f.componentInstance.gramsText.set('2.5');
+    const first = f.componentInstance.submit();
+    await f.componentInstance.submit();
+    expect(createWithdrawal).toHaveBeenCalledTimes(1);
+    release(created);
+    await first;
+  });
+});

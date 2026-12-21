@@ -179,3 +179,44 @@ describe('BuySectionComponent', () => {
     expectAllTranslated(f.nativeElement, seen);
   });
 });
+
+describe('BuySectionComponent review fixes', () => {
+  beforeEach(() => {
+    t = 0;
+    vi.useFakeTimers();
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('market closed from the quote call shows exactly one alert', async () => {
+    const rates = vi.fn().mockResolvedValueOnce(openRates).mockResolvedValue([{ metal: 'gold', available: false, reason: 'market_closed' }]);
+    const { f } = setup({ api: { rates, createQuote: vi.fn().mockRejectedValue(new ApiError(503, 'market_closed')) } });
+    await settle(f);
+    await type(f, '#buy-amount', '5000');
+    await submit(f);
+    await settle(f);
+    const el = f.nativeElement as HTMLElement;
+    expect(el.querySelectorAll('[role=alert]').length).toBe(1);
+    expect(text(f)).toContain('⟦error.marketClosed⟧');
+  });
+
+  it('a paused rate shows its own message, not market closed', async () => {
+    const { f } = setup({ api: { rates: vi.fn().mockResolvedValue([{ metal: 'gold', available: false, reason: 'stale_rate' }]) } });
+    await settle(f);
+    expect(text(f)).toContain('⟦error.ratesPaused⟧');
+    expect(text(f)).not.toContain('⟦error.marketClosed⟧');
+    expect(button(f, 'buy.getPrice').disabled).toBe(true);
+  });
+
+  it('ignores a second get-price while the first is in flight', async () => {
+    let release!: (v: unknown) => void;
+    const createQuote = vi.fn().mockReturnValue(new Promise((r) => (release = r)));
+    const { f } = setup({ api: { createQuote } });
+    await settle(f);
+    f.componentInstance.amountText.set('5000');
+    const first = f.componentInstance.getQuote();
+    await f.componentInstance.getQuote();
+    expect(createQuote).toHaveBeenCalledTimes(1);
+    release(quote);
+    await first;
+  });
+});

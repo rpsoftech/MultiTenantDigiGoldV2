@@ -21,8 +21,8 @@ import { ErrorBannerComponent } from './error-banner.component';
     <section [class]="'cs v-' + section().variant" aria-labelledby="buy-h">
       <h2 id="buy-h">{{ section().props.titleKey | t }}</h2>
 
-      @if (marketClosed()) {
-        <p class="cs-error" role="alert">{{ 'error.marketClosed' | t }}</p>
+      @if (pausedKey(); as paused) {
+        <p class="cs-error" role="alert">{{ paused | t }}</p>
       } @else if (rate(); as r) {
         <p class="cs-rate">
           {{ 'buy.liveRate' | t }}: <strong>{{ money(r.final_rate_paise_g ?? 0) }}</strong> {{ 'buy.perGram' | t }}
@@ -41,8 +41,8 @@ import { ErrorBannerComponent } from './error-banner.component';
           <label for="buy-amount">{{ 'buy.amount' | t }}</label>
           <input id="buy-amount" inputmode="decimal" autocomplete="off" [value]="amountText()"
             (input)="amountText.set($any($event.target).value)" [attr.aria-invalid]="formError() ? 'true' : null" aria-describedby="buy-err" />
-          <div id="buy-err"><app-error-banner [messageKey]="formError()" /></div>
-          <button type="submit" [disabled]="busy() || marketClosed()">{{ 'buy.getPrice' | t }}</button>
+          <div id="buy-err"><app-error-banner [messageKey]="pausedKey() ? null : formError()" /></div>
+          <button type="submit" [disabled]="busy() || !!pausedKey()">{{ 'buy.getPrice' | t }}</button>
         </form>
       } @else {
         @if (quote(); as q) {
@@ -88,7 +88,12 @@ export class BuySectionComponent implements OnInit {
   private key = newKey();
 
   readonly rate = computed(() => this.rates().find((r) => r.metal === this.metal() && r.available) ?? null);
-  readonly marketClosed = computed(() => this.rates().some((r) => r.metal === this.metal() && !r.available));
+  /** Why this metal cannot be priced right now, as the server said: a closed market and a paused rate read differently. */
+  readonly pausedKey = computed(() => {
+    const r = this.rates().find((x) => x.metal === this.metal() && !x.available);
+    if (!r) return null;
+    return r.reason === 'market_closed' ? 'error.marketClosed' : 'error.ratesPaused';
+  });
   /** Lock length as the server stamped it: both times are from the server, so client clock drift cannot matter. */
   readonly ttlMs = computed(() => {
     const q = this.quote();
@@ -114,6 +119,7 @@ export class BuySectionComponent implements OnInit {
   }
 
   async getQuote(): Promise<void> {
+    if (this.busy()) return;
     this.formError.set(null);
     const paise = rupeesToPaise(this.amountText());
     if (paise === null) return this.formError.set('error.invalidAmount');

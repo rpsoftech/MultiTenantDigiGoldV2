@@ -71,7 +71,15 @@ export class ApiClient {
     }
   }
 
-  private async refresh(): Promise<boolean> {
+  /** Calls that fail together share one refresh: a second refresh would use a token the first already spent. */
+  private refreshInFlight: Promise<boolean> | null = null;
+
+  private refresh(): Promise<boolean> {
+    this.refreshInFlight ??= this.doRefresh().finally(() => (this.refreshInFlight = null));
+    return this.refreshInFlight;
+  }
+
+  private async doRefresh(): Promise<boolean> {
     const refresh_token = this.auth.refreshToken();
     if (!refresh_token) return false;
     try {

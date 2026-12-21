@@ -59,6 +59,7 @@ export class LoginComponent {
   }
 
   private async run(fn: () => Promise<void>): Promise<void> {
+    if (this.busy()) return;
     this.error.set(null);
     this.busy.set(true);
     try {

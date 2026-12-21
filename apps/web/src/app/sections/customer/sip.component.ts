@@ -22,17 +22,19 @@ import { ErrorBannerComponent } from './error-banner.component';
             <li>{{ 'metal.' + s.metal | t }} · {{ money(s.amount_paise) }} · {{ 'sip.status.' + s.status | t }}</li>
           }
         </ul>
+      } @else if (!error()) {
+        <p role="status">{{ 'common.loading' | t }}</p>
       }
       <form (submit)="$event.preventDefault(); create()" novalidate>
         <label for="sip-metal">{{ 'buy.metal' | t }}</label>
-        <select id="sip-metal" (change)="metal.set($any($event.target).value)">
+        <select id="sip-metal" (change)="metal.set($any($event.target).value); changed()">
           @for (m of section().props.metals; track m) {
             <option [value]="m">{{ 'metal.' + m | t }}</option>
           }
         </select>
         <label for="sip-amount">{{ 'sip.amount' | t }}</label>
         <input id="sip-amount" inputmode="decimal" autocomplete="off" [value]="amountText()"
-          (input)="amountText.set($any($event.target).value)" />
+          (input)="amountText.set($any($event.target).value); changed()" />
         <app-error-banner [messageKey]="formError()" />
         <button type="submit" [disabled]="busy()">{{ 'sip.start' | t }}</button>
       </form>
@@ -62,7 +64,13 @@ export class SipSectionComponent implements OnInit {
     }
   }
 
+  /** A changed request is a different request, so it needs a new idempotency key. */
+  changed(): void {
+    this.key = newKey();
+  }
+
   async create(): Promise<void> {
+    if (this.busy()) return;
     this.formError.set(null);
     const paise = rupeesToPaise(this.amountText());
     if (paise === null) return this.formError.set('error.invalidAmount');
