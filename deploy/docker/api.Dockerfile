@@ -28,6 +28,9 @@ LABEL org.opencontainers.image.version="${VERSION}"
 ENV PORT=8080
 COPY --from=build /out/service /usr/local/bin/service
 COPY --from=build /out/worker /usr/local/bin/worker
+# Migrations ship in the image so the deploy can run "service migrate" from the exact release it deploys.
+COPY db/migrations /app/db/migrations
+ENV MIGRATIONS_DIR=/app/db/migrations
 USER app
 EXPOSE 8080
 ENTRYPOINT ["/usr/local/bin/service"]
