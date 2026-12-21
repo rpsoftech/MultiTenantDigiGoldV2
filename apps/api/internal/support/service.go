@@ -516,11 +516,7 @@ func (s *Service) Create(ctx context.Context, a Actor, in CreateInput) (Ticket, 
 
 	var out Ticket
 	err = s.run(ctx, a, func(ctx context.Context, tx pgx.Tx, q *supportdb.Queries, tenantID int64) error {
-		replay := func() error {
-			prev, err := q.GetTicketByKey(ctx, supportdb.GetTicketByKeyParams{TenantID: tenantID, IdempotencyKey: key})
-			if err != nil {
-				return fmt.Errorf("support: load by key: %w", err)
-			}
+		replay := func(prev supportdb.SupportTicket) error {
 			first, err := q.GetMessageByKey(ctx, supportdb.GetMessageByKeyParams{TicketID: prev.ID, IdempotencyKey: key})
 			if err != nil {
 				return fmt.Errorf("support: load first message: %w", err)
@@ -532,8 +528,11 @@ func (s *Service) Create(ctx context.Context, a Actor, in CreateInput) (Ticket, 
 			out.Replayed = true
 			return err
 		}
-		if _, err := q.GetTicketByKey(ctx, supportdb.GetTicketByKeyParams{TenantID: tenantID, IdempotencyKey: key}); err == nil {
-			return replay()
+		byKey := func() (supportdb.SupportTicket, error) {
+			return q.GetTicketByKey(ctx, supportdb.GetTicketByKeyParams{TenantID: tenantID, IdempotencyKey: key})
+		}
+		if prev, err := byKey(); err == nil {
+			return replay(prev)
 		} else if !errors.Is(err, pgx.ErrNoRows) {
 			return fmt.Errorf("support: load by key: %w", err)
 		}
@@ -551,7 +550,11 @@ func (s *Service) Create(ctx context.Context, a Actor, in CreateInput) (Ticket, 
 		}
 		t, err := q.InsertTicket(ctx, p)
 		if errors.Is(err, pgx.ErrNoRows) { // a concurrent call with the same key committed first
-			return replay()
+			prev, err := byKey()
+			if err != nil {
+				return fmt.Errorf("support: load by key: %w", err)
+			}
+			return replay(prev)
 		}
 		if err != nil {
 			return fmt.Errorf("support: insert ticket: %w", err)
@@ -670,6 +673,7 @@ func (s *Service) List(ctx context.Context, a Actor, f ListFilter) ([]Ticket, st
 
 	var rows []supportdb.SupportTicket
 	var tenants []int64
+	var hasMore bool
 	err := s.run(ctx, a, func(ctx context.Context, tx pgx.Tx, q *supportdb.Queries, tenantID int64) error {
 		var err error
 		switch a.Type {
@@ -706,7 +710,8 @@ func (s *Service) List(ctx context.Context, a Actor, f ListFilter) ([]Ticket, st
 		if err != nil {
 			return fmt.Errorf("support: list: %w", err)
 		}
-		if len(rows) > limit {
+		hasMore = len(rows) > limit
+		if hasMore {
 			rows = rows[:limit]
 		}
 		if a.Type == ActorPlatformSupport {
@@ -730,8 +735,7 @@ func (s *Service) List(ctx context.Context, a Actor, f ListFilter) ([]Ticket, st
 		return nil, "", err
 	}
 	next := ""
-	if len(rows) == limit {
-		// A full page may be the last one; the caller finds out when the next page is empty. Cheaper than a count.
+	if hasMore {
 		next = rows[len(rows)-1].Uuid
 	}
 	out := make([]Ticket, 0, len(rows))
@@ -969,28 +973,6 @@ func (s *Service) Escalate(ctx context.Context, a Actor, ticketUUID string, in E
 		if _, err := a.sideOf(src); err != nil || src.RaisedTo != ToTenant {
 			return ErrNotFound
 		}
-		replay := func() error {
-			prev, err := q.GetTicketByKey(ctx, supportdb.GetTicketByKeyParams{TenantID: tenantID, IdempotencyKey: key})
-			if err != nil {
-				return fmt.Errorf("support: load by key: %w", err)
-			}
-			if prev.EscalatedFromID == nil || *prev.EscalatedFromID != src.ID || prev.Subject != subject {
-				return ErrKeyConflict
-			}
-			out, err = full(ctx, q, a, prev)
-			out.Replayed = true
-			return err
-		}
-		if _, err := q.GetTicketByKey(ctx, supportdb.GetTicketByKeyParams{TenantID: tenantID, IdempotencyKey: key}); err == nil {
-			return replay()
-		} else if !errors.Is(err, pgx.ErrNoRows) {
-			return fmt.Errorf("support: load by key: %w", err)
-		}
-		if _, err := q.GetEscalationOf(ctx, supportdb.GetEscalationOfParams{SourceID: src.ID, TenantID: tenantID}); err == nil {
-			return ErrAlreadyEscalated
-		} else if !errors.Is(err, pgx.ErrNoRows) {
-			return fmt.Errorf("support: escalation: %w", err)
-		}
 		var copies []supportdb.SupportTicketMessage
 		if len(copyIDs) > 0 {
 			if copies, err = q.ListMessagesByUUID(ctx, supportdb.ListMessagesByUUIDParams{TicketID: src.ID, Uuids: copyIDs}); err != nil {
@@ -1000,13 +982,68 @@ func (s *Service) Escalate(ctx context.Context, a Actor, ticketUUID string, in E
 				return fmt.Errorf("%w: copy_messages names a message that is not on this ticket", ErrBadRequest)
 			}
 		}
+		// A replay must be the same request: same source, subject, note and copied messages.
+		replay := func(prev supportdb.SupportTicket) error {
+			if prev.EscalatedFromID == nil || *prev.EscalatedFromID != src.ID || prev.Subject != subject {
+				return ErrKeyConflict
+			}
+			note, err := q.GetMessageByKey(ctx, supportdb.GetMessageByKeyParams{TicketID: prev.ID, IdempotencyKey: key})
+			if err != nil {
+				return fmt.Errorf("support: load first message: %w", err)
+			}
+			if note.Body != body {
+				return ErrKeyConflict
+			}
+			all, err := q.ListMessages(ctx, prev.ID)
+			if err != nil {
+				return fmt.Errorf("support: load messages: %w", err)
+			}
+			if len(all) != len(copies)+1 {
+				return ErrKeyConflict
+			}
+			for i, m := range copies {
+				c, err := q.GetMessageByKey(ctx, supportdb.GetMessageByKeyParams{TicketID: prev.ID, IdempotencyKey: fmt.Sprintf("%s:copy:%d", key, i)})
+				if errors.Is(err, pgx.ErrNoRows) {
+					return ErrKeyConflict
+				}
+				if err != nil {
+					return fmt.Errorf("support: load copy: %w", err)
+				}
+				if c.Body != m.Body {
+					return ErrKeyConflict
+				}
+			}
+			out, err = full(ctx, q, a, prev)
+			out.Replayed = true
+			return err
+		}
+		byKey := func() (supportdb.SupportTicket, error) {
+			return q.GetTicketByKey(ctx, supportdb.GetTicketByKeyParams{TenantID: tenantID, IdempotencyKey: key})
+		}
+		if prev, err := byKey(); err == nil {
+			return replay(prev)
+		} else if !errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf("support: load by key: %w", err)
+		}
+		if _, err := q.GetEscalationOf(ctx, supportdb.GetEscalationOfParams{SourceID: src.ID, TenantID: tenantID}); err == nil {
+			return ErrAlreadyEscalated
+		} else if !errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf("support: escalation: %w", err)
+		}
 		if err := s.limitTickets(ctx, q, a, now); err != nil {
+			return err
+		}
+		if err := s.limitMessages(ctx, q, a, now, 1); err != nil {
 			return err
 		}
 		t, err := q.InsertTicket(ctx, supportdb.InsertTicketParams{TenantID: tenantID, RaisedTo: ToPlatform, RaisedByStaffID: &a.StaffID,
 			RaisedByStaffUuid: &a.UUID, EscalatedFromID: &src.ID, EscalatedFromUuid: &src.Uuid, Subject: subject, IdempotencyKey: key, Now: now})
 		if errors.Is(err, pgx.ErrNoRows) {
-			return replay()
+			prev, err := byKey()
+			if err != nil {
+				return fmt.Errorf("support: load by key: %w", err)
+			}
+			return replay(prev)
 		}
 		if err != nil {
 			var pg *pgconn.PgError

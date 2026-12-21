@@ -505,6 +505,18 @@ func TestSupportListPages(t *testing.T) {
 	if len(seen) != len(ids) {
 		t.Errorf("paging saw %d of %d tickets", len(seen), len(ids))
 	}
+	// A page that holds exactly the rest of the list has no next cursor; one that leaves a ticket behind has.
+	if r := e.Call(t, w.custA2, "GET", tickets+"?limit=5", "", nil); len(items(r)) != 5 || r.Body["next"] != nil {
+		t.Errorf("exact multiple: %d items, next %v", len(items(r)), r.Body["next"])
+	}
+	if r := e.Call(t, w.custA2, "GET", tickets+"?limit=4", "", nil); len(items(r)) != 4 || r.Body["next"] == nil {
+		t.Errorf("partial page: %d items, next %v", len(items(r)), r.Body["next"])
+	}
+	for _, bad := range []string{"abc", "0", "-3", "2.5", "1e1"} {
+		if r := e.Call(t, w.custA2, "GET", tickets+"?limit="+bad, "", nil); r.Status != 400 || r.ErrCode() != "bad_request" {
+			t.Errorf("limit=%s: %d %v", bad, r.Status, r.Body)
+		}
+	}
 	// A cursor is only a position: one that belongs to another tenant (or does not exist) matches nothing.
 	foreign := w.open(t, w.custB, "theirs", "b")
 	for _, c := range []string{foreign, uuid.NewString()} {
@@ -743,6 +755,17 @@ func TestSupportEscalationCopiesOnlyWhatTheTenantChooses(t *testing.T) {
 	if r := e.Call(t, w.ownerA, "POST", tickets+"/"+id+"/escalate", key, in); r.Status != 200 || r.Str("uuid") != pid {
 		t.Errorf("replay: %d %v", r.Status, r.Body)
 	}
+	// The same key with another note, another subject or other copied messages is a different request.
+	for name, other := range map[string]map[string]any{
+		"other note":    {"subject": in["subject"], "body": "A different note.", "copy_messages": in["copy_messages"]},
+		"other subject": {"subject": "Another subject", "body": in["body"], "copy_messages": in["copy_messages"]},
+		"other copies":  {"subject": in["subject"], "body": in["body"], "copy_messages": []string{ms[0]["uuid"].(string)}},
+		"no copies":     {"subject": in["subject"], "body": in["body"]},
+	} {
+		if r := e.Call(t, w.ownerA, "POST", tickets+"/"+id+"/escalate", key, other); r.Status != 409 || r.ErrCode() != "idempotency_key_reused" {
+			t.Errorf("replay with %s: %d %v", name, r.Status, r.Body)
+		}
+	}
 	if r := e.Call(t, w.ownerA, "POST", tickets+"/"+id+"/escalate", Key("again"), in); r.Status != 409 || r.ErrCode() != "already_escalated" {
 		t.Errorf("second escalation: %d %v", r.Status, r.Body)
 	}
@@ -808,6 +831,28 @@ func TestSupportEscalationRules(t *testing.T) {
 	r := e.Call(t, w.counterA, "POST", tickets+"/"+id+"/escalate", Key("e"), body(map[string]any{"copy_messages": []string{msg, msg}}))
 	if r.Status != 201 || len(messages(r)) != 2 {
 		t.Errorf("counter staff escalation: %d %v", r.Status, r.Body)
+	}
+}
+
+func TestSupportEscalationCountsAsAMessage(t *testing.T) {
+	w := newSupportWorld(t)
+	e := w.e
+	id := w.open(t, w.custA1, "Slow", "b")
+	for i := 0; i < support.MessagesPerWindow; i++ {
+		if r := w.reply(t, w.ownerA, id, fmt.Sprintf("answer %d", i)); r.Status != 201 {
+			t.Fatalf("reply %d: %d %v", i, r.Status, r.Body)
+		}
+	}
+	r := e.Call(t, w.ownerA, "POST", tickets+"/"+id+"/escalate", Key("e"), map[string]any{"subject": "s", "body": "note"})
+	if r.Status != 429 || r.ErrCode() != "rate_limited" {
+		t.Fatalf("escalate over the message limit: %d %v", r.Status, r.Body)
+	}
+	if n := w.rows(t, `SELECT count(*) FROM support_tickets WHERE raised_to = 'platform'`); n != 0 {
+		t.Errorf("a limited escalation made %d tickets", n)
+	}
+	e.Clock.Advance(support.MessageWindow + time.Minute)
+	if r := e.Call(t, w.ownerA, "POST", tickets+"/"+id+"/escalate", Key("e"), map[string]any{"subject": "s", "body": "note"}); r.Status != 201 {
+		t.Errorf("escalate after the window: %d %v", r.Status, r.Body)
 	}
 }
 

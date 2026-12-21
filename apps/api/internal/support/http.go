@@ -3,6 +3,7 @@ package support
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"math"
 	"strconv"
@@ -176,7 +177,14 @@ func (h handlers) list(who actorFunc) fiber.Handler {
 		if !ok {
 			return h.fail(c, ErrForbidden)
 		}
-		limit, _ := strconv.Atoi(c.Query("limit"))
+		limit := 0
+		if raw := c.Query("limit"); raw != "" {
+			n, err := strconv.Atoi(raw)
+			if err != nil || n < 1 {
+				return h.fail(c, fmt.Errorf("%w: limit must be a whole number of 1 or more", ErrBadRequest))
+			}
+			limit = n
+		}
 		tickets, next, err := h.svc.List(c.Context(), a, ListFilter{Status: c.Query("status"), Scope: c.Query("scope"),
 			TenantUUID: c.Query("tenant"), After: c.Query("after"), Limit: limit})
 		if err != nil {
