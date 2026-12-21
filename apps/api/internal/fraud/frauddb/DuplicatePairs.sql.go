@@ -11,7 +11,7 @@ import (
 )
 
 const duplicatePairs = `-- name: DuplicatePairs :many
-SELECT n.uuid::text AS newer_uuid, o.uuid::text AS other_uuid, n.id AS newer_id,
+SELECT n.uuid::text AS newer_uuid, o.uuid::text AS other_uuid, n.id AS newer_id, o.id AS other_id,
        (n.kyc_pan_masked IS NOT NULL AND n.kyc_aadhaar_last4 IS NOT NULL
         AND n.kyc_pan_masked = o.kyc_pan_masked AND n.kyc_aadhaar_last4 = o.kyc_aadhaar_last4)::boolean AS same_kyc,
        (n.phone = o.phone
@@ -21,7 +21,8 @@ SELECT n.uuid::text AS newer_uuid, o.uuid::text AS other_uuid, n.id AS newer_id,
 FROM customers n
 JOIN customers o ON o.tenant_id = n.tenant_id AND o.id < n.id
 WHERE n.tenant_id = $1
-  AND (n.created_at >= $2 OR n.kyc_verified_at >= $2)
+  AND (n.created_at >= $2 OR n.kyc_verified_at >= $2 OR o.kyc_verified_at >= $2)
+  AND (n.id, o.id) > ($3::bigint, $4::bigint)
   AND ((n.kyc_pan_masked IS NOT NULL AND n.kyc_aadhaar_last4 IS NOT NULL
         AND n.kyc_pan_masked = o.kyc_pan_masked AND n.kyc_aadhaar_last4 = o.kyc_aadhaar_last4)
     OR (n.phone = o.phone
@@ -29,33 +30,43 @@ WHERE n.tenant_id = $1
         OR (o.whatsapp IS NOT NULL AND o.whatsapp <> '' AND o.whatsapp = n.phone))
     OR (n.email IS NOT NULL AND n.email <> '' AND lower(n.email) = lower(o.email)))
 ORDER BY n.id, o.id
-LIMIT $3
+LIMIT $5
 `
 
 type DuplicatePairsParams struct {
-	TenantID int64
-	Since    time.Time
-	MaxRows  int32
+	TenantID   int64
+	Since      time.Time
+	AfterNewer int64
+	AfterOther int64
+	MaxRows    int32
 }
 
 type DuplicatePairsRow struct {
 	NewerUuid   string
 	OtherUuid   string
 	NewerID     int64
+	OtherID     int64
 	SameKyc     bool
 	SameContact bool
 	SameEmail   bool
 }
 
-// Pairs of customers of ONE tenant that share an identifier, where the newer of the two joined or was verified
-// from a time on. Customer accounts are separate per tenant: the join never leaves the tenant, and row-level
+// Pairs of customers of ONE tenant that share an identifier, where either of the two joined or was verified
+// from a time on (the older one may verify its KYC after the newer one joined). A page at a time: the cursor is the
+// pair before the page. Customer accounts are separate per tenant: the join never leaves the tenant, and row-level
 // security repeats it. Only the kind of match leaves the query, never the matched value.
 //
 //	same_kyc      the masked PAN and the last four digits of Aadhaar are both present and equal
 //	same_contact  one customer's phone or WhatsApp number is the other's phone or WhatsApp number
 //	same_email    the e-mail addresses are equal, ignoring case
 func (q *Queries) DuplicatePairs(ctx context.Context, arg DuplicatePairsParams) ([]DuplicatePairsRow, error) {
-	rows, err := q.db.Query(ctx, duplicatePairs, arg.TenantID, arg.Since, arg.MaxRows)
+	rows, err := q.db.Query(ctx, duplicatePairs,
+		arg.TenantID,
+		arg.Since,
+		arg.AfterNewer,
+		arg.AfterOther,
+		arg.MaxRows,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -67,6 +78,7 @@ func (q *Queries) DuplicatePairs(ctx context.Context, arg DuplicatePairsParams) 
 			&i.NewerUuid,
 			&i.OtherUuid,
 			&i.NewerID,
+			&i.OtherID,
 			&i.SameKyc,
 			&i.SameContact,
 			&i.SameEmail,

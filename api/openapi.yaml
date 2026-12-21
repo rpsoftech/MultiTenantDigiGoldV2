@@ -2754,6 +2754,7 @@ paths:
             default: 50
         - name: cursor
           in: query
+          description: The `next_cursor` of the previous page. Opaque; any other value is `bad_request`.
           schema:
             type: string
       responses:

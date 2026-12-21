@@ -15,10 +15,12 @@ package fraud
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -69,6 +71,16 @@ type Service struct {
 	Log *slog.Logger
 	// Now is the clock. Nil means time.Now.
 	Now func() time.Time
+	// ScanBatch is how many rows one query of the scan reads. The scan pages until a query returns fewer. Zero means
+	// 1000.
+	ScanBatch int
+}
+
+func (s *Service) scanBatch() int32 {
+	if s.ScanBatch > 0 {
+		return int32(s.ScanBatch)
+	}
+	return defaultScanBatch
 }
 
 func (s *Service) now() time.Time {
@@ -309,7 +321,7 @@ func (s *Service) Scan(ctx context.Context) (ScanResult, error) {
 	return res, nil
 }
 
-const scanBatch = 1000
+const defaultScanBatch = 1000
 
 func (s *Service) scanTenant(ctx context.Context, tenantID int64) (int, error) {
 	now := s.now()
@@ -322,38 +334,56 @@ func (s *Service) scanTenant(ctx context.Context, tenantID int64) (int, error) {
 		}
 		q := frauddb.New(tx)
 		if st.Velocity.Enabled {
-			cust, err := q.ActiveCustomersSince(ctx, frauddb.ActiveCustomersSinceParams{Since: ISTDayStart(now), MaxRows: scanBatch})
-			if err != nil {
-				return err
-			}
-			for _, c := range cust {
-				id := c.ID
-				vf, err := s.velocityFacts(ctx, q, st.Velocity, id, c.Uuid, now)
+			// Keyset paging by customer id: every active customer is looked at, however many there are.
+			var afterID int64
+			for {
+				cust, err := q.ActiveCustomersSince(ctx, frauddb.ActiveCustomersSinceParams{Since: ISTDayStart(now), AfterID: afterID, MaxRows: s.scanBatch()})
 				if err != nil {
 					return err
 				}
-				for _, f := range EvalVelocity(st.Velocity, vf) {
-					ref, err := s.raise(ctx, tx, tenantID, now, version, subject{customerID: &id, customerUUID: c.Uuid}, f)
+				for _, c := range cust {
+					id := c.ID
+					afterID = id
+					vf, err := s.velocityFacts(ctx, q, st.Velocity, id, c.Uuid, now)
 					if err != nil {
 						return err
 					}
-					if ref != nil {
-						refs = append(refs, *ref)
+					for _, f := range EvalVelocity(st.Velocity, vf) {
+						ref, err := s.raise(ctx, tx, tenantID, now, version, subject{customerID: &id, customerUUID: c.Uuid}, f)
+						if err != nil {
+							return err
+						}
+						if ref != nil {
+							refs = append(refs, *ref)
+						}
 					}
+				}
+				if len(cust) < int(s.scanBatch()) {
+					break
 				}
 			}
 		}
 		if st.Duplicates.Enabled {
-			rows, err := q.DuplicatePairs(ctx, frauddb.DuplicatePairsParams{TenantID: tenantID,
-				Since: now.Add(-time.Duration(st.Duplicates.LookbackHours) * time.Hour), MaxRows: scanBatch})
-			if err != nil {
-				return err
-			}
+			// Pairs are read a page at a time (keyset on the two ids) and judged together, so a customer whose pairs
+			// span two pages still gets the same findings as when they fit in one.
+			since := now.Add(-time.Duration(st.Duplicates.LookbackHours) * time.Hour)
 			ids := map[string]int64{}
-			pairs := make([]DuplicatePair, 0, len(rows))
-			for _, r := range rows {
-				ids[r.NewerUuid] = r.NewerID
-				pairs = append(pairs, DuplicatePair{NewerUUID: r.NewerUuid, OtherUUID: r.OtherUuid, SameKYC: r.SameKyc, SameContact: r.SameContact, SameEmail: r.SameEmail})
+			var pairs []DuplicatePair
+			var afterNewer, afterOther int64
+			for {
+				rows, err := q.DuplicatePairs(ctx, frauddb.DuplicatePairsParams{TenantID: tenantID, Since: since,
+					AfterNewer: afterNewer, AfterOther: afterOther, MaxRows: s.scanBatch()})
+				if err != nil {
+					return err
+				}
+				for _, r := range rows {
+					afterNewer, afterOther = r.NewerID, r.OtherID
+					ids[r.NewerUuid] = r.NewerID
+					pairs = append(pairs, DuplicatePair{NewerUUID: r.NewerUuid, OtherUUID: r.OtherUuid, SameKYC: r.SameKyc, SameContact: r.SameContact, SameEmail: r.SameEmail})
+				}
+				if len(rows) < int(s.scanBatch()) {
+					break
+				}
 			}
 			for _, f := range EvalDuplicates(st.Duplicates, pairs) {
 				cu, _ := f.Inputs["customer_uuid"].(string)
@@ -450,15 +480,33 @@ type ListFilter struct {
 	Status       string
 	Rule         string
 	CustomerUUID string
-	// After is the cursor: the value NextCursor returned for the previous page (0 for the first).
-	After int64
+	// After is the cursor: the value NextCursor returned for the previous page ("" for the first).
+	After string
 	Limit int
 }
 
-// Page is a page of flags. NextCursor is zero on the last page.
+// Page is a page of flags. NextCursor is empty on the last page. It is opaque: it names the last flag of the page by
+// creation time and public uuid, never by an internal id.
 type Page struct {
 	Flags      []Flag
-	NextCursor int64
+	NextCursor string
+}
+
+func encodeCursor(created time.Time, flagUUID string) string {
+	return base64.RawURLEncoding.EncodeToString([]byte(strconv.FormatInt(created.UTC().UnixMicro(), 10) + "|" + flagUUID))
+}
+
+func decodeCursor(c string) (time.Time, string, error) {
+	raw, err := base64.RawURLEncoding.DecodeString(c)
+	if err != nil {
+		return time.Time{}, "", ErrBadInput
+	}
+	ts, id, ok := strings.Cut(string(raw), "|")
+	n, perr := strconv.ParseInt(ts, 10, 64)
+	if !ok || perr != nil || !validUUID(id) {
+		return time.Time{}, "", ErrBadInput
+	}
+	return time.UnixMicro(n).UTC(), id, nil
 }
 
 // List returns the tenant's flags, newest first.
@@ -480,8 +528,13 @@ func (s *Service) List(ctx context.Context, f ListFilter) (Page, error) {
 	if f.CustomerUUID != "" && !validUUID(f.CustomerUUID) {
 		return Page{}, fmt.Errorf("%w: customer", ErrBadInput)
 	}
-	if f.After < 0 {
-		return Page{}, fmt.Errorf("%w: cursor", ErrBadInput)
+	var afterCreated time.Time
+	var afterUUID string
+	if f.After != "" {
+		var err error
+		if afterCreated, afterUUID, err = decodeCursor(f.After); err != nil {
+			return Page{}, fmt.Errorf("%w: cursor", ErrBadInput)
+		}
 	}
 	if f.Limit <= 0 || f.Limit > 100 {
 		f.Limit = 50
@@ -489,17 +542,16 @@ func (s *Service) List(ctx context.Context, f ListFilter) (Page, error) {
 	var page Page
 	err := s.Pool.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		rows, err := frauddb.New(tx).ListFlags(ctx, frauddb.ListFlagsParams{TenantID: tenantID, Status: f.Status, Rule: f.Rule,
-			CustomerUuid: f.CustomerUUID, AfterID: f.After, MaxRows: int32(f.Limit) + 1})
+			CustomerUuid: f.CustomerUUID, AfterCreated: afterCreated, AfterUuid: afterUUID, MaxRows: int32(f.Limit) + 1})
 		if err != nil {
 			return err
 		}
-		var lastID int64
 		for i, r := range rows {
 			if i == f.Limit {
-				page.NextCursor = lastID
+				last := page.Flags[len(page.Flags)-1]
+				page.NextCursor = encodeCursor(last.CreatedAt, last.UUID)
 				break
 			}
-			lastID = r.ID
 			page.Flags = append(page.Flags, Flag{UUID: r.Uuid, Rule: r.Rule, Severity: r.Severity, ReasonCode: r.ReasonCode, RuleVersion: r.RuleVersion,
 				SettingsVersion: r.SettingsVersion, Status: r.Status, Hold: r.Hold, Inputs: toMap(r.Detail), SubjectUUID: r.SubjectUuid,
 				CustomerUUID: r.CustomerUuid, CreatedAt: r.CreatedAt, ResolvedAt: r.ResolvedAt, ResolutionNote: deref(r.ResolutionNote)})

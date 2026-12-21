@@ -13,13 +13,14 @@ import (
 const activeCustomersSince = `-- name: ActiveCustomersSince :many
 SELECT DISTINCT c.id, c.uuid::text AS uuid FROM customers c
 JOIN transactions t ON t.customer_id = c.id
-WHERE t.created_at >= $1 AND t.status <> 'failed'
+WHERE t.created_at >= $1 AND t.status <> 'failed' AND c.id > $2::bigint
 ORDER BY c.id
-LIMIT $2
+LIMIT $3
 `
 
 type ActiveCustomersSinceParams struct {
 	Since   time.Time
+	AfterID int64
 	MaxRows int32
 }
 
@@ -28,9 +29,9 @@ type ActiveCustomersSinceRow struct {
 	Uuid string
 }
 
-// Customers of the tenant that made a money movement from a time on. The velocity scan looks at these only.
+// Customers of the tenant that made a money movement from a time on. The velocity scan looks at these only, a page at a time: after_id is the last id of the page before.
 func (q *Queries) ActiveCustomersSince(ctx context.Context, arg ActiveCustomersSinceParams) ([]ActiveCustomersSinceRow, error) {
-	rows, err := q.db.Query(ctx, activeCustomersSince, arg.Since, arg.MaxRows)
+	rows, err := q.db.Query(ctx, activeCustomersSince, arg.Since, arg.AfterID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}

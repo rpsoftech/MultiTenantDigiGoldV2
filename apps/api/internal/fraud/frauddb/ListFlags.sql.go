@@ -11,7 +11,7 @@ import (
 )
 
 const listFlags = `-- name: ListFlags :many
-SELECT f.id, f.uuid::text AS uuid, f.rule, f.severity, f.reason_code, f.rule_version, f.settings_version, f.status, f.hold,
+SELECT f.uuid::text AS uuid, f.rule, f.severity, f.reason_code, f.rule_version, f.settings_version, f.status, f.hold,
        f.detail, COALESCE(f.subject_uuid::text, '')::text AS subject_uuid, COALESCE(c.uuid::text, '')::text AS customer_uuid, f.created_at, f.resolved_at, f.resolution_note
 FROM fraud_flags f
 LEFT JOIN customers c ON c.id = f.customer_id
@@ -19,9 +19,9 @@ WHERE f.tenant_id = $1
   AND ($2::text = '' OR f.status = $2::text)
   AND ($3::text = '' OR f.rule = $3::text)
   AND ($4::text = '' OR c.uuid = NULLIF($4::text, '')::uuid)
-  AND ($5::bigint = 0 OR f.id < $5::bigint)
-ORDER BY f.id DESC
-LIMIT $6
+  AND ($5::text = '' OR (f.created_at, f.uuid) < ($6::timestamptz, NULLIF($5::text, '')::uuid))
+ORDER BY f.created_at DESC, f.uuid DESC
+LIMIT $7
 `
 
 type ListFlagsParams struct {
@@ -29,12 +29,12 @@ type ListFlagsParams struct {
 	Status       string
 	Rule         string
 	CustomerUuid string
-	AfterID      int64
+	AfterUuid    string
+	AfterCreated time.Time
 	MaxRows      int32
 }
 
 type ListFlagsRow struct {
-	ID              int64
 	Uuid            string
 	Rule            string
 	Severity        string
@@ -51,15 +51,16 @@ type ListFlagsRow struct {
 	ResolutionNote  *string
 }
 
-// Flags of the tenant, newest first. Empty filters match everything. The cursor is the id of the last flag of the
-// previous page (0 for the first page).
+// Flags of the tenant, newest first. Empty filters match everything. The cursor is the creation time and uuid of the last flag
+// of the previous page (an empty uuid for the first page). The internal id is never used for paging.
 func (q *Queries) ListFlags(ctx context.Context, arg ListFlagsParams) ([]ListFlagsRow, error) {
 	rows, err := q.db.Query(ctx, listFlags,
 		arg.TenantID,
 		arg.Status,
 		arg.Rule,
 		arg.CustomerUuid,
-		arg.AfterID,
+		arg.AfterUuid,
+		arg.AfterCreated,
 		arg.MaxRows,
 	)
 	if err != nil {
@@ -70,7 +71,6 @@ func (q *Queries) ListFlags(ctx context.Context, arg ListFlagsParams) ([]ListFla
 	for rows.Next() {
 		var i ListFlagsRow
 		if err := rows.Scan(
-			&i.ID,
 			&i.Uuid,
 			&i.Rule,
 			&i.Severity,

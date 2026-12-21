@@ -258,3 +258,38 @@ func TestValidUUID(t *testing.T) {
 		t.Error("validUUID")
 	}
 }
+
+// quantity*100 and bought*percent are compared as 128 bit numbers: values near the top of int64 must not wrap round
+// and give the wrong answer.
+func TestRecentBuyComparisonNeverOverflows(t *testing.T) {
+	const max = int64(1<<63 - 1)
+	for _, c := range []struct {
+		name        string
+		qty, bought int64
+		percent     int
+		want        bool
+	}{
+		{"exact", 8000, 10_000, 80, true},
+		{"one below", 7999, 10_000, 80, false},
+		{"huge quantity, small purchase", max, 1, 80, true},
+		{"huge purchase, small quantity", 1, max, 80, false},
+		{"both huge, equal", max, max, 100, true},
+		{"both huge, a little less", max - 1, max, 100, false},
+		// max*100 wraps to a negative number in int64: the old product said "no" here.
+		{"quantity product wraps", max/2 + 1, max, 50, true},
+		{"bought product wraps negative", max, max/2 + 1, 100, true},
+	} {
+		if got := atLeastPercent(c.qty, c.bought, c.percent); got != c.want {
+			t.Errorf("%s: atLeastPercent(%d, %d, %d) = %v, want %v", c.name, c.qty, c.bought, c.percent, got, c.want)
+		}
+	}
+	s := Defaults().Withdrawal
+	got := EvalUnusualWithdrawal(s, WithdrawalFacts{CustomerUUID: custA, RequestUUID: reqW, Metal: "gold", QuantityMg: max, BoughtMg: max})
+	found := false
+	for _, f := range got {
+		found = found || f.ReasonCode == ReasonRecentBuyCashout
+	}
+	if !found {
+		t.Errorf("a withdrawal of everything just bought must flag at any size: %v", reasons(got))
+	}
+}

@@ -2,6 +2,7 @@ package fraud
 
 import (
 	"fmt"
+	"math/bits"
 	"sort"
 	"time"
 )
@@ -128,13 +129,27 @@ func EvalUnusualWithdrawal(s WithdrawalSettings, f WithdrawalFacts) []Finding {
 			Inputs: map[string]any{"metal": f.Metal, "quantity_mg": f.QuantityMg, "limit_mg": limit, "request_uuid": f.RequestUUID}})
 	}
 	// Whole numbers only: quantity * 100 >= bought * percent, with no division.
-	if f.BoughtMg > 0 && f.QuantityMg*100 >= f.BoughtMg*int64(s.RecentBuyPercent) {
+	if f.BoughtMg > 0 && atLeastPercent(f.QuantityMg, f.BoughtMg, s.RecentBuyPercent) {
 		out = append(out, Finding{Rule: RuleUnusualWithdrawal, ReasonCode: ReasonRecentBuyCashout, RuleVersion: VersionUnusualWithdrawal,
 			Severity: SeverityMedium, Hold: s.Hold, DedupKey: fmt.Sprintf("unusual:%s:%s", ReasonRecentBuyCashout, f.RequestUUID),
 			Inputs: map[string]any{"metal": f.Metal, "quantity_mg": f.QuantityMg, "bought_mg": f.BoughtMg, "hours": s.RecentBuyHours,
 				"percent": s.RecentBuyPercent, "request_uuid": f.RequestUUID}})
 	}
 	return out
+}
+
+// atLeastPercent reports quantity*100 >= bought*percent. Both sides are compared as 128 bit numbers, so no pair of
+// int64 values can overflow. A negative value is never at least anything, it cannot be a quantity of metal.
+func atLeastPercent(quantity, bought int64, percent int) bool {
+	if quantity < 0 || bought < 0 || percent < 0 {
+		return false
+	}
+	lhsHi, lhsLo := bits.Mul64(uint64(quantity), 100)
+	rhsHi, rhsLo := bits.Mul64(uint64(bought), uint64(percent))
+	if lhsHi != rhsHi {
+		return lhsHi > rhsHi
+	}
+	return lhsLo >= rhsLo
 }
 
 // DuplicatePair is two customers of the same tenant that share something. NewerUUID is the one that joined later.

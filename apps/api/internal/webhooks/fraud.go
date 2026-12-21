@@ -59,13 +59,15 @@ func (s *Service) fanOutFraud(eventType string) func(context.Context, events.Eve
 			} else if err == nil {
 				err = errors.New("no flag")
 			}
-		default:
+		case EventFraudResolved:
 			var p resolvedData
 			if err = json.Unmarshal(ev.Payload, &p); err == nil && p.FlagUUID != "" {
 				data, err = json.Marshal(p)
 			} else if err == nil {
 				err = errors.New("no flag")
 			}
+		default:
+			err = errors.New("unknown fraud event type")
 		}
 		if err != nil {
 			return events.Permanent(fmt.Errorf("webhooks: %s payload is not readable", eventType))

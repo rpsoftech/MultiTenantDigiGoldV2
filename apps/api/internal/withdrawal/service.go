@@ -282,7 +282,13 @@ func (s *Service) Create(ctx context.Context, p auth.Principal, in CreateInput, 
 	err = s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		riskEvent = nil // a retried transaction starts again
 		now := s.now()
-		// The wallet lock serialises this customer's requests: the balance check below cannot race another one.
+		// One lock per customer, taken first, so gold and silver requests of the same customer queue behind each
+		// other: the risk check counts the requests of the day across metals and must see the one before it.
+		if _, err := tx.Exec(ctx, queries.Q("LockCustomerRequests"), tenantID, p.CustomerID); err != nil {
+			return fmt.Errorf("withdrawal: lock customer: %w", err)
+		}
+		// The wallet lock serialises this customer's requests on one metal: the balance check below cannot race
+		// another one.
 		walletID, err := ledger.WalletFor(ctx, tx, p.CustomerID, in.Metal)
 		if err != nil {
 			return err

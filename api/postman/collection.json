@@ -10740,7 +10740,7 @@
                 {
                   "key": "cursor",
                   "value": "",
-                  "description": "",
+                  "description": "The `next_cursor` of the previous page. Opaque; any other value is `bad_request`.",
                   "disabled": true
                 }
               ]
@@ -10797,7 +10797,7 @@
                     {
                       "key": "cursor",
                       "value": "",
-                      "description": "",
+                      "description": "The `next_cursor` of the previous page. Opaque; any other value is `bad_request`.",
                       "disabled": true
                     }
                   ]
@@ -10864,7 +10864,7 @@
                     {
                       "key": "cursor",
                       "value": "",
-                      "description": "",
+                      "description": "The `next_cursor` of the previous page. Opaque; any other value is `bad_request`.",
                       "disabled": true
                     }
                   ]
@@ -10931,7 +10931,7 @@
                     {
                       "key": "cursor",
                       "value": "",
-                      "description": "",
+                      "description": "The `next_cursor` of the previous page. Opaque; any other value is `bad_request`.",
                       "disabled": true
                     }
                   ]
@@ -10993,7 +10993,7 @@
                     {
                       "key": "cursor",
                       "value": "",
-                      "description": "",
+                      "description": "The `next_cursor` of the previous page. Opaque; any other value is `bad_request`.",
                       "disabled": true
                     }
                   ]

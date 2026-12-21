@@ -109,15 +109,7 @@ func actor(c fiber.Ctx) Actor {
 
 func (h handlers) list(c fiber.Ctx) error {
 	limit, _ := strconv.Atoi(c.Query("limit"))
-	var after int64
-	if cur := c.Query("cursor"); cur != "" {
-		n, err := strconv.ParseInt(cur, 10, 64)
-		if err != nil || n < 0 {
-			return httpx.Error(c, fiber.StatusBadRequest, "bad_request", "cursor is not valid")
-		}
-		after = n
-	}
-	page, err := h.svc.List(c.Context(), ListFilter{Status: c.Query("status"), Rule: c.Query("rule"), CustomerUUID: c.Query("customer"), After: after, Limit: limit})
+	page, err := h.svc.List(c.Context(), ListFilter{Status: c.Query("status"), Rule: c.Query("rule"), CustomerUUID: c.Query("customer"), After: c.Query("cursor"), Limit: limit})
 	if err != nil {
 		return h.fail(c, err)
 	}
@@ -126,8 +118,8 @@ func (h handlers) list(c fiber.Ctx) error {
 		items = append(items, toFlagJSON(f))
 	}
 	out := fiber.Map{"items": items}
-	if page.NextCursor > 0 {
-		out["next_cursor"] = strconv.FormatInt(page.NextCursor, 10)
+	if page.NextCursor != "" {
+		out["next_cursor"] = page.NextCursor
 	}
 	return c.JSON(out)
 }

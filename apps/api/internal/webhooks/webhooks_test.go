@@ -279,3 +279,24 @@ func TestSendNumbersTheTryFromTheCounterNotFromTheRowItRead(t *testing.T) {
 		t.Fatalf("tries %d, last try number %d, counter %d; want 2, 2, 2", tries, last, attempts)
 	}
 }
+
+// Each fraud event type has its own body. A type the module does not know is an error and never falls through to
+// the body of another type.
+func TestFraudFanOutHasNoDefaultBody(t *testing.T) {
+	s := &Service{}
+	for _, c := range []struct{ typ, payload string }{
+		{"fraud.flag.unknown", `{"flag_uuid":"` + uuid.NewString() + `"}`},
+		{"", `{"flag_uuid":"` + uuid.NewString() + `"}`},
+	} {
+		err := s.fanOutFraud(c.typ)(context.Background(), events.Event{TenantID: 1, Payload: json.RawMessage(c.payload)})
+		if err == nil {
+			t.Errorf("type %q was accepted", c.typ)
+		}
+	}
+	// An empty body is refused for both known types.
+	for _, typ := range []string{EventFraudRaised, EventFraudResolved} {
+		if err := s.fanOutFraud(typ)(context.Background(), events.Event{TenantID: 1, Payload: json.RawMessage(`{}`)}); err == nil {
+			t.Errorf("%s: an empty body was accepted", typ)
+		}
+	}
+}

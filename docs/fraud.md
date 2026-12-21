@@ -28,10 +28,15 @@ The service gathers the facts, so every rule is tested at its boundaries with a 
 - **A redemption request is made** (`POST /v1/withdrawals`): the velocity and unusual withdrawal rules run in the same
   transaction, in a savepoint. When a check fails, the savepoint is rolled back, the failure is logged and the request
   goes on. Flags, decisions and the event are written with the request, so they exist exactly when it does. A replay of the
-  same `Idempotency-Key` runs nothing.
+  same `Idempotency-Key` runs nothing. Requests of one customer queue behind a per customer lock (taken before the
+  wallet lock), so a gold and a silver request made together are counted against the same daily limit, one after the
+  other.
 - **The worker job `fraud.scan`** (every 5 minutes, one tenant at a time): velocity for customers who moved money today
   (counter credits, SIP buys and any other buy) and the duplicate account check for customers who joined or were
-  verified inside `duplicates.lookback_hours`.
+  verified inside `duplicates.lookback_hours`. A pair counts when either account joined or was verified inside the window
+  (the older one may verify its KYC later). The scan reads customers and pairs in pages (keyset on the ids, 1000 rows a
+  page) until a page comes back short, so no tenant size leaves anyone out. Scans may run at the same time: each flag
+  is raised once.
 
 Raising is idempotent: `(tenant, dedup_key)` is unique, the key is built from public uuids and day or window numbers, and
 a rule that runs again over the same facts raises nothing and publishes nothing.
@@ -91,7 +96,7 @@ default, and every limit is validated.
 
 | Route | What |
 | --- | --- |
-| `GET /v1/admin/fraud/flags` | list, newest first (`status`, `rule`, `customer`, `limit`, `cursor`) |
+| `GET /v1/admin/fraud/flags` | list, newest first (`status`, `rule`, `customer`, `limit`, `cursor`). `next_cursor` is opaque: it names the last flag by time and public uuid, never by an internal id |
 | `GET /v1/admin/fraud/flags/{uuid}` | one flag with its decision record |
 | `POST /v1/admin/fraud/flags/{uuid}/resolve` | `{"resolution": "dismissed" \| "confirmed", "note": "..."}`, the note is required |
 | `GET /v1/admin/fraud/settings`, `PUT ...`, `GET .../history` | the limits |
