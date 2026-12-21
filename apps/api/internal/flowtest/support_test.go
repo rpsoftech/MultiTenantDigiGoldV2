@@ -755,6 +755,16 @@ func TestSupportEscalationCopiesOnlyWhatTheTenantChooses(t *testing.T) {
 	if r := e.Call(t, w.ownerA, "POST", tickets+"/"+id+"/escalate", key, in); r.Status != 200 || r.Str("uuid") != pid {
 		t.Errorf("replay: %d %v", r.Status, r.Body)
 	}
+	// A reply on the new ticket before the retry does not make the retry a different request.
+	if r := e.CallPlatform(t, w.platform, support.PlatformSupport, "POST", ptickets+"/"+pid+"/replies", Key("pr"), map[string]any{"body": "we are looking"}); r.Status != 201 {
+		t.Fatalf("platform reply: %d %v", r.Status, r.Body)
+	}
+	if r := e.Call(t, w.ownerA, "POST", tickets+"/"+pid+"/replies", Key("or"), map[string]any{"body": "thanks"}); r.Status != 201 {
+		t.Fatalf("owner reply: %d %v", r.Status, r.Body)
+	}
+	if r := e.Call(t, w.ownerA, "POST", tickets+"/"+id+"/escalate", key, in); r.Status != 200 || r.Str("uuid") != pid {
+		t.Errorf("replay after replies: %d %v", r.Status, r.Body)
+	}
 	// The same key with another note, another subject or other copied messages is a different request.
 	for name, other := range map[string]map[string]any{
 		"other note":    {"subject": in["subject"], "body": "A different note.", "copy_messages": in["copy_messages"]},

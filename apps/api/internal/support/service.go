@@ -998,7 +998,14 @@ func (s *Service) Escalate(ctx context.Context, a Actor, ticketUUID string, in E
 			if err != nil {
 				return fmt.Errorf("support: load messages: %w", err)
 			}
-			if len(all) != len(copies)+1 {
+			// Replies added since do not matter: only the copied messages belong to the request.
+			copied := 0
+			for _, m := range all {
+				if m.Copied {
+					copied++
+				}
+			}
+			if copied != len(copies) {
 				return ErrKeyConflict
 			}
 			for i, m := range copies {
