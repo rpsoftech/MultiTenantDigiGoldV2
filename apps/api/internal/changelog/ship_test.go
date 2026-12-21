@@ -418,6 +418,39 @@ func (failingPut) Put(context.Context, string, []byte) error {
 	return errors.New("archive unreachable")
 }
 
+// An entry whose tenant no longer exists stops the run instead of being filed under the platform folder.
+func TestShipStopsOnAnEntryWithoutATenant(t *testing.T) {
+	d := testutil.NewDB(t)
+	ctx := context.Background()
+	mustExec(t, d, `INSERT INTO changelog.entries (tenant_id, table_name, row_key, op, row_version, data, actor_kind,
+		schema_version) VALUES (987654, 'customers', 'gone', 'insert', 1, '{}', 'unknown', 1)`)
+	store := archive.NewMemory()
+	s := newShipper(t, d, store)
+	waitHorizon(t, d)
+	if _, err := s.Ship(ctx); err == nil {
+		t.Fatal("an entry of a missing tenant shipped")
+	}
+	if keys, _ := store.List(ctx, "changelog/platform/"); len(keys) != 0 {
+		t.Fatalf("the entry was filed under platform: %v", keys)
+	}
+	if w := watermark(t, d); w != 0 {
+		t.Fatalf("watermark moved to %d", w)
+	}
+}
+
+// A shipper without a logger still runs and logs to the default logger.
+func TestShipperWithoutALogger(t *testing.T) {
+	d := testutil.NewDB(t)
+	a := newTenant(t, d, "Shop A")
+	addCustomer(t, d, a, "9876547001")
+	s := newShipper(t, d, failingPut{archive.NewMemory()})
+	s.Log = nil
+	s.LagAlert = time.Nanosecond
+	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+	defer cancel()
+	s.Run(ctx, time.Hour) // a nil logger would panic in the failure and lag paths
+}
+
 // When shipping falls behind the alert limit, the job says so.
 func TestRunAlertsWhenShippingIsBehind(t *testing.T) {
 	d := testutil.NewDB(t)
@@ -427,6 +460,7 @@ func TestRunAlertsWhenShippingIsBehind(t *testing.T) {
 	s := newShipper(t, d, failingPut{archive.NewMemory()})
 	s.Log = slog.New(slog.NewTextHandler(&logs, nil))
 	s.LagAlert = time.Nanosecond
+	waitHorizon(t, d) // so the first run has the entry to try, and fails on the store
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() { s.Run(ctx, time.Hour); close(done) }()

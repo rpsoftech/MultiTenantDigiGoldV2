@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -35,6 +36,15 @@ func TestStoresKeepTheSameContract(t *testing.T) {
 			}
 			if b, err := s.Get(ctx, "changelog/a/2026/12/1-2.bin"); err != nil || string(b) != "v2" {
 				t.Fatalf("put did not replace: %q %v", b, err)
+			}
+			if keys, err := s.List(ctx, "changelog/nobody/"); err != nil || len(keys) != 0 {
+				t.Fatalf("list of a missing folder = %v %v", keys, err)
+			}
+			if keys, err := s.List(ctx, "changelog/b/"); err != nil || len(keys) != 1 || keys[0] != "changelog/b/2026/12/3-4.bin" {
+				t.Fatalf("list of one tenant = %v %v", keys, err)
+			}
+			if keys, err := s.List(ctx, "changelog/a/2026/12/1-"); err != nil || len(keys) != 1 {
+				t.Fatalf("list by a name prefix = %v %v", keys, err)
 			}
 			keys, err := s.List(ctx, "changelog/")
 			if err != nil || strings.Join(keys, ",") != "changelog/a/2026/12/1-2.bin,changelog/b/2026/12/3-4.bin" {
@@ -86,7 +96,7 @@ func TestLocalFilesArePrivate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fi.Mode().Perm() != 0o600 {
+	if runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 { // Windows has no Unix permission bits
 		t.Fatalf("mode %v, want 0600", fi.Mode().Perm())
 	}
 	left, _ := filepath.Glob(filepath.Join(dir, "changelog", "a", ".put-*"))

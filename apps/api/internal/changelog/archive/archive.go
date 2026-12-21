@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -123,8 +124,13 @@ func (l Local) List(_ context.Context, prefix string) ([]string, error) {
 	if l.Dir == "" {
 		return nil, errors.New("archive: local store has no folder")
 	}
+	// Walk only the folder the prefix points into, so listing one tenant does not read every tenant's folder.
+	root := l.Dir
+	if dir := path.Dir(prefix + "x"); dir != "." {
+		root = filepath.Join(l.Dir, filepath.FromSlash(dir))
+	}
 	var keys []string
-	err := filepath.WalkDir(l.Dir, func(p string, d fs.DirEntry, err error) error {
+	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			if errors.Is(err, fs.ErrNotExist) {
 				return nil

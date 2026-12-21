@@ -77,6 +77,13 @@ type File struct {
 	VerifiedAt time.Time `json:"verified_at"`
 }
 
+func (s *Shipper) log() *slog.Logger {
+	if s.Log != nil {
+		return s.Log
+	}
+	return slog.Default()
+}
+
 func (s *Shipper) now() time.Time {
 	if s.Now != nil {
 		return s.Now().UTC()
@@ -216,12 +223,12 @@ func (s *Shipper) writeFile(ctx context.Context, tenantID int64, tenantUUID stri
 		return File{}, fmt.Errorf("changelog: read back %s: %w", objectKey, err)
 	}
 	if got := sha256.Sum256(back); got != sum {
-		s.Log.ErrorContext(ctx, "ALERT change log archive file changed between write and read back", "object", objectKey)
+		s.log().ErrorContext(ctx, "ALERT change log archive file changed between write and read back", "object", objectKey)
 		return File{}, fmt.Errorf("%w: %s: checksum differs", ErrVerify, objectKey)
 	}
 	opened, err := OpenFile(key, tenantUUID, objectKey, back)
 	if err != nil || len(opened) != len(entries) || opened[0].ID != entries[0].ID || opened[len(opened)-1].ID != entries[len(entries)-1].ID {
-		s.Log.ErrorContext(ctx, "ALERT change log archive file does not open to the entries written", "object", objectKey, "error", err)
+		s.log().ErrorContext(ctx, "ALERT change log archive file does not open to the entries written", "object", objectKey, "error", err)
 		return File{}, fmt.Errorf("%w: %s: content differs", ErrVerify, objectKey)
 	}
 	return File{
@@ -238,9 +245,12 @@ func tenantKeyAAD(tenantID int64) []byte {
 // tenantKey returns the tenant's archive key, creating it the first time. The key is sealed by the master keys and
 // kept in changelog.tenant_keys; the open key stays in this process's memory only.
 func (s *Shipper) tenantKey(ctx context.Context, tenantID int64, tenantUUID string) (*secretbox.Keyring, error) {
+	// The lock covers the cache only, never the database: two runs that miss together both read (or create, through
+	// put_tenant_key, the same) key and keep the first one cached.
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	if k, ok := s.tenantKeys[tenantID]; ok {
+	k, ok := s.tenantKeys[tenantID]
+	s.mu.Unlock()
+	if ok {
 		return k, nil
 	}
 	var stored changelogdb.TenantKeyRow
@@ -273,10 +283,15 @@ func (s *Shipper) tenantKey(ctx context.Context, tenantID int64, tenantUUID stri
 	if err != nil {
 		return nil, fmt.Errorf("changelog: open archive key of tenant %s: %w", tenantUUID, err)
 	}
-	k, err := secretbox.NewKeyring(map[string][]byte{tenantKeyID: raw}, tenantKeyID)
+	k, err = secretbox.NewKeyring(map[string][]byte{tenantKeyID: raw}, tenantKeyID)
 	clear(raw)
 	if err != nil {
 		return nil, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if cached, ok := s.tenantKeys[tenantID]; ok {
+		return cached, nil
 	}
 	if s.tenantKeys == nil {
 		s.tenantKeys = map[int64]*secretbox.Keyring{}
@@ -318,11 +333,11 @@ func (s *Shipper) checkLag(ctx context.Context) {
 		return err
 	})
 	if err != nil {
-		s.Log.ErrorContext(ctx, "change log shipping lag check failed", "error", err)
+		s.log().ErrorContext(ctx, "change log shipping lag check failed", "error", err)
 		return
 	}
 	if secs >= 0 && time.Duration(secs*float64(time.Second)) > limit {
-		s.Log.ErrorContext(ctx, "ALERT change log shipping is behind", "oldest_unshipped_seconds", int64(secs),
+		s.log().ErrorContext(ctx, "ALERT change log shipping is behind", "oldest_unshipped_seconds", int64(secs),
 			"limit_seconds", int64(limit.Seconds()))
 	}
 }
@@ -338,9 +353,9 @@ func (s *Shipper) Run(ctx context.Context, every time.Duration) {
 		res, err := s.Ship(ctx)
 		switch {
 		case err != nil && ctx.Err() == nil:
-			s.Log.ErrorContext(ctx, "change log shipping failed", "error", err)
+			s.log().ErrorContext(ctx, "change log shipping failed", "error", err)
 		case res.Files > 0:
-			s.Log.InfoContext(ctx, "change log shipped", "entries", res.Entries, "files", res.Files, "watermark", res.Watermark)
+			s.log().InfoContext(ctx, "change log shipped", "entries", res.Entries, "files", res.Files, "watermark", res.Watermark)
 		}
 		if ctx.Err() == nil {
 			s.checkLag(ctx)

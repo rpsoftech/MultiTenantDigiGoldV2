@@ -53,7 +53,8 @@ $$;
 
 -- The next entries to ship: every entry of the first max_tx transactions above after_txid that finished before the
 -- oldest running transaction, in transaction then id order. A transaction is never split between two batches. A
--- missing actor_ref or request_id comes back as an empty string.
+-- missing actor_ref or request_id comes back as an empty string. An entry whose tenant no longer exists comes back with
+-- a null tenant_uuid, so the job stops on it instead of filing it under another folder.
 CREATE FUNCTION changelog.ship_batch(after_txid bigint, max_tx integer)
 RETURNS TABLE (
     id bigint, tenant_id bigint, tenant_uuid text, table_name text, row_key text, op text, row_version bigint,
@@ -68,7 +69,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
         ORDER BY e.txid
         LIMIT max_tx
     )
-    SELECT e.id, e.tenant_id, COALESCE(t.uuid::text, 'platform'), e.table_name, e.row_key, e.op, e.row_version,
+    SELECT e.id, e.tenant_id, CASE WHEN e.tenant_id = 0 THEN 'platform' ELSE t.uuid::text END, e.table_name, e.row_key, e.op, e.row_version,
            e.data, e.actor_kind, COALESCE(e.actor_ref, ''), COALESCE(e.request_id, ''), e.txid::text::bigint,
            e.schema_version, e.created_at
     FROM changelog.entries e

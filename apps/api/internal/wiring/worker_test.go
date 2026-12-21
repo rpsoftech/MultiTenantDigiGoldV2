@@ -510,13 +510,15 @@ func TestWorkerShipsTheChangeLog(t *testing.T) {
 		t.Fatal(err)
 	}
 	serve(t, c, w)
-	waitFor(t, "a change log file in the archive folder", func() bool {
-		files, _ := filepath.Glob(filepath.Join(dir, "changelog", "*", "*", "*", "*.jsonl.zst.enc"))
-		return len(files) > 0
+	// The file is written and read back first; the shipment row comes last, so wait for the row.
+	waitFor(t, "a recorded shipment", func() bool {
+		var n int
+		_ = e.db.Admin.QueryRow(context.Background(), `SELECT count(*) FROM changelog.shipments`).Scan(&n)
+		return n > 0
 	})
-	var n int
-	if err := e.db.Admin.QueryRow(context.Background(), `SELECT count(*) FROM changelog.shipments`).Scan(&n); err != nil || n == 0 {
-		t.Fatalf("no shipment recorded: %d %v", n, err)
+	files, _ := filepath.Glob(filepath.Join(dir, "changelog", "*", "*", "*", "*.jsonl.zst.enc"))
+	if len(files) == 0 {
+		t.Fatal("a shipment is recorded but no file is in the archive folder")
 	}
 }
 
