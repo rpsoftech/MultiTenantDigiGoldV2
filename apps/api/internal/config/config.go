@@ -28,6 +28,7 @@ type Config struct {
 	KYC             KYC
 	Secrets         Secrets
 	Changelog       Changelog
+	Backup          Backup
 	StaffTOTPRoles  string // staff roles that must use an authenticator code, comma separated; "none" turns it off; empty means owner when SECRETS_KEYS is set
 	AuthSecret      string // keys the OTP hash; at least 32 characters. Empty disables the auth routes
 	MigrationsDir   string
@@ -79,6 +80,24 @@ type Changelog struct {
 	ArchiveDir string
 	MasterKeys string
 	ActiveKey  string
+}
+
+// Backup turns on encrypted database backups and tenant exports. Store is "local" (files under Dir, which may be a
+// mount of the separate backup server) or empty for off; an object store adapter comes later. MasterKeys seal every
+// backup and export, in the same "id:base64,id2:base64" form as SECRETS_KEYS but kept apart from them. LinkSecret
+// signs export download links (at least 32 characters). DatabaseURL is a role that sees every row, used by the backup
+// job's pg_dump; ScratchURL is the empty database the restore test restores into. Without DatabaseURL only the tenant
+// exports run. See docs/backups.md.
+type Backup struct {
+	Store       string
+	Dir         string
+	MasterKeys  string
+	ActiveKey   string
+	LinkSecret  string
+	DatabaseURL string
+	ScratchURL  string
+	PgDump      string
+	PgRestore   string
 }
 
 // KYC picks the verification provider and holds its settings. Provider is a registry name: "setu", or "fake" (local
@@ -144,6 +163,17 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 			MasterKeys: get("CHANGELOG_MASTER_KEYS", ""),
 			ActiveKey:  get("CHANGELOG_ACTIVE_KEY", ""),
 		},
+		Backup: Backup{
+			Store:       strings.ToLower(get("BACKUP_STORE", "")),
+			Dir:         get("BACKUP_DIR", ""),
+			MasterKeys:  get("BACKUP_MASTER_KEYS", ""),
+			ActiveKey:   get("BACKUP_ACTIVE_KEY", ""),
+			LinkSecret:  get("BACKUP_LINK_SECRET", ""),
+			DatabaseURL: get("BACKUP_DATABASE_URL", ""),
+			ScratchURL:  get("BACKUP_SCRATCH_DATABASE_URL", ""),
+			PgDump:      get("BACKUP_PG_DUMP", ""),
+			PgRestore:   get("BACKUP_PG_RESTORE", ""),
+		},
 		KYC: KYC{
 			Provider:              strings.ToLower(get("KYC_PROVIDER", "")),
 			SetuBaseURL:           get("SETU_BASE_URL", ""),
@@ -160,6 +190,10 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 
 	if cfg.AuthSecret != "" && len(cfg.AuthSecret) < 32 {
 		errs = append(errs, errors.New("AUTH_SECRET must be at least 32 characters"))
+	}
+
+	if cfg.Backup.LinkSecret != "" && len(cfg.Backup.LinkSecret) < 32 {
+		errs = append(errs, errors.New("BACKUP_LINK_SECRET must be at least 32 characters"))
 	}
 
 	for _, p := range strings.Split(get("TRUSTED_PROXIES", ""), ",") {

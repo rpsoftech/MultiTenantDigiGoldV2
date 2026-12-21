@@ -46,6 +46,8 @@ tags:
     description: Signed webhooks to the tenant's own systems. The owner registers endpoints, sees every delivery try and can send one again.
   - name: Reconciliation
     description: Daily reports that compare the shop's payment gateway with its purchases and ledger. Read only; a finding never changes the ledger.
+  - name: Exports
+    description: The owner's copy of the shop's own data. A nightly export is made for every shop, and the owner can ask for one at any time. Each is a zip of JSON files with KYC data masked and no credentials, kept encrypted.
   - name: Fraud
     description: Fraud checks. The owner reviews flags (velocity, duplicate accounts, unusual withdrawals), resolves them with a note and sets the tenant's limits. A flag on a withdrawal request may hold it; nothing here touches the ledger.
   - name: Internal
@@ -3066,6 +3068,182 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /v1/admin/exports:
+    post:
+      tags: [Exports]
+      operationId: requestTenantExport
+      summary: Ask for an export of the shop's data (owner)
+      description: |
+        Registers a request; the worker builds the zip within minutes. The same `Idempotency-Key` returns the export
+        that key made before, in whatever state it is, and creates nothing new. The request is written to the audit log.
+        Fetch the export with `GET /v1/admin/exports/{uuid}` until `status` is `completed`, then ask for a link.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: 8 to 100 visible characters.
+          schema:
+            type: string
+            minLength: 8
+            maxLength: 100
+      security:
+        - bearerAuth: []
+      responses:
+        "202":
+          description: Registered, waiting for the worker.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantExport"
+        "200":
+          description: "Same Idempotency-Key as an earlier call: that export, nothing new."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantExport"
+        "400":
+          description: "No usable Idempotency-Key (`idempotency_key_required`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    get:
+      tags: [Exports]
+      operationId: listTenantExports
+      summary: The shop's exports, newest first (owner)
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 30
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The exports.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/TenantExport"
+        "400":
+          description: "A bad limit (`bad_request`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/admin/exports/{uuid}:
+    get:
+      tags: [Exports]
+      operationId: getTenantExport
+      summary: One export (owner)
+      description: An export of another shop is `not_found`.
+      parameters:
+        - $ref: "#/components/parameters/WebhookUuid"
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The export.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantExport"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/admin/exports/{uuid}/link:
+    post:
+      tags: [Exports]
+      operationId: linkTenantExport
+      summary: A signed download link that expires (owner)
+      description: |
+        Only for a `completed` export that has not expired. The link works for 15 minutes (never past the export's own
+        expiry), on the shop's own domain only. Issuing a link and every download are written to the audit log.
+      parameters:
+        - $ref: "#/components/parameters/WebhookUuid"
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The link.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url, expires_at]
+                properties:
+                  url:
+                    type: string
+                    description: Path on the shop's domain, with the signed token in the query. Treat it like a password until it expires.
+                  expires_at:
+                    type: string
+                    format: date-time
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "The export is not ready, or has expired (`not_ready`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: "Links are not set up on this server (`links_off`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/exports/download:
+    get:
+      tags: [Exports]
+      operationId: downloadTenantExport
+      summary: Download an export with a signed link
+      description: |
+        The link is the credential, so no login is needed. It must be opened on the shop's own domain. A link that is
+        forged, expired or for another shop, and an export that is gone, all answer the same `bad_link`.
+      parameters:
+        - name: token
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The zip.
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
+        "403":
+          description: "`bad_link`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 components:
   securitySchemes:
     bearerAuth:
@@ -3155,6 +3333,47 @@ components:
               code: forbidden
               message: not allowed
   schemas:
+    TenantExport:
+      type: object
+      required: [uuid, kind, date, status, created_at, expires_at]
+      properties:
+        uuid:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [nightly, on_demand]
+        date:
+          type: string
+          format: date
+          description: The day in India time (IST) the export was made for.
+        status:
+          type: string
+          enum: [pending, completed, failed, expired]
+        size_bytes:
+          type: integer
+          description: Size of the stored, encrypted object.
+        sha256:
+          type: string
+          description: SHA-256 of the zip, to check a download.
+        table_rows:
+          type: object
+          additionalProperties:
+            type: integer
+          description: Rows written per table.
+        failure_code:
+          type: string
+          description: "Why a failed export failed, a short code such as `too_large`."
+        created_at:
+          type: string
+          format: date-time
+        completed_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+          description: After this the object is removed and the export is `expired`.
     ReconciliationReport:
       type: object
       description: |

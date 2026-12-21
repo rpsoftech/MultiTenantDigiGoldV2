@@ -14,6 +14,7 @@ import (
 	"github.com/redis/go-redis/v9"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/apikeys"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/backup"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/changelog"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/changelog/archive"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/config"
@@ -142,6 +143,9 @@ func (c *Core) APIDeps() (server.Deps, error) {
 		return deps, err
 	}
 	deps.Recon = newReconReader(c.Pool, log)
+	if deps.Backup, err = newBackup(cfg, c.Pool, log); err != nil {
+		return deps, err
+	}
 	return deps, nil
 }
 
@@ -161,6 +165,11 @@ type Worker struct {
 	Fraud *fraud.Service
 	// Recon is the daily reconciliation job (job recon.daily).
 	Recon *recon.Service
+	// Backup takes database backups and runs the restore test (job backup.run). Nil unless BACKUP_STORE and
+	// BACKUP_DATABASE_URL are set.
+	Backup *backup.Service
+	// Exports builds the nightly and on demand tenant exports (job export.run). Nil unless BACKUP_STORE is set.
+	Exports *backup.Service
 }
 
 // Jobs names the periodic jobs this worker runs. docs/architecture.md lists the same names.
@@ -180,6 +189,12 @@ func (w *Worker) Jobs() []string {
 	}
 	if w.Recon != nil {
 		jobs = append(jobs, "recon.daily")
+	}
+	if w.Backup != nil {
+		jobs = append(jobs, "backup.run")
+	}
+	if w.Exports != nil {
+		jobs = append(jobs, "export.run")
 	}
 	return jobs
 }
@@ -230,6 +245,16 @@ func (c *Core) NewWorker() (*Worker, error) {
 	w.Fraud = newFraud(cfg, c.Pool, c.Redis, log)
 	if w.Recon, err = newReconJob(c.Pool, tc, log); err != nil {
 		return nil, err
+	}
+	bk, err := newBackup(cfg, c.Pool, log)
+	if err != nil {
+		return nil, err
+	}
+	if bk != nil {
+		w.Exports = bk
+		if bk.Dumper != nil {
+			w.Backup = bk
+		}
 	}
 	return w, nil
 }

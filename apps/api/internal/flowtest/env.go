@@ -19,6 +19,8 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/apikeys"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/backup"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/changelog/archive"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/counter"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/eventstest"
@@ -132,8 +134,13 @@ type Env struct {
 	// Recon is the daily reconciliation, on the fake gateway and the real purchase rows and ledger. Its logs go to ReconLog.
 	Recon    *recon.Service
 	ReconLog *bytes.Buffer
-	App      *fiber.App
-	Events   *eventstest.World
+	// Backup is the backup and tenant export service on an in-memory store, sealed with BackupKey. Dump is its fake
+	// database dumper. BackupLog holds its logs.
+	Backup      *backup.Service
+	BackupStore *archive.Memory
+	BackupLog   *bytes.Buffer
+	App         *fiber.App
+	Events      *eventstest.World
 	tokens   []string
 }
 
@@ -216,10 +223,17 @@ func New(t *testing.T) *Env {
 		Client:   &http.Client{Timeout: 5 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 		CheckURL: func(string) error { return nil }}
 	e.Webhooks.Register(e.Events.Consumer)
+	e.BackupStore, e.BackupLog = archive.NewMemory(), &bytes.Buffer{}
+	bkKeys, err := secretbox.NewKeyring(map[string][]byte{"b1": []byte("b1-backup-master-key-for-tests!!")}, "b1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.Backup = &backup.Service{DB: d.App, Store: e.BackupStore, Keys: bkKeys, LinkSecret: []byte("link-secret-for-tests-0123456789abcdef"),
+		Log: slog.New(slog.NewTextHandler(e.BackupLog, &slog.HandlerOptions{Level: slog.LevelDebug})), Now: e.Clock.Now}
 	e.Fraud = &fraud.Service{Pool: d.App, Bus: e.Events.Bus, Log: cfgLog, Now: e.Clock.Now}
 	e.App, err = server.New(server.Deps{
 		Logger: cfgLog, DB: d.App, Auth: e.Auth, Pricing: e.Pricing, Counter: e.Counter, Withdrawal: e.Withdrawal, KYC: e.KYC,
-		ProviderConfigs: e.ProviderConfigs, APIKeys: e.APIKeys, Webhooks: e.Webhooks, Fraud: e.Fraud, Purchase: e.Purchase, Recon: e.Recon,
+		ProviderConfigs: e.ProviderConfigs, APIKeys: e.APIKeys, Webhooks: e.Webhooks, Fraud: e.Fraud, Purchase: e.Purchase, Recon: e.Recon, Backup: e.Backup,
 		Resolver: &tenancy.Resolver{Store: tenancy.PGStore{Pool: d.App}},
 	})
 	if err != nil {

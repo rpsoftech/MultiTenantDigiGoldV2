@@ -1251,6 +1251,25 @@ type TenantDomain struct {
 	CreatedAt  time.Time
 }
 
+type TenantExport struct {
+	ID             int64
+	Uuid           string
+	TenantID       int64
+	Kind           string
+	ExportDate     time.Time
+	Status         string
+	IdempotencyKey string
+	RequestedBy    *int64
+	ObjectKey      *string
+	SizeBytes      *int64
+	Sha256         *string
+	TableRows      []byte
+	FailureCode    *string
+	CreatedAt      time.Time
+	CompletedAt    *time.Time
+	ExpiresAt      time.Time
+}
+
 type TermsVersion struct {
 	ID          int64
 	Version     string
