@@ -74,6 +74,7 @@ test("every route registered by the server is in the spec", () => {
     ["webhooks", "g", "/v1/admin/webhooks"], ["webhooks", "d", "/v1/admin/webhook-deliveries"], ["webhooks", "ig", "/integration/v1"],
     ["support", "g", "/v1/support"], ["support", "pg", "/platform/v1/support"],
     ["fraud", "g", "/v1/admin/fraud"],
+    ["backup", "g", "/v1/admin/exports"], ["backup", "r", "/v1"],
     ["invoice", "inv", "/v1/invoices"], ["invoice", "st", "/v1/statements"], ["invoice", "prof", "/v1/admin/invoice-settings"], ["invoice", "adm", "/v1/admin/invoices"],
   ]) {
     const src3 = readFileSync(join(apiDir, "..", "apps", "api", "internal", file, "http.go"), "utf8");

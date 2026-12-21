@@ -19,6 +19,8 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/apikeys"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/backup"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/changelog/archive"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/counter"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/eventstest"
@@ -139,9 +141,14 @@ type Env struct {
 	// Invoice issues GST invoices, credit notes and statements. Its logs go to ConfigLog.
 	Invoice  *invoice.Service
 	ReconLog *bytes.Buffer
-	App      *fiber.App
-	Events   *eventstest.World
-	tokens   []string
+	// Backup is the backup and tenant export service on an in-memory store, sealed with BackupKey. Dump is its fake
+	// database dumper. BackupLog holds its logs.
+	Backup      *backup.Service
+	BackupStore *archive.Memory
+	BackupLog   *bytes.Buffer
+	App         *fiber.App
+	Events      *eventstest.World
+	tokens      []string
 }
 
 // New builds the world. The test is skipped without TEST_DATABASE_URL.
@@ -223,6 +230,13 @@ func New(t *testing.T) *Env {
 		Client:   &http.Client{Timeout: 5 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 		CheckURL: func(string) error { return nil }}
 	e.Webhooks.Register(e.Events.Consumer)
+	e.BackupStore, e.BackupLog = archive.NewMemory(), &bytes.Buffer{}
+	bkKeys, err := secretbox.NewKeyring(map[string][]byte{"b1": []byte("b1-backup-master-key-for-tests!!")}, "b1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.Backup = &backup.Service{DB: d.App, Store: e.BackupStore, Keys: bkKeys, LinkSecret: []byte("link-secret-for-tests-0123456789abcdef"),
+		Log: slog.New(slog.NewTextHandler(e.BackupLog, &slog.HandlerOptions{Level: slog.LevelDebug})), Now: e.Clock.Now}
 	e.Invoice = &invoice.Service{DB: d.App, Log: cfgLog, Signer: invoice.Signer{Key: invoice.DeriveKey(Secret)}, Now: e.Clock.Now}
 	e.Fraud = &fraud.Service{Pool: d.App, Bus: e.Events.Bus, Log: cfgLog, Now: e.Clock.Now}
 	if e.Support, err = support.New(d.App, e.Events.Notifier, cfgLog); err != nil {
@@ -231,7 +245,7 @@ func New(t *testing.T) *Env {
 	e.Support.Now = e.Clock.Now
 	e.App, err = server.New(server.Deps{
 		Logger: cfgLog, DB: d.App, Auth: e.Auth, Pricing: e.Pricing, Counter: e.Counter, Withdrawal: e.Withdrawal, KYC: e.KYC,
-		ProviderConfigs: e.ProviderConfigs, APIKeys: e.APIKeys, Webhooks: e.Webhooks, Fraud: e.Fraud, Purchase: e.Purchase, Recon: e.Recon, Support: e.Support, Invoice: e.Invoice,
+		ProviderConfigs: e.ProviderConfigs, APIKeys: e.APIKeys, Webhooks: e.Webhooks, Fraud: e.Fraud, Purchase: e.Purchase, Recon: e.Recon, Backup: e.Backup, Support: e.Support, Invoice: e.Invoice,
 		SupportPlatformAuth: testPlatformAuth,
 		Resolver:            &tenancy.Resolver{Store: tenancy.PGStore{Pool: d.App}},
 	})

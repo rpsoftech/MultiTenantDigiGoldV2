@@ -1,0 +1,3 @@
+-- name: ListActiveTenants :many
+-- The tenants to export (needs SetExportScan). Only the id and uuid are read.
+SELECT id, uuid::text AS uuid FROM tenants WHERE status = 'active' ORDER BY id;

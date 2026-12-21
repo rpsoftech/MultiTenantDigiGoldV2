@@ -171,6 +171,13 @@ sql:
         package: recondb
         out: internal/recon/recondb
   - <<: *area
+    queries: internal/backup/queries
+    gen:
+      go:
+        <<: *go
+        package: backupdb
+        out: internal/backup/backupdb
+  - <<: *area
     queries: internal/invoice/queries
     gen:
       go:

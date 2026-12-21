@@ -13396,6 +13396,953 @@
       ]
     },
     {
+      "name": "Exports",
+      "description": "The owner's copy of the shop's own data. A nightly export is made for every shop, and the owner can ask for one at any time. Each is a zip of JSON files with KYC data masked and no credentials, kept encrypted.",
+      "item": [
+        {
+          "name": "The shop's exports, newest first (owner)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/exports?limit=",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "exports"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "The shop's exports, newest first (owner)"
+          },
+          "response": [
+            {
+              "name": "200 The exports.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/exports?limit=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "exports"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "The shop's exports, newest first (owner)"
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 A bad limit (`bad_request`).",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/exports?limit=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "exports"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "The shop's exports, newest first (owner)"
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/exports?limit=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "exports"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "The shop's exports, newest first (owner)"
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/exports?limit=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "exports"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "The shop's exports, newest first (owner)"
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "Ask for an export of the shop's data (owner)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "",
+                "description": "8 to 100 visible characters."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/exports",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "exports"
+              ]
+            },
+            "description": "Ask for an export of the shop's data (owner)\n\nRegisters a request; the worker builds the zip within minutes. The same `Idempotency-Key` returns the export\nthat key made before, in whatever state it is, and creates nothing new. The request is written to the audit log.\nFetch the export with `GET /v1/admin/exports/{uuid}` until `status` is `completed`, then ask for a link."
+          },
+          "response": [
+            {
+              "name": "200 Same Idempotency-Key as an earlier call: that export, nothing new.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "",
+                    "description": "8 to 100 visible characters."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/exports",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "exports"
+                  ]
+                },
+                "description": "Ask for an export of the shop's data (owner)\n\nRegisters a request; the worker builds the zip within minutes. The same `Idempotency-Key` returns the export\nthat key made before, in whatever state it is, and creates nothing new. The request is written to the audit log.\nFetch the export with `GET /v1/admin/exports/{uuid}` until `status` is `completed`, then ask for a link."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "202 Registered, waiting for the worker.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "",
+                    "description": "8 to 100 visible characters."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/exports",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "exports"
+                  ]
+                },
+                "description": "Ask for an export of the shop's data (owner)\n\nRegisters a request; the worker builds the zip within minutes. The same `Idempotency-Key` returns the export\nthat key made before, in whatever state it is, and creates nothing new. The request is written to the audit log.\nFetch the export with `GET /v1/admin/exports/{uuid}` until `status` is `completed`, then ask for a link."
+              },
+              "status": "202",
+              "code": 202,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 No usable Idempotency-Key (`idempotency_key_required`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "",
+                    "description": "8 to 100 visible characters."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/exports",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "exports"
+                  ]
+                },
+                "description": "Ask for an export of the shop's data (owner)\n\nRegisters a request; the worker builds the zip within minutes. The same `Idempotency-Key` returns the export\nthat key made before, in whatever state it is, and creates nothing new. The request is written to the audit log.\nFetch the export with `GET /v1/admin/exports/{uuid}` until `status` is `completed`, then ask for a link."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "",
+                    "description": "8 to 100 visible characters."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/exports",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "exports"
+                  ]
+                },
+                "description": "Ask for an export of the shop's data (owner)\n\nRegisters a request; the worker builds the zip within minutes. The same `Idempotency-Key` returns the export\nthat key made before, in whatever state it is, and creates nothing new. The request is written to the audit log.\nFetch the export with `GET /v1/admin/exports/{uuid}` until `status` is `completed`, then ask for a link."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "",
+                    "description": "8 to 100 visible characters."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/exports",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "exports"
+                  ]
+                },
+                "description": "Ask for an export of the shop's data (owner)\n\nRegisters a request; the worker builds the zip within minutes. The same `Idempotency-Key` returns the export\nthat key made before, in whatever state it is, and creates nothing new. The request is written to the audit log.\nFetch the export with `GET /v1/admin/exports/{uuid}` until `status` is `completed`, then ask for a link."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "429 The shop already has 3 exports waiting for the worker (`too_many_pending`). Try again when one has finished. A retry of an accepted request still answers with it.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "",
+                    "description": "8 to 100 visible characters."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/exports",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "exports"
+                  ]
+                },
+                "description": "Ask for an export of the shop's data (owner)\n\nRegisters a request; the worker builds the zip within minutes. The same `Idempotency-Key` returns the export\nthat key made before, in whatever state it is, and creates nothing new. The request is written to the audit log.\nFetch the export with `GET /v1/admin/exports/{uuid}` until `status` is `completed`, then ask for a link."
+              },
+              "status": "Too Many Requests",
+              "code": 429,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "One export (owner)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/exports/:uuid",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "exports",
+                ":uuid"
+              ]
+            },
+            "description": "One export (owner)\n\nAn export of another shop is `not_found`."
+          },
+          "response": [
+            {
+              "name": "200 The export.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/exports/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "exports",
+                    ":uuid"
+                  ]
+                },
+                "description": "One export (owner)\n\nAn export of another shop is `not_found`."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/exports/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "exports",
+                    ":uuid"
+                  ]
+                },
+                "description": "One export (owner)\n\nAn export of another shop is `not_found`."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/exports/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "exports",
+                    ":uuid"
+                  ]
+                },
+                "description": "One export (owner)\n\nAn export of another shop is `not_found`."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/exports/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "exports",
+                    ":uuid"
+                  ]
+                },
+                "description": "One export (owner)\n\nAn export of another shop is `not_found`."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "A signed download link that expires (owner)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/exports/:uuid/link",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "exports",
+                ":uuid",
+                "link"
+              ]
+            },
+            "description": "A signed download link that expires (owner)\n\nOnly for a `completed` export that has not expired. The link works for 15 minutes (never past the export's own\nexpiry), on the shop's own domain only. Issuing a link and every download are written to the audit log."
+          },
+          "response": [
+            {
+              "name": "200 The link.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/exports/:uuid/link",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "exports",
+                    ":uuid",
+                    "link"
+                  ]
+                },
+                "description": "A signed download link that expires (owner)\n\nOnly for a `completed` export that has not expired. The link works for 15 minutes (never past the export's own\nexpiry), on the shop's own domain only. Issuing a link and every download are written to the audit log."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/exports/:uuid/link",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "exports",
+                    ":uuid",
+                    "link"
+                  ]
+                },
+                "description": "A signed download link that expires (owner)\n\nOnly for a `completed` export that has not expired. The link works for 15 minutes (never past the export's own\nexpiry), on the shop's own domain only. Issuing a link and every download are written to the audit log."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/exports/:uuid/link",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "exports",
+                    ":uuid",
+                    "link"
+                  ]
+                },
+                "description": "A signed download link that expires (owner)\n\nOnly for a `completed` export that has not expired. The link works for 15 minutes (never past the export's own\nexpiry), on the shop's own domain only. Issuing a link and every download are written to the audit log."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/exports/:uuid/link",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "exports",
+                    ":uuid",
+                    "link"
+                  ]
+                },
+                "description": "A signed download link that expires (owner)\n\nOnly for a `completed` export that has not expired. The link works for 15 minutes (never past the export's own\nexpiry), on the shop's own domain only. Issuing a link and every download are written to the audit log."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "409 The export is not ready, or has expired (`not_ready`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/exports/:uuid/link",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "exports",
+                    ":uuid",
+                    "link"
+                  ]
+                },
+                "description": "A signed download link that expires (owner)\n\nOnly for a `completed` export that has not expired. The link works for 15 minutes (never past the export's own\nexpiry), on the shop's own domain only. Issuing a link and every download are written to the audit log."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "503 Links are not set up on this server (`links_off`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/exports/:uuid/link",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "exports",
+                    ":uuid",
+                    "link"
+                  ]
+                },
+                "description": "A signed download link that expires (owner)\n\nOnly for a `completed` export that has not expired. The link works for 15 minutes (never past the export's own\nexpiry), on the shop's own domain only. Issuing a link and every download are written to the audit log."
+              },
+              "status": "Service Unavailable",
+              "code": 503,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Download an export with a signed link",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/exports/download?token=",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "exports",
+                "download"
+              ],
+              "query": [
+                {
+                  "key": "token",
+                  "value": "",
+                  "description": "",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": "Download an export with a signed link\n\nThe link is the credential, so no login is needed. It must be opened on the shop's own domain. A link that is\nforged, expired or for another shop, and an export that is gone, all answer the same `bad_link`."
+          },
+          "response": [
+            {
+              "name": "200 The zip.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/exports/download?token=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "exports",
+                    "download"
+                  ],
+                  "query": [
+                    {
+                      "key": "token",
+                      "value": "",
+                      "description": "",
+                      "disabled": false
+                    }
+                  ]
+                },
+                "description": "Download an export with a signed link\n\nThe link is the credential, so no login is needed. It must be opened on the shop's own domain. A link that is\nforged, expired or for another shop, and an export that is gone, all answer the same `bad_link`."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403 `bad_link`.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/exports/download?token=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "exports",
+                    "download"
+                  ],
+                  "query": [
+                    {
+                      "key": "token",
+                      "value": "",
+                      "description": "",
+                      "disabled": false
+                    }
+                  ]
+                },
+                "description": "Download an export with a signed link\n\nThe link is the credential, so no login is needed. It must be opened on the shop's own domain. A link that is\nforged, expired or for another shop, and an export that is gone, all answer the same `bad_link`."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Fraud",
       "description": "Fraud checks. The owner reviews flags (velocity, duplicate accounts, unusual withdrawals), resolves them with a note and sets the tenant's limits. A flag on a withdrawal request may hold it; nothing here touches the ledger.",
       "item": [

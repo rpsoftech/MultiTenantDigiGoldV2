@@ -104,3 +104,31 @@ func TestLocalFilesArePrivate(t *testing.T) {
 		t.Fatalf("temporary files left behind: %v", left)
 	}
 }
+
+func TestExistsTellsStoredFromMissingWithoutReading(t *testing.T) {
+	stores := map[string]archive.Store{"local": archive.Local{Dir: t.TempDir()}, "memory": archive.NewMemory()}
+	for name, s := range stores {
+		ctx := context.Background()
+		if ok, err := s.Exists(ctx, "a/b.bin"); err != nil || ok {
+			t.Errorf("%s: missing object: %v %v", name, ok, err)
+		}
+		if err := s.Put(ctx, "a/b.bin", []byte("x")); err != nil {
+			t.Fatal(err)
+		}
+		if ok, err := s.Exists(ctx, "a/b.bin"); err != nil || !ok {
+			t.Errorf("%s: stored object: %v %v", name, ok, err)
+		}
+		if ok, _ := s.Exists(ctx, "a"); ok {
+			t.Errorf("%s: a folder is not an object", name)
+		}
+		if _, err := s.Exists(ctx, "../up"); err == nil {
+			t.Errorf("%s: a bad key must be refused", name)
+		}
+		if err := s.Delete(ctx, "a/b.bin"); err != nil {
+			t.Fatal(err)
+		}
+		if ok, _ := s.Exists(ctx, "a/b.bin"); ok {
+			t.Errorf("%s: deleted object still exists", name)
+		}
+	}
+}

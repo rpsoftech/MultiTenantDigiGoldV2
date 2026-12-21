@@ -7,7 +7,7 @@ package archtest
 // (internal/notify/smtpmail is part of notify). Everything else under internal/ is shared infrastructure that any
 // module may use: config, db, httpx, txhttp, sqlq, server, wiring and the test helpers.
 var Modules = []string{
-	"apikeys", "audit", "auth", "changelog", "counter", "events", "fraud", "invoice", "kyc", "ledger", "notify", "notifydelivery",
+	"apikeys", "audit", "auth", "backup", "changelog", "counter", "events", "fraud", "invoice", "kyc", "ledger", "notify", "notifydelivery",
 	"otpdelivery", "otpgate", "pricing", "purchase", "recon", "sip", "support", "tenancy", "tenantconfig", "webhooks", "withdrawal",
 }
 
@@ -40,6 +40,8 @@ var TableOwner = map[string]string{
 	"invoice_profiles": "invoice", "invoice_counters": "invoice", "invoices": "invoice", "statements": "invoice", "statement_lines": "invoice",
 	"api_keys": "apikeys", "api_key_usage": "apikeys",
 
+	"tenant_exports": "backup",
+
 	"events": "events",
 
 	// The change log lives in its own schema; its tables are named with the schema.
@@ -66,6 +68,8 @@ var TableOwner = map[string]string{
 var PeriodicJobs = map[string][]string{
 	"events/consumer.go":      {"events.consume", "events.recover"},
 	"sip/scheduler.go":        {"sip.scheduler"},
+	"backup/backup.go":        {"backup.run"},
+	"backup/exportjob.go":     {"export.run"},
 	"recon/job.go":            {"recon.daily"},
 	"changelog/partitions.go": {"changelog.partitions"},
 	"changelog/ship.go":       {"changelog.ship"},
@@ -108,6 +112,7 @@ var TableExceptions = []TableException{
 	{From: "notifydelivery", Table: "tenants", Why: "reads the tenant name for messages; becomes tenancy.Lookup"},
 	{From: "support", Table: "tenants", Why: "copies the tenant's public uuid onto a new ticket, so platform support can name the tenant without reading tenants; becomes tenancy.Lookup"},
 	{From: "recon", Table: "tenants", Why: "the worker lists the active tenants to reconcile; becomes tenancy.ListActive"},
+	{From: "backup", Table: "tenants", Why: "the worker lists the active tenants to export; becomes tenancy.ListActive"},
 	{From: "otpdelivery", Table: "otp_challenges", Why: "deletes the login challenge when delivery fails for good; becomes auth.OTP.Discard"},
 	{From: "fraud", Table: "customers", Why: "reads the public uuid and compares identifiers inside one tenant for the duplicate scan; becomes auth.Customers.Lookup"},
 	{From: "fraud", Table: "transactions", Why: "counts and sums a customer's money movements for velocity; becomes ledger.Transactions.Activity"},

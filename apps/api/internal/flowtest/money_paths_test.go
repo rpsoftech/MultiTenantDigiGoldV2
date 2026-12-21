@@ -239,6 +239,8 @@ var readOnlyWrites = map[string]string{
 	"POST /v1/admin/webhook-deliveries/:uuid/resend":       "sends a logged webhook delivery again; the receiver dedupes on the event id, no balances; owner only, covered by webhooks_test.go",
 	"POST /v1/admin/fraud/flags/:uuid/resolve":             "closes a fraud flag with a note and lifts or blocks a hold on a withdrawal request; the ledger is never written; owner only, covered by fraud_test.go",
 	"PUT /v1/admin/fraud/settings":                         "saves the tenant's fraud limits as a new version, no balances; owner only, covered by fraud_test.go",
+	"POST /v1/admin/exports":                               "registers a request for an export of the tenant's own data (idempotent on its key, audited), no balances; owner only, covered by export_test.go",
+	"POST /v1/admin/exports/:uuid/link":                    "signs an expiring download link for the tenant's own export (audited), no balances; owner only, covered by export_test.go",
 	"POST /v1/invoices":                                    "issues a GST invoice for a completed purchase; writes only invoice rows, never the ledger; one invoice per sale so a repeat returns the first, covered by invoice_test.go",
 	"POST /v1/invoices/:uuid/download-link":                "signs an expiring link, writes nothing",
 	"POST /v1/statements":                                  "issues the statement of a closed month; copies ledger rows, never writes the ledger; one per month so a repeat returns the first, covered by invoice_test.go",

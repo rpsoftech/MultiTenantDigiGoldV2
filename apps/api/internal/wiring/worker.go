@@ -63,6 +63,15 @@ func (c *Core) Serve(ctx context.Context, w *Worker, ln net.Listener) error {
 		jobs++
 	}
 
+	if w.Backup != nil {
+		start("backup.run", func() { w.Backup.RunLoop(ctx, 10*time.Minute) })
+		jobs++
+	}
+	if w.Exports != nil {
+		start("export.run", func() { w.Exports.RunExports(ctx, 15*time.Minute) })
+		jobs++
+	}
+
 	app := fiber.New(fiber.Config{ErrorHandler: func(fc fiber.Ctx, _ error) error {
 		return fc.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"status": "error"})
 	}})
