@@ -27,6 +27,10 @@ CREATE TABLE purchases (
     quote_id          bigint NOT NULL REFERENCES rate_quotes(id),
     amount_paise      bigint NOT NULL CHECK (amount_paise > 0),
     quantity_mg       bigint NOT NULL CHECK (quantity_mg > 0),
+    -- What the customer asked for: an amount or a quantity, never both. A retry must ask for the same thing.
+    request_amount_paise bigint CHECK (request_amount_paise > 0),
+    request_quantity_mg  bigint CHECK (request_quantity_mg > 0),
+    CONSTRAINT purchases_one_request CHECK ((request_amount_paise IS NULL) <> (request_quantity_mg IS NULL)),
     rate_paise_g      bigint NOT NULL CHECK (rate_paise_g > 0),
     lock_expires_at   timestamptz NOT NULL,
     status            text NOT NULL DEFAULT 'created' CHECK (status IN ('created', 'paid')),

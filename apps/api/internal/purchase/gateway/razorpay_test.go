@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -214,5 +215,21 @@ func TestFakeRefundIsIdempotentPerKey(t *testing.T) {
 	b, _ := f.Refund(context.Background(), nil, RefundRequest{PaymentID: "p", AmountPaise: 1, Key: "k"})
 	if a.ID != b.ID || f.DistinctRefunds() != 1 || len(f.RefundCalls()) != 2 {
 		t.Fatalf("%v %v %d %d", a, b, f.DistinctRefunds(), len(f.RefundCalls()))
+	}
+}
+
+func TestErrStringNeverFormatsNil(t *testing.T) {
+	if got := errString(errors.New("plain")); got != "plain" {
+		t.Fatalf("unwrapped error: %q", got)
+	}
+	if got := errString(fmt.Errorf("outer: %w", errors.New("inner"))); got != "inner" {
+		t.Fatalf("wrapped error: %q", got)
+	}
+}
+
+func TestPaymentCurrencyIsNormalised(t *testing.T) {
+	p := rzpPayment{ID: "pay_1", Currency: "usd"}.toPayment()
+	if p.Currency != "USD" {
+		t.Fatalf("currency %q", p.Currency)
 	}
 }

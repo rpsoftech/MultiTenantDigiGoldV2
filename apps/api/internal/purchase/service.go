@@ -21,6 +21,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math/bits"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -56,6 +57,8 @@ const (
 	// ReasonAmountMismatch: the gateway captured another amount than the order's. The server never credits metal for
 	// an amount it did not price.
 	ReasonAmountMismatch = "amount_mismatch"
+	// ReasonCurrency: the gateway captured money in a currency other than INR. Paise would be read as another unit.
+	ReasonCurrency = "currency_mismatch"
 	// ReasonLockExpired: the customer paid after the price lock ran out. Crediting at the old rate would make the
 	// tenant carry a rate risk it never agreed to, so the money goes back. The time compared is the gateway's own
 	// time of the payment, so a payment made inside the lock but reported late (a slow webhook) is still credited.
@@ -318,7 +321,8 @@ func (s *Service) Create(ctx context.Context, p auth.Principal, in CreateInput, 
 		}
 		row, err := qs.InsertPurchase(ctx, purchasedb.InsertPurchaseParams{
 			TenantID: tenantID, CustomerID: p.CustomerID, Metal: in.Metal, PriceMode: string(q.Breakdown.Mode), QuoteID: quoteID,
-			AmountPaise: q.AmountPaise, QuantityMg: q.QuantityMg, RatePaiseG: q.Breakdown.FinalRatePaiseG, LockExpiresAt: q.ExpiresAt,
+			AmountPaise: q.AmountPaise, QuantityMg: q.QuantityMg, RequestAmountPaise: positive(in.AmountPaise), RequestQuantityMg: positive(in.QuantityMg),
+			RatePaiseG: q.Breakdown.FinalRatePaiseG, LockExpiresAt: q.ExpiresAt,
 			Provider: gw.Name(), IdempotencyKey: in.Key, Now: now})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil // lost a race with the same key: reloaded below
@@ -346,16 +350,6 @@ func (s *Service) Create(ctx context.Context, p auth.Principal, in CreateInput, 
 		return s.replay(ctx, prev, p, in)
 	}
 	return s.openOrder(ctx, created, gw, creds)
-}
-
-// movedTooFar reports whether the displayed rate differs from the server's by more than limit basis points.
-func movedTooFar(displayed, server, limitBps int64) bool {
-	diff := displayed - server
-	if diff < 0 {
-		diff = -diff
-	}
-	// diff/server > limit/10000, in integers. Both sides stay far below int64 range for any real rate.
-	return diff*10_000 > limitBps*server
 }
 
 // openOrder creates the gateway order of a stored purchase (outside any transaction) and records its id. A second
@@ -409,7 +403,7 @@ func (s *Service) byKey(ctx context.Context, tenantID int64, key string) (purcha
 // replay answers a retry of Create. A key reused for another request, or another customer's key, is refused.
 func (s *Service) replay(ctx context.Context, row purchasedb.Purchase, p auth.Principal, in CreateInput) (Purchase, error) {
 	if row.CustomerID != p.CustomerID || string(row.Metal) != in.Metal ||
-		(in.AmountPaise > 0 && in.AmountPaise != row.AmountPaise) || (in.QuantityMg > 0 && in.QuantityMg != row.QuantityMg) {
+		!sameRequest(in.AmountPaise, row.RequestAmountPaise) || !sameRequest(in.QuantityMg, row.RequestQuantityMg) {
 		return Purchase{}, ErrKeyConflict
 	}
 	if row.ProviderOrderID == nil && row.Status == "created" {
@@ -607,6 +601,8 @@ func (s *Service) settle(ctx context.Context, provider string, pay gateway.Payme
 
 		reason := ""
 		switch {
+		case pay.Currency != "INR":
+			reason = ReasonCurrency
 		case pay.AmountPaise != pur.AmountPaise:
 			reason = ReasonAmountMismatch
 		case pur.Status == "paid":
@@ -744,4 +740,37 @@ func (s *Service) publish(ctx context.Context, refs []events.Ref) {
 	if len(refs) > 0 {
 		s.Notify.Publish(ctx, refs...)
 	}
+}
+
+// movedTooFar reports whether the displayed rate differs from the server's by more than limit basis points. The
+// displayed rate is untrusted, so the products are compared at 128 bits and cannot wrap.
+func movedTooFar(displayed, server, limitBps int64) bool {
+	if displayed < 0 || server <= 0 || limitBps < 0 {
+		return true
+	}
+	diff := uint64(displayed) - uint64(server)
+	if displayed < server {
+		diff = uint64(server) - uint64(displayed)
+	}
+	// diff/server > limit/10000, in integers.
+	lhsHi, lhsLo := bits.Mul64(diff, 10_000)
+	rhsHi, rhsLo := bits.Mul64(uint64(limitBps), uint64(server))
+	return lhsHi > rhsHi || (lhsHi == rhsHi && lhsLo > rhsLo)
+}
+
+// positive gives a pointer to v when it was asked for, else nil.
+func positive(v int64) *int64 {
+	if v > 0 {
+		return &v
+	}
+	return nil
+}
+
+// sameRequest reports whether a retry asks for the same thing as the stored request: the same value in the same
+// field, or nothing in a field the first call did not use.
+func sameRequest(asked int64, stored *int64) bool {
+	if asked <= 0 {
+		return stored == nil
+	}
+	return stored != nil && *stored == asked
 }

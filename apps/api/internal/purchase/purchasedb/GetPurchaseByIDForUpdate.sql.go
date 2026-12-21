@@ -10,7 +10,7 @@ import (
 )
 
 const getPurchaseByIDForUpdate = `-- name: GetPurchaseByIDForUpdate :one
-SELECT id, uuid, tenant_id, customer_id, metal, price_mode, quote_id, amount_paise, quantity_mg, rate_paise_g, lock_expires_at, status, provider, provider_order_id, checkout_key, idempotency_key, transaction_id, transaction_uuid, paid_at, created_at, updated_at FROM purchases WHERE tenant_id = $1 AND id = $2 FOR UPDATE
+SELECT id, uuid, tenant_id, customer_id, metal, price_mode, quote_id, amount_paise, quantity_mg, request_amount_paise, request_quantity_mg, rate_paise_g, lock_expires_at, status, provider, provider_order_id, checkout_key, idempotency_key, transaction_id, transaction_uuid, paid_at, created_at, updated_at FROM purchases WHERE tenant_id = $1 AND id = $2 FOR UPDATE
 `
 
 type GetPurchaseByIDForUpdateParams struct {
@@ -31,6 +31,8 @@ func (q *Queries) GetPurchaseByIDForUpdate(ctx context.Context, arg GetPurchaseB
 		&i.QuoteID,
 		&i.AmountPaise,
 		&i.QuantityMg,
+		&i.RequestAmountPaise,
+		&i.RequestQuantityMg,
 		&i.RatePaiseG,
 		&i.LockExpiresAt,
 		&i.Status,

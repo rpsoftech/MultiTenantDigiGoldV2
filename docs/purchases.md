@@ -36,6 +36,7 @@ Shop setup: store the gateway keys with `PUT /v1/admin/provider-configs/payment`
 | Matches the order, paid inside the price lock, order not paid yet | One ledger entry (type `buy_online`, mode `online`) under the key `online_purchase:<provider>:<payment id>`; the purchase is `paid`; a `purchase.completed` message is queued |
 | Same payment seen again (webhook repeat, confirm after webhook, race) | Nothing is written |
 | Amount captured differs from the order | No metal. Full refund of what was captured (`amount_mismatch`) |
+| Captured in a currency other than INR | No metal. Full refund of what was captured (`currency_mismatch`) |
 | Paid after the price lock ran out | No metal. Full refund (`price lock expired`) |
 | A second payment on an order that is already paid | No metal. Full refund of the second payment (`duplicate payment`) |
 | Payment failed | Recorded, nothing credited, the order stays open for another attempt |

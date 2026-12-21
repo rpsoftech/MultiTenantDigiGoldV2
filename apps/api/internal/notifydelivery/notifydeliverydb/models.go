@@ -922,27 +922,29 @@ type ProviderConfig struct {
 }
 
 type Purchase struct {
-	ID              int64
-	Uuid            string
-	TenantID        int64
-	CustomerID      int64
-	Metal           MetalT
-	PriceMode       PriceModeT
-	QuoteID         int64
-	AmountPaise     int64
-	QuantityMg      int64
-	RatePaiseG      int64
-	LockExpiresAt   time.Time
-	Status          string
-	Provider        string
-	ProviderOrderID *string
-	CheckoutKey     *string
-	IdempotencyKey  string
-	TransactionID   *int64
-	TransactionUuid *string
-	PaidAt          *time.Time
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
+	ID                 int64
+	Uuid               string
+	TenantID           int64
+	CustomerID         int64
+	Metal              MetalT
+	PriceMode          PriceModeT
+	QuoteID            int64
+	AmountPaise        int64
+	QuantityMg         int64
+	RequestAmountPaise *int64
+	RequestQuantityMg  *int64
+	RatePaiseG         int64
+	LockExpiresAt      time.Time
+	Status             string
+	Provider           string
+	ProviderOrderID    *string
+	CheckoutKey        *string
+	IdempotencyKey     string
+	TransactionID      *int64
+	TransactionUuid    *string
+	PaidAt             *time.Time
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
 }
 
 type PurchasePayment struct {

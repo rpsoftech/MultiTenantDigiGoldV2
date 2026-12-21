@@ -12,6 +12,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 )
 
@@ -110,7 +111,7 @@ type rzpPayment struct {
 }
 
 func (p rzpPayment) toPayment() Payment {
-	out := Payment{ID: p.ID, OrderID: p.OrderID, AmountPaise: p.Amount, Currency: p.Currency, FailureReason: p.ErrorDescription,
+	out := Payment{ID: p.ID, OrderID: p.OrderID, AmountPaise: p.Amount, Currency: strings.ToUpper(p.Currency), FailureReason: p.ErrorDescription,
 		State: PaymentPending}
 	switch p.Status {
 	case "captured":
@@ -189,7 +190,7 @@ func (r *Razorpay) do(ctx context.Context, c Creds, method, path string, header 
 	}
 	resp, err := r.client().Do(req)
 	if err != nil {
-		return fmt.Errorf("%w: %s", ErrUnavailable, errors.Unwrap(err))
+		return fmt.Errorf("%w: %s", ErrUnavailable, errString(err))
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
@@ -264,4 +265,12 @@ func (r *Razorpay) Refund(ctx context.Context, c Creds, req RefundRequest) (Refu
 		return Refund{}, fmt.Errorf("%w: no refund id", ErrUnavailable)
 	}
 	return Refund{ID: out.ID}, nil
+}
+
+// errString words a transport error without its wrapper when it has one. It never formats a nil.
+func errString(err error) string {
+	if inner := errors.Unwrap(err); inner != nil {
+		return inner.Error()
+	}
+	return err.Error()
 }

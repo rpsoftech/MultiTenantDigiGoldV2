@@ -72,6 +72,9 @@ func (f *Fake) SetPayment(p Payment) {
 	if f.Payments == nil {
 		f.Payments = map[string]Payment{}
 	}
+	if p.Currency == "" {
+		p.Currency = "INR"
+	}
 	f.Payments[p.ID] = p
 }
 

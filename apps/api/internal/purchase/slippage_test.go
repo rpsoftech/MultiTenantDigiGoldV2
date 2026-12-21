@@ -22,3 +22,27 @@ func TestMovedTooFar(t *testing.T) {
 		}
 	}
 }
+
+// The displayed rate is untrusted. A value near the top of int64 must not wrap the arithmetic into a pass.
+func TestMovedTooFarCannotOverflow(t *testing.T) {
+	const max = int64(^uint64(0) >> 1)
+	cases := []struct {
+		displayed, server, limit int64
+	}{
+		{max, 600_000, 50},
+		{max, 1, 50},
+		{max - 1, 600_000, 1},
+		{0, 600_000, 50},
+		{-max, 600_000, 50},
+		{-1, 600_000, 50},
+	}
+	for _, c := range cases {
+		if !movedTooFar(c.displayed, c.server, c.limit) {
+			t.Errorf("displayed %d server %d limit %d passed the slippage check", c.displayed, c.server, c.limit)
+		}
+	}
+	// A huge but honest server rate still compares exactly.
+	if movedTooFar(max, max, 50) {
+		t.Error("equal rates at int64 max were refused")
+	}
+}
