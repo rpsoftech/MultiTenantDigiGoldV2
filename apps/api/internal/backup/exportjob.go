@@ -67,8 +67,8 @@ func (s *Service) ExportTick(ctx context.Context) (ExportTick, error) {
 		res.Tenants++
 		tctx := db.WithActor(db.WithTenantID(ctx, t.ID), db.Actor{Kind: db.ActorSystem, Ref: exportJob})
 		if err := s.tenantPass(tctx, t, &res); err != nil {
+			// tenantPass has counted what failed; this only reports it.
 			s.log().ErrorContext(ctx, "ALERT export pass failed", "job", exportJob, "tenant", t.UUID, "error", err)
-			res.Failed++
 		}
 	}
 	return res, nil
@@ -90,6 +90,7 @@ func (s *Service) tenantPass(ctx context.Context, t tenantRef, res *ExportTick) 
 			return err
 		})
 		if err != nil {
+			res.Failed++
 			return err
 		}
 	}
@@ -99,6 +100,7 @@ func (s *Service) tenantPass(ctx context.Context, t tenantRef, res *ExportTick) 
 		return err
 	})
 	if err != nil {
+		res.Failed++
 		return err
 	}
 	var errs []error
@@ -117,6 +119,7 @@ func (s *Service) tenantPass(ctx context.Context, t tenantRef, res *ExportTick) 
 	n, err := s.expire(ctx, t)
 	res.Expired += n
 	if err != nil {
+		res.Failed++
 		errs = append(errs, err)
 	}
 	return errors.Join(errs...)

@@ -388,3 +388,22 @@ func TestPublicRowDropsInternalIdsAndNamesReferencesByUUID(t *testing.T) {
 		}
 	}
 }
+
+func TestPublicRowTreatsNullReferencesAsNoReference(t *testing.T) {
+	row := map[string]json.RawMessage{"customer_id": json.RawMessage(`null`), "note_id": json.RawMessage(` null `), "n": json.RawMessage(`0`), "ext_id": json.RawMessage(`0`)}
+	uuids := map[string]map[int64]string{"customers": {0: "must-not-be-used"}}
+	got := publicRow(row, map[string]string{"customer_id": "customers"}, uuids)
+	// A null foreign key must not resolve to the row with id 0, and a null *_id is not an internal id: it stays null.
+	if _, ok := got["customer_uuid"]; ok {
+		t.Fatalf("a null reference became %s", got["customer_uuid"])
+	}
+	if string(got["note_id"]) != " null " && string(got["note_id"]) != "null" {
+		t.Fatalf("note_id: %q", got["note_id"])
+	}
+	if _, ok := got["ext_id"]; ok {
+		t.Fatal("a numeric *_id must still be dropped")
+	}
+	if string(got["n"]) != "0" {
+		t.Fatalf("n: %q", got["n"])
+	}
+}

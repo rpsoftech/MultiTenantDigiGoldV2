@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -208,12 +209,13 @@ func publicRow(row map[string]json.RawMessage, fk map[string]string, uuids map[s
 			continue
 		}
 		var id int64
-		isNum := json.Unmarshal(v, &id) == nil
+		// null decodes into an int64 without an error, so it is told apart first: a null reference is no reference.
+		isNum := !bytes.Equal(bytes.TrimSpace(v), []byte("null")) && json.Unmarshal(v, &id) == nil
 		if ref, ok := fk[k]; ok {
 			if isNum {
 				if u, found := uuids[ref][id]; found {
-					b, _ := json.Marshal(u)
-					out[strings.TrimSuffix(k, "_id")+"_uuid"] = b
+					// uuids hold values read from a jsonb text column, so a quoted string is what they were.
+					out[strings.TrimSuffix(k, "_id")+"_uuid"] = json.RawMessage(strconv.Quote(u))
 				}
 			}
 			continue // null, or a reference that cannot be named publicly

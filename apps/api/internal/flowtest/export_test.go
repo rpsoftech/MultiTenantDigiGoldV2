@@ -354,8 +354,9 @@ func TestExportStaysPendingWhileTheStoreIsDownThenCompletes(t *testing.T) {
 	pf := &putFailer{Store: w.e.BackupStore, fail: true}
 	w.e.Backup.Store = pf
 	r := w.request(t, "export-key-0008")
-	if res, _ := w.e.Backup.ExportTick(context.Background()); res.Failed == 0 {
-		t.Fatalf("a store failure must be counted: %+v", res)
+	// Three builds fail (the request and both tenants' nightly exports), each counted once.
+	if res, _ := w.e.Backup.ExportTick(context.Background()); res.Failed != 3 || res.Built != 0 {
+		t.Fatalf("a store failure must be counted once per export: %+v", res)
 	}
 	if g := w.e.Call(t, w.ownerA, "GET", "/v1/admin/exports/"+r.Str("uuid"), "", nil); g.Str("status") != "pending" {
 		t.Fatalf("status %s", g.Str("status"))
