@@ -34,6 +34,8 @@ const (
 	MaxLinkTTL         = 24 * time.Hour
 	DefaultOnDemandTTL = 7 * 24 * time.Hour
 	DefaultNightlyTTL  = 30 * 24 * time.Hour
+	// DefaultMaxPending is how many exports one tenant may have waiting for the worker at the same time.
+	DefaultMaxPending = 3
 	// MaxListLimit caps the export list.
 	MaxListLimit = 100
 	// nightlyAfterHour is the IST hour after which a day's nightly export is queued.
@@ -49,6 +51,8 @@ var (
 	ErrNotReady = errors.New("backup: export is not ready")
 	// ErrBadLink is a download link that is malformed, forged, for another tenant or expired. The cause is not told apart.
 	ErrBadLink = errors.New("backup: bad or expired link")
+	// ErrTooManyPending means the tenant already has the most exports waiting that it may have.
+	ErrTooManyPending = errors.New("backup: too many exports are waiting")
 	// ErrNoLinkSecret means links are not configured.
 	ErrNoLinkSecret = errors.New("backup: BACKUP_LINK_SECRET is not set")
 )
@@ -95,6 +99,13 @@ func istDay(t time.Time) time.Time {
 	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
 }
 
+func (s *Service) maxPending() int {
+	if s.MaxPending > 0 {
+		return s.MaxPending
+	}
+	return DefaultMaxPending
+}
+
 func (s *Service) onDemandTTL() time.Duration {
 	if s.OnDemandTTL > 0 {
 		return s.OnDemandTTL
@@ -133,15 +144,26 @@ func (s *Service) Request(ctx context.Context, who Caller, key string) (Export, 
 		if who.StaffID > 0 {
 			by = &who.StaffID
 		}
-		row, err := q.InsertExport(ctx, backupdb.InsertExportParams{TenantID: tenantID, Kind: KindOnDemand, ExportDate: istDay(now),
-			IdempotencyKey: "req-" + key, RequestedBy: by, CreatedAt: now, ExpiresAt: now.Add(s.onDemandTTL())})
+		if err := q.LockExports(ctx, tenantID); err != nil {
+			return err
+		}
+		// The same key returns the export it made before, even when the cap is reached.
+		row, err := q.ExportByKey(ctx, backupdb.ExportByKeyParams{TenantID: tenantID, IdempotencyKey: "req-" + key})
 		switch {
 		case err == nil:
-			created = true
 		case errors.Is(err, pgx.ErrNoRows):
-			if row, err = q.ExportByKey(ctx, backupdb.ExportByKeyParams{TenantID: tenantID, IdempotencyKey: "req-" + key}); err != nil {
+			n, err := q.CountPendingExports(ctx, tenantID)
+			if err != nil {
 				return err
 			}
+			if n >= int64(s.maxPending()) {
+				return ErrTooManyPending
+			}
+			if row, err = q.InsertExport(ctx, backupdb.InsertExportParams{TenantID: tenantID, Kind: KindOnDemand, ExportDate: istDay(now),
+				IdempotencyKey: "req-" + key, RequestedBy: by, CreatedAt: now, ExpiresAt: now.Add(s.onDemandTTL())}); err != nil {
+				return err
+			}
+			created = true
 		default:
 			return err
 		}
@@ -238,7 +260,10 @@ func (s *Service) IssueLink(ctx context.Context, who Caller, tenantUUID, id stri
 	if exp.After(e.ExpiresAt) {
 		exp = e.ExpiresAt
 	}
-	raw, _ := json.Marshal(linkPayload{Tenant: tenantUUID, Export: e.UUID, Expiry: exp.Unix()})
+	raw, err := json.Marshal(linkPayload{Tenant: tenantUUID, Export: e.UUID, Expiry: exp.Unix()})
+	if err != nil {
+		return Link{}, err
+	}
 	tok := base64.RawURLEncoding.EncodeToString(raw) + "." + base64.RawURLEncoding.EncodeToString(s.sign(raw))
 	tenantID, _ := db.TenantID(ctx)
 	err = s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {

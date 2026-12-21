@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
+	"os"
 	"os/exec"
 	"strings"
 )
@@ -34,8 +36,8 @@ type RestoreReport struct {
 type PgDump struct {
 	// Bin is the pg_dump executable. "pg_dump" when empty.
 	Bin string
-	// URL is the connection string of the backup role. It is passed as the connection argument of pg_dump, so it
-	// is visible to the operating system user that runs the worker, not to anyone else.
+	// URL is the connection string of the backup role. It reaches pg_dump through PG* environment variables, never
+	// through the command line, so the password is not in the process list.
 	URL string
 }
 
@@ -48,8 +50,12 @@ func (p PgDump) Dump(ctx context.Context) ([]byte, error) {
 		return nil, errors.New("backup: no database url for pg_dump")
 	}
 	var out, stderr bytes.Buffer
-	cmd := exec.CommandContext(ctx, bin, "--format=custom", "--no-owner", "--no-privileges", "--dbname", p.URL)
-	cmd.Stdout, cmd.Stderr = &out, &stderr
+	env, err := pgEnv(p.URL)
+	if err != nil {
+		return nil, err
+	}
+	cmd := exec.CommandContext(ctx, bin, "--format=custom", "--no-owner", "--no-privileges")
+	cmd.Env, cmd.Stdout, cmd.Stderr = env, &out, &stderr
 	if err := cmd.Run(); err != nil {
 		// pg_dump's message can echo the connection string; keep only that it failed and its last line.
 		return nil, fmt.Errorf("backup: pg_dump failed: %w: %s", err, redact(lastLine(stderr.String()), p.URL))
@@ -85,12 +91,38 @@ func (p PgRestore) Check(ctx context.Context, dump []byte) (RestoreReport, error
 		}
 	}
 	stderr.Reset()
-	rs := exec.CommandContext(ctx, bin, "--clean", "--if-exists", "--no-owner", "--no-privileges", "--exit-on-error", "--dbname", p.ScratchURL)
-	rs.Stdin, rs.Stderr = bytes.NewReader(dump), &stderr
+	env, err := pgEnv(p.ScratchURL)
+	if err != nil {
+		return RestoreReport{}, err
+	}
+	rs := exec.CommandContext(ctx, bin, "--clean", "--if-exists", "--no-owner", "--no-privileges", "--exit-on-error")
+	rs.Env, rs.Stdin, rs.Stderr = env, bytes.NewReader(dump), &stderr
 	if err := rs.Run(); err != nil {
 		return RestoreReport{}, fmt.Errorf("backup: pg_restore failed: %w: %s", err, redact(lastLine(stderr.String()), p.ScratchURL))
 	}
 	return RestoreReport{Entries: entries, Detail: "restored into the scratch database"}, nil
+}
+
+// pgEnv turns a postgres:// URL into the libpq environment variables, added to the current environment.
+func pgEnv(rawURL string) ([]string, error) {
+	u, err := url.Parse(rawURL)
+	if err != nil || (u.Scheme != "postgres" && u.Scheme != "postgresql") || u.Hostname() == "" {
+		return nil, errors.New("backup: the database url is not a postgres:// url")
+	}
+	env := append(os.Environ(), "PGHOST="+u.Hostname(), "PGDATABASE="+strings.TrimPrefix(u.Path, "/"))
+	if p := u.Port(); p != "" {
+		env = append(env, "PGPORT="+p)
+	}
+	if u.User != nil {
+		env = append(env, "PGUSER="+u.User.Username())
+		if pw, ok := u.User.Password(); ok {
+			env = append(env, "PGPASSWORD="+pw)
+		}
+	}
+	if m := u.Query().Get("sslmode"); m != "" {
+		env = append(env, "PGSSLMODE="+m)
+	}
+	return env, nil
 }
 
 func lastLine(s string) string {

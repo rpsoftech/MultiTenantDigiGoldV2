@@ -3492,6 +3492,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "429":
+          description: "The shop already has 3 exports waiting for the worker (`too_many_pending`). Try again when one has finished. A retry of an accepted request still answers with it."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":

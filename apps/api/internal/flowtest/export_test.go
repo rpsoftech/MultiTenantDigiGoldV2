@@ -374,7 +374,14 @@ func TestExportTooLargeFailsWithACodeAndLeavesNoObject(t *testing.T) {
 	w := newExportWorld(t)
 	w.e.Backup.MaxExportRows = 1
 	r := w.request(t, "export-key-0009")
-	_, _ = w.e.Backup.ExportTick(context.Background())
+	res, err := w.e.Backup.ExportTick(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A build that failed for good is a failure, not a built export: the on demand one and both nightly ones.
+	if res.Built != 0 || res.Failed != 3 {
+		t.Fatalf("tick must count the failed builds as failed: %+v", res)
+	}
 	g := w.e.Call(t, w.ownerA, "GET", "/v1/admin/exports/"+r.Str("uuid"), "", nil)
 	if g.Str("status") != "failed" || g.Str("failure_code") != "too_large" {
 		t.Fatalf("export: %v", g.Body)
@@ -464,4 +471,66 @@ func mapValues(m map[string]string) []string {
 		out = append(out, v)
 	}
 	return out
+}
+
+func TestExportRequestsAreCappedPerTenantUntilTheWorkerCatchesUp(t *testing.T) {
+	w := newExportWorld(t)
+	for i := 0; i < backup.DefaultMaxPending; i++ {
+		if r := w.request(t, "cap-key-000"+string(rune('1'+i))); r.Status != 202 {
+			t.Fatalf("request %d: %d %v", i, r.Status, r.Body)
+		}
+	}
+	r := w.request(t, "cap-key-0009")
+	if r.Status != 429 || r.ErrCode() != "too_many_pending" {
+		t.Fatalf("over the cap: %d %v", r.Status, r.Body)
+	}
+	// A retry of a request that was accepted still answers with it, and tenant B has a cap of its own.
+	if r := w.request(t, "cap-key-0001"); r.Status != 200 {
+		t.Fatalf("replay at the cap: %d", r.Status)
+	}
+	if r := w.e.Call(t, w.ownerB, "POST", "/v1/admin/exports", "cap-key-0009", nil); r.Status != 202 {
+		t.Fatalf("tenant B is held back by tenant A: %d", r.Status)
+	}
+	if n := w.e.Count(t, `SELECT count(*) FROM tenant_exports WHERE tenant_id = $1 AND kind = 'on_demand'`, w.e.A.ID); n != backup.DefaultMaxPending {
+		t.Fatalf("%d exports", n)
+	}
+	w.tick(t)
+	if r := w.request(t, "cap-key-0009"); r.Status != 202 {
+		t.Fatalf("after the worker caught up: %d %v", r.Status, r.Body)
+	}
+}
+
+func TestExportNeverHoldsInternalIdsAndRowsJoinByUUID(t *testing.T) {
+	w := newExportWorld(t)
+	_, url := w.built(t, "export-key-0010")
+	status, body := w.download(t, w.e.A, url)
+	if status != 200 {
+		t.Fatalf("download: %d", status)
+	}
+	files := unzip(t, body)
+	for name, raw := range files {
+		if name == "manifest.json" {
+			continue
+		}
+		var rows []map[string]any
+		if err := json.Unmarshal([]byte(raw), &rows); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		for _, row := range rows {
+			for k, v := range row {
+				if _, num := v.(float64); num && (k == "id" || strings.HasSuffix(k, "_id")) {
+					t.Fatalf("%s holds the internal id %s=%v", name, k, v)
+				}
+			}
+		}
+	}
+	var wallets []map[string]any
+	if err := json.Unmarshal([]byte(files["tables/wallets.json"]), &wallets); err != nil || len(wallets) == 0 {
+		t.Fatalf("wallets: %v %v", wallets, err)
+	}
+	for _, row := range wallets {
+		if row["customer_uuid"] != w.custA.UUID {
+			t.Fatalf("a wallet must name its customer by uuid: %v", row)
+		}
+	}
 }

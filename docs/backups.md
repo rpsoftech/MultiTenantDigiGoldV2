@@ -51,7 +51,8 @@ Needs `BACKUP_STORE`, `BACKUP_DIR` and `BACKUP_MASTER_KEYS`; links also need `BA
 - **Nightly:** every active tenant gets one export per IST day, queued by the first tick after 01:00 IST. The row is unique
   per tenant and day (`idempotency_key = nightly-YYYY-MM-DD`), so running the job again changes nothing.
 - **On demand:** the owner calls `POST /v1/admin/exports` with an `Idempotency-Key`. The request is registered at once and
-  built by the worker within minutes. The same key returns the same export. Then `GET /v1/admin/exports/{uuid}` shows the
+  built by the worker within minutes. The same key returns the same export. A shop can have 3 exports waiting at once;
+  a fourth new request answers `429 too_many_pending`. Then `GET /v1/admin/exports/{uuid}` shows the
   state and `POST /v1/admin/exports/{uuid}/link` returns a link that expires after 15 minutes.
 - **Link:** `/v1/exports/download?token=…`. The token is `base64(payload).base64(HMAC-SHA256)` with the tenant, the export and
   the expiry. It only works on that tenant's own domain; forged, expired, wrong-tenant and expired-export links all answer
@@ -59,7 +60,8 @@ Needs `BACKUP_STORE`, `BACKUP_DIR` and `BACKUP_MASTER_KEYS`; links also need `BA
 - **Content:** `manifest.json` and `tables/<name>.json` for the tables in `backup.ExportTables`. Rows are read in one
   transaction of the tenant, so row-level security limits every query to that tenant. Credential columns are removed
   (`staff_users.password_hash`, the one time code hashes), and any column named like a credential is dropped as a second line
-  of defence. KYC data is masked by the schema itself: the PAN is `XXXXXX123A` and the Aadhaar number is its last four
+  of defence. Internal numeric ids never leave the server: a row's own `id` and every `<x>_id` number are removed, and a
+  foreign key to an exported table is written as `<x>_uuid`, so rows join by public id. KYC data is masked by the schema itself: the PAN is `XXXXXX123A` and the Aadhaar number is its last four
   digits; the platform stores nothing more, so nothing more can be exported.
 - **Audit:** the request, the issue of a link and every download write `audit_logs` rows.
 - **Adding a table:** `TestEveryTenantTableIsExportedOrExcluded` fails for any table with a `tenant_id` that is in neither
@@ -75,7 +77,9 @@ Needs `BACKUP_STORE`, `BACKUP_DIR` and `BACKUP_MASTER_KEYS`; links also need `BA
 
 ## Known limits
 
-- The zip is built in memory and one table is capped at 2 million rows per export. A bigger tenant needs a streaming
+- `BACKUP_DATABASE_URL` and the scratch URL reach `pg_dump` and `pg_restore` through `PG*` environment variables, not the
+  command line, so the password is not in the process list. Both tools still run as the worker's OS user.
+- The dump and the zip are held in memory (a streaming store is the next step). The zip is built in memory and one table is capped at 2 million rows per export. A bigger tenant needs a streaming
   store (see open questions in the pull request).
 - The tables of one export are read in one transaction but not at one snapshot: a row written while the export runs can
   appear in one table and not in a related one. The ledger is append-only, so replaying it gives balances anyway.

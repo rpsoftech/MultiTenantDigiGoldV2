@@ -103,12 +103,16 @@ func (s *Service) tenantPass(ctx context.Context, t tenantRef, res *ExportTick) 
 	}
 	var errs []error
 	for _, p := range pending {
-		if err := s.buildOne(ctx, t, p); err != nil {
+		built, err := s.buildOne(ctx, t, p)
+		switch {
+		case err != nil:
 			res.Failed++
 			errs = append(errs, err)
-			continue
+		case !built:
+			res.Failed++ // the build failed for good and the export is marked failed
+		default:
+			res.Built++
 		}
-		res.Built++
 	}
 	n, err := s.expire(ctx, t)
 	res.Expired += n
@@ -120,7 +124,7 @@ func (s *Service) tenantPass(ctx context.Context, t tenantRef, res *ExportTick) 
 
 // buildOne builds, seals and stores one export, then marks it completed. A build error marks it failed with a short
 // code; a store error leaves it pending so the next tick tries again.
-func (s *Service) buildOne(ctx context.Context, t tenantRef, p backupdb.TenantExport) error {
+func (s *Service) buildOne(ctx context.Context, t tenantRef, p backupdb.TenantExport) (_ bool, err error) {
 	built, err := s.Build(ctx, t.UUID)
 	if err != nil {
 		code := "build_failed"
@@ -128,7 +132,7 @@ func (s *Service) buildOne(ctx context.Context, t tenantRef, p backupdb.TenantEx
 			code = "too_large"
 		}
 		s.log().ErrorContext(ctx, "ALERT export build failed", "job", exportJob, "tenant", t.UUID, "export", p.Uuid, "code", code, "error", err)
-		return s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		return false, s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 			_, err := backupdb.New(tx).FailExport(ctx, backupdb.FailExportParams{TenantID: t.ID, ID: p.ID, FailureCode: &code})
 			return err
 		})
@@ -136,23 +140,26 @@ func (s *Service) buildOne(ctx context.Context, t tenantRef, p backupdb.TenantEx
 	key := ExportObjectKey(t.UUID, p.Uuid, p.ExportDate)
 	blob, err := SealBlob(s.Keys, ObjectAAD("export", t.UUID, key), built.Zip)
 	if err != nil {
-		return fmt.Errorf("backup: seal export: %w", err)
+		return false, fmt.Errorf("backup: seal export: %w", err)
 	}
 	if err := s.Store.Put(ctx, key, blob); err != nil {
-		return fmt.Errorf("backup: put export: %w", err)
+		return false, fmt.Errorf("backup: put export: %w", err)
 	}
 	// Read it back and check it, like the change log archive does, before the register says it exists.
 	back, err := s.Store.Get(ctx, key)
 	if err != nil {
-		return fmt.Errorf("backup: verify export: %w", err)
+		return false, fmt.Errorf("backup: verify export: %w", err)
 	}
 	plain, err := OpenBlob(s.Keys, ObjectAAD("export", t.UUID, key), back)
 	if err != nil || sum(plain) != sum(built.Zip) {
-		return fmt.Errorf("backup: export did not verify")
+		return false, fmt.Errorf("backup: export did not verify")
 	}
-	rows, _ := json.Marshal(built.Rows)
+	rows, err := json.Marshal(built.Rows)
+	if err != nil {
+		return false, err
+	}
 	size, digest, done := int64(len(blob)), sum(built.Zip), s.now()
-	return s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+	return true, s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		_, err := backupdb.New(tx).CompleteExport(ctx, backupdb.CompleteExportParams{TenantID: t.ID, ID: p.ID, ObjectKey: &key,
 			SizeBytes: &size, Sha256: &digest, TableRows: rows, CompletedAt: &done})
 		if errors.Is(err, pgx.ErrNoRows) {

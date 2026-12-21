@@ -13804,6 +13804,45 @@
               "header": [],
               "body": "",
               "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "429 The shop already has 3 exports waiting for the worker (`too_many_pending`). Try again when one has finished. A retry of an accepted request still answers with it.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "",
+                    "description": "8 to 100 visible characters."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/exports",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "exports"
+                  ]
+                },
+                "description": "Ask for an export of the shop's data (owner)\n\nRegisters a request; the worker builds the zip within minutes. The same `Idempotency-Key` returns the export\nthat key made before, in whatever state it is, and creates nothing new. The request is written to the audit log.\nFetch the export with `GET /v1/admin/exports/{uuid}` until `status` is `completed`, then ask for a link."
+              },
+              "status": "Too Many Requests",
+              "code": 429,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
             }
           ]
         },

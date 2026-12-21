@@ -72,6 +72,9 @@ func (h handlers) create(c fiber.Ctx) error {
 		return txhttp.MissingKey(c)
 	}
 	e, created, err := h.svc.Request(c.Context(), caller(c), key)
+	if errors.Is(err, ErrTooManyPending) {
+		return httpx.Error(c, fiber.StatusTooManyRequests, "too_many_pending", "this shop already has exports waiting; try again when one has finished")
+	}
 	if err != nil {
 		return txhttp.Internal(c, h.log, err)
 	}

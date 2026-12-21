@@ -52,6 +52,8 @@ type Service struct {
 	LinkTTL time.Duration
 	// OnDemandTTL and NightlyTTL are how long an export object is kept; the defaults apply when zero.
 	OnDemandTTL, NightlyTTL time.Duration
+	// MaxPending caps the exports one tenant may have waiting; DefaultMaxPending when zero.
+	MaxPending int
 	// MaxExportRows caps one table of one export; DefaultMaxExportRows when zero.
 	MaxExportRows int
 
@@ -106,12 +108,13 @@ func (s *Service) Run(ctx context.Context) (RunResult, error) {
 	var todo []string
 	for _, tier := range []Tier{Hourly, Monthly, Yearly} {
 		key := Key(tier, now)
-		if _, err := s.Store.Get(ctx, key); err == nil {
-			continue
-		} else if !errors.Is(err, archive.ErrNotFound) {
+		ok, err := s.Store.Exists(ctx, key)
+		if err != nil {
 			return res, fmt.Errorf("backup: check %s: %w", key, err)
 		}
-		todo = append(todo, key)
+		if !ok {
+			todo = append(todo, key)
+		}
 	}
 	if len(todo) > 0 {
 		dump, err := s.Dumper.Dump(ctx)
@@ -200,8 +203,8 @@ type Verification struct {
 // Verify is the restore test: it reads the backup at key back from the store, opens it with the master keys (which
 // proves it is intact and was sealed for that key) and has the Restorer restore it into a scratch database.
 func (s *Service) Verify(ctx context.Context, key string) (Verification, error) {
-	if s.Restorer == nil {
-		return Verification{}, errors.New("backup: no restorer configured")
+	if s.Restorer == nil || s.Store == nil || s.Keys == nil {
+		return Verification{}, errors.New("backup: the restore test needs a restorer, a store and master keys")
 	}
 	blob, err := s.Store.Get(ctx, key)
 	if err != nil {
@@ -225,11 +228,14 @@ func (s *Service) VerifyLatest(ctx context.Context) (Verification, bool, error) 
 	if s.Restorer == nil {
 		return Verification{}, false, nil
 	}
+	if s.Store == nil || s.Keys == nil {
+		return Verification{}, false, errors.New("backup: the restore test needs a store and master keys")
+	}
 	marker := fmt.Sprintf("backups/verified/%s.json.enc", s.now().Format("2006-01-02"))
-	if _, err := s.Store.Get(ctx, marker); err == nil {
-		return Verification{}, false, nil
-	} else if !errors.Is(err, archive.ErrNotFound) {
+	if done, err := s.Store.Exists(ctx, marker); err != nil {
 		return Verification{}, false, err
+	} else if done {
+		return Verification{}, false, nil
 	}
 	key, err := s.Latest(ctx, Hourly)
 	if err != nil {
@@ -242,7 +248,10 @@ func (s *Service) VerifyLatest(ctx context.Context) (Verification, bool, error) 
 	if err != nil {
 		return v, false, err
 	}
-	raw, _ := json.Marshal(v)
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return v, false, err
+	}
 	blob, err := SealBlob(s.Keys, ObjectAAD("backup", "platform", marker), raw)
 	if err != nil {
 		return v, false, err

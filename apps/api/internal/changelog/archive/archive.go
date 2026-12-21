@@ -25,6 +25,8 @@ var ErrNotFound = errors.New("archive: object not found")
 type Store interface {
 	Put(ctx context.Context, key string, body []byte) error
 	Get(ctx context.Context, key string) ([]byte, error)
+	// Exists reports whether an object is stored under key, without reading it.
+	Exists(ctx context.Context, key string) (bool, error)
 	// List returns the keys that start with prefix, sorted.
 	List(ctx context.Context, prefix string) ([]string, error)
 	Delete(ctx context.Context, key string) error
@@ -117,6 +119,21 @@ func (l Local) Get(_ context.Context, key string) ([]byte, error) {
 	return b, nil
 }
 
+func (l Local) Exists(_ context.Context, key string) (bool, error) {
+	p, err := l.path(key)
+	if err != nil {
+		return false, err
+	}
+	st, err := os.Stat(p)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("archive: %w", err)
+	}
+	return !st.IsDir(), nil
+}
+
 func (l Local) List(_ context.Context, prefix string) ([]string, error) {
 	if err := validPrefix(prefix); err != nil {
 		return nil, err
@@ -202,6 +219,16 @@ func (m *Memory) Get(_ context.Context, key string) ([]byte, error) {
 		return nil, ErrNotFound
 	}
 	return bytes.Clone(b), nil
+}
+
+func (m *Memory) Exists(_ context.Context, key string) (bool, error) {
+	if err := ValidKey(key); err != nil {
+		return false, err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	_, ok := m.objects[key]
+	return ok, nil
 }
 
 func (m *Memory) List(_ context.Context, prefix string) ([]string, error) {

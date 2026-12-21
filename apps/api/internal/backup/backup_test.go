@@ -3,6 +3,7 @@ package backup
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"sync"
@@ -305,5 +306,85 @@ func TestRedactHidesTheConnectionString(t *testing.T) {
 	}
 	if lastLine("a\nb\nlast one") != "last one" {
 		t.Fatal("lastLine")
+	}
+}
+
+type countingStore struct {
+	archive.Store
+	gets int
+}
+
+func (c *countingStore) Get(ctx context.Context, k string) ([]byte, error) {
+	c.gets++
+	return c.Store.Get(ctx, k)
+}
+
+func TestRunChecksForObjectsWithoutReadingThem(t *testing.T) {
+	s, st, _, _ := newService(t, at(2026, 12, 21, 10))
+	cs := &countingStore{Store: st}
+	s.Store = cs
+	for i := 0; i < 3; i++ {
+		if _, err := s.Run(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if cs.gets != 0 {
+		t.Fatalf("Run read %d objects just to see whether they exist", cs.gets)
+	}
+}
+
+func TestRestoreTestNeedsStoreAndKeys(t *testing.T) {
+	ctx := context.Background()
+	for name, s := range map[string]*Service{
+		"no store": {Restorer: &FakeRestorer{}, Keys: testKeys(t, "a1")},
+		"no keys":  {Restorer: &FakeRestorer{}, Store: archive.NewMemory()},
+	} {
+		if _, err := s.Verify(ctx, "backups/hourly/2026/12/21/10.dump.enc"); err == nil {
+			t.Errorf("%s: Verify must refuse, not panic", name)
+		}
+		if _, _, err := s.VerifyLatest(ctx); err == nil {
+			t.Errorf("%s: VerifyLatest must refuse, not panic", name)
+		}
+	}
+}
+
+func TestPgEnvKeepsTheConnectionOutOfTheCommandLine(t *testing.T) {
+	env, err := pgEnv("postgres://backup:p%40ss@db.internal:6432/app?sslmode=require")
+	if err != nil {
+		t.Fatal(err)
+	}
+	have := map[string]bool{}
+	for _, e := range env {
+		have[e] = true
+	}
+	for _, want := range []string{"PGHOST=db.internal", "PGPORT=6432", "PGUSER=backup", "PGPASSWORD=p@ss", "PGDATABASE=app", "PGSSLMODE=require"} {
+		if !have[want] {
+			t.Errorf("missing %s", want)
+		}
+	}
+	_, err = pgEnv("mysql://root:hunter2@db/app")
+	if err == nil || strings.Contains(err.Error(), "hunter2") {
+		t.Fatalf("a bad url must fail without echoing it: %v", err)
+	}
+}
+
+func TestPublicRowDropsInternalIdsAndNamesReferencesByUUID(t *testing.T) {
+	row := map[string]json.RawMessage{
+		"id": json.RawMessage(`7`), "uuid": json.RawMessage(`"u-7"`), "tenant_id": json.RawMessage(`1`),
+		"customer_id": json.RawMessage(`42`), "created_by_staff": json.RawMessage(`9`), "gone_id": json.RawMessage(`5`),
+		"entity_id": json.RawMessage(`3`), "provider_payment_id": json.RawMessage(`"pay_X"`), "paise": json.RawMessage(`1500`),
+		"parent_id": json.RawMessage(`null`),
+	}
+	fk := map[string]string{"tenant_id": "tenants", "customer_id": "customers", "created_by_staff": "staff_users", "gone_id": "customers", "parent_id": "customers"}
+	uuids := map[string]map[int64]string{"customers": {42: "c-42"}, "staff_users": {9: "s-9"}}
+	got := publicRow(row, fk, uuids)
+	want := map[string]string{"uuid": `"u-7"`, "customer_uuid": `"c-42"`, "created_by_staff_uuid": `"s-9"`, "provider_payment_id": `"pay_X"`, "paise": `1500`}
+	if len(got) != len(want) {
+		t.Fatalf("got %v", got)
+	}
+	for k, v := range want {
+		if string(got[k]) != v {
+			t.Errorf("%s = %s, want %s", k, got[k], v)
+		}
 	}
 }

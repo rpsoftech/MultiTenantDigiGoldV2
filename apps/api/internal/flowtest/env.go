@@ -145,7 +145,7 @@ type Env struct {
 	BackupLog   *bytes.Buffer
 	App         *fiber.App
 	Events      *eventstest.World
-	tokens   []string
+	tokens      []string
 }
 
 // New builds the world. The test is skipped without TEST_DATABASE_URL.
