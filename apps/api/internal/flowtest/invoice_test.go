@@ -102,7 +102,7 @@ func (e *Env) fetch(t *testing.T, tn testutil.Tenant, path string) (int, string,
 	return resp.StatusCode, resp.Header.Get("Content-Type"), b
 }
 
-func items(r Resp) []any { v, _ := r.Body["items"].([]any); return v }
+func invItems(r Resp) []any { v, _ := r.Body["items"].([]any); return v }
 
 func TestInvoiceForAPurchaseWithGST(t *testing.T) {
 	w := newInvoiceWorld(t, true)
@@ -149,7 +149,7 @@ func TestInvoiceForAPurchaseWithGST(t *testing.T) {
 	if got := e.Call(t, cust, "GET", "/v1/invoices/"+r.Str("uuid"), "", nil); got.Status != 200 || got.Str("number") != r.Str("number") {
 		t.Fatalf("%d %v", got.Status, got.Body)
 	}
-	if list := e.Call(t, cust, "GET", "/v1/invoices", "", nil); list.Status != 200 || len(items(list)) != 1 {
+	if list := e.Call(t, cust, "GET", "/v1/invoices", "", nil); list.Status != 200 || len(invItems(list)) != 1 {
 		t.Fatalf("%d %v", list.Status, list.Body)
 	}
 	if adm := e.Call(t, w.owner, "GET", "/v1/admin/invoices/"+r.Str("uuid"), "", nil); adm.Status != 200 {
@@ -344,7 +344,7 @@ func TestInvoicesNeverCrossTenants(t *testing.T) {
 	if r := e.CallTenant(t, e.B, ownerB.Token, "POST", "/v1/admin/invoices/"+inv.Str("uuid")+"/download-link", "", nil); r.Status != 404 {
 		t.Fatalf("link across tenants: %d", r.Status)
 	}
-	if list := e.CallTenant(t, e.B, ownerB.Token, "GET", "/v1/admin/invoices", "", nil); list.Status != 200 || len(items(list)) != 0 {
+	if list := e.CallTenant(t, e.B, ownerB.Token, "GET", "/v1/admin/invoices", "", nil); list.Status != 200 || len(invItems(list)) != 0 {
 		t.Fatalf("%d %v", list.Status, list.Body)
 	}
 	if r := e.CallTenant(t, e.B, ownerB.Token, "GET", "/v1/admin/invoice-settings", "", nil); r.Status != 404 {
@@ -386,16 +386,16 @@ func TestACustomerSeesOnlyTheirOwnInvoices(t *testing.T) {
 	if r := e.Call(t, c2, "POST", "/v1/invoices/"+i1.Str("uuid")+"/download-link", "", nil); r.Status != 404 {
 		t.Fatalf("link to another customer's invoice: %d", r.Status)
 	}
-	if l := items(e.Call(t, c2, "GET", "/v1/invoices", "", nil)); len(l) != 1 || l[0].(map[string]any)["uuid"] != i2.Str("uuid") {
+	if l := invItems(e.Call(t, c2, "GET", "/v1/invoices", "", nil)); len(l) != 1 || l[0].(map[string]any)["uuid"] != i2.Str("uuid") {
 		t.Fatalf("%v", l)
 	}
 	// The shop sees both, newest first, and pages through them.
 	all := e.Call(t, w.owner, "GET", "/v1/admin/invoices?limit=1", "", nil)
-	if got := items(all); len(got) != 1 || got[0].(map[string]any)["uuid"] != i2.Str("uuid") || all.Str("next_cursor") == "" {
+	if got := invItems(all); len(got) != 1 || got[0].(map[string]any)["uuid"] != i2.Str("uuid") || all.Str("next_cursor") == "" {
 		t.Fatalf("%v", all.Body)
 	}
 	next := e.Call(t, w.owner, "GET", "/v1/admin/invoices?limit=1&cursor="+all.Str("next_cursor"), "", nil)
-	if got := items(next); len(got) != 1 || got[0].(map[string]any)["uuid"] != i1.Str("uuid") || next.Str("next_cursor") != "" {
+	if got := invItems(next); len(got) != 1 || got[0].(map[string]any)["uuid"] != i1.Str("uuid") || next.Str("next_cursor") != "" {
 		t.Fatalf("%v", next.Body)
 	}
 	if r := e.Call(t, w.owner, "GET", "/v1/admin/invoices?limit=0", "", nil); r.Status != 400 {
@@ -496,7 +496,7 @@ func TestCreditNoteForAReversedSale(t *testing.T) {
 		t.Fatalf("customer issued a credit note: %d", r.Status)
 	}
 	// The customer sees both documents.
-	if l := items(e.Call(t, cust, "GET", "/v1/invoices", "", nil)); len(l) != 2 {
+	if l := invItems(e.Call(t, cust, "GET", "/v1/invoices", "", nil)); len(l) != 2 {
 		t.Fatalf("%v", l)
 	}
 	if got := e.Call(t, cust, "GET", "/v1/invoices/"+cn.Str("uuid"), "", nil); got.Str("original_number") != inv.Str("number") {
@@ -667,7 +667,7 @@ func TestMonthlyStatement(t *testing.T) {
 	}
 
 	// Reading: own list newest first, own statement, and never the other customer's.
-	list := items(e.Call(t, cust, "GET", "/v1/statements", "", nil))
+	list := invItems(e.Call(t, cust, "GET", "/v1/statements", "", nil))
 	if len(list) != 3 || list[0].(map[string]any)["month"] != "2026-10" || list[2].(map[string]any)["month"] != "2026-08" {
 		t.Fatalf("%v", list)
 	}
