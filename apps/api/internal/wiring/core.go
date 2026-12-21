@@ -22,6 +22,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/fraud"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pricing"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/recon"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/secretbox"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/server"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/sip"
@@ -140,6 +141,7 @@ func (c *Core) APIDeps() (server.Deps, error) {
 	if err := wirePurchase(&deps, c.Pool, deps.Pricing, tc, ev, log); err != nil {
 		return deps, err
 	}
+	deps.Recon = newReconReader(c.Pool, log)
 	return deps, nil
 }
 
@@ -157,6 +159,8 @@ type Worker struct {
 	Shipper *changelog.Shipper
 	// Fraud runs the periodic fraud scan (job fraud.scan).
 	Fraud *fraud.Service
+	// Recon is the daily reconciliation job (job recon.daily).
+	Recon *recon.Service
 }
 
 // Jobs names the periodic jobs this worker runs. docs/architecture.md lists the same names.
@@ -173,6 +177,9 @@ func (w *Worker) Jobs() []string {
 	}
 	if w.Fraud != nil {
 		jobs = append(jobs, "fraud.scan")
+	}
+	if w.Recon != nil {
+		jobs = append(jobs, "recon.daily")
 	}
 	return jobs
 }
@@ -221,6 +228,9 @@ func (c *Core) NewWorker() (*Worker, error) {
 		return nil, err
 	}
 	w.Fraud = newFraud(cfg, c.Pool, c.Redis, log)
+	if w.Recon, err = newReconJob(c.Pool, tc, log); err != nil {
+		return nil, err
+	}
 	return w, nil
 }
 

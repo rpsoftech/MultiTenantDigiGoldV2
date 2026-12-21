@@ -8,7 +8,7 @@ package archtest
 // module may use: config, db, httpx, txhttp, sqlq, server, wiring and the test helpers.
 var Modules = []string{
 	"apikeys", "audit", "auth", "changelog", "counter", "events", "fraud", "kyc", "ledger", "notify", "notifydelivery",
-	"otpdelivery", "otpgate", "pricing", "purchase", "sip", "tenancy", "tenantconfig", "webhooks", "withdrawal",
+	"otpdelivery", "otpgate", "pricing", "purchase", "recon", "sip", "tenancy", "tenantconfig", "webhooks", "withdrawal",
 }
 
 // TableOwner says which module owns every table. A table that is not listed here fails the test, so a new
@@ -36,6 +36,7 @@ var TableOwner = map[string]string{
 	"provider_configs": "tenantconfig",
 
 	"purchases": "purchase", "purchase_payments": "purchase",
+	"recon_reports": "recon", "recon_findings": "recon",
 	"api_keys": "apikeys", "api_key_usage": "apikeys",
 
 	"events": "events",
@@ -61,6 +62,7 @@ var TableOwner = map[string]string{
 var PeriodicJobs = map[string][]string{
 	"events/consumer.go":      {"events.consume", "events.recover"},
 	"sip/scheduler.go":        {"sip.scheduler"},
+	"recon/job.go":            {"recon.daily"},
 	"changelog/partitions.go": {"changelog.partitions"},
 	"changelog/ship.go":       {"changelog.ship"},
 	"fraud/service.go":        {"fraud.scan"},
@@ -100,6 +102,7 @@ var TableExceptions = []TableException{
 	{From: "purchase", Table: "rate_quotes", Why: "reads the locked quote id; becomes pricing.Quotes.Get"},
 	{From: "withdrawal", Table: "wallets", Why: "reads the balance; becomes ledger.Wallets.Balance"},
 	{From: "notifydelivery", Table: "tenants", Why: "reads the tenant name for messages; becomes tenancy.Lookup"},
+	{From: "recon", Table: "tenants", Why: "the worker lists the active tenants to reconcile; becomes tenancy.ListActive"},
 	{From: "otpdelivery", Table: "otp_challenges", Why: "deletes the login challenge when delivery fails for good; becomes auth.OTP.Discard"},
 	{From: "fraud", Table: "customers", Why: "reads the public uuid and compares identifiers inside one tenant for the duplicate scan; becomes auth.Customers.Lookup"},
 	{From: "fraud", Table: "transactions", Why: "counts and sums a customer's money movements for velocity; becomes ledger.Transactions.Activity"},

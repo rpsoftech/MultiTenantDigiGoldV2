@@ -57,6 +57,11 @@ customer's notice. Transient gateway errors are retried with a growing wait; a r
 `refund_failed` with an audit row so staff see it. The gateway's `refund.processed` webhook also completes a `refund_due` or
 `refund_failed` payment (a refund staff made by hand), once.
 
+## Daily check
+
+A worker job compares each tenant's gateway payments with these rows and the ledger every day and reports mismatches
+(`docs/reconciliation.md`). It only reads: it never credits, refunds or changes anything.
+
 ## Not built yet
 
 - Vendor auto-purchase for dynamic pricing. The purchase records `price_mode`, so a vendor hand-off consumer can be added

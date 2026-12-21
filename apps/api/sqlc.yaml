@@ -156,3 +156,10 @@ sql:
         <<: *go
         package: frauddb
         out: internal/fraud/frauddb
+  - <<: *area
+    queries: internal/recon/queries
+    gen:
+      go:
+        <<: *go
+        package: recondb
+        out: internal/recon/recondb
