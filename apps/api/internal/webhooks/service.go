@@ -43,6 +43,8 @@ type CatalogueEntry struct {
 // Catalogue lists the types a tenant can receive.
 var Catalogue = []CatalogueEntry{
 	{EventFailed, "An event of the tenant (payment, SIP, KYC, notification) used up its retries and is locked.", true},
+	{EventFraudRaised, "A fraud check raised a flag: velocity, duplicate account or an unusual withdrawal request. May hold the request.", true},
+	{EventFraudResolved, "The owner resolved a fraud flag (dismissed or confirmed).", true},
 	{EventTest, "A sample sent by the owner to check an endpoint.", false},
 }
 

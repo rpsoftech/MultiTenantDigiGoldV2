@@ -23,6 +23,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pricing"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenancy"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenantconfig"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/fraud"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/webhooks"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/withdrawal"
 )
@@ -67,6 +68,8 @@ type Deps struct {
 	// Webhooks serves /v1/admin/webhooks, /v1/admin/webhook-deliveries and the key authenticated delivery routes. It
 	// needs Auth and is optional; the key authenticated routes also need APIKeys.
 	Webhooks *webhooks.Service
+	// Fraud serves /v1/admin/fraud (the owner reviews flags and sets the limits). It needs Auth and is optional.
+	Fraud *fraud.Service
 	// Notifications applies delivery status callbacks of message providers at /webhooks/notifications/:provider.
 	// Optional.
 	Notifications *notifydelivery.Ingestor
@@ -146,6 +149,9 @@ func New(d Deps) (*fiber.App, error) {
 	}
 	if d.Webhooks != nil && d.Auth != nil {
 		webhooks.Routes(v1, d.Webhooks, d.Auth, d.Logger)
+	}
+	if d.Fraud != nil && d.Auth != nil {
+		fraud.Routes(v1, d.Fraud, d.Auth, d.Logger)
 	}
 	return app, nil
 }

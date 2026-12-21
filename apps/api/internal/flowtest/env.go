@@ -22,6 +22,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/counter"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/eventstest"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/fraud"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/kyc"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pricing"
@@ -118,7 +119,10 @@ type Env struct {
 	// local test servers, so the address rule and the dial guard are relaxed (see webhooks_test.go); the
 	// rules themselves have their own tests.
 	Webhooks *webhooks.Service
-	App      *fiber.App
+	// Fraud is the fraud service behind /v1/admin/fraud. It is not attached to Withdrawal (Withdrawal.Risk) by default, so
+	// the other flow tests run without checks; the fraud tests attach it with e.Withdrawal.Risk = e.Fraud.
+	Fraud *fraud.Service
+	App   *fiber.App
 	Events   *eventstest.World
 	tokens   []string
 }
@@ -188,9 +192,10 @@ func New(t *testing.T) *Env {
 		Client:   &http.Client{Timeout: 5 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 		CheckURL: func(string) error { return nil }}
 	e.Webhooks.Register(e.Events.Consumer)
+	e.Fraud = &fraud.Service{Pool: d.App, Bus: e.Events.Bus, Log: cfgLog, Now: e.Clock.Now}
 	e.App, err = server.New(server.Deps{
 		Logger: cfgLog, DB: d.App, Auth: e.Auth, Pricing: e.Pricing, Counter: e.Counter, Withdrawal: e.Withdrawal, KYC: e.KYC,
-		ProviderConfigs: e.ProviderConfigs, APIKeys: e.APIKeys, Webhooks: e.Webhooks,
+		ProviderConfigs: e.ProviderConfigs, APIKeys: e.APIKeys, Webhooks: e.Webhooks, Fraud: e.Fraud,
 		Resolver: &tenancy.Resolver{Store: tenancy.PGStore{Pool: d.App}},
 	})
 	if err != nil {

@@ -35,6 +35,7 @@ fails when a file starts a ticker that is not registered here, and `wiring.Worke
 | `events.recover` | every 15 s republishes open events nobody processed (lost message, Redis outage, dead consumer) | worker |
 | `sip.scheduler` | every minute plans and runs SIP debits and reminders (only when `SIP_PROVIDER` is set) | worker |
 | `changelog.partitions` | daily keeps the change log's monthly partitions three months ahead and alerts on entries in the default partition ([changelog.md](changelog.md)) | worker |
+| `fraud.scan` | every 5 minutes runs the fraud checks that need no request (velocity of customers who moved money today, duplicate accounts among new or newly verified customers), one tenant at a time; running it twice raises nothing new ([fraud.md](fraud.md)) | worker |
 | `changelog.ship` | every minute copies finished change log entries to the encrypted archive, reads each file back to verify it, records it and moves the watermark; alerts when it falls an hour behind or a file does not verify. Off unless `CHANGELOG_ARCHIVE` is set ([changelog.md](changelog.md)) | worker |
 
 A panic in the event workers or the recovery job is logged as an alert and the loop restarts after a second. A panic in
@@ -71,6 +72,7 @@ package (`<module>db`) is private to it.
 | `tenantconfig` | `provider_configs` | `audit`, `auth` (roles), `tenancy` (platform default tenant), `secretbox` (shared) |
 | `apikeys` | `api_keys`, `api_key_usage` | `audit`, `auth` (roles), `tenancy` (tenant status) |
 | `webhooks` | `webhook_endpoints`, `webhook_deliveries`, `webhook_delivery_attempts` | `audit`, `auth` (roles), `apikeys` (scopes), `tenancy` (tenant status), `tenantconfig` (address rule), `events`, `secretbox` (shared) |
+| `fraud` | `fraud_flags`, `fraud_settings`, `fraud_decisions` | `audit`, `auth` (roles), `events`, `ledger`, `withdrawal` (read, see exceptions) |
 | `ledger` | `wallets`, `ledger_entries`, `transactions`, `payments` | none |
 | `pricing` | `pricing_settings`, `rate_quotes` | none |
 | `counter` | `counter_credit_requests`, `counter_credit_otps` | `ledger`, `pricing`, `auth`, `audit`, `otpgate`, `notifydelivery` |
@@ -125,6 +127,7 @@ fails when an entry is no longer needed, so the list can only shrink. There are 
 | `sip` | `payments` (ledger) | records the debit | `ledger.Payments.Record` |
 | `withdrawal` | `wallets` (ledger) | reads the balance | `ledger.Wallets.Balance` |
 | `notifydelivery`, `events` | `tenants` (tenancy) | tenant name for messages; public tenant uuid in `event.failed` | `tenancy` lookup |
+| `fraud` | `customers` (auth), `transactions`, `wallets` (ledger), `withdrawal_requests` (withdrawal), `tenants` (tenancy) | read facts for the checks (counts and sums, identifiers compared inside one tenant, the tenant list for the scan) | `auth.Customers`, `ledger.Transactions.Activity`, `withdrawal.Requests.Count`, `tenancy.ActiveIDs` |
 | `otpdelivery` | `otp_challenges` (auth), `counter_credit_requests` (counter) | undo on failed delivery | `auth.OTP.Discard`, `counter.Cancel` |
 
 Plan to remove them, in this order, one pull request per owner so each stays reviewable: (1) `audit.Record`, the

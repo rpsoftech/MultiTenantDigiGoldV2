@@ -845,14 +845,54 @@ type Event struct {
 	RequeuedCount int32
 }
 
+type FraudDecision struct {
+	ID              int64
+	Uuid            string
+	TenantID        int64
+	FlagID          int64
+	Decision        string
+	Hold            string
+	Rule            string
+	ReasonCode      string
+	RuleVersion     int32
+	SettingsVersion int32
+	Inputs          []byte
+	ActorType       string
+	ActorID         *int64
+	Note            string
+	CreatedAt       time.Time
+}
+
 type FraudFlag struct {
-	ID         int64
-	TenantID   int64
-	CustomerID *int64
-	Rule       string
-	Detail     []byte
-	Resolved   bool
-	CreatedAt  time.Time
+	ID              int64
+	TenantID        int64
+	CustomerID      *int64
+	Rule            string
+	Detail          []byte
+	CreatedAt       time.Time
+	Uuid            string
+	Severity        string
+	ReasonCode      string
+	RuleVersion     int32
+	SettingsVersion int32
+	DedupKey        string
+	SubjectUuid     *string
+	Hold            string
+	Status          string
+	ResolvedBy      *int64
+	ResolvedAt      *time.Time
+	ResolutionNote  *string
+}
+
+type FraudSetting struct {
+	ID        int64
+	Uuid      string
+	TenantID  int64
+	Version   int32
+	Settings  []byte
+	Note      string
+	CreatedBy *int64
+	CreatedAt time.Time
 }
 
 type KycVerification struct {

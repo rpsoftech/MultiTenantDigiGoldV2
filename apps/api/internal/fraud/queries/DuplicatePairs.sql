@@ -1,0 +1,26 @@
+-- name: DuplicatePairs :many
+-- Pairs of customers of ONE tenant that share an identifier, where the newer of the two joined or was verified
+-- from a time on. Customer accounts are separate per tenant: the join never leaves the tenant, and row-level
+-- security repeats it. Only the kind of match leaves the query, never the matched value.
+--   same_kyc      the masked PAN and the last four digits of Aadhaar are both present and equal
+--   same_contact  one customer's phone or WhatsApp number is the other's phone or WhatsApp number
+--   same_email    the e-mail addresses are equal, ignoring case
+SELECT n.uuid::text AS newer_uuid, o.uuid::text AS other_uuid, n.id AS newer_id,
+       (n.kyc_pan_masked IS NOT NULL AND n.kyc_aadhaar_last4 IS NOT NULL
+        AND n.kyc_pan_masked = o.kyc_pan_masked AND n.kyc_aadhaar_last4 = o.kyc_aadhaar_last4)::boolean AS same_kyc,
+       (n.phone = o.phone
+        OR (n.whatsapp IS NOT NULL AND n.whatsapp <> '' AND (n.whatsapp = o.phone OR n.whatsapp = o.whatsapp))
+        OR (o.whatsapp IS NOT NULL AND o.whatsapp <> '' AND o.whatsapp = n.phone))::boolean AS same_contact,
+       (n.email IS NOT NULL AND n.email <> '' AND lower(n.email) = lower(o.email))::boolean AS same_email
+FROM customers n
+JOIN customers o ON o.tenant_id = n.tenant_id AND o.id < n.id
+WHERE n.tenant_id = sqlc.arg(tenant_id)
+  AND (n.created_at >= sqlc.arg(since) OR n.kyc_verified_at >= sqlc.arg(since))
+  AND ((n.kyc_pan_masked IS NOT NULL AND n.kyc_aadhaar_last4 IS NOT NULL
+        AND n.kyc_pan_masked = o.kyc_pan_masked AND n.kyc_aadhaar_last4 = o.kyc_aadhaar_last4)
+    OR (n.phone = o.phone
+        OR (n.whatsapp IS NOT NULL AND n.whatsapp <> '' AND (n.whatsapp = o.phone OR n.whatsapp = o.whatsapp))
+        OR (o.whatsapp IS NOT NULL AND o.whatsapp <> '' AND o.whatsapp = n.phone))
+    OR (n.email IS NOT NULL AND n.email <> '' AND lower(n.email) = lower(o.email)))
+ORDER BY n.id, o.id
+LIMIT sqlc.arg(max_rows);

@@ -62,7 +62,23 @@ var (
 	ErrInvalidOTP          = errors.New("withdrawal: wrong code")
 	ErrOTPExpired          = errors.New("withdrawal: request expired")
 	ErrOTPLocked           = errors.New("withdrawal: too many wrong codes")
+	ErrOnHold              = errors.New("withdrawal: request is on hold for review")
 )
+
+// Risk is the fraud check of redemption requests. It is optional: without one nothing is held. fraud.Service
+// implements it.
+//
+// A check never stops a request from being made and never touches the ledger. A hold only stops staff from accepting
+// or completing that one request until the tenant has reviewed it; rejecting it stays possible.
+type Risk interface {
+	// AssessRequest judges a request that was just saved, inside the request's transaction. A failing check must not
+	// fail the request: the implementation logs it and returns no error. It returns the events to publish after commit.
+	AssessRequest(ctx context.Context, tx pgx.Tx, customerID int64, requestUUID, metal string, quantityMg int64, now time.Time) ([]events.Ref, error)
+	// OnHold reports whether the request is held or blocked.
+	OnHold(ctx context.Context, tx pgx.Tx, requestUUID string) (bool, error)
+	// Publish announces the events AssessRequest returned, after the commit.
+	Publish(ctx context.Context, refs ...events.Ref)
+}
 
 // Rates values redeemed metal. *PricingRates implements it on top of the pricing package.
 type Rates interface {
@@ -103,6 +119,8 @@ type Service struct {
 	// Secret keys the code hash. It must be at least 32 bytes.
 	Secret []byte
 	Log    *slog.Logger
+	// Risk checks requests for fraud and holds the ones a tenant must review. Nil means no checks.
+	Risk Risk
 	// Now is the clock. Nil means time.Now.
 	Now func() time.Time
 	// RequestTTL is how long a request and its code stay valid. Zero means 30 minutes.
@@ -256,11 +274,13 @@ func (s *Service) Create(ctx context.Context, p auth.Principal, in CreateInput, 
 		s.Log.ErrorContext(ctx, "withdrawal code hold failed, the code is not delivered by message", "error", err)
 	}
 	var (
-		out    Withdrawal
-		ref    events.Ref
-		queued bool
+		out       Withdrawal
+		ref       events.Ref
+		queued    bool
+		riskEvent []events.Ref
 	)
 	err = s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		riskEvent = nil // a retried transaction starts again
 		now := s.now()
 		// The wallet lock serialises this customer's requests: the balance check below cannot race another one.
 		walletID, err := ledger.WalletFor(ctx, tx, p.CustomerID, in.Metal)
@@ -306,6 +326,12 @@ func (s *Service) Create(ctx context.Context, p auth.Principal, in CreateInput, 
 			return fmt.Errorf("withdrawal: reload: %w", err)
 		}
 		out.OTP = otp
+		if s.Risk != nil {
+			// Flags and holds are written with the request, so they exist exactly when it does.
+			if riskEvent, err = s.Risk.AssessRequest(ctx, tx, p.CustomerID, requestUUID, in.Metal, in.QuantityMg, now); err != nil {
+				return err
+			}
+		}
 		if codeHeld {
 			if ref, err = s.OTP.Enqueue(ctx, tx, tenantID, notify.PurposeWithdrawal, requestUUID); err != nil {
 				return err
@@ -319,6 +345,9 @@ func (s *Service) Create(ctx context.Context, p auth.Principal, in CreateInput, 
 			s.OTP.Drop(ctx, requestUUID)
 		}
 		return Withdrawal{}, err
+	}
+	if s.Risk != nil {
+		s.Risk.Publish(ctx, riskEvent...)
 	}
 	if queued {
 		s.OTP.Publish(ctx, ref)
@@ -424,6 +453,9 @@ func (s *Service) Accept(ctx context.Context, p auth.Principal, requestUUID, ip 
 		if w.Status == StatusAccepted {
 			return w, nil
 		}
+		if err := s.checkHold(ctx, tx, w); err != nil {
+			return w, err
+		}
 		if _, err := tx.Exec(ctx, queries.Q("AcceptWithdrawal"), w.id, p.StaffID, now); err != nil {
 			return w, fmt.Errorf("withdrawal: accept: %w", err)
 		}
@@ -504,6 +536,15 @@ func (s *Service) check(ctx context.Context, tx pgx.Tx, tenantID int64, now time
 		return w, false, nil, fmt.Errorf("withdrawal: load: %w", err)
 	}
 	maxA := s.maxAttempts()
+	if w.Status == StatusRequested || w.Status == StatusAccepted {
+		// A held request is told so before its code is looked at: a wrong code is not counted against it.
+		if err := s.checkHold(ctx, tx, w); err != nil {
+			if errors.Is(err, ErrOnHold) {
+				return w, false, err, nil
+			}
+			return w, false, nil, err
+		}
+	}
 	switch w.Status {
 	case StatusCompleted:
 		if !auth.EqualHash(w.otpHash, auth.HashOTP(s.Secret, tenantID, scope(w.UUID), otp)) {
@@ -548,6 +589,22 @@ func (s *Service) check(ctx context.Context, tx pgx.Tx, tenantID int64, now time
 		})
 	}
 	return w, false, nil, nil
+}
+
+// checkHold returns ErrOnHold while the tenant has a flag on the request that is held or blocked. Only a change of
+// that flag by a person lifts it.
+func (s *Service) checkHold(ctx context.Context, tx pgx.Tx, w Withdrawal) error {
+	if s.Risk == nil {
+		return nil
+	}
+	held, err := s.Risk.OnHold(ctx, tx, w.UUID)
+	if err != nil {
+		return err
+	}
+	if held {
+		return ErrOnHold
+	}
+	return nil
 }
 
 func (s *Service) maxAttempts() int16 {
