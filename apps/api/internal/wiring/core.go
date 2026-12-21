@@ -149,6 +149,7 @@ func (c *Core) APIDeps() (server.Deps, error) {
 	if deps.Backup, err = newBackup(cfg, c.Pool, log); err != nil {
 		return deps, err
 	}
+	deps.Invoice = newInvoices(cfg, c.Pool, log)
 	return deps, nil
 }
 

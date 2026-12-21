@@ -2,8 +2,11 @@
 # Deploy a release on the server. Usage: deploy.sh <staging|production> <image-tag>
 # Run from the server deploy directory (default /opt/digigold) which holds:
 #   compose/ (synced from the repo), .env (secrets, never in git), .release/ (state)
-# Pulls images, restarts the stack, waits for health. On failure it rolls back
-# to the previous tag.
+# Pulls images, applies database migrations, restarts the stack, waits for health.
+# Migrations run in a one-off container of the new image BEFORE any running container is touched; when they
+# fail the deploy stops and the running release keeps serving. Migrations are forward only and must stay
+# compatible with the previous release. When the new stack is unhealthy it rolls back to the previous tag
+# (images only, the schema is never reversed). Two deploys cannot run at once (lock in the state directory).
 set -euo pipefail
 
 ENVIRONMENT="${1:?usage: deploy.sh <staging|production> <image-tag>}"
@@ -37,11 +40,27 @@ wait_healthy() {
 }
 
 mkdir -p "$STATE"
+
+# One deploy at a time. The database also serialises migrators with an advisory lock; this lock stops two
+# deploys from racing on "up" and on the release state files.
+if command -v flock > /dev/null 2>&1; then
+  exec 9> "$STATE/deploy.lock"
+  flock -n 9 || { echo "another deploy is running (lock $STATE/deploy.lock)" >&2; exit 3; }
+fi
+
 CURRENT=""
 [[ -f "$STATE/current" ]] && CURRENT="$(cat "$STATE/current")"
 
 echo "deploying $TAG to $ENVIRONMENT (was: ${CURRENT:-none})"
 compose "$TAG" pull
+
+# Migrate first. A failure aborts here, before "up", so running containers are not touched.
+if ! compose "$TAG" run --rm -T migrate; then
+  echo "$(date -u +%FT%TZ) failed $TAG: migration failed, nothing restarted" >> "$STATE/history.log"
+  echo "migration failed, deploy aborted, running release unchanged (${CURRENT:-none})" >&2
+  exit 4
+fi
+
 compose "$TAG" up -d --remove-orphans
 
 if wait_healthy "$TAG"; then

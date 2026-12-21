@@ -41,6 +41,10 @@ var ExportTables = []ExportTable{
 	{Name: "support_tickets"},
 	{Name: "support_ticket_messages"},
 	{Name: "support_ticket_transitions"},
+	{Name: "invoice_profiles"},
+	{Name: "invoices"},
+	{Name: "statements"},
+	{Name: "statement_lines"},
 	{Name: "audit_logs"},
 	{Name: "tenant_exports"},
 }
@@ -60,6 +64,7 @@ var ExportExcluded = map[string]string{
 	"webhook_endpoints":         "signing secrets",
 	"webhook_deliveries":        "delivery plumbing",
 	"webhook_delivery_attempts": "delivery plumbing",
+	"invoice_counters":          "number sequences, rebuilt from the invoices",
 	"events":                    "the event outbox",
 	"notifications":             "message delivery queue",
 	"counter_credit_otps":       "one time code hashes",
