@@ -135,9 +135,9 @@ type Env struct {
 	// the other flow tests run without checks; the fraud tests attach it with e.Withdrawal.Risk = e.Fraud.
 	Fraud *fraud.Service
 	// Recon is the daily reconciliation, on the fake gateway and the real purchase rows and ledger. Its logs go to ReconLog.
-	Recon    *recon.Service
+	Recon *recon.Service
 	// Invoice issues GST invoices, credit notes and statements. Its logs go to ConfigLog.
-	Invoice *invoice.Service
+	Invoice  *invoice.Service
 	ReconLog *bytes.Buffer
 	App      *fiber.App
 	Events   *eventstest.World
