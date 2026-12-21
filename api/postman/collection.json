@@ -4896,6 +4896,844 @@
       ]
     },
     {
+      "name": "Purchases",
+      "description": "Online purchases paid through the shop's own payment gateway account. The server prices and locks; the metal is credited once, when the gateway confirms the money.",
+      "item": [
+        {
+          "name": "Start an online purchase (customer)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "7f3c2a10-5b1e-4c55-9d0e-1a2b3c4d5e6f",
+                "description": "8 to 100 visible characters. A retry with the same key and body returns the first purchase and opens no second order."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/purchases",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "purchases"
+              ]
+            },
+            "description": "Start an online purchase (customer)\n\nThe signed in customer starts buying gold or silver with an online payment. The server prices the order itself\n(`amount_paise` or `quantity_mg`, exactly one), locks that price for 2 to 3 minutes, stores the purchase and opens an\norder with the shop's own payment gateway account for exactly the locked amount. The customer's checkout then pays\nthat order with `order_id` and `checkout_key`.\n\n`displayed_rate_paise_g` is the final rate per gram the customer saw. It decides nothing: if it is further from the\nserver's rate than the slippage limit (0.5% by default) the call is refused with `price_moved`, so the customer\nsees the real price before paying. The quantity credited is the locked quantity, whatever the gateway charges later.\n\nThere is no platform payment account. A shop that has not stored its own payment credentials cannot take online\npayments (`payment_not_configured`)."
+          },
+          "response": [
+            {
+              "name": "200 Same Idempotency-Key as an earlier call. The first purchase (if its gateway order was missing, it is opened now while the price lock holds).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "7f3c2a10-5b1e-4c55-9d0e-1a2b3c4d5e6f",
+                    "description": "8 to 100 visible characters. A retry with the same key and body returns the first purchase and opens no second order."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/purchases",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "purchases"
+                  ]
+                },
+                "description": "Start an online purchase (customer)\n\nThe signed in customer starts buying gold or silver with an online payment. The server prices the order itself\n(`amount_paise` or `quantity_mg`, exactly one), locks that price for 2 to 3 minutes, stores the purchase and opens an\norder with the shop's own payment gateway account for exactly the locked amount. The customer's checkout then pays\nthat order with `order_id` and `checkout_key`.\n\n`displayed_rate_paise_g` is the final rate per gram the customer saw. It decides nothing: if it is further from the\nserver's rate than the slippage limit (0.5% by default) the call is refused with `price_moved`, so the customer\nsees the real price before paying. The quantity credited is the locked quantity, whatever the gateway charges later.\n\nThere is no platform payment account. A shop that has not stored its own payment credentials cannot take online\npayments (`payment_not_configured`)."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "201 Purchase created and the gateway order opened.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "7f3c2a10-5b1e-4c55-9d0e-1a2b3c4d5e6f",
+                    "description": "8 to 100 visible characters. A retry with the same key and body returns the first purchase and opens no second order."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/purchases",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "purchases"
+                  ]
+                },
+                "description": "Start an online purchase (customer)\n\nThe signed in customer starts buying gold or silver with an online payment. The server prices the order itself\n(`amount_paise` or `quantity_mg`, exactly one), locks that price for 2 to 3 minutes, stores the purchase and opens an\norder with the shop's own payment gateway account for exactly the locked amount. The customer's checkout then pays\nthat order with `order_id` and `checkout_key`.\n\n`displayed_rate_paise_g` is the final rate per gram the customer saw. It decides nothing: if it is further from the\nserver's rate than the slippage limit (0.5% by default) the call is refused with `price_moved`, so the customer\nsees the real price before paying. The quantity credited is the locked quantity, whatever the gateway charges later.\n\nThere is no platform payment account. A shop that has not stored its own payment credentials cannot take online\npayments (`payment_not_configured`)."
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 Invalid input, no Idempotency-Key, or no `displayed_rate_paise_g`.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "7f3c2a10-5b1e-4c55-9d0e-1a2b3c4d5e6f",
+                    "description": "8 to 100 visible characters. A retry with the same key and body returns the first purchase and opens no second order."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/purchases",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "purchases"
+                  ]
+                },
+                "description": "Start an online purchase (customer)\n\nThe signed in customer starts buying gold or silver with an online payment. The server prices the order itself\n(`amount_paise` or `quantity_mg`, exactly one), locks that price for 2 to 3 minutes, stores the purchase and opens an\norder with the shop's own payment gateway account for exactly the locked amount. The customer's checkout then pays\nthat order with `order_id` and `checkout_key`.\n\n`displayed_rate_paise_g` is the final rate per gram the customer saw. It decides nothing: if it is further from the\nserver's rate than the slippage limit (0.5% by default) the call is refused with `price_moved`, so the customer\nsees the real price before paying. The quantity credited is the locked quantity, whatever the gateway charges later.\n\nThere is no platform payment account. A shop that has not stored its own payment credentials cannot take online\npayments (`payment_not_configured`)."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "7f3c2a10-5b1e-4c55-9d0e-1a2b3c4d5e6f",
+                    "description": "8 to 100 visible characters. A retry with the same key and body returns the first purchase and opens no second order."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/purchases",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "purchases"
+                  ]
+                },
+                "description": "Start an online purchase (customer)\n\nThe signed in customer starts buying gold or silver with an online payment. The server prices the order itself\n(`amount_paise` or `quantity_mg`, exactly one), locks that price for 2 to 3 minutes, stores the purchase and opens an\norder with the shop's own payment gateway account for exactly the locked amount. The customer's checkout then pays\nthat order with `order_id` and `checkout_key`.\n\n`displayed_rate_paise_g` is the final rate per gram the customer saw. It decides nothing: if it is further from the\nserver's rate than the slippage limit (0.5% by default) the call is refused with `price_moved`, so the customer\nsees the real price before paying. The quantity credited is the locked quantity, whatever the gateway charges later.\n\nThere is no platform payment account. A shop that has not stored its own payment credentials cannot take online\npayments (`payment_not_configured`)."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "7f3c2a10-5b1e-4c55-9d0e-1a2b3c4d5e6f",
+                    "description": "8 to 100 visible characters. A retry with the same key and body returns the first purchase and opens no second order."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/purchases",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "purchases"
+                  ]
+                },
+                "description": "Start an online purchase (customer)\n\nThe signed in customer starts buying gold or silver with an online payment. The server prices the order itself\n(`amount_paise` or `quantity_mg`, exactly one), locks that price for 2 to 3 minutes, stores the purchase and opens an\norder with the shop's own payment gateway account for exactly the locked amount. The customer's checkout then pays\nthat order with `order_id` and `checkout_key`.\n\n`displayed_rate_paise_g` is the final rate per gram the customer saw. It decides nothing: if it is further from the\nserver's rate than the slippage limit (0.5% by default) the call is refused with `price_moved`, so the customer\nsees the real price before paying. The quantity credited is the locked quantity, whatever the gateway charges later.\n\nThere is no platform payment account. A shop that has not stored its own payment credentials cannot take online\npayments (`payment_not_configured`)."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "409 `price_moved` (the displayed rate is too far from the server's) or `idempotency_key_reused`.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "7f3c2a10-5b1e-4c55-9d0e-1a2b3c4d5e6f",
+                    "description": "8 to 100 visible characters. A retry with the same key and body returns the first purchase and opens no second order."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/purchases",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "purchases"
+                  ]
+                },
+                "description": "Start an online purchase (customer)\n\nThe signed in customer starts buying gold or silver with an online payment. The server prices the order itself\n(`amount_paise` or `quantity_mg`, exactly one), locks that price for 2 to 3 minutes, stores the purchase and opens an\norder with the shop's own payment gateway account for exactly the locked amount. The customer's checkout then pays\nthat order with `order_id` and `checkout_key`.\n\n`displayed_rate_paise_g` is the final rate per gram the customer saw. It decides nothing: if it is further from the\nserver's rate than the slippage limit (0.5% by default) the call is refused with `price_moved`, so the customer\nsees the real price before paying. The quantity credited is the locked quantity, whatever the gateway charges later.\n\nThere is no platform payment account. A shop that has not stored its own payment credentials cannot take online\npayments (`payment_not_configured`)."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "410 `lock_expired`: a retry came after the price lock ran out and the gateway order was never opened.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "7f3c2a10-5b1e-4c55-9d0e-1a2b3c4d5e6f",
+                    "description": "8 to 100 visible characters. A retry with the same key and body returns the first purchase and opens no second order."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/purchases",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "purchases"
+                  ]
+                },
+                "description": "Start an online purchase (customer)\n\nThe signed in customer starts buying gold or silver with an online payment. The server prices the order itself\n(`amount_paise` or `quantity_mg`, exactly one), locks that price for 2 to 3 minutes, stores the purchase and opens an\norder with the shop's own payment gateway account for exactly the locked amount. The customer's checkout then pays\nthat order with `order_id` and `checkout_key`.\n\n`displayed_rate_paise_g` is the final rate per gram the customer saw. It decides nothing: if it is further from the\nserver's rate than the slippage limit (0.5% by default) the call is refused with `price_moved`, so the customer\nsees the real price before paying. The quantity credited is the locked quantity, whatever the gateway charges later.\n\nThere is no platform payment account. A shop that has not stored its own payment credentials cannot take online\npayments (`payment_not_configured`)."
+              },
+              "status": "Gone",
+              "code": 410,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "422 `payment_not_configured` (the shop has no payment credentials), or a pricing limit such as `kyc_required`, `below_minimum` or `over_limit`.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "7f3c2a10-5b1e-4c55-9d0e-1a2b3c4d5e6f",
+                    "description": "8 to 100 visible characters. A retry with the same key and body returns the first purchase and opens no second order."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/purchases",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "purchases"
+                  ]
+                },
+                "description": "Start an online purchase (customer)\n\nThe signed in customer starts buying gold or silver with an online payment. The server prices the order itself\n(`amount_paise` or `quantity_mg`, exactly one), locks that price for 2 to 3 minutes, stores the purchase and opens an\norder with the shop's own payment gateway account for exactly the locked amount. The customer's checkout then pays\nthat order with `order_id` and `checkout_key`.\n\n`displayed_rate_paise_g` is the final rate per gram the customer saw. It decides nothing: if it is further from the\nserver's rate than the slippage limit (0.5% by default) the call is refused with `price_moved`, so the customer\nsees the real price before paying. The quantity credited is the locked quantity, whatever the gateway charges later.\n\nThere is no platform payment account. A shop that has not stored its own payment credentials cannot take online\npayments (`payment_not_configured`)."
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "502 `gateway_unavailable`: the gateway did not open the order. Retry with the same key.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "7f3c2a10-5b1e-4c55-9d0e-1a2b3c4d5e6f",
+                    "description": "8 to 100 visible characters. A retry with the same key and body returns the first purchase and opens no second order."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/purchases",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "purchases"
+                  ]
+                },
+                "description": "Start an online purchase (customer)\n\nThe signed in customer starts buying gold or silver with an online payment. The server prices the order itself\n(`amount_paise` or `quantity_mg`, exactly one), locks that price for 2 to 3 minutes, stores the purchase and opens an\norder with the shop's own payment gateway account for exactly the locked amount. The customer's checkout then pays\nthat order with `order_id` and `checkout_key`.\n\n`displayed_rate_paise_g` is the final rate per gram the customer saw. It decides nothing: if it is further from the\nserver's rate than the slippage limit (0.5% by default) the call is refused with `price_moved`, so the customer\nsees the real price before paying. The quantity credited is the locked quantity, whatever the gateway charges later.\n\nThere is no platform payment account. A shop that has not stored its own payment credentials cannot take online\npayments (`payment_not_configured`)."
+              },
+              "status": "502",
+              "code": 502,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "503 Prices are paused (closed market or stale rate), or the shop's payment provider is not supported here.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "7f3c2a10-5b1e-4c55-9d0e-1a2b3c4d5e6f",
+                    "description": "8 to 100 visible characters. A retry with the same key and body returns the first purchase and opens no second order."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/purchases",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "purchases"
+                  ]
+                },
+                "description": "Start an online purchase (customer)\n\nThe signed in customer starts buying gold or silver with an online payment. The server prices the order itself\n(`amount_paise` or `quantity_mg`, exactly one), locks that price for 2 to 3 minutes, stores the purchase and opens an\norder with the shop's own payment gateway account for exactly the locked amount. The customer's checkout then pays\nthat order with `order_id` and `checkout_key`.\n\n`displayed_rate_paise_g` is the final rate per gram the customer saw. It decides nothing: if it is further from the\nserver's rate than the slippage limit (0.5% by default) the call is refused with `price_moved`, so the customer\nsees the real price before paying. The quantity credited is the locked quantity, whatever the gateway charges later.\n\nThere is no platform payment account. A shop that has not stored its own payment credentials cannot take online\npayments (`payment_not_configured`)."
+              },
+              "status": "Service Unavailable",
+              "code": 503,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Read one of the customer's purchases",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/purchases/:uuid",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "purchases",
+                ":uuid"
+              ],
+              "variable": [
+                {
+                  "key": "uuid",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Read one of the customer's purchases\n\nAnother customer's purchase is `404`. `state` is derived from the order and its payments."
+          },
+          "response": [
+            {
+              "name": "200 The purchase.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/purchases/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "purchases",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Read one of the customer's purchases\n\nAnother customer's purchase is `404`. `state` is derived from the order and its payments."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/purchases/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "purchases",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Read one of the customer's purchases\n\nAnother customer's purchase is `404`. `state` is derived from the order and its payments."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 No such purchase for this customer.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/purchases/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "purchases",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Read one of the customer's purchases\n\nAnother customer's purchase is `404`. `state` is derived from the order and its payments."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Hand over the checkout's payment proof (customer)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/purchases/:uuid/confirm",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "purchases",
+                ":uuid",
+                "confirm"
+              ],
+              "variable": [
+                {
+                  "key": "uuid",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Hand over the checkout's payment proof (customer)\n\nAfter paying, the customer's checkout returns a payment id and a signature. The server checks the signature with\nthe shop's key, asks the gateway what the payment really is (amount, order, state), and settles it. The gateway's\nwebhook does the same, and the two can arrive in any order or together: the metal is credited once. Safe to repeat.\n\nA payment the gateway still calls pending changes nothing and the purchase is returned as it is (poll `GET`). A\npayment that was captured but cannot be credited (it came after the price lock ran out, or for another amount than\nthe order) is refunded in full automatically: the purchase shows `refund_pending`, then `refunded`."
+          },
+          "response": [
+            {
+              "name": "200 The purchase after settling.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/purchases/:uuid/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "purchases",
+                    ":uuid",
+                    "confirm"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Hand over the checkout's payment proof (customer)\n\nAfter paying, the customer's checkout returns a payment id and a signature. The server checks the signature with\nthe shop's key, asks the gateway what the payment really is (amount, order, state), and settles it. The gateway's\nwebhook does the same, and the two can arrive in any order or together: the metal is credited once. Safe to repeat.\n\nA payment the gateway still calls pending changes nothing and the purchase is returned as it is (poll `GET`). A\npayment that was captured but cannot be credited (it came after the price lock ran out, or for another amount than\nthe order) is refunded in full automatically: the purchase shows `refund_pending`, then `refunded`."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 Invalid input.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/purchases/:uuid/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "purchases",
+                    ":uuid",
+                    "confirm"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Hand over the checkout's payment proof (customer)\n\nAfter paying, the customer's checkout returns a payment id and a signature. The server checks the signature with\nthe shop's key, asks the gateway what the payment really is (amount, order, state), and settles it. The gateway's\nwebhook does the same, and the two can arrive in any order or together: the metal is credited once. Safe to repeat.\n\nA payment the gateway still calls pending changes nothing and the purchase is returned as it is (poll `GET`). A\npayment that was captured but cannot be credited (it came after the price lock ran out, or for another amount than\nthe order) is refunded in full automatically: the purchase shows `refund_pending`, then `refunded`."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/purchases/:uuid/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "purchases",
+                    ":uuid",
+                    "confirm"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Hand over the checkout's payment proof (customer)\n\nAfter paying, the customer's checkout returns a payment id and a signature. The server checks the signature with\nthe shop's key, asks the gateway what the payment really is (amount, order, state), and settles it. The gateway's\nwebhook does the same, and the two can arrive in any order or together: the metal is credited once. Safe to repeat.\n\nA payment the gateway still calls pending changes nothing and the purchase is returned as it is (poll `GET`). A\npayment that was captured but cannot be credited (it came after the price lock ran out, or for another amount than\nthe order) is refunded in full automatically: the purchase shows `refund_pending`, then `refunded`."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 No such purchase for this customer.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/purchases/:uuid/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "purchases",
+                    ":uuid",
+                    "confirm"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Hand over the checkout's payment proof (customer)\n\nAfter paying, the customer's checkout returns a payment id and a signature. The server checks the signature with\nthe shop's key, asks the gateway what the payment really is (amount, order, state), and settles it. The gateway's\nwebhook does the same, and the two can arrive in any order or together: the metal is credited once. Safe to repeat.\n\nA payment the gateway still calls pending changes nothing and the purchase is returned as it is (poll `GET`). A\npayment that was captured but cannot be credited (it came after the price lock ran out, or for another amount than\nthe order) is refunded in full automatically: the purchase shows `refund_pending`, then `refunded`."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "422 `bad_payment_proof`: the signature does not match, or the payment belongs to another order.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/purchases/:uuid/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "purchases",
+                    ":uuid",
+                    "confirm"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Hand over the checkout's payment proof (customer)\n\nAfter paying, the customer's checkout returns a payment id and a signature. The server checks the signature with\nthe shop's key, asks the gateway what the payment really is (amount, order, state), and settles it. The gateway's\nwebhook does the same, and the two can arrive in any order or together: the metal is credited once. Safe to repeat.\n\nA payment the gateway still calls pending changes nothing and the purchase is returned as it is (poll `GET`). A\npayment that was captured but cannot be credited (it came after the price lock ran out, or for another amount than\nthe order) is refunded in full automatically: the purchase shows `refund_pending`, then `refunded`."
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "502 `gateway_unavailable`. Retry.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/purchases/:uuid/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "purchases",
+                    ":uuid",
+                    "confirm"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Hand over the checkout's payment proof (customer)\n\nAfter paying, the customer's checkout returns a payment id and a signature. The server checks the signature with\nthe shop's key, asks the gateway what the payment really is (amount, order, state), and settles it. The gateway's\nwebhook does the same, and the two can arrive in any order or together: the metal is credited once. Safe to repeat.\n\nA payment the gateway still calls pending changes nothing and the purchase is returned as it is (poll `GET`). A\npayment that was captured but cannot be credited (it came after the price lock ran out, or for another amount than\nthe order) is refunded in full automatically: the purchase shows `refund_pending`, then `refunded`."
+              },
+              "status": "502",
+              "code": 502,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "KYC",
       "description": "Customer verification. Only masked values are stored; the full PAN is never kept.",
       "item": [
@@ -9020,6 +9858,124 @@
               },
               "status": "Internal Server Error",
               "code": 500,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Payment and refund events from the shop's gateway",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/webhooks/payments/:provider",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "webhooks",
+                "payments",
+                ":provider"
+              ],
+              "variable": [
+                {
+                  "key": "provider",
+                  "value": "razorpay",
+                  "description": "Registry name of the shop's payment provider."
+                }
+              ]
+            },
+            "description": "Payment and refund events from the shop's gateway\n\nCalled by the shop's own payment gateway account. The shop sets this URL, on its own domain, as the webhook URL\nin its gateway dashboard and stores the gateway's webhook secret with its payment credentials. The tenant is the\none that owns the request host; no login is needed. The server checks the signature (Razorpay sends it in\n`X-Razorpay-Signature`) with that tenant's webhook secret before it reads or writes anything.\n\nEvery way of failing the check (no payment configuration, another provider, no webhook secret, a signature made with\nanother shop's secret, a wrong signature) is the same `401 invalid_webhook`.\n\nA verified event for an order the tenant does not know, or one this platform has no use for, is answered `200` with\n`status: ignored`. `payment.captured` credits the metal once per payment id (a repeat is `applied` and changes\nnothing). `payment.failed` is recorded and credits nothing. `refund.processed` and `refund.failed` follow the refunds\nthis platform asked for."
+          },
+          "response": [
+            {
+              "name": "200 The event was verified.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/webhooks/payments/:provider",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "webhooks",
+                    "payments",
+                    ":provider"
+                  ],
+                  "variable": [
+                    {
+                      "key": "provider",
+                      "value": "razorpay",
+                      "description": "Registry name of the shop's payment provider."
+                    }
+                  ]
+                },
+                "description": "Payment and refund events from the shop's gateway\n\nCalled by the shop's own payment gateway account. The shop sets this URL, on its own domain, as the webhook URL\nin its gateway dashboard and stores the gateway's webhook secret with its payment credentials. The tenant is the\none that owns the request host; no login is needed. The server checks the signature (Razorpay sends it in\n`X-Razorpay-Signature`) with that tenant's webhook secret before it reads or writes anything.\n\nEvery way of failing the check (no payment configuration, another provider, no webhook secret, a signature made with\nanother shop's secret, a wrong signature) is the same `401 invalid_webhook`.\n\nA verified event for an order the tenant does not know, or one this platform has no use for, is answered `200` with\n`status: ignored`. `payment.captured` credits the metal once per payment id (a repeat is `applied` and changes\nnothing). `payment.failed` is recorded and credits nothing. `refund.processed` and `refund.failed` follow the refunds\nthis platform asked for."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401 `invalid_webhook`.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/webhooks/payments/:provider",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "webhooks",
+                    "payments",
+                    ":provider"
+                  ],
+                  "variable": [
+                    {
+                      "key": "provider",
+                      "value": "razorpay",
+                      "description": "Registry name of the shop's payment provider."
+                    }
+                  ]
+                },
+                "description": "Payment and refund events from the shop's gateway\n\nCalled by the shop's own payment gateway account. The shop sets this URL, on its own domain, as the webhook URL\nin its gateway dashboard and stores the gateway's webhook secret with its payment credentials. The tenant is the\none that owns the request host; no login is needed. The server checks the signature (Razorpay sends it in\n`X-Razorpay-Signature`) with that tenant's webhook secret before it reads or writes anything.\n\nEvery way of failing the check (no payment configuration, another provider, no webhook secret, a signature made with\nanother shop's secret, a wrong signature) is the same `401 invalid_webhook`.\n\nA verified event for an order the tenant does not know, or one this platform has no use for, is answered `200` with\n`status: ignored`. `payment.captured` credits the metal once per payment id (a repeat is `applied` and changes\nnothing). `payment.failed` is recorded and credits nothing. `refund.processed` and `refund.failed` follow the refunds\nthis platform asked for."
+              },
+              "status": "Unauthorized",
+              "code": 401,
               "header": [
                 {
                   "key": "Content-Type",

@@ -47,11 +47,12 @@ func printSeedOnFailure(t *testing.T, base int64) {
 var postable = map[string]func(customer int64, key string, mg int64) ledger.Posting{
 	ledger.TypeBuyCounter: credit,
 	ledger.TypeSIPBuy:     sipBuy,
+	ledger.TypeBuyOnline:  onlineBuy,
 	ledger.TypeWithdrawal: debit,
 }
 
 // unpostable are enum values no ledger writer may use yet. Post refuses them.
-var unpostable = []string{"buy_online", "adjustment"}
+var unpostable = []string{"adjustment"}
 
 func TestEveryTransactionTypeIsClassified(t *testing.T) {
 	d := testutil.NewDB(t)

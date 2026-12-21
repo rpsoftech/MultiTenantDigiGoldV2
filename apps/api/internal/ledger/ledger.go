@@ -38,6 +38,7 @@ var (
 const (
 	TypeBuyCounter = "buy_counter"
 	TypeSIPBuy     = "sip_buy"
+	TypeBuyOnline  = "buy_online"
 	TypeWithdrawal = "withdrawal"
 )
 
@@ -77,7 +78,7 @@ func (p Posting) validate() error {
 		return fmt.Errorf("%w: amounts", ErrBadPosting)
 	case p.Metal != "gold" && p.Metal != "silver":
 		return fmt.Errorf("%w: metal %q", ErrBadPosting, p.Metal)
-	case p.Type != TypeBuyCounter && p.Type != TypeSIPBuy && p.Type != TypeWithdrawal:
+	case p.Type != TypeBuyCounter && p.Type != TypeSIPBuy && p.Type != TypeBuyOnline && p.Type != TypeWithdrawal:
 		return fmt.Errorf("%w: type %q", ErrBadPosting, p.Type)
 	case (p.Type != TypeWithdrawal) != (p.QuantityMg > 0):
 		return fmt.Errorf("%w: type and sign disagree", ErrBadPosting)

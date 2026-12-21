@@ -128,6 +128,9 @@ func (c *Core) APIDeps() (server.Deps, error) {
 	if err := wireKYC(&deps, cfg, c.Pool, ev, log); err != nil {
 		return deps, err
 	}
+	if err := wirePurchase(&deps, c.Pool, deps.Pricing, tc, ev, log); err != nil {
+		return deps, err
+	}
 	return deps, nil
 }
 
@@ -185,6 +188,10 @@ func (c *Core) NewWorker() (*Worker, error) {
 		log.Info("OTP_SENDER is not set: one time code delivery is off")
 	}
 	consumer := newConsumer(c.Pool, c.Redis, cfg.EventsPrefix, sender, np, log)
+	notifier := newEventParts(c.Pool, c.Redis, cfg.EventsPrefix, np, log).Notifier
+	if err := registerPurchaseRefunds(consumer, c.Pool, tc, notifier, log); err != nil {
+		return nil, err
+	}
 	wh, err := newWebhooks(cfg, c.Pool, c.Redis, log)
 	if err != nil {
 		return nil, err

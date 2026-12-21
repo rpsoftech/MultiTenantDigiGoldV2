@@ -32,6 +32,8 @@ tags:
     description: Counter credits. Staff credit metal a customer paid for at the shop, confirmed by a customer code.
   - name: Withdrawals
     description: Redemption at the shop counter, by customer code. Nothing is sold online.
+  - name: Purchases
+    description: Online purchases paid through the shop's own payment gateway account. The server prices and locks; the metal is credited once, when the gateway confirms the money.
   - name: KYC
     description: Customer verification. Only masked values are stored; the full PAN is never kept.
   - name: Provider credentials
@@ -1171,6 +1173,240 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /v1/purchases:
+    post:
+      tags: [Purchases]
+      operationId: createPurchase
+      summary: Start an online purchase (customer)
+      description: |
+        The signed in customer starts buying gold or silver with an online payment. The server prices the order itself
+        (`amount_paise` or `quantity_mg`, exactly one), locks that price for 2 to 3 minutes, stores the purchase and opens an
+        order with the shop's own payment gateway account for exactly the locked amount. The customer's checkout then pays
+        that order with `order_id` and `checkout_key`.
+
+        `displayed_rate_paise_g` is the final rate per gram the customer saw. It decides nothing: if it is further from the
+        server's rate than the slippage limit (0.5% by default) the call is refused with `price_moved`, so the customer
+        sees the real price before paying. The quantity credited is the locked quantity, whatever the gateway charges later.
+
+        There is no platform payment account. A shop that has not stored its own payment credentials cannot take online
+        payments (`payment_not_configured`).
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: 8 to 100 visible characters. A retry with the same key and body returns the first purchase and opens no second order.
+          schema:
+            type: string
+            minLength: 8
+            maxLength: 100
+            example: 7f3c2a10-5b1e-4c55-9d0e-1a2b3c4d5e6f
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PurchaseRequest"
+            example:
+              metal: gold
+              amount_paise: 600000
+              displayed_rate_paise_g: 600000
+      responses:
+        "201":
+          description: Purchase created and the gateway order opened.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Purchase"
+        "200":
+          description: Same Idempotency-Key as an earlier call. The first purchase (if its gateway order was missing, it is opened now while the price lock holds).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Purchase"
+        "400":
+          description: "Invalid input, no Idempotency-Key, or no `displayed_rate_paise_g`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: "`price_moved` (the displayed rate is too far from the server's) or `idempotency_key_reused`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "410":
+          description: "`lock_expired`: a retry came after the price lock ran out and the gateway order was never opened."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: "`payment_not_configured` (the shop has no payment credentials), or a pricing limit such as `kyc_required`, `below_minimum` or `over_limit`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          description: "`gateway_unavailable`: the gateway did not open the order. Retry with the same key."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Prices are paused (closed market or stale rate), or the shop's payment provider is not supported here.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/purchases/{uuid}:
+    get:
+      tags: [Purchases]
+      operationId: getPurchase
+      summary: Read one of the customer's purchases
+      description: Another customer's purchase is `404`. `state` is derived from the order and its payments.
+      parameters:
+        - name: uuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The purchase.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Purchase"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: No such purchase for this customer.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/purchases/{uuid}/confirm:
+    post:
+      tags: [Purchases]
+      operationId: confirmPurchase
+      summary: Hand over the checkout's payment proof (customer)
+      description: |
+        After paying, the customer's checkout returns a payment id and a signature. The server checks the signature with
+        the shop's key, asks the gateway what the payment really is (amount, order, state), and settles it. The gateway's
+        webhook does the same, and the two can arrive in any order or together: the metal is credited once. Safe to repeat.
+
+        A payment the gateway still calls pending changes nothing and the purchase is returned as it is (poll `GET`). A
+        payment that was captured but cannot be credited (it came after the price lock ran out, or for another amount than
+        the order) is refunded in full automatically: the purchase shows `refund_pending`, then `refunded`.
+      parameters:
+        - name: uuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PurchaseConfirmRequest"
+      responses:
+        "200":
+          description: The purchase after settling.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Purchase"
+        "400":
+          description: Invalid input.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: No such purchase for this customer.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: "`bad_payment_proof`: the signature does not match, or the payment belongs to another order."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          description: "`gateway_unavailable`. Retry."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/webhooks/payments/{provider}:
+    post:
+      tags: [Webhooks]
+      operationId: receivePaymentEvent
+      summary: Payment and refund events from the shop's gateway
+      description: |
+        Called by the shop's own payment gateway account. The shop sets this URL, on its own domain, as the webhook URL
+        in its gateway dashboard and stores the gateway's webhook secret with its payment credentials. The tenant is the
+        one that owns the request host; no login is needed. The server checks the signature (Razorpay sends it in
+        `X-Razorpay-Signature`) with that tenant's webhook secret before it reads or writes anything.
+
+        Every way of failing the check (no payment configuration, another provider, no webhook secret, a signature made with
+        another shop's secret, a wrong signature) is the same `401 invalid_webhook`.
+
+        A verified event for an order the tenant does not know, or one this platform has no use for, is answered `200` with
+        `status: ignored`. `payment.captured` credits the metal once per payment id (a repeat is `applied` and changes
+        nothing). `payment.failed` is recorded and credits nothing. `refund.processed` and `refund.failed` follow the refunds
+        this platform asked for.
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          description: Registry name of the shop's payment provider.
+          schema:
+            type: string
+            example: razorpay
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: The event was verified.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    enum: [applied, ignored]
+        "401":
+          description: "`invalid_webhook`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /v1/rates:
     get:
       tags: [Pricing]
@@ -2179,6 +2415,109 @@ components:
               code: forbidden
               message: not allowed
   schemas:
+    PurchaseRequest:
+      type: object
+      required: [metal, displayed_rate_paise_g]
+      description: Give exactly one of `amount_paise` and `quantity_mg`.
+      properties:
+        metal:
+          type: string
+          enum: [gold, silver]
+        amount_paise:
+          type: integer
+          format: int64
+          description: What to spend, GST included, in paise.
+        quantity_mg:
+          type: integer
+          format: int64
+          description: What to buy, in milligrams.
+        displayed_rate_paise_g:
+          type: integer
+          format: int64
+          description: The final rate per gram the customer saw, in paise. Only checked against the server's rate.
+    PurchaseConfirmRequest:
+      type: object
+      required: [payment_id, signature]
+      properties:
+        payment_id:
+          type: string
+          description: The gateway's payment id from the checkout result.
+        signature:
+          type: string
+          description: The gateway's signature over the order id and payment id from the checkout result.
+    PurchasePayment:
+      type: object
+      required: [uuid, status, amount_paise]
+      properties:
+        uuid:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [failed, credited, refund_due, refunded, refund_failed]
+        amount_paise:
+          type: integer
+          format: int64
+        reason:
+          type: string
+          description: Why a captured payment is refunded (`amount_mismatch`, `price lock expired`, `duplicate payment`).
+    Purchase:
+      type: object
+      required: [uuid, state, metal, price_mode, amount_paise, quantity_mg, rate_paise_g, lock_expires_at, created_at, provider, payments]
+      properties:
+        uuid:
+          type: string
+          format: uuid
+        state:
+          type: string
+          enum: [awaiting_payment, paid, expired, refund_pending, refunded, refund_failed]
+          description: |
+            `awaiting_payment` the order is open; `paid` the metal is credited; `expired` the price lock ran out with no
+            money captured; `refund_pending` money was captured but cannot be credited and a full refund is on its way;
+            `refunded` the refund was made; `refund_failed` the gateway did not take the refund and staff must act.
+        metal:
+          type: string
+        price_mode:
+          type: string
+          enum: [dynamic, fixed]
+        amount_paise:
+          type: integer
+          format: int64
+          description: The locked amount the order was opened for.
+        quantity_mg:
+          type: integer
+          format: int64
+          description: The locked quantity credited on payment. It never changes.
+        rate_paise_g:
+          type: integer
+          format: int64
+        lock_expires_at:
+          type: string
+          format: date-time
+          description: A payment the gateway says was made after this time is refunded, not credited.
+        created_at:
+          type: string
+          format: date-time
+        provider:
+          type: string
+          example: razorpay
+        order_id:
+          type: string
+          description: The gateway order the checkout pays.
+        checkout_key:
+          type: string
+          description: The public key the checkout needs (a key id, never a secret).
+        transaction_uuid:
+          type: string
+          format: uuid
+          description: The ledger transaction of the credit, once paid.
+        paid_at:
+          type: string
+          format: date-time
+        payments:
+          type: array
+          items:
+            $ref: "#/components/schemas/PurchasePayment"
     StaffLoginRequest:
       type: object
       required: [email, password]
