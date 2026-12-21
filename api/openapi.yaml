@@ -175,11 +175,17 @@ paths:
               example: {email: owner@example.com, password: correct horse battery}
         responses:
           "200":
-            description: Signed in.
+            description: |
+              Signed in (tokens), or the password was right and a second step is needed: then the answer has `mfa`
+              instead of tokens. `mfa.status` is `required` (send a code to the totp route) or `enrollment_required`
+              (the role must use two factor and has not set it up: use the totp setup and confirm routes). The
+              `mfa.token` lives 5 minutes.
             content:
               application/json:
                 schema:
-                  $ref: "#/components/schemas/Tokens"
+                  oneOf:
+                    - $ref: "#/components/schemas/Tokens"
+                    - $ref: "#/components/schemas/StaffMfaStep"
                 example: {token_type: Bearer, access_token: dga_Zm9vYmFy, access_expires_at: "2026-01-01T10:15:00Z", refresh_token: dgr_YmFyYmF6, refresh_expires_at: "2026-01-08T10:00:00Z", subject: {type: staff, uuid: 3f2b8c1e-7a4d-4e9b-9c55-1d2f6a8b0c11, role: owner}}
           "400":
             description: The body is missing the email or password (`bad_request`).
@@ -203,6 +209,392 @@ paths:
                     message: wrong email or password
           "429":
             description: Too many attempts (`rate_limited`). The `Retry-After` header says how many seconds to wait.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: rate_limited
+                    message: too many attempts, try again later
+          "503":
+            description: A second factor is required but the server has no master keys to check it (`two_factor_unavailable`). Sign in fails closed.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: two_factor_unavailable
+                    message: two factor sign in is not available, contact support
+  /v1/auth/staff/login/totp:
+    post:
+        tags: [Auth]
+        operationId: staffLoginTotp
+        summary: Staff login, second step
+        description: |
+          Completes a staff login that answered `mfa.status = required`. Send the `mfa.token` of the login and either an
+          authenticator `code` or one `recovery_code`, not both. A code works once; a recovery code works once and is
+          audited. Failed codes are rate limited and audited.
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffTotpRequest"
+              example: {mfa_token: dgm_Zm9vYmFy, code: "123456"}
+        responses:
+          "200":
+            description: Signed in.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Tokens"
+                example: {token_type: Bearer, access_token: dga_Zm9vYmFy, access_expires_at: "2026-01-01T10:15:00Z", refresh_token: dgr_YmFyYmF6, refresh_expires_at: "2026-01-08T10:00:00Z", subject: {type: staff, uuid: 3f2b8c1e-7a4d-4e9b-9c55-1d2f6a8b0c11, role: owner}}
+          "400":
+            description: The body is invalid (`bad_request`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: bad_request
+                    message: invalid request body
+          "401":
+            description: A wrong, replayed or expired code (`invalid_code`), or the second step token is unknown, expired or used up (`unauthorized`). A wrong code counts against the limits below.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: invalid_code
+                    message: wrong or expired code
+          "429":
+            description: Too many wrong codes (`rate_limited`). The `Retry-After` header says how many seconds to wait. The limits are 5 per staff member and 20 per client address in 15 minutes, and one second step token allows 5 wrong codes.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: rate_limited
+                    message: too many attempts, try again later
+  /v1/auth/staff/login/totp/setup:
+    post:
+        tags: [Auth]
+        operationId: staffLoginTotpSetup
+        summary: Staff login, start two factor setup
+        description: |
+          For a login that answered `mfa.status = enrollment_required` (a role that must use two factor and has not set
+          it up). Returns a new secret, shown once. Add it to an authenticator app, then call the confirm route.
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffMfaToken"
+              example: {mfa_token: dgm_Zm9vYmFy}
+        responses:
+          "200":
+            description: The secret and the link for the QR code. Not cached.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/TotpEnrollment"
+                example: {secret: JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP, otpauth_uri: "otpauth://totp/DigiGold:owner@example.com?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=DigiGold"}
+          "400":
+            description: The body is invalid (`bad_request`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: bad_request
+                    message: invalid request body
+          "401":
+            description: A wrong, replayed or expired code (`invalid_code`), or the second step token is unknown, expired or used up (`unauthorized`). A wrong code counts against the limits below.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: invalid_code
+                    message: wrong or expired code
+          "503":
+            description: A second factor is required but the server has no master keys to check it (`two_factor_unavailable`). Sign in fails closed.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: two_factor_unavailable
+                    message: two factor sign in is not available, contact support
+  /v1/auth/staff/login/totp/confirm:
+    post:
+        tags: [Auth]
+        operationId: staffLoginTotpConfirm
+        summary: Staff login, finish two factor setup
+        description: |
+          Sends the first code of the new secret. On success two factor is on, the session opens and the one time
+          recovery codes come back in the same answer. Store them: they are never shown again.
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffTotpConfirmRequest"
+              example: {mfa_token: dgm_Zm9vYmFy, code: "123456"}
+        responses:
+          "200":
+            description: Signed in, with the recovery codes. Not cached.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Tokens"
+                example: {token_type: Bearer, access_token: dga_Zm9vYmFy, access_expires_at: "2026-01-01T10:15:00Z", refresh_token: dgr_YmFyYmF6, refresh_expires_at: "2026-01-08T10:00:00Z", subject: {type: staff, uuid: 3f2b8c1e-7a4d-4e9b-9c55-1d2f6a8b0c11, role: owner}, recovery_codes: [K7QM2-9XWDA, B3N8P-4TRHC]}
+          "400":
+            description: The body is invalid (`bad_request`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: bad_request
+                    message: invalid request body
+          "401":
+            description: A wrong, replayed or expired code (`invalid_code`), or the second step token is unknown, expired or used up (`unauthorized`). A wrong code counts against the limits below.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: invalid_code
+                    message: wrong or expired code
+          "409":
+            description: Two factor is already set up (`already_enrolled`), or was never started (`not_enrolled`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: already_enrolled
+                    message: two factor is already set up
+          "429":
+            description: Too many wrong codes (`rate_limited`). The `Retry-After` header says how many seconds to wait. The limits are 5 per staff member and 20 per client address in 15 minutes, and one second step token allows 5 wrong codes.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: rate_limited
+                    message: too many attempts, try again later
+  /v1/auth/staff/totp/setup:
+    post:
+        tags: [Auth]
+        operationId: staffTotpSetup
+        summary: Start two factor setup (signed in)
+        description: |
+          Starts two factor for the signed in staff member. Replaces an earlier setup that was never confirmed. Once
+          confirmed, two factor cannot be started again (`already_enrolled`).
+        security:
+          - bearerAuth: []
+        responses:
+          "200":
+            description: The secret and the link for the QR code. Not cached.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/TotpEnrollment"
+                example: {secret: JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP, otpauth_uri: "otpauth://totp/DigiGold:owner@example.com?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=DigiGold"}
+          "401":
+            description: Missing, expired or revoked access token (`unauthorized`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: unauthorized
+                    message: sign in required
+          "403":
+            description: Not a staff session (`forbidden`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: forbidden
+                    message: not allowed
+          "409":
+            description: Two factor is already set up (`already_enrolled`), or was never started (`not_enrolled`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: already_enrolled
+                    message: two factor is already set up
+          "503":
+            description: A second factor is required but the server has no master keys to check it (`two_factor_unavailable`). Sign in fails closed.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: two_factor_unavailable
+                    message: two factor sign in is not available, contact support
+  /v1/auth/staff/totp/confirm:
+    post:
+        tags: [Auth]
+        operationId: staffTotpConfirm
+        summary: Finish two factor setup (signed in)
+        description: |
+          Sends the first code of the new secret. Turns two factor on and returns the one time recovery codes.
+        security:
+          - bearerAuth: []
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffCodeRequest"
+              example: {code: "123456"}
+        responses:
+          "200":
+            description: Two factor is on. Not cached.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/RecoveryCodes"
+                example: {recovery_codes: [K7QM2-9XWDA, B3N8P-4TRHC]}
+          "400":
+            description: The body is invalid (`bad_request`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: bad_request
+                    message: invalid request body
+          "401":
+            description: A wrong, replayed or expired code (`invalid_code`), or the second step token is unknown, expired or used up (`unauthorized`). A wrong code counts against the limits below.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: invalid_code
+                    message: wrong or expired code
+          "403":
+            description: Not a staff session (`forbidden`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: forbidden
+                    message: not allowed
+          "409":
+            description: Two factor is already set up (`already_enrolled`), or was never started (`not_enrolled`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: already_enrolled
+                    message: two factor is already set up
+          "429":
+            description: Too many wrong codes (`rate_limited`). The `Retry-After` header says how many seconds to wait. The limits are 5 per staff member and 20 per client address in 15 minutes, and one second step token allows 5 wrong codes.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: rate_limited
+                    message: too many attempts, try again later
+  /v1/auth/staff/totp/recovery-codes:
+    post:
+        tags: [Auth]
+        operationId: staffTotpRecoveryCodes
+        summary: Replace the recovery codes
+        description: |
+          Makes a new set of recovery codes and invalidates the old ones. Needs a current authenticator code.
+        security:
+          - bearerAuth: []
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffCodeRequest"
+              example: {code: "123456"}
+        responses:
+          "200":
+            description: The new codes. Not cached.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/RecoveryCodes"
+                example: {recovery_codes: [K7QM2-9XWDA, B3N8P-4TRHC]}
+          "400":
+            description: The body is invalid (`bad_request`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: bad_request
+                    message: invalid request body
+          "401":
+            description: A wrong, replayed or expired code (`invalid_code`), or the second step token is unknown, expired or used up (`unauthorized`). A wrong code counts against the limits below.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: invalid_code
+                    message: wrong or expired code
+          "403":
+            description: Not a staff session (`forbidden`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: forbidden
+                    message: not allowed
+          "409":
+            description: Two factor is already set up (`already_enrolled`), or was never started (`not_enrolled`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: already_enrolled
+                    message: two factor is already set up
+          "429":
+            description: Too many wrong codes (`rate_limited`). The `Retry-After` header says how many seconds to wait. The limits are 5 per staff member and 20 per client address in 15 minutes, and one second step token allows 5 wrong codes.
             content:
               application/json:
                 schema:
@@ -2188,6 +2580,75 @@ components:
         password:
           type: string
           format: password
+    StaffMfaStep:
+      type: object
+      required: [mfa, subject]
+      properties:
+        mfa:
+          type: object
+          required: [status, token, expires_at]
+          properties:
+            status:
+              type: string
+              enum: [required, enrollment_required]
+            token:
+              type: string
+              description: Opaque, short lived. Send it to the totp routes.
+            expires_at:
+              type: string
+              format: date-time
+        subject:
+          $ref: "#/components/schemas/Subject"
+    StaffMfaToken:
+      type: object
+      required: [mfa_token]
+      properties:
+        mfa_token:
+          type: string
+    StaffTotpRequest:
+      type: object
+      required: [mfa_token]
+      properties:
+        mfa_token:
+          type: string
+        code:
+          type: string
+          description: Six digit code of the authenticator app. Send this or `recovery_code`.
+        recovery_code:
+          type: string
+          description: One recovery code, for example `K7QM2-9XWDA`. Case and the dash do not matter.
+    StaffTotpConfirmRequest:
+      type: object
+      required: [mfa_token, code]
+      properties:
+        mfa_token:
+          type: string
+        code:
+          type: string
+    StaffCodeRequest:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+    TotpEnrollment:
+      type: object
+      required: [secret, otpauth_uri]
+      properties:
+        secret:
+          type: string
+          description: Base32 secret, shown once.
+        otpauth_uri:
+          type: string
+          description: The `otpauth://` link for the QR code.
+    RecoveryCodes:
+      type: object
+      required: [recovery_codes]
+      properties:
+        recovery_codes:
+          type: array
+          items:
+            type: string
     OtpRequest:
       type: object
       required: [phone]
@@ -2254,6 +2715,11 @@ components:
         is_new_customer:
           type: boolean
           description: Customer login only. True when this login created the account.
+        recovery_codes:
+          type: array
+          items:
+            type: string
+          description: Only in the answer that finishes two factor setup at login. Shown once.
     Me:
       type: object
       required: [session, subject]

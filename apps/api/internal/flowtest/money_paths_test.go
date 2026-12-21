@@ -212,6 +212,12 @@ var moneyRoutes = []moneyRoute{
 var readOnlyWrites = map[string]string{
 	"POST /v1/quotes":                                      "a rate lock: server priced, stored for a short time, moves no money or metal",
 	"POST /v1/auth/staff/login":                            "session only",
+	"POST /v1/auth/staff/login/totp":                       "session only",
+	"POST /v1/auth/staff/login/totp/setup":                 "second factor only",
+	"POST /v1/auth/staff/login/totp/confirm":               "session and second factor only",
+	"POST /v1/auth/staff/totp/setup":                       "second factor only",
+	"POST /v1/auth/staff/totp/confirm":                     "second factor only",
+	"POST /v1/auth/staff/totp/recovery-codes":              "second factor only",
 	"POST /v1/auth/customer/otp/request":                   "login code only",
 	"POST /v1/auth/customer/otp/verify":                    "session only",
 	"POST /v1/auth/refresh":                                "session only",

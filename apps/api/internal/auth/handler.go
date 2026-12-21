@@ -24,6 +24,9 @@ func PrincipalFrom(ctx context.Context) (Principal, bool) {
 func Register(r fiber.Router, s *Service) {
 	g := r.Group("/auth")
 	g.Post("/staff/login", s.staffLogin)
+	g.Post("/staff/login/totp", s.staffLoginTOTP)
+	g.Post("/staff/login/totp/setup", s.staffLoginTOTPSetup)
+	g.Post("/staff/login/totp/confirm", s.staffLoginTOTPConfirm)
 	g.Post("/customer/otp/request", s.otpRequest)
 	g.Post("/customer/otp/verify", s.otpVerify)
 	g.Post("/refresh", s.refresh)
@@ -32,6 +35,10 @@ func Register(r fiber.Router, s *Service) {
 	authed.Get("/me", s.me)
 	authed.Post("/logout", s.logout)
 	authed.Post("/logout-all", s.logoutAll)
+	anyStaff := s.RequireRole(RoleOwner, RoleCounterStaff, RoleAccountant)
+	authed.Post("/staff/totp/setup", anyStaff, s.totpSetup)
+	authed.Post("/staff/totp/confirm", anyStaff, s.totpConfirm)
+	authed.Post("/staff/totp/recovery-codes", anyStaff, s.totpRecoveryCodes)
 	authed.Post("/sessions/:uuid/revoke", s.RequireRole(RoleOwner), s.revokeSession)
 }
 
@@ -108,6 +115,15 @@ func (s *Service) fail(c fiber.Ctx, err error) error {
 		return httpx.Error(c, fiber.StatusTooManyRequests, "rate_limited", "too many attempts, try again later")
 	case errors.Is(err, ErrInvalidCredentials):
 		return httpx.Error(c, fiber.StatusUnauthorized, "invalid_credentials", "wrong email or password")
+	case errors.Is(err, ErrInvalidCode):
+		return httpx.Error(c, fiber.StatusUnauthorized, "invalid_code", "wrong or expired code")
+	case errors.Is(err, ErrMFAUnavailable):
+		s.log.ErrorContext(c.Context(), "two factor required but no master keys are configured", "path", c.Path())
+		return httpx.Error(c, fiber.StatusServiceUnavailable, "two_factor_unavailable", "two factor sign in is not available, contact support")
+	case errors.Is(err, ErrAlreadyEnrolled):
+		return httpx.Error(c, fiber.StatusConflict, "already_enrolled", "two factor is already set up")
+	case errors.Is(err, ErrNotEnrolled):
+		return httpx.Error(c, fiber.StatusConflict, "not_enrolled", "two factor is not set up")
 	case errors.Is(err, ErrInvalidOTP):
 		return httpx.Error(c, fiber.StatusUnauthorized, "invalid_otp", "wrong or expired code")
 	case errors.Is(err, ErrInvalidPhone):
@@ -140,6 +156,10 @@ func (s *Service) staffLogin(c fiber.Ctx) error {
 	t, err := s.StaffLogin(c.Context(), in.Email, in.Password, meta(c))
 	if err != nil {
 		return s.fail(c, err)
+	}
+	if t.MFA != nil {
+		// Password right, second step open: no tokens yet.
+		return c.JSON(fiber.Map{"mfa": t.MFA, "subject": t.Subject})
 	}
 	return c.JSON(t)
 }
@@ -226,3 +246,95 @@ func (s *Service) revokeSession(c fiber.Ctx) error {
 	}
 	return c.SendStatus(fiber.StatusNoContent)
 }
+
+func (s *Service) staffLoginTOTP(c fiber.Ctx) error {
+	var in struct {
+		MFAToken     string `json:"mfa_token"`
+		Code         string `json:"code"`
+		RecoveryCode string `json:"recovery_code"`
+	}
+	if c.Bind().JSON(&in) != nil || in.MFAToken == "" || (in.Code == "") == (in.RecoveryCode == "") {
+		return bad(c)
+	}
+	t, err := s.VerifyStaffMFA(c.Context(), in.MFAToken, in.Code, in.RecoveryCode, meta(c))
+	if err != nil {
+		return s.fail(c, err)
+	}
+	return c.JSON(t)
+}
+
+func (s *Service) staffLoginTOTPSetup(c fiber.Ctx) error {
+	var in struct {
+		MFAToken string `json:"mfa_token"`
+	}
+	if c.Bind().JSON(&in) != nil || in.MFAToken == "" {
+		return bad(c)
+	}
+	e, err := s.BeginEnrollmentByChallenge(c.Context(), in.MFAToken, meta(c))
+	if err != nil {
+		return s.fail(c, err)
+	}
+	noStore(c)
+	return c.JSON(e)
+}
+
+func (s *Service) staffLoginTOTPConfirm(c fiber.Ctx) error {
+	var in struct {
+		MFAToken string `json:"mfa_token"`
+		Code     string `json:"code"`
+	}
+	if c.Bind().JSON(&in) != nil || in.MFAToken == "" || in.Code == "" {
+		return bad(c)
+	}
+	t, err := s.ConfirmEnrollmentByChallenge(c.Context(), in.MFAToken, in.Code, meta(c))
+	if err != nil {
+		return s.fail(c, err)
+	}
+	noStore(c)
+	return c.JSON(t)
+}
+
+func (s *Service) totpSetup(c fiber.Ctx) error {
+	p, _ := PrincipalFrom(c.Context())
+	e, err := s.BeginEnrollment(c.Context(), p, meta(c))
+	if err != nil {
+		return s.fail(c, err)
+	}
+	noStore(c)
+	return c.JSON(e)
+}
+
+func (s *Service) totpConfirm(c fiber.Ctx) error {
+	var in struct {
+		Code string `json:"code"`
+	}
+	if c.Bind().JSON(&in) != nil || in.Code == "" {
+		return bad(c)
+	}
+	p, _ := PrincipalFrom(c.Context())
+	codes, err := s.ConfirmEnrollment(c.Context(), p, in.Code, meta(c))
+	if err != nil {
+		return s.fail(c, err)
+	}
+	noStore(c)
+	return c.JSON(fiber.Map{"recovery_codes": codes})
+}
+
+func (s *Service) totpRecoveryCodes(c fiber.Ctx) error {
+	var in struct {
+		Code string `json:"code"`
+	}
+	if c.Bind().JSON(&in) != nil || in.Code == "" {
+		return bad(c)
+	}
+	p, _ := PrincipalFrom(c.Context())
+	codes, err := s.NewRecoveryCodes(c.Context(), p, in.Code, meta(c))
+	if err != nil {
+		return s.fail(c, err)
+	}
+	noStore(c)
+	return c.JSON(fiber.Map{"recovery_codes": codes})
+}
+
+// noStore keeps secrets shown once out of any cache.
+func noStore(c fiber.Ctx) { c.Set("Cache-Control", "no-store") }
