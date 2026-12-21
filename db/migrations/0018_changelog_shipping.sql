@@ -1,4 +1,4 @@
--- 0016_changelog_shipping.sql
+-- 0018_changelog_shipping.sql
 -- Change log shipping (issue #58, second part): the worker job changelog.ship copies finished entries to the
 -- encrypted archive, reads each file back to check it, and only then records it and moves the watermark.
 -- See docs/changelog.md.
