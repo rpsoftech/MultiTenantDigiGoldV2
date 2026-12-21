@@ -12463,6 +12463,2690 @@
       ]
     },
     {
+      "name": "Invoices",
+      "description": "GST invoices, credit notes and monthly statements, with signed download links that expire. Documents are made from ledger records and never edited; a correction is a credit note or a later statement.",
+      "item": [
+        {
+          "name": "Your invoices and credit notes, newest first (customer)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/invoices",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "invoices"
+              ]
+            },
+            "description": "Your invoices and credit notes, newest first (customer)"
+          },
+          "response": [
+            {
+              "name": "200",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/invoices",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "invoices"
+                  ]
+                },
+                "description": "Your invoices and credit notes, newest first (customer)"
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "400 A bad limit or cursor (`bad_request`).",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/invoices",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "invoices"
+                  ]
+                },
+                "description": "Your invoices and credit notes, newest first (customer)"
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/invoices",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "invoices"
+                  ]
+                },
+                "description": "Your invoices and credit notes, newest first (customer)"
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/invoices",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "invoices"
+                  ]
+                },
+                "description": "Your invoices and credit notes, newest first (customer)"
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "Issue the GST invoice of one of your purchases (customer)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/invoices",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "invoices"
+              ]
+            },
+            "description": "Issue the GST invoice of one of your purchases (customer)\n\nMakes the tax invoice of a completed purchase (online, counter or SIP). The server works out the tax from the amount\npaid: the price includes GST, so the taxable value is the amount divided by one plus the rate, rounded half up, and the\ntax is the rest, shared between CGST and SGST. Numbers run without gaps for each shop and financial year (1 April to\n31 March, India time), for example `SHA/2627/000012`.\n\nNo `Idempotency-Key` is needed: a purchase has one invoice, so asking again returns the first one (`200`) and takes no\nnew number. A purchase that the ledger reversed, a withdrawal and another customer's purchase have no invoice."
+          },
+          "response": [
+            {
+              "name": "200 The invoice already existed; this is the one issued first.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/invoices",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "invoices"
+                  ]
+                },
+                "description": "Issue the GST invoice of one of your purchases (customer)\n\nMakes the tax invoice of a completed purchase (online, counter or SIP). The server works out the tax from the amount\npaid: the price includes GST, so the taxable value is the amount divided by one plus the rate, rounded half up, and the\ntax is the rest, shared between CGST and SGST. Numbers run without gaps for each shop and financial year (1 April to\n31 March, India time), for example `SHA/2627/000012`.\n\nNo `Idempotency-Key` is needed: a purchase has one invoice, so asking again returns the first one (`200`) and takes no\nnew number. A purchase that the ledger reversed, a withdrawal and another customer's purchase have no invoice."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "201 The invoice was issued now.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/invoices",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "invoices"
+                  ]
+                },
+                "description": "Issue the GST invoice of one of your purchases (customer)\n\nMakes the tax invoice of a completed purchase (online, counter or SIP). The server works out the tax from the amount\npaid: the price includes GST, so the taxable value is the amount divided by one plus the rate, rounded half up, and the\ntax is the rest, shared between CGST and SGST. Numbers run without gaps for each shop and financial year (1 April to\n31 March, India time), for example `SHA/2627/000012`.\n\nNo `Idempotency-Key` is needed: a purchase has one invoice, so asking again returns the first one (`200`) and takes no\nnew number. A purchase that the ledger reversed, a withdrawal and another customer's purchase have no invoice."
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 A missing or malformed `transaction_uuid` (`bad_body`, `bad_request`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/invoices",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "invoices"
+                  ]
+                },
+                "description": "Issue the GST invoice of one of your purchases (customer)\n\nMakes the tax invoice of a completed purchase (online, counter or SIP). The server works out the tax from the amount\npaid: the price includes GST, so the taxable value is the amount divided by one plus the rate, rounded half up, and the\ntax is the rest, shared between CGST and SGST. Numbers run without gaps for each shop and financial year (1 April to\n31 March, India time), for example `SHA/2627/000012`.\n\nNo `Idempotency-Key` is needed: a purchase has one invoice, so asking again returns the first one (`200`) and takes no\nnew number. A purchase that the ledger reversed, a withdrawal and another customer's purchase have no invoice."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/invoices",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "invoices"
+                  ]
+                },
+                "description": "Issue the GST invoice of one of your purchases (customer)\n\nMakes the tax invoice of a completed purchase (online, counter or SIP). The server works out the tax from the amount\npaid: the price includes GST, so the taxable value is the amount divided by one plus the rate, rounded half up, and the\ntax is the rest, shared between CGST and SGST. Numbers run without gaps for each shop and financial year (1 April to\n31 March, India time), for example `SHA/2627/000012`.\n\nNo `Idempotency-Key` is needed: a purchase has one invoice, so asking again returns the first one (`200`) and takes no\nnew number. A purchase that the ledger reversed, a withdrawal and another customer's purchase have no invoice."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/invoices",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "invoices"
+                  ]
+                },
+                "description": "Issue the GST invoice of one of your purchases (customer)\n\nMakes the tax invoice of a completed purchase (online, counter or SIP). The server works out the tax from the amount\npaid: the price includes GST, so the taxable value is the amount divided by one plus the rate, rounded half up, and the\ntax is the rest, shared between CGST and SGST. Numbers run without gaps for each shop and financial year (1 April to\n31 March, India time), for example `SHA/2627/000012`.\n\nNo `Idempotency-Key` is needed: a purchase has one invoice, so asking again returns the first one (`200`) and takes no\nnew number. A purchase that the ledger reversed, a withdrawal and another customer's purchase have no invoice."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/invoices",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "invoices"
+                  ]
+                },
+                "description": "Issue the GST invoice of one of your purchases (customer)\n\nMakes the tax invoice of a completed purchase (online, counter or SIP). The server works out the tax from the amount\npaid: the price includes GST, so the taxable value is the amount divided by one plus the rate, rounded half up, and the\ntax is the rest, shared between CGST and SGST. Numbers run without gaps for each shop and financial year (1 April to\n31 March, India time), for example `SHA/2627/000012`.\n\nNo `Idempotency-Key` is needed: a purchase has one invoice, so asking again returns the first one (`200`) and takes no\nnew number. A purchase that the ledger reversed, a withdrawal and another customer's purchase have no invoice."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "422 The shop has not saved its invoice details (`invoice_not_configured`), or the transaction has no invoice (`not_invoiceable`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/invoices",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "invoices"
+                  ]
+                },
+                "description": "Issue the GST invoice of one of your purchases (customer)\n\nMakes the tax invoice of a completed purchase (online, counter or SIP). The server works out the tax from the amount\npaid: the price includes GST, so the taxable value is the amount divided by one plus the rate, rounded half up, and the\ntax is the rest, shared between CGST and SGST. Numbers run without gaps for each shop and financial year (1 April to\n31 March, India time), for example `SHA/2627/000012`.\n\nNo `Idempotency-Key` is needed: a purchase has one invoice, so asking again returns the first one (`200`) and takes no\nnew number. A purchase that the ledger reversed, a withdrawal and another customer's purchase have no invoice."
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "One of your invoices or credit notes (customer)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/invoices/:uuid",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "invoices",
+                ":uuid"
+              ]
+            },
+            "description": "One of your invoices or credit notes (customer)"
+          },
+          "response": [
+            {
+              "name": "200 The document.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/invoices/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "invoices",
+                    ":uuid"
+                  ]
+                },
+                "description": "One of your invoices or credit notes (customer)"
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/invoices/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "invoices",
+                    ":uuid"
+                  ]
+                },
+                "description": "One of your invoices or credit notes (customer)"
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/invoices/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "invoices",
+                    ":uuid"
+                  ]
+                },
+                "description": "One of your invoices or credit notes (customer)"
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/invoices/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "invoices",
+                    ":uuid"
+                  ]
+                },
+                "description": "One of your invoices or credit notes (customer)"
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "A signed link that downloads the invoice as a PDF (customer)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/invoices/:uuid/download-link",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "invoices",
+                ":uuid",
+                "download-link"
+              ]
+            },
+            "description": "A signed link that downloads the invoice as a PDF (customer)\n\nSee `GET /v1/documents/{token}`. The link expires; ask for a new one when it has."
+          },
+          "response": [
+            {
+              "name": "200",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/invoices/:uuid/download-link",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "invoices",
+                    ":uuid",
+                    "download-link"
+                  ]
+                },
+                "description": "A signed link that downloads the invoice as a PDF (customer)\n\nSee `GET /v1/documents/{token}`. The link expires; ask for a new one when it has."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "400 A negative `ttl_seconds` (`bad_request`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/invoices/:uuid/download-link",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "invoices",
+                    ":uuid",
+                    "download-link"
+                  ]
+                },
+                "description": "A signed link that downloads the invoice as a PDF (customer)\n\nSee `GET /v1/documents/{token}`. The link expires; ask for a new one when it has."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/invoices/:uuid/download-link",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "invoices",
+                    ":uuid",
+                    "download-link"
+                  ]
+                },
+                "description": "A signed link that downloads the invoice as a PDF (customer)\n\nSee `GET /v1/documents/{token}`. The link expires; ask for a new one when it has."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/invoices/:uuid/download-link",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "invoices",
+                    ":uuid",
+                    "download-link"
+                  ]
+                },
+                "description": "A signed link that downloads the invoice as a PDF (customer)\n\nSee `GET /v1/documents/{token}`. The link expires; ask for a new one when it has."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/invoices/:uuid/download-link",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "invoices",
+                    ":uuid",
+                    "download-link"
+                  ]
+                },
+                "description": "A signed link that downloads the invoice as a PDF (customer)\n\nSee `GET /v1/documents/{token}`. The link expires; ask for a new one when it has."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "503 Download links are not set up on this server (`links_unavailable`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/invoices/:uuid/download-link",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "invoices",
+                    ":uuid",
+                    "download-link"
+                  ]
+                },
+                "description": "A signed link that downloads the invoice as a PDF (customer)\n\nSee `GET /v1/documents/{token}`. The link expires; ask for a new one when it has."
+              },
+              "status": "Service Unavailable",
+              "code": 503,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Your statements, newest month first, without their lines (customer)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/statements",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "statements"
+              ]
+            },
+            "description": "Your statements, newest month first, without their lines (customer)"
+          },
+          "response": [
+            {
+              "name": "200 The statements.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/statements",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "statements"
+                  ]
+                },
+                "description": "Your statements, newest month first, without their lines (customer)"
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 A bad limit (`bad_request`).",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/statements",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "statements"
+                  ]
+                },
+                "description": "Your statements, newest month first, without their lines (customer)"
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/statements",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "statements"
+                  ]
+                },
+                "description": "Your statements, newest month first, without their lines (customer)"
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/statements",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "statements"
+                  ]
+                },
+                "description": "Your statements, newest month first, without their lines (customer)"
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "Issue your statement for a month that has ended (customer)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/statements",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "statements"
+              ]
+            },
+            "description": "Issue your statement for a month that has ended (customer)\n\nA statement holds one calendar month in India time: the opening balance of each metal, every ledger movement of the month\nand the closing balance. It is made from the ledger and does not change afterwards; a later reversal appears in the month\nit happens. Asking again for the same month returns the first statement (`200`)."
+          },
+          "response": [
+            {
+              "name": "200 The statement already existed; this is the one issued first.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/statements",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "statements"
+                  ]
+                },
+                "description": "Issue your statement for a month that has ended (customer)\n\nA statement holds one calendar month in India time: the opening balance of each metal, every ledger movement of the month\nand the closing balance. It is made from the ledger and does not change afterwards; a later reversal appears in the month\nit happens. Asking again for the same month returns the first statement (`200`)."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "201 The statement was issued now.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/statements",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "statements"
+                  ]
+                },
+                "description": "Issue your statement for a month that has ended (customer)\n\nA statement holds one calendar month in India time: the opening balance of each metal, every ledger movement of the month\nand the closing balance. It is made from the ledger and does not change afterwards; a later reversal appears in the month\nit happens. Asking again for the same month returns the first statement (`200`)."
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 A missing or malformed month (`bad_body`, `bad_request`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/statements",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "statements"
+                  ]
+                },
+                "description": "Issue your statement for a month that has ended (customer)\n\nA statement holds one calendar month in India time: the opening balance of each metal, every ledger movement of the month\nand the closing balance. It is made from the ledger and does not change afterwards; a later reversal appears in the month\nit happens. Asking again for the same month returns the first statement (`200`)."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/statements",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "statements"
+                  ]
+                },
+                "description": "Issue your statement for a month that has ended (customer)\n\nA statement holds one calendar month in India time: the opening balance of each metal, every ledger movement of the month\nand the closing balance. It is made from the ledger and does not change afterwards; a later reversal appears in the month\nit happens. Asking again for the same month returns the first statement (`200`)."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/statements",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "statements"
+                  ]
+                },
+                "description": "Issue your statement for a month that has ended (customer)\n\nA statement holds one calendar month in India time: the opening balance of each metal, every ledger movement of the month\nand the closing balance. It is made from the ledger and does not change afterwards; a later reversal appears in the month\nit happens. Asking again for the same month returns the first statement (`200`)."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "422 The month has not ended yet (`month_not_ended`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/statements",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "statements"
+                  ]
+                },
+                "description": "Issue your statement for a month that has ended (customer)\n\nA statement holds one calendar month in India time: the opening balance of each metal, every ledger movement of the month\nand the closing balance. It is made from the ledger and does not change afterwards; a later reversal appears in the month\nit happens. Asking again for the same month returns the first statement (`200`)."
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "One of your statements with its lines (customer)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/statements/:uuid",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "statements",
+                ":uuid"
+              ]
+            },
+            "description": "One of your statements with its lines (customer)"
+          },
+          "response": [
+            {
+              "name": "200 The statement.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/statements/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "statements",
+                    ":uuid"
+                  ]
+                },
+                "description": "One of your statements with its lines (customer)"
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/statements/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "statements",
+                    ":uuid"
+                  ]
+                },
+                "description": "One of your statements with its lines (customer)"
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/statements/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "statements",
+                    ":uuid"
+                  ]
+                },
+                "description": "One of your statements with its lines (customer)"
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/statements/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "statements",
+                    ":uuid"
+                  ]
+                },
+                "description": "One of your statements with its lines (customer)"
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "A signed link that downloads the statement as a PDF (customer)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/statements/:uuid/download-link",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "statements",
+                ":uuid",
+                "download-link"
+              ]
+            },
+            "description": "A signed link that downloads the statement as a PDF (customer)"
+          },
+          "response": [
+            {
+              "name": "200",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/statements/:uuid/download-link",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "statements",
+                    ":uuid",
+                    "download-link"
+                  ]
+                },
+                "description": "A signed link that downloads the statement as a PDF (customer)"
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "400 A negative `ttl_seconds` (`bad_request`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/statements/:uuid/download-link",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "statements",
+                    ":uuid",
+                    "download-link"
+                  ]
+                },
+                "description": "A signed link that downloads the statement as a PDF (customer)"
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/statements/:uuid/download-link",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "statements",
+                    ":uuid",
+                    "download-link"
+                  ]
+                },
+                "description": "A signed link that downloads the statement as a PDF (customer)"
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/statements/:uuid/download-link",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "statements",
+                    ":uuid",
+                    "download-link"
+                  ]
+                },
+                "description": "A signed link that downloads the statement as a PDF (customer)"
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/statements/:uuid/download-link",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "statements",
+                    ":uuid",
+                    "download-link"
+                  ]
+                },
+                "description": "A signed link that downloads the statement as a PDF (customer)"
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "503 Download links are not set up on this server (`links_unavailable`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/statements/:uuid/download-link",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "statements",
+                    ":uuid",
+                    "download-link"
+                  ]
+                },
+                "description": "A signed link that downloads the statement as a PDF (customer)"
+              },
+              "status": "Service Unavailable",
+              "code": 503,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Download an invoice or statement as a PDF with a signed link",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/documents/:token",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "documents",
+                ":token"
+              ],
+              "variable": [
+                {
+                  "key": "token",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Download an invoice or statement as a PDF with a signed link\n\nThe link comes from a `download-link` call and works without signing in until it expires (15 minutes unless another time\nwas asked for, at most 24 hours). It names one document of the shop that owns the host. A link that was changed, has\nexpired or belongs to another shop is `not_found`; the answer never says which."
+          },
+          "response": [
+            {
+              "name": "200 The document.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/documents/:token",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "documents",
+                    ":token"
+                  ],
+                  "variable": [
+                    {
+                      "key": "token",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Download an invoice or statement as a PDF with a signed link\n\nThe link comes from a `download-link` call and works without signing in until it expires (15 minutes unless another time\nwas asked for, at most 24 hours). It names one document of the shop that owns the host. A link that was changed, has\nexpired or belongs to another shop is `not_found`; the answer never says which."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/documents/:token",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "documents",
+                    ":token"
+                  ],
+                  "variable": [
+                    {
+                      "key": "token",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Download an invoice or statement as a PDF with a signed link\n\nThe link comes from a `download-link` call and works without signing in until it expires (15 minutes unless another time\nwas asked for, at most 24 hours). It names one document of the shop that owns the host. A link that was changed, has\nexpired or belongs to another shop is `not_found`; the answer never says which."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "503 Download links are not set up on this server (`links_unavailable`).",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/documents/:token",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "documents",
+                    ":token"
+                  ],
+                  "variable": [
+                    {
+                      "key": "token",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Download an invoice or statement as a PDF with a signed link\n\nThe link comes from a `download-link` call and works without signing in until it expires (15 minutes unless another time\nwas asked for, at most 24 hours). It names one document of the shop that owns the host. A link that was changed, has\nexpired or belongs to another shop is `not_found`; the answer never says which."
+              },
+              "status": "Service Unavailable",
+              "code": 503,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "The shop's invoice details (owner, accountant)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/invoice-settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "invoice-settings"
+              ]
+            },
+            "description": "The shop's invoice details (owner, accountant)"
+          },
+          "response": [
+            {
+              "name": "200 The details.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/invoice-settings",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "invoice-settings"
+                  ]
+                },
+                "description": "The shop's invoice details (owner, accountant)"
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/invoice-settings",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "invoice-settings"
+                  ]
+                },
+                "description": "The shop's invoice details (owner, accountant)"
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/invoice-settings",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "invoice-settings"
+                  ]
+                },
+                "description": "The shop's invoice details (owner, accountant)"
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 The shop has not saved them yet (`not_found`).",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/invoice-settings",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "invoice-settings"
+                  ]
+                },
+                "description": "The shop's invoice details (owner, accountant)"
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Save the shop's invoice details (owner)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/invoice-settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "invoice-settings"
+              ]
+            },
+            "description": "Save the shop's invoice details (owner)\n\nThe seller's legal name, GSTIN, address and the one to three letter prefix of its document numbers. Every document copies\nthese when it is issued, so saving new ones never changes a document that already exists. Customers get no invoice until\nthe details are saved."
+          },
+          "response": [
+            {
+              "name": "200 Saved.",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/invoice-settings",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "invoice-settings"
+                  ]
+                },
+                "description": "Save the shop's invoice details (owner)\n\nThe seller's legal name, GSTIN, address and the one to three letter prefix of its document numbers. Every document copies\nthese when it is issued, so saving new ones never changes a document that already exists. Customers get no invoice until\nthe details are saved."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 A field is missing or malformed (`bad_request`, `bad_body`).",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/invoice-settings",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "invoice-settings"
+                  ]
+                },
+                "description": "Save the shop's invoice details (owner)\n\nThe seller's legal name, GSTIN, address and the one to three letter prefix of its document numbers. Every document copies\nthese when it is issued, so saving new ones never changes a document that already exists. Customers get no invoice until\nthe details are saved."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/invoice-settings",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "invoice-settings"
+                  ]
+                },
+                "description": "Save the shop's invoice details (owner)\n\nThe seller's legal name, GSTIN, address and the one to three letter prefix of its document numbers. Every document copies\nthese when it is issued, so saving new ones never changes a document that already exists. Customers get no invoice until\nthe details are saved."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/invoice-settings",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "invoice-settings"
+                  ]
+                },
+                "description": "Save the shop's invoice details (owner)\n\nThe seller's legal name, GSTIN, address and the one to three letter prefix of its document numbers. Every document copies\nthese when it is issued, so saving new ones never changes a document that already exists. Customers get no invoice until\nthe details are saved."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "Every invoice and credit note of the shop, newest first (owner, accountant)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/invoices",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "invoices"
+              ]
+            },
+            "description": "Every invoice and credit note of the shop, newest first (owner, accountant)"
+          },
+          "response": [
+            {
+              "name": "200",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/invoices",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "invoices"
+                  ]
+                },
+                "description": "Every invoice and credit note of the shop, newest first (owner, accountant)"
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "400 A bad limit or cursor (`bad_request`).",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/invoices",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "invoices"
+                  ]
+                },
+                "description": "Every invoice and credit note of the shop, newest first (owner, accountant)"
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/invoices",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "invoices"
+                  ]
+                },
+                "description": "Every invoice and credit note of the shop, newest first (owner, accountant)"
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/invoices",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "invoices"
+                  ]
+                },
+                "description": "Every invoice and credit note of the shop, newest first (owner, accountant)"
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "One invoice or credit note of the shop (owner, accountant)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/invoices/:uuid",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "invoices",
+                ":uuid"
+              ]
+            },
+            "description": "One invoice or credit note of the shop (owner, accountant)"
+          },
+          "response": [
+            {
+              "name": "200 The document.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/invoices/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "invoices",
+                    ":uuid"
+                  ]
+                },
+                "description": "One invoice or credit note of the shop (owner, accountant)"
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/invoices/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "invoices",
+                    ":uuid"
+                  ]
+                },
+                "description": "One invoice or credit note of the shop (owner, accountant)"
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/invoices/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "invoices",
+                    ":uuid"
+                  ]
+                },
+                "description": "One invoice or credit note of the shop (owner, accountant)"
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/invoices/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "invoices",
+                    ":uuid"
+                  ]
+                },
+                "description": "One invoice or credit note of the shop (owner, accountant)"
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "Cancel the invoice of a reversed sale with a credit note (owner, accountant)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/invoices/:uuid/credit-note",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "invoices",
+                ":uuid",
+                "credit-note"
+              ]
+            },
+            "description": "Cancel the invoice of a reversed sale with a credit note (owner, accountant)\n\nA credit note is a new document in its own number series (`SHAC/2627/000001`) with the same amounts and seller details as\nthe invoice. It can be issued only after the ledger has reversed the sale. The invoice is never edited. Asking again returns\nthe credit note issued first (`200`)."
+          },
+          "response": [
+            {
+              "name": "200 It already existed.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/invoices/:uuid/credit-note",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "invoices",
+                    ":uuid",
+                    "credit-note"
+                  ]
+                },
+                "description": "Cancel the invoice of a reversed sale with a credit note (owner, accountant)\n\nA credit note is a new document in its own number series (`SHAC/2627/000001`) with the same amounts and seller details as\nthe invoice. It can be issued only after the ledger has reversed the sale. The invoice is never edited. Asking again returns\nthe credit note issued first (`200`)."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "201 The credit note was issued now.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/invoices/:uuid/credit-note",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "invoices",
+                    ":uuid",
+                    "credit-note"
+                  ]
+                },
+                "description": "Cancel the invoice of a reversed sale with a credit note (owner, accountant)\n\nA credit note is a new document in its own number series (`SHAC/2627/000001`) with the same amounts and seller details as\nthe invoice. It can be issued only after the ledger has reversed the sale. The invoice is never edited. Asking again returns\nthe credit note issued first (`200`)."
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/invoices/:uuid/credit-note",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "invoices",
+                    ":uuid",
+                    "credit-note"
+                  ]
+                },
+                "description": "Cancel the invoice of a reversed sale with a credit note (owner, accountant)\n\nA credit note is a new document in its own number series (`SHAC/2627/000001`) with the same amounts and seller details as\nthe invoice. It can be issued only after the ledger has reversed the sale. The invoice is never edited. Asking again returns\nthe credit note issued first (`200`)."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/invoices/:uuid/credit-note",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "invoices",
+                    ":uuid",
+                    "credit-note"
+                  ]
+                },
+                "description": "Cancel the invoice of a reversed sale with a credit note (owner, accountant)\n\nA credit note is a new document in its own number series (`SHAC/2627/000001`) with the same amounts and seller details as\nthe invoice. It can be issued only after the ledger has reversed the sale. The invoice is never edited. Asking again returns\nthe credit note issued first (`200`)."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 No invoice with this uuid (a credit note has none to cancel) (`not_found`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/invoices/:uuid/credit-note",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "invoices",
+                    ":uuid",
+                    "credit-note"
+                  ]
+                },
+                "description": "Cancel the invoice of a reversed sale with a credit note (owner, accountant)\n\nA credit note is a new document in its own number series (`SHAC/2627/000001`) with the same amounts and seller details as\nthe invoice. It can be issued only after the ledger has reversed the sale. The invoice is never edited. Asking again returns\nthe credit note issued first (`200`)."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "409 The ledger has not reversed the sale (`not_reversed`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/invoices/:uuid/credit-note",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "invoices",
+                    ":uuid",
+                    "credit-note"
+                  ]
+                },
+                "description": "Cancel the invoice of a reversed sale with a credit note (owner, accountant)\n\nA credit note is a new document in its own number series (`SHAC/2627/000001`) with the same amounts and seller details as\nthe invoice. It can be issued only after the ledger has reversed the sale. The invoice is never edited. Asking again returns\nthe credit note issued first (`200`)."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "A signed link that downloads one of the shop's documents as a PDF (owner, accountant)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/invoices/:uuid/download-link",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "invoices",
+                ":uuid",
+                "download-link"
+              ]
+            },
+            "description": "A signed link that downloads one of the shop's documents as a PDF (owner, accountant)"
+          },
+          "response": [
+            {
+              "name": "200",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/invoices/:uuid/download-link",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "invoices",
+                    ":uuid",
+                    "download-link"
+                  ]
+                },
+                "description": "A signed link that downloads one of the shop's documents as a PDF (owner, accountant)"
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "400 A negative `ttl_seconds` (`bad_request`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/invoices/:uuid/download-link",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "invoices",
+                    ":uuid",
+                    "download-link"
+                  ]
+                },
+                "description": "A signed link that downloads one of the shop's documents as a PDF (owner, accountant)"
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/invoices/:uuid/download-link",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "invoices",
+                    ":uuid",
+                    "download-link"
+                  ]
+                },
+                "description": "A signed link that downloads one of the shop's documents as a PDF (owner, accountant)"
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/invoices/:uuid/download-link",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "invoices",
+                    ":uuid",
+                    "download-link"
+                  ]
+                },
+                "description": "A signed link that downloads one of the shop's documents as a PDF (owner, accountant)"
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/invoices/:uuid/download-link",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "invoices",
+                    ":uuid",
+                    "download-link"
+                  ]
+                },
+                "description": "A signed link that downloads one of the shop's documents as a PDF (owner, accountant)"
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "503 Download links are not set up on this server (`links_unavailable`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/invoices/:uuid/download-link",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "invoices",
+                    ":uuid",
+                    "download-link"
+                  ]
+                },
+                "description": "A signed link that downloads one of the shop's documents as a PDF (owner, accountant)"
+              },
+              "status": "Service Unavailable",
+              "code": 503,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Internal",
       "description": "Routes for the edge proxy only. Never publish them to the internet.",
       "item": [

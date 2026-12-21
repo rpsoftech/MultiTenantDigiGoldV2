@@ -23,6 +23,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/eventstest"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/fraud"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/invoice"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/kyc"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/ledger"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
@@ -131,6 +132,8 @@ type Env struct {
 	Fraud *fraud.Service
 	// Recon is the daily reconciliation, on the fake gateway and the real purchase rows and ledger. Its logs go to ReconLog.
 	Recon    *recon.Service
+	// Invoice issues GST invoices, credit notes and statements. Its logs go to ConfigLog.
+	Invoice *invoice.Service
 	ReconLog *bytes.Buffer
 	App      *fiber.App
 	Events   *eventstest.World
@@ -216,10 +219,11 @@ func New(t *testing.T) *Env {
 		Client:   &http.Client{Timeout: 5 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 		CheckURL: func(string) error { return nil }}
 	e.Webhooks.Register(e.Events.Consumer)
+	e.Invoice = &invoice.Service{DB: d.App, Log: cfgLog, Signer: invoice.Signer{Key: invoice.DeriveKey(Secret)}, Now: e.Clock.Now}
 	e.Fraud = &fraud.Service{Pool: d.App, Bus: e.Events.Bus, Log: cfgLog, Now: e.Clock.Now}
 	e.App, err = server.New(server.Deps{
 		Logger: cfgLog, DB: d.App, Auth: e.Auth, Pricing: e.Pricing, Counter: e.Counter, Withdrawal: e.Withdrawal, KYC: e.KYC,
-		ProviderConfigs: e.ProviderConfigs, APIKeys: e.APIKeys, Webhooks: e.Webhooks, Fraud: e.Fraud, Purchase: e.Purchase, Recon: e.Recon,
+		ProviderConfigs: e.ProviderConfigs, APIKeys: e.APIKeys, Webhooks: e.Webhooks, Fraud: e.Fraud, Purchase: e.Purchase, Recon: e.Recon, Invoice: e.Invoice,
 		Resolver: &tenancy.Resolver{Store: tenancy.PGStore{Pool: d.App}},
 	})
 	if err != nil {

@@ -328,6 +328,8 @@ func TestEveryTenantTableIsDecided(t *testing.T) {
 		"api_key_usage":             "last use time of a key, written on use; the key itself is logged (api_keys)",
 		"webhook_deliveries":        "the delivery log is a log of its own, with one row per try in webhook_delivery_attempts",
 		"webhook_delivery_attempts": "one row per try of a delivery, the log itself",
+		"invoice_counters":          "serial counter of the document numbers; every number it hands out is on an invoice, which is logged",
+		"statement_lines":           "the ledger rows copied into a statement; the statement itself is logged and the ledger is the record",
 		"vendor_audit":              "vendor platform, separate service",
 		"vendor_clients":            "vendor platform, separate service",
 		"vendor_orders":             "vendor platform, separate service",

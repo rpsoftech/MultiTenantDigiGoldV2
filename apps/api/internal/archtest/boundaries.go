@@ -7,7 +7,7 @@ package archtest
 // (internal/notify/smtpmail is part of notify). Everything else under internal/ is shared infrastructure that any
 // module may use: config, db, httpx, txhttp, sqlq, server, wiring and the test helpers.
 var Modules = []string{
-	"apikeys", "audit", "auth", "changelog", "counter", "events", "fraud", "kyc", "ledger", "notify", "notifydelivery",
+	"apikeys", "audit", "auth", "changelog", "counter", "events", "fraud", "invoice", "kyc", "ledger", "notify", "notifydelivery",
 	"otpdelivery", "otpgate", "pricing", "purchase", "recon", "sip", "tenancy", "tenantconfig", "webhooks", "withdrawal",
 }
 
@@ -37,6 +37,7 @@ var TableOwner = map[string]string{
 
 	"purchases": "purchase", "purchase_payments": "purchase",
 	"recon_reports": "recon", "recon_findings": "recon",
+	"invoice_profiles": "invoice", "invoice_counters": "invoice", "invoices": "invoice", "statements": "invoice", "statement_lines": "invoice",
 	"api_keys": "apikeys", "api_key_usage": "apikeys",
 
 	"events": "events",
@@ -109,5 +110,10 @@ var TableExceptions = []TableException{
 	{From: "fraud", Table: "wallets", Why: "tells which metal a movement belongs to; becomes ledger.Transactions.Activity"},
 	{From: "fraud", Table: "withdrawal_requests", Why: "counts a customer's redemption requests; becomes withdrawal.Requests.Count"},
 	{From: "fraud", Table: "tenants", Why: "lists the active tenants for the scan job; becomes tenancy.ActiveIDs"},
+	{From: "invoice", Table: "customers", Why: "reads the buyer's name and address for the invoice; becomes auth.Customers.Lookup"},
+	{From: "invoice", Table: "transactions", Why: "reads the sale an invoice is made from and the ledger movements of a statement; becomes ledger.Transactions.Get"},
+	{From: "invoice", Table: "wallets", Why: "tells which metal a sale and a movement belong to; becomes ledger.Transactions.Get"},
+	{From: "invoice", Table: "ledger_entries", Why: "sums balances and lists movements for statements, and tells a reversed sale; becomes ledger.Transactions.Statement"},
+	{From: "invoice", Table: "rate_quotes", Why: "reads the GST rate the sale was priced with; becomes pricing.Quotes.Get"},
 	{From: "otpdelivery", Table: "counter_credit_requests", Why: "cancels the counter credit when delivery fails for good; becomes counter.Cancel"},
 }
