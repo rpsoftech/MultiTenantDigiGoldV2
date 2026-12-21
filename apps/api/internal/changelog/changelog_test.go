@@ -321,7 +321,7 @@ func TestEveryTenantTableIsDecided(t *testing.T) {
 		"counter_credit_otps":       "retired by 0005, replaced by counter_credit_requests",
 		"fraud_flags":               "no code writes it yet; decide when fraud checks land",
 		"reconciliation_runs":       "no code writes it yet; decide when reconciliation lands",
-		"support_tickets":           "no code writes it yet; decide when support lands",
+		"support_ticket_transitions": "append-only history of status changes, the log itself; the ticket is logged (support_tickets)",
 		"api_key_usage":             "last use time of a key, written on use; the key itself is logged (api_keys)",
 		"webhook_deliveries":        "the delivery log is a log of its own, with one row per try in webhook_delivery_attempts",
 		"webhook_delivery_attempts": "one row per try of a delivery, the log itself",

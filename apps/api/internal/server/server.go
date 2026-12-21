@@ -21,6 +21,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/kyc"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notifydelivery"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pricing"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/support"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenancy"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenantconfig"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/webhooks"
@@ -67,6 +68,11 @@ type Deps struct {
 	// Webhooks serves /v1/admin/webhooks, /v1/admin/webhook-deliveries and the key authenticated delivery routes. It
 	// needs Auth and is optional; the key authenticated routes also need APIKeys.
 	Webhooks *webhooks.Service
+	// Support serves /v1/support (customers and tenant staff). It needs Auth and is optional. SupportPlatformAuth
+	// authenticates platform support users for /platform/v1/support (it puts support.WithPlatformUser in the request
+	// context); those routes exist only when it is set, which waits for the platform sign in.
+	Support             *support.Service
+	SupportPlatformAuth fiber.Handler
 	// Notifications applies delivery status callbacks of message providers at /webhooks/notifications/:provider.
 	// Optional.
 	Notifications *notifydelivery.Ingestor
@@ -146,6 +152,12 @@ func New(d Deps) (*fiber.App, error) {
 	}
 	if d.Webhooks != nil && d.Auth != nil {
 		webhooks.Routes(v1, d.Webhooks, d.Auth, d.Logger)
+	}
+	if d.Support != nil && d.Auth != nil {
+		support.Routes(v1, d.Support, d.Auth)
+	}
+	if d.Support != nil && d.SupportPlatformAuth != nil {
+		support.PlatformRoutes(app.Group("/platform/v1"), d.Support, d.SupportPlatformAuth)
 	}
 	return app, nil
 }

@@ -77,6 +77,7 @@ package (`<module>db`) is private to it.
 | `withdrawal` | `withdrawal_requests` | `ledger`, `pricing`, `auth`, `audit`, `otpgate`, `notifydelivery` |
 | `sip` | `sips`, `sip_runs` | `ledger`, `pricing`, `auth`, `audit`, `notifydelivery` |
 | `kyc` | `kyc_verifications`, `customer_consents`, `terms_versions` | `auth`, `audit`, `notifydelivery` |
+| `support` | `support_tickets`, `support_ticket_messages`, `support_ticket_transitions` | `auth`, `audit`, `notifydelivery`, `events` ([support.md](support.md)) |
 | `events` | `events` (the outbox) | none |
 | `changelog` | `changelog.*` (entries written only by the database trigger; shipping state only through its own functions) | none |
 | `notifydelivery` | `notifications` | `notify`, `events` |
@@ -124,7 +125,7 @@ fails when an entry is no longer needed, so the list can only shrink. There are 
 | `notifydelivery` | `ledger_entries` (ledger) | receipt lines | `ledger.Transactions.Receipt` |
 | `sip` | `payments` (ledger) | records the debit | `ledger.Payments.Record` |
 | `withdrawal` | `wallets` (ledger) | reads the balance | `ledger.Wallets.Balance` |
-| `notifydelivery`, `events` | `tenants` (tenancy) | tenant name for messages; public tenant uuid in `event.failed` | `tenancy` lookup |
+| `notifydelivery`, `events`, `support` | `tenants` (tenancy) | tenant name for messages; public tenant uuid in `event.failed` and on a new ticket | `tenancy` lookup |
 | `otpdelivery` | `otp_challenges` (auth), `counter_credit_requests` (counter) | undo on failed delivery | `auth.OTP.Discard`, `counter.Cancel` |
 
 Plan to remove them, in this order, one pull request per owner so each stays reviewable: (1) `audit.Record`, the

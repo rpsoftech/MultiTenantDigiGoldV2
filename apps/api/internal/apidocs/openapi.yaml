@@ -42,6 +42,10 @@ tags:
     description: Routes for a tenant's own systems, called with an API key (not a login token). The tenant comes from the key, not from the host.
   - name: Webhooks (tenant)
     description: Signed webhooks to the tenant's own systems. The owner registers endpoints, sees every delivery try and can send one again.
+  - name: Support
+    description: Support tickets. A customer writes to the shop, shop staff write to the platform. Replies are append-only and every status change is recorded.
+  - name: Support (platform)
+    description: Platform support users work the tickets that tenants wrote to the platform. Customer tickets are never visible here.
   - name: Internal
     description: Routes for the edge proxy only. Never publish them to the internet.
   - name: Webhooks
@@ -2090,6 +2094,409 @@ paths:
           $ref: "#/components/responses/ApiKeyUnauthorized"
         "403":
           $ref: "#/components/responses/ApiKeyForbidden"
+  /v1/support/tickets:
+    get:
+      tags: [Support]
+      operationId: listSupportTickets
+      summary: List support tickets
+      description: |
+        A customer sees their own tickets to the shop. Tenant staff (owner and counter staff) see the shop's customer tickets
+        (`scope=tenant`, the default for them); any staff member sees the tickets they wrote to the platform
+        (`scope=platform`, the default for an accountant) and the owner sees all of the tenant's. Newest activity first.
+        Page with `after`, the uuid of the last ticket of the previous page: a page that comes back with `next` may have a
+        successor.
+      parameters:
+        - $ref: "#/components/parameters/SupportStatus"
+        - name: scope
+          in: query
+          description: Staff only. `tenant` lists customer tickets, `platform` lists the tenant's tickets to the platform.
+          schema:
+            type: string
+            enum: [tenant, platform]
+        - $ref: "#/components/parameters/SupportAfter"
+        - $ref: "#/components/parameters/SupportLimit"
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: One page of tickets, without messages.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportTicketList"
+        "400":
+          description: Unknown status or scope, or a cursor that is not a uuid (`bad_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags: [Support]
+      operationId: createSupportTicket
+      summary: Open a support ticket
+      description: |
+        A customer writes to the shop. Tenant staff write to the platform with the same call. The ticket starts `open` with
+        the text as its first message. A customer may open 5 tickets an hour and write 20 messages in 10 minutes, the
+        same for staff; over that the answer is `429` with `Retry-After`.
+      parameters:
+        - $ref: "#/components/parameters/SupportIdempotencyKey"
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupportTicketRequest"
+      responses:
+        "201":
+          description: The ticket.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportTicket"
+        "200":
+          description: Same Idempotency-Key, subject and text as an earlier call; the first ticket, nothing written.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportTicket"
+        "400":
+          description: Subject (1 to 120 characters) or text (1 to 4000 characters) invalid, or no Idempotency-Key (`bad_request`, `idempotency_key_required`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The key was used for a different request (`idempotency_key_reused`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          $ref: "#/components/responses/SupportTooLarge"
+        "429":
+          $ref: "#/components/responses/SupportRateLimited"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/support/tickets/{uuid}:
+    get:
+      tags: [Support]
+      operationId: getSupportTicket
+      summary: Read one ticket with its messages and history
+      description: |
+        A customer reads only their own tickets. Staff read the shop's customer tickets and the tickets to the platform they
+        may see (see the list). Any other ticket, of this tenant or another, is `not_found`. A customer is not told which
+        staff member wrote a reply.
+      parameters:
+        - $ref: "#/components/parameters/SupportUuid"
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The ticket.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportTicket"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /v1/support/tickets/{uuid}/replies:
+    post:
+      tags: [Support]
+      operationId: replySupportTicket
+      summary: Add a reply
+      description: |
+        Replies are append-only: there is no way to edit or delete one, a correction is a new reply. A reply by the
+        answering side moves an `open` ticket to `pending`; a reply by the asking side moves a `pending` or `resolved`
+        ticket back to `open` (a resolved ticket only within 14 days). A closed ticket takes no reply. When the shop answers a
+        customer, the customer is sent a short message that holds the ticket subject, never the reply text.
+      parameters:
+        - $ref: "#/components/parameters/SupportUuid"
+        - $ref: "#/components/parameters/SupportIdempotencyKey"
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupportReplyRequest"
+      responses:
+        "201":
+          description: The ticket with the new reply.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportTicket"
+        "200":
+          description: Same Idempotency-Key and text as an earlier reply; nothing written.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportTicket"
+        "400":
+          description: Text invalid (1 to 4000 characters) or no Idempotency-Key (`bad_request`, `idempotency_key_required`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          $ref: "#/components/responses/SupportConflict"
+        "413":
+          $ref: "#/components/responses/SupportTooLarge"
+        "429":
+          $ref: "#/components/responses/SupportRateLimited"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /v1/support/tickets/{uuid}/status:
+    post:
+      tags: [Support]
+      operationId: moveSupportTicket
+      summary: Change the status of a ticket
+      description: |
+        Moves the ticket along the state machine and records who did it and when. `open` to `pending` is for the answering
+        side only; a resolved ticket is reopened by the asking side within 14 days, by the answering side at any time;
+        `closed` is final. Asking for the status the ticket already has changes nothing and answers `200`. When the shop
+        resolves, reopens or closes a customer's ticket the customer is sent a short message with the subject and the status.
+      parameters:
+        - $ref: "#/components/parameters/SupportUuid"
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupportStatusRequest"
+      responses:
+        "200":
+          description: The ticket in its new status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportTicket"
+        "400":
+          description: Unknown status (`bad_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          $ref: "#/components/responses/SupportConflict"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /v1/support/tickets/{uuid}/escalate:
+    post:
+      tags: [Support]
+      operationId: escalateSupportTicket
+      summary: Escalate a customer ticket to the platform (owner and counter staff)
+      description: |
+        Makes a new ticket to the platform from a customer ticket. The platform never sees the customer ticket: the new
+        ticket holds the subject and note written here and the messages named in `copy_messages` (at most 10, copied as they
+        were written, marked `copied`), and no customer identifier and no other message. Each ticket can be escalated once.
+      parameters:
+        - $ref: "#/components/parameters/SupportUuid"
+        - $ref: "#/components/parameters/SupportIdempotencyKey"
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupportEscalateRequest"
+      responses:
+        "201":
+          description: The new ticket to the platform.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportTicket"
+        "200":
+          description: Same Idempotency-Key as an earlier call; the first escalation, nothing written.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportTicket"
+        "400":
+          description: Subject or note invalid, or a message to copy is not on this ticket (`bad_request`, `idempotency_key_required`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The ticket was already escalated (`already_escalated`), or the key was used for a different request (`idempotency_key_reused`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/SupportRateLimited"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /platform/v1/support/tickets:
+    get:
+      tags: [Support (platform)]
+      operationId: listPlatformSupportTickets
+      summary: List the tickets raised to the platform (platform support)
+      description: |
+        Tickets that tenants wrote to the platform, of every tenant, newest activity first. Customer tickets are never in
+        it. Every tenant that appears in a page gets an audit row in its own trail. Not tenant scoped: it is reached on the
+        platform host. The platform sign in is not part of this API yet, so the routes are mounted only where it is wired.
+      parameters:
+        - $ref: "#/components/parameters/SupportStatus"
+        - name: tenant
+          in: query
+          description: Only the tickets of this tenant (its public uuid).
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/SupportAfter"
+        - $ref: "#/components/parameters/SupportLimit"
+      security:
+        - platformAuth: []
+      responses:
+        "200":
+          description: One page of tickets, without messages.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportTicketList"
+        "400":
+          description: Unknown status, or a uuid that is not one (`bad_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /platform/v1/support/tickets/{uuid}:
+    get:
+      tags: [Support (platform)]
+      operationId: getPlatformSupportTicket
+      summary: Read one ticket raised to the platform (platform support)
+      description: Audited in the tenant's trail, in the same transaction. A customer ticket is `not_found` whatever its uuid.
+      parameters:
+        - $ref: "#/components/parameters/SupportUuid"
+      security:
+        - platformAuth: []
+      responses:
+        "200":
+          description: The ticket, with the tenant it belongs to.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportTicket"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /platform/v1/support/tickets/{uuid}/replies:
+    post:
+      tags: [Support (platform)]
+      operationId: replyPlatformSupportTicket
+      summary: Answer a ticket raised to the platform (platform support)
+      description: Append-only, audited with the platform user and role. Same rules as the tenant side reply; the platform is the answering side.
+      parameters:
+        - $ref: "#/components/parameters/SupportUuid"
+        - $ref: "#/components/parameters/SupportIdempotencyKey"
+      security:
+        - platformAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupportReplyRequest"
+      responses:
+        "201":
+          description: The ticket with the new reply.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportTicket"
+        "200":
+          description: Same Idempotency-Key and text as an earlier reply; nothing written.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportTicket"
+        "400":
+          description: Text invalid or no Idempotency-Key (`bad_request`, `idempotency_key_required`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          $ref: "#/components/responses/SupportConflict"
+        "413":
+          $ref: "#/components/responses/SupportTooLarge"
+        "429":
+          $ref: "#/components/responses/SupportRateLimited"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /platform/v1/support/tickets/{uuid}/status:
+    post:
+      tags: [Support (platform)]
+      operationId: movePlatformSupportTicket
+      summary: Change the status of a ticket raised to the platform (platform support)
+      description: Same state machine as the tenant side; the platform is the answering side. Audited with the platform user and role.
+      parameters:
+        - $ref: "#/components/parameters/SupportUuid"
+      security:
+        - platformAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupportStatusRequest"
+      responses:
+        "200":
+          description: The ticket in its new status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportTicket"
+        "400":
+          description: Unknown status (`bad_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          $ref: "#/components/responses/SupportConflict"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
 components:
   securitySchemes:
     bearerAuth:
@@ -2110,6 +2517,10 @@ components:
       in: query
       name: token
       description: Same secret as a query parameter, for proxies that cannot set headers.
+    platformAuth:
+      type: http
+      scheme: bearer
+      description: Session of a platform support user (`support` or `god` role). The platform sign in is a separate piece of work; these routes are mounted where it is wired.
   parameters:
     WebhookUuid:
       name: uuid
@@ -2139,6 +2550,43 @@ components:
         minimum: 1
         maximum: 500
         default: 100
+    SupportUuid:
+      name: uuid
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    SupportStatus:
+      name: status
+      in: query
+      schema:
+        type: string
+        enum: [open, pending, resolved, closed]
+    SupportAfter:
+      name: after
+      in: query
+      description: The uuid of the last ticket of the previous page.
+      schema:
+        type: string
+        format: uuid
+    SupportLimit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 20
+    SupportIdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: 8 to 100 visible characters. A retry with the same key and content returns the first result and writes nothing.
+      schema:
+        type: string
+        minLength: 8
+        maxLength: 100
   responses:
     NotFound:
       description: Not found for this tenant (`not_found`).
@@ -2178,6 +2626,28 @@ components:
             error:
               code: forbidden
               message: not allowed
+    SupportConflict:
+      description: "The ticket is closed (`ticket_closed`), the status change is not allowed (`illegal_transition`), a resolved ticket is past the 14 day reopen window (`reopen_window_passed`), or the Idempotency-Key was used for a different request (`idempotency_key_reused`)."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    SupportTooLarge:
+      description: The request is larger than 32 KB (`too_large`).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    SupportRateLimited:
+      description: Too many tickets or messages from this person (`rate_limited`). `Retry-After` says how many seconds to wait.
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
   schemas:
     StaffLoginRequest:
       type: object
@@ -2845,3 +3315,171 @@ components:
         revoked_at:
           type: string
           format: date-time
+    SupportTicketRequest:
+      type: object
+      required: [subject, body]
+      properties:
+        subject:
+          type: string
+          minLength: 1
+          maxLength: 120
+        body:
+          type: string
+          minLength: 1
+          maxLength: 4000
+    SupportReplyRequest:
+      type: object
+      required: [body]
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 4000
+    SupportStatusRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [open, pending, resolved, closed]
+    SupportEscalateRequest:
+      type: object
+      required: [subject, body]
+      properties:
+        subject:
+          type: string
+          minLength: 1
+          maxLength: 120
+        body:
+          type: string
+          minLength: 1
+          maxLength: 4000
+          description: The tenant's own note to the platform.
+        copy_messages:
+          type: array
+          maxItems: 10
+          description: Public uuids of messages of the customer ticket to copy as they were written.
+          items:
+            type: string
+            format: uuid
+    SupportMessage:
+      type: object
+      required: [uuid, author_type, mine, body, created_at]
+      properties:
+        uuid:
+          type: string
+          format: uuid
+        author_type:
+          type: string
+          enum: [customer, tenant_staff, platform_support]
+        author_uuid:
+          type: string
+          format: uuid
+          description: Left out when the viewer may not know who wrote it (a customer looking at a staff reply).
+        mine:
+          type: boolean
+        body:
+          type: string
+        copied:
+          type: boolean
+          description: True for a message a tenant copied into an escalation.
+        created_at:
+          type: string
+          format: date-time
+    SupportTransition:
+      type: object
+      required: [to, cause, actor_type, created_at]
+      properties:
+        from:
+          type: string
+          enum: [open, pending, resolved, closed]
+          description: Left out for the creation of the ticket.
+        to:
+          type: string
+          enum: [open, pending, resolved, closed]
+        cause:
+          type: string
+          enum: [created, manual, reply]
+        actor_type:
+          type: string
+          enum: [customer, tenant_staff, platform_support]
+        created_at:
+          type: string
+          format: date-time
+    SupportTicket:
+      type: object
+      required: [uuid, raised_to, subject, status, created_at, updated_at, last_activity_at, reopen_count]
+      properties:
+        uuid:
+          type: string
+          format: uuid
+        raised_to:
+          type: string
+          enum: [tenant, platform]
+        subject:
+          type: string
+        status:
+          type: string
+          enum: [open, pending, resolved, closed]
+        tenant_uuid:
+          type: string
+          format: uuid
+          description: Platform support only.
+        customer_uuid:
+          type: string
+          format: uuid
+          description: Tenant staff only, on a customer ticket.
+        raised_by_uuid:
+          type: string
+          format: uuid
+          description: The staff member who wrote to the platform. Tenant staff and platform support only.
+        escalated:
+          type: boolean
+          description: A ticket to the platform that was made by escalating a customer ticket.
+        escalated_from:
+          type: string
+          format: uuid
+          description: The customer ticket it was escalated from. Tenant staff only; the platform never learns it.
+        escalated_to:
+          type: string
+          format: uuid
+          description: The ticket to the platform a customer ticket was escalated into. Tenant staff only.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        last_activity_at:
+          type: string
+          format: date-time
+        resolved_at:
+          type: string
+          format: date-time
+        closed_at:
+          type: string
+          format: date-time
+        reopen_count:
+          type: integer
+        messages:
+          type: array
+          description: Only on a single ticket. Oldest first.
+          items:
+            $ref: "#/components/schemas/SupportMessage"
+        history:
+          type: array
+          description: Only on a single ticket. Every status change, oldest first.
+          items:
+            $ref: "#/components/schemas/SupportTransition"
+    SupportTicketList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupportTicket"
+        next:
+          type: string
+          format: uuid
+          description: Pass as `after` for the next page. Absent on the last page.

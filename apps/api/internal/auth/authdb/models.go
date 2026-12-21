@@ -1055,15 +1055,58 @@ type StaffUser struct {
 }
 
 type SupportTicket struct {
-	ID         int64
-	Uuid       string
-	TenantID   int64
-	CustomerID *int64
-	RaisedTo   string
-	Subject    string
-	Body       string
-	Status     string
-	CreatedAt  time.Time
+	ID                int64
+	Uuid              string
+	TenantID          int64
+	CustomerID        *int64
+	RaisedTo          string
+	Subject           string
+	Status            string
+	CreatedAt         time.Time
+	TenantUuid        string
+	RaisedByStaffID   *int64
+	CustomerUuid      *string
+	RaisedByStaffUuid *string
+	EscalatedFromID   *int64
+	EscalatedFromUuid *string
+	IdempotencyKey    string
+	UpdatedAt         time.Time
+	LastActivityAt    time.Time
+	ResolvedAt        *time.Time
+	ClosedAt          *time.Time
+	ReopenCount       int32
+}
+
+type SupportTicketMessage struct {
+	ID               int64
+	Uuid             string
+	TenantID         int64
+	TicketID         int64
+	RaisedTo         string
+	AuthorType       string
+	AuthorCustomerID *int64
+	AuthorStaffID    *int64
+	AuthorUuid       string
+	Body             string
+	Copied           bool
+	IdempotencyKey   string
+	CreatedAt        time.Time
+}
+
+type SupportTicketTransition struct {
+	ID              int64
+	Uuid            string
+	TenantID        int64
+	TicketID        int64
+	RaisedTo        string
+	FromStatus      *string
+	ToStatus        string
+	Cause           string
+	ActorType       string
+	ActorCustomerID *int64
+	ActorStaffID    *int64
+	ActorUuid       string
+	CreatedAt       time.Time
 }
 
 type Tenant struct {

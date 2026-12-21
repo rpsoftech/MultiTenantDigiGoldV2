@@ -128,6 +128,9 @@ func (c *Core) APIDeps() (server.Deps, error) {
 	if err := wireKYC(&deps, cfg, c.Pool, ev, log); err != nil {
 		return deps, err
 	}
+	if err := wireSupport(&deps, c.Pool, ev, log); err != nil {
+		return deps, err
+	}
 	return deps, nil
 }
 

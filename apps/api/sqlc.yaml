@@ -142,3 +142,10 @@ sql:
         <<: *go
         package: webhooksdb
         out: internal/webhooks/webhooksdb
+  - <<: *area
+    queries: internal/support/queries
+    gen:
+      go:
+        <<: *go
+        package: supportdb
+        out: internal/support/supportdb
