@@ -4,7 +4,9 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"sort"
 	"sync"
+	"time"
 )
 
 // Fake is a Gateway for tests. It follows Razorpay's signature and payload rules (so tests sign and send real
@@ -15,12 +17,15 @@ type Fake struct {
 	ProviderName string
 	// OrderErr and RefundErr make the next calls fail.
 	OrderErr, RefundErr error
+	// ListErr makes ListPayments fail. FetchErr makes FetchPayment fail.
+	ListErr, FetchErr error
 	// Payments is what FetchPayment answers, by payment id.
 	Payments map[string]Payment
 
 	orders  []OrderRequest
 	refunds map[string]Refund // by refund key
 	asked   []RefundRequest
+	lists   [][2]time.Time
 	seq     int
 }
 
@@ -58,11 +63,45 @@ func (*Fake) VerifyWebhook(c Creds, h http.Header, body []byte) (Event, error) {
 func (f *Fake) FetchPayment(_ context.Context, _ Creds, id string) (Payment, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.FetchErr != nil {
+		return Payment{}, f.FetchErr
+	}
 	p, ok := f.Payments[id]
 	if !ok {
 		return Payment{}, ErrNotFound
 	}
 	return p, nil
+}
+
+// ListPayments implements Gateway. It answers the payments of Payments whose PaidAt is in [from, to), by id.
+func (f *Fake) ListPayments(_ context.Context, _ Creds, from, to time.Time) ([]Payment, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.lists = append(f.lists, [2]time.Time{from, to})
+	if f.ListErr != nil {
+		return nil, f.ListErr
+	}
+	var out []Payment
+	for _, p := range f.Payments {
+		if !p.PaidAt.Before(from) && p.PaidAt.Before(to) {
+			out = append(out, p)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	return out, nil
+}
+
+// SetFetchErr sets (or clears) the FetchPayment failure.
+func (f *Fake) SetFetchErr(err error) { f.mu.Lock(); f.FetchErr = err; f.mu.Unlock() }
+
+// SetListErr sets (or clears) the list failure.
+func (f *Fake) SetListErr(err error) { f.mu.Lock(); f.ListErr = err; f.mu.Unlock() }
+
+// ListCalls returns the [from, to) ranges ListPayments was asked for.
+func (f *Fake) ListCalls() [][2]time.Time {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([][2]time.Time(nil), f.lists...)
 }
 
 // SetPayment makes FetchPayment answer p for p.ID.

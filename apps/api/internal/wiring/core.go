@@ -21,6 +21,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/events"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pricing"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/recon"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/secretbox"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/server"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/sip"
@@ -135,6 +136,7 @@ func (c *Core) APIDeps() (server.Deps, error) {
 	if err := wirePurchase(&deps, c.Pool, deps.Pricing, tc, ev, log); err != nil {
 		return deps, err
 	}
+	deps.Recon = newReconReader(c.Pool, log)
 	return deps, nil
 }
 
@@ -150,6 +152,8 @@ type Worker struct {
 	Partitions *changelog.Partitions
 	// Shipper copies the change log to its encrypted archive (job changelog.ship). Nil when CHANGELOG_ARCHIVE is empty.
 	Shipper *changelog.Shipper
+	// Recon is the daily reconciliation job (job recon.daily).
+	Recon *recon.Service
 }
 
 // Jobs names the periodic jobs this worker runs. docs/architecture.md lists the same names.
@@ -163,6 +167,9 @@ func (w *Worker) Jobs() []string {
 	}
 	if w.Shipper != nil {
 		jobs = append(jobs, "changelog.ship")
+	}
+	if w.Recon != nil {
+		jobs = append(jobs, "recon.daily")
 	}
 	return jobs
 }
@@ -208,6 +215,9 @@ func (c *Core) NewWorker() (*Worker, error) {
 	}
 	w.Partitions = &changelog.Partitions{DB: c.Pool, Log: log, MonthsAhead: changelog.MonthsAhead}
 	if w.Shipper, err = newShipper(cfg, c.Pool, log); err != nil {
+		return nil, err
+	}
+	if w.Recon, err = newReconJob(c.Pool, tc, log); err != nil {
 		return nil, err
 	}
 	return w, nil

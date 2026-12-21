@@ -149,3 +149,10 @@ sql:
         <<: *go
         package: webhooksdb
         out: internal/webhooks/webhooksdb
+  - <<: *area
+    queries: internal/recon/queries
+    gen:
+      go:
+        <<: *go
+        package: recondb
+        out: internal/recon/recondb
