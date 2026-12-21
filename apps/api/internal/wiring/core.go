@@ -145,6 +145,7 @@ func (c *Core) APIDeps() (server.Deps, error) {
 		return deps, err
 	}
 	deps.Recon = newReconReader(c.Pool, log)
+	deps.Invoice = newInvoices(cfg, c.Pool, log)
 	return deps, nil
 }
 

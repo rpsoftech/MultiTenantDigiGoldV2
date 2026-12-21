@@ -9,5 +9,6 @@ useDefault = true
 description = "dummy values in tests, examples and deploy checks"
 regexes = [
   '''0123456789abcdef0123456789abcdef''',
+  '''fedcba9876543210fedcba9876543210''',
   '''ZHVtbXlkdW1teWR1bW15ZHVtbXlkdW1teWR1bW15ZHU=''',
 ]

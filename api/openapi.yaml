@@ -52,6 +52,8 @@ tags:
     description: Daily reports that compare the shop's payment gateway with its purchases and ledger. Read only; a finding never changes the ledger.
   - name: Fraud
     description: Fraud checks. The owner reviews flags (velocity, duplicate accounts, unusual withdrawals), resolves them with a note and sets the tenant's limits. A flag on a withdrawal request may hold it; nothing here touches the ledger.
+  - name: Invoices
+    description: GST invoices, credit notes and monthly statements, with signed download links that expire. Documents are made from ledger records and never edited; a correction is a credit note or a later statement.
   - name: Internal
     description: Routes for the edge proxy only. Never publish them to the internet.
   - name: Webhooks
@@ -3013,6 +3015,503 @@ paths:
                 $ref: "#/components/schemas/SupportTicketList"
         "400":
           description: Unknown status, or a uuid that is not one (`bad_request`).
+  /v1/invoices:
+    post:
+      tags: [Invoices]
+      operationId: issueInvoice
+      summary: Issue the GST invoice of one of your purchases (customer)
+      description: |
+        Makes the tax invoice of a completed purchase (online, counter or SIP). The server works out the tax from the amount
+        paid: the price includes GST, so the taxable value is the amount divided by one plus the rate, rounded half up, and the
+        tax is the rest, shared between CGST and SGST. Numbers run without gaps for each shop and financial year (1 April to
+        31 March, India time), for example `SHA/2627/000012`.
+
+        No `Idempotency-Key` is needed: a purchase has one invoice, so asking again returns the first one (`200`) and takes no
+        new number. A purchase that the ledger reversed, a withdrawal and another customer's purchase have no invoice.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [transaction_uuid]
+              properties:
+                transaction_uuid:
+                  type: string
+                  format: uuid
+                  description: The `transaction_uuid` of the purchase.
+      responses:
+        "201":
+          description: The invoice was issued now.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invoice"
+        "200":
+          description: The invoice already existed; this is the one issued first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invoice"
+        "400":
+          description: "A missing or malformed `transaction_uuid` (`bad_body`, `bad_request`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          description: "The shop has not saved its invoice details (`invoice_not_configured`), or the transaction has no invoice (`not_invoiceable`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    get:
+      tags: [Invoices]
+      operationId: listInvoices
+      summary: Your invoices and credit notes, newest first (customer)
+      parameters:
+        - $ref: "#/components/parameters/InvoiceLimit"
+        - $ref: "#/components/parameters/InvoiceCursor"
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          $ref: "#/components/responses/InvoicePage"
+        "400":
+          description: "A bad limit or cursor (`bad_request`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/invoices/{uuid}:
+    get:
+      tags: [Invoices]
+      operationId: getInvoice
+      summary: One of your invoices or credit notes (customer)
+      parameters:
+        - $ref: "#/components/parameters/WebhookUuid"
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The document.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invoice"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/invoices/{uuid}/download-link:
+    post:
+      tags: [Invoices]
+      operationId: createInvoiceDownloadLink
+      summary: A signed link that downloads the invoice as a PDF (customer)
+      description: See `GET /v1/documents/{token}`. The link expires; ask for a new one when it has.
+      parameters:
+        - $ref: "#/components/parameters/WebhookUuid"
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DownloadLinkRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/DownloadLink"
+        "400":
+          description: "A negative `ttl_seconds` (`bad_request`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          description: "Download links are not set up on this server (`links_unavailable`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/statements:
+    post:
+      tags: [Invoices]
+      operationId: issueStatement
+      summary: Issue your statement for a month that has ended (customer)
+      description: |
+        A statement holds one calendar month in India time: the opening balance of each metal, every ledger movement of the month
+        and the closing balance. It is made from the ledger and does not change afterwards; a later reversal appears in the month
+        it happens. Asking again for the same month returns the first statement (`200`).
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [month]
+              properties:
+                month:
+                  type: string
+                  pattern: '^[0-9]{4}-[0-9]{2}$'
+                  example: "2026-09"
+      responses:
+        "201":
+          description: The statement was issued now.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Statement"
+        "200":
+          description: The statement already existed; this is the one issued first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Statement"
+        "400":
+          description: "A missing or malformed month (`bad_body`, `bad_request`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: "The month has not ended yet (`month_not_ended`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    get:
+      tags: [Invoices]
+      operationId: listStatements
+      summary: Your statements, newest month first, without their lines (customer)
+      parameters:
+        - $ref: "#/components/parameters/InvoiceLimit"
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The statements.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Statement"
+        "400":
+          description: "A bad limit (`bad_request`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/statements/{uuid}:
+    get:
+      tags: [Invoices]
+      operationId: getStatement
+      summary: One of your statements with its lines (customer)
+      parameters:
+        - $ref: "#/components/parameters/WebhookUuid"
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The statement.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Statement"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/statements/{uuid}/download-link:
+    post:
+      tags: [Invoices]
+      operationId: createStatementDownloadLink
+      summary: A signed link that downloads the statement as a PDF (customer)
+      parameters:
+        - $ref: "#/components/parameters/WebhookUuid"
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DownloadLinkRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/DownloadLink"
+        "400":
+          description: "A negative `ttl_seconds` (`bad_request`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          description: "Download links are not set up on this server (`links_unavailable`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/documents/{token}:
+    get:
+      tags: [Invoices]
+      operationId: downloadDocument
+      summary: Download an invoice or statement as a PDF with a signed link
+      description: |
+        The link comes from a `download-link` call and works without signing in until it expires (15 minutes unless another time
+        was asked for, at most 24 hours). It names one document of the shop that owns the host. A link that was changed, has
+        expired or belongs to another shop is `not_found`; the answer never says which.
+      security: []
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The document.
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+              description: Attachment with the document number as the file name.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          description: "Download links are not set up on this server (`links_unavailable`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/admin/invoice-settings:
+    get:
+      tags: [Invoices]
+      operationId: getInvoiceSettings
+      summary: The shop's invoice details (owner, accountant)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceSettings"
+        "404":
+          description: The shop has not saved them yet (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    put:
+      tags: [Invoices]
+      operationId: saveInvoiceSettings
+      summary: Save the shop's invoice details (owner)
+      description: |
+        The seller's legal name, GSTIN, address and the one to three letter prefix of its document numbers. Every document copies
+        these when it is issued, so saving new ones never changes a document that already exists. Customers get no invoice until
+        the details are saved.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvoiceSettings"
+      responses:
+        "200":
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceSettings"
+        "400":
+          description: "A field is missing or malformed (`bad_request`, `bad_body`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/admin/invoices:
+    get:
+      tags: [Invoices]
+      operationId: listShopInvoices
+      summary: Every invoice and credit note of the shop, newest first (owner, accountant)
+      parameters:
+        - $ref: "#/components/parameters/InvoiceLimit"
+        - $ref: "#/components/parameters/InvoiceCursor"
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          $ref: "#/components/responses/InvoicePage"
+        "400":
+          description: "A bad limit or cursor (`bad_request`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/admin/invoices/{uuid}:
+    get:
+      tags: [Invoices]
+      operationId: getShopInvoice
+      summary: One invoice or credit note of the shop (owner, accountant)
+      parameters:
+        - $ref: "#/components/parameters/WebhookUuid"
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The document.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invoice"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/admin/invoices/{uuid}/credit-note:
+    post:
+      tags: [Invoices]
+      operationId: issueCreditNote
+      summary: Cancel the invoice of a reversed sale with a credit note (owner, accountant)
+      description: |
+        A credit note is a new document in its own number series (`SHAC/2627/000001`) with the same amounts and seller details as
+        the invoice. It can be issued only after the ledger has reversed the sale. The invoice is never edited. Asking again returns
+        the credit note issued first (`200`).
+      parameters:
+        - $ref: "#/components/parameters/WebhookUuid"
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: The credit note was issued now.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invoice"
+        "200":
+          description: It already existed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invoice"
+        "404":
+          description: "No invoice with this uuid (a credit note has none to cancel) (`not_found`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "The ledger has not reversed the sale (`not_reversed`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/admin/invoices/{uuid}/download-link:
+    post:
+      tags: [Invoices]
+      operationId: createShopInvoiceDownloadLink
+      summary: A signed link that downloads one of the shop's documents as a PDF (owner, accountant)
+      parameters:
+        - $ref: "#/components/parameters/WebhookUuid"
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DownloadLinkRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/DownloadLink"
+        "400":
+          description: "A negative `ttl_seconds` (`bad_request`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          description: "Download links are not set up on this server (`links_unavailable`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /v1/admin/reconciliation/reports:
     get:
       tags: [Reconciliation]
@@ -3496,6 +3995,20 @@ components:
       schema:
         type: string
         enum: [pending, delivered, failed]
+    InvoiceLimit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+    InvoiceCursor:
+      name: cursor
+      in: query
+      description: "The `next_cursor` of the previous page. It is opaque, so pass it back unchanged. A cursor that was changed is `bad_request`."
+      schema:
+        type: string
     DeliveryLimit:
       name: limit
       in: query
@@ -3542,6 +4055,35 @@ components:
         minLength: 8
         maxLength: 100
   responses:
+    InvoicePage:
+      description: A page of documents, newest first.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [items]
+            properties:
+              items:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Invoice"
+              next_cursor:
+                type: string
+                description: Present when there are more; pass it as `cursor`.
+    DownloadLink:
+      description: A signed link.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [url, expires_at]
+            properties:
+              url:
+                type: string
+                description: A path on the same host, `/v1/documents/{token}`. Anyone holding it can download that one document until it expires.
+              expires_at:
+                type: string
+                format: date-time
     NotFound:
       description: Not found for this tenant (`not_found`).
       content:
@@ -3603,6 +4145,214 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
   schemas:
+    Party:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+        gstin:
+          type: string
+        state_code:
+          type: string
+        address:
+          type: string
+    InvoiceTax:
+      type: object
+      required: [gst_bps, taxable_paise, cgst_paise, sgst_paise, igst_paise]
+      description: The tax is included in the total. `taxable_paise + cgst_paise + sgst_paise + igst_paise = total_paise`. IGST stays 0 until the buyer's state is known.
+      properties:
+        gst_bps:
+          type: integer
+          description: The rate the sale was priced with, in basis points (300 = 3%).
+        taxable_paise:
+          type: integer
+          format: int64
+        cgst_paise:
+          type: integer
+          format: int64
+        sgst_paise:
+          type: integer
+          format: int64
+        igst_paise:
+          type: integer
+          format: int64
+    Invoice:
+      type: object
+      description: A tax invoice, or a credit note that cancels one. Amounts are paise and metal is milligrams. Never edited after it is issued.
+      required: [uuid, kind, number, fiscal_year, transaction_uuid, issued_at, supply_at, seller, buyer, metal, hsn_code, quantity_mg, rate_paise_g, gross_paise, discount_paise, total_paise, tax]
+      properties:
+        uuid:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [invoice, credit_note]
+        number:
+          type: string
+          example: SHA/2627/000012
+        fiscal_year:
+          type: string
+          example: "2627"
+          description: April to March in India time; 2627 is April 2026 to March 2027.
+        original_number:
+          type: string
+          description: The invoice a credit note cancels.
+        transaction_uuid:
+          type: string
+          format: uuid
+        issued_at:
+          type: string
+          format: date-time
+        supply_at:
+          type: string
+          format: date-time
+          description: When the sale happened.
+        seller:
+          $ref: "#/components/schemas/Party"
+        buyer:
+          $ref: "#/components/schemas/Party"
+        metal:
+          type: string
+          enum: [gold, silver]
+        hsn_code:
+          type: string
+          description: "7108 for gold, 7106 for silver."
+        quantity_mg:
+          type: integer
+          format: int64
+        rate_paise_g:
+          type: integer
+          format: int64
+        gross_paise:
+          type: integer
+          format: int64
+          description: Value of the metal at the rate, GST included.
+        discount_paise:
+          type: integer
+          format: int64
+        total_paise:
+          type: integer
+          format: int64
+          description: What the customer paid (`gross_paise - discount_paise`).
+        tax:
+          $ref: "#/components/schemas/InvoiceTax"
+    InvoiceSettings:
+      type: object
+      required: [legal_name, gstin, state_code, address, invoice_prefix]
+      properties:
+        legal_name:
+          type: string
+          maxLength: 200
+        gstin:
+          type: string
+          pattern: '^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$'
+          example: 27ABCDE1234F1Z5
+        state_code:
+          type: string
+          description: The first two digits of the GSTIN.
+          example: "27"
+        address:
+          type: string
+          maxLength: 500
+        invoice_prefix:
+          type: string
+          pattern: '^[A-Z0-9]{1,3}$'
+          description: Starts every document number. A credit note adds `C`.
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+    DownloadLinkRequest:
+      type: object
+      properties:
+        ttl_seconds:
+          type: integer
+          minimum: 0
+          description: How long the link works. Default 900 (15 minutes), at least 60, at most 86400.
+    StatementTotals:
+      type: object
+      required: [opening_mg, credit_mg, debit_mg, closing_mg]
+      description: "`opening_mg + credit_mg + debit_mg = closing_mg`. Debits are negative."
+      properties:
+        opening_mg:
+          type: integer
+          format: int64
+        credit_mg:
+          type: integer
+          format: int64
+        debit_mg:
+          type: integer
+          format: int64
+        closing_mg:
+          type: integer
+          format: int64
+    StatementLine:
+      type: object
+      required: [line_no, occurred_at, transaction_uuid, type, metal, quantity_mg, amount_paise, rate_paise_g, balance_mg]
+      properties:
+        line_no:
+          type: integer
+        occurred_at:
+          type: string
+          format: date-time
+        transaction_uuid:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [buy_online, buy_counter, sip_buy, withdrawal, adjustment]
+        metal:
+          type: string
+          enum: [gold, silver]
+        quantity_mg:
+          type: integer
+          format: int64
+          description: Positive credits the wallet, negative debits it. A reversal is a movement of its own.
+        amount_paise:
+          type: integer
+          format: int64
+        rate_paise_g:
+          type: integer
+          format: int64
+        balance_mg:
+          type: integer
+          format: int64
+          description: The balance of this metal after the line.
+    Statement:
+      type: object
+      description: One closed month of one customer, made from the ledger. Never edited after it is issued.
+      required: [uuid, month, window_start, window_end, customer, gold, silver, issued_at]
+      properties:
+        uuid:
+          type: string
+          format: uuid
+        month:
+          type: string
+          example: "2026-09"
+        window_start:
+          type: string
+          format: date-time
+        window_end:
+          type: string
+          format: date-time
+        shop:
+          type: string
+          description: The shop's legal name when the statement was issued.
+        customer:
+          type: string
+        gold:
+          $ref: "#/components/schemas/StatementTotals"
+        silver:
+          $ref: "#/components/schemas/StatementTotals"
+        issued_at:
+          type: string
+          format: date-time
+        lines:
+          type: array
+          description: Left out of lists; present on a single statement.
+          items:
+            $ref: "#/components/schemas/StatementLine"
     ReconciliationReport:
       type: object
       description: |

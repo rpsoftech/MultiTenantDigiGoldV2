@@ -895,6 +895,62 @@ type FraudSetting struct {
 	CreatedAt time.Time
 }
 
+type Invoice struct {
+	ID                int64
+	Uuid              string
+	TenantID          int64
+	CustomerID        int64
+	TransactionID     int64
+	TransactionUuid   string
+	Kind              string
+	FiscalYear        string
+	Seq               int32
+	Number            string
+	OriginalInvoiceID *int64
+	IssuedAt          time.Time
+	SupplyAt          time.Time
+	SellerLegalName   string
+	SellerGstin       string
+	SellerStateCode   string
+	SellerAddress     string
+	BuyerName         string
+	BuyerAddress      string
+	Metal             MetalT
+	HsnCode           string
+	QuantityMg        int64
+	RatePaiseG        int64
+	GrossPaise        int64
+	DiscountPaise     int64
+	TotalPaise        int64
+	GstBps            int32
+	TaxablePaise      int64
+	CgstPaise         int64
+	SgstPaise         int64
+	IgstPaise         int64
+	CreatedAt         time.Time
+}
+
+type InvoiceCounter struct {
+	ID         int64
+	TenantID   int64
+	Series     string
+	FiscalYear string
+	LastSeq    int32
+}
+
+type InvoiceProfile struct {
+	ID            int64
+	Uuid          string
+	TenantID      int64
+	LegalName     string
+	Gstin         string
+	StateCode     string
+	Address       string
+	InvoicePrefix string
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
 type KycVerification struct {
 	ID             int64
 	Uuid           string
@@ -1217,6 +1273,45 @@ type StaffUser struct {
 	PasswordHash string
 	Active       bool
 	CreatedAt    time.Time
+}
+
+type Statement struct {
+	ID              int64
+	Uuid            string
+	TenantID        int64
+	CustomerID      int64
+	PeriodStart     time.Time
+	WindowStart     time.Time
+	WindowEnd       time.Time
+	SellerName      string
+	BuyerName       string
+	GoldOpeningMg   int64
+	GoldCreditMg    int64
+	GoldDebitMg     int64
+	GoldClosingMg   int64
+	SilverOpeningMg int64
+	SilverCreditMg  int64
+	SilverDebitMg   int64
+	SilverClosingMg int64
+	LineCount       int32
+	IssuedAt        time.Time
+	CreatedAt       time.Time
+}
+
+type StatementLine struct {
+	ID              int64
+	TenantID        int64
+	StatementID     int64
+	LineNo          int32
+	OccurredAt      time.Time
+	TransactionUuid string
+	EntryUuid       string
+	TxnType         TxnTypeT
+	Metal           MetalT
+	QuantityMg      int64
+	AmountPaise     int64
+	RatePaiseG      int64
+	BalanceMg       int64
 }
 
 type SupportTicket struct {

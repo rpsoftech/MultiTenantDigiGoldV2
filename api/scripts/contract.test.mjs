@@ -74,11 +74,17 @@ test("every route registered by the server is in the spec", () => {
     ["webhooks", "g", "/v1/admin/webhooks"], ["webhooks", "d", "/v1/admin/webhook-deliveries"], ["webhooks", "ig", "/integration/v1"],
     ["support", "g", "/v1/support"], ["support", "pg", "/platform/v1/support"],
     ["fraud", "g", "/v1/admin/fraud"],
+    ["invoice", "inv", "/v1/invoices"], ["invoice", "st", "/v1/statements"], ["invoice", "prof", "/v1/admin/invoice-settings"], ["invoice", "adm", "/v1/admin/invoices"],
   ]) {
     const src3 = readFileSync(join(apiDir, "..", "apps", "api", "internal", file, "http.go"), "utf8");
     for (const m of src3.matchAll(new RegExp(`\\b${variable}\\.(Get|Post|Put|Patch|Delete)\\("([^"]*)"`, "g"))) {
       routes.add(`${m[1].toLowerCase()} ${prefix}${m[2].replace(/:(\w+)/g, "{$1}")}`);
     }
+  }
+  // Invoice also registers the shop details write and the public document download on the /v1 router, as r.
+  const invoiceSrc = readFileSync(join(apiDir, "..", "apps", "api", "internal", "invoice", "http.go"), "utf8");
+  for (const m of invoiceSrc.matchAll(/\br\.(Get|Post|Put|Patch|Delete)\("([^"]+)"/g)) {
+    routes.add(`${m[1].toLowerCase()} /v1${m[2].replace(/:(\w+)/g, "{$1}")}`);
   }
   // Pricing registers its routes on the /v1 router it is handed, as r.
   const pricingSrc = readFileSync(join(apiDir, "..", "apps", "api", "internal", "pricing", "http.go"), "utf8");
