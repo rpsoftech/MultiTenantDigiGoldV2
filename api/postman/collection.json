@@ -10688,6 +10688,1936 @@
       ]
     },
     {
+      "name": "Support",
+      "description": "Support tickets. A customer writes to the shop, shop staff write to the platform. Replies are append-only and every status change is recorded.",
+      "item": [
+        {
+          "name": "List support tickets",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/support/tickets?scope=",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "support",
+                "tickets"
+              ],
+              "query": [
+                {
+                  "key": "scope",
+                  "value": "",
+                  "description": "Staff only. `tenant` lists customer tickets, `platform` lists the tenant's tickets to the platform.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "List support tickets\n\nA customer sees their own tickets to the shop. Tenant staff (owner and counter staff) see the shop's customer tickets\n(`scope=tenant`, the default for them); any staff member sees the tickets they wrote to the platform\n(`scope=platform`, the default for an accountant) and the owner sees all of the tenant's. Newest activity first.\nPage with `after`, the uuid of the last ticket of the previous page: a page that comes back with `next` may have a\nsuccessor."
+          },
+          "response": [
+            {
+              "name": "200 One page of tickets, without messages.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/support/tickets?scope=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "support",
+                    "tickets"
+                  ],
+                  "query": [
+                    {
+                      "key": "scope",
+                      "value": "",
+                      "description": "Staff only. `tenant` lists customer tickets, `platform` lists the tenant's tickets to the platform.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "List support tickets\n\nA customer sees their own tickets to the shop. Tenant staff (owner and counter staff) see the shop's customer tickets\n(`scope=tenant`, the default for them); any staff member sees the tickets they wrote to the platform\n(`scope=platform`, the default for an accountant) and the owner sees all of the tenant's. Newest activity first.\nPage with `after`, the uuid of the last ticket of the previous page: a page that comes back with `next` may have a\nsuccessor."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 Unknown status or scope, or a cursor that is not a uuid (`bad_request`).",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/support/tickets?scope=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "support",
+                    "tickets"
+                  ],
+                  "query": [
+                    {
+                      "key": "scope",
+                      "value": "",
+                      "description": "Staff only. `tenant` lists customer tickets, `platform` lists the tenant's tickets to the platform.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "List support tickets\n\nA customer sees their own tickets to the shop. Tenant staff (owner and counter staff) see the shop's customer tickets\n(`scope=tenant`, the default for them); any staff member sees the tickets they wrote to the platform\n(`scope=platform`, the default for an accountant) and the owner sees all of the tenant's. Newest activity first.\nPage with `after`, the uuid of the last ticket of the previous page: a page that comes back with `next` may have a\nsuccessor."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/support/tickets?scope=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "support",
+                    "tickets"
+                  ],
+                  "query": [
+                    {
+                      "key": "scope",
+                      "value": "",
+                      "description": "Staff only. `tenant` lists customer tickets, `platform` lists the tenant's tickets to the platform.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "List support tickets\n\nA customer sees their own tickets to the shop. Tenant staff (owner and counter staff) see the shop's customer tickets\n(`scope=tenant`, the default for them); any staff member sees the tickets they wrote to the platform\n(`scope=platform`, the default for an accountant) and the owner sees all of the tenant's. Newest activity first.\nPage with `after`, the uuid of the last ticket of the previous page: a page that comes back with `next` may have a\nsuccessor."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/support/tickets?scope=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "support",
+                    "tickets"
+                  ],
+                  "query": [
+                    {
+                      "key": "scope",
+                      "value": "",
+                      "description": "Staff only. `tenant` lists customer tickets, `platform` lists the tenant's tickets to the platform.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "List support tickets\n\nA customer sees their own tickets to the shop. Tenant staff (owner and counter staff) see the shop's customer tickets\n(`scope=tenant`, the default for them); any staff member sees the tickets they wrote to the platform\n(`scope=platform`, the default for an accountant) and the owner sees all of the tenant's. Newest activity first.\nPage with `after`, the uuid of the last ticket of the previous page: a page that comes back with `next` may have a\nsuccessor."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "Open a support ticket",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/support/tickets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "support",
+                "tickets"
+              ]
+            },
+            "description": "Open a support ticket\n\nA customer writes to the shop. Tenant staff write to the platform with the same call. The ticket starts `open` with\nthe text as its first message. A customer may open 5 tickets an hour and write 20 messages in 10 minutes, the\nsame for staff; over that the answer is `429` with `Retry-After`."
+          },
+          "response": [
+            {
+              "name": "200 Same Idempotency-Key, subject and text as an earlier call; the first ticket, nothing written.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/support/tickets",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "support",
+                    "tickets"
+                  ]
+                },
+                "description": "Open a support ticket\n\nA customer writes to the shop. Tenant staff write to the platform with the same call. The ticket starts `open` with\nthe text as its first message. A customer may open 5 tickets an hour and write 20 messages in 10 minutes, the\nsame for staff; over that the answer is `429` with `Retry-After`."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "201 The ticket.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/support/tickets",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "support",
+                    "tickets"
+                  ]
+                },
+                "description": "Open a support ticket\n\nA customer writes to the shop. Tenant staff write to the platform with the same call. The ticket starts `open` with\nthe text as its first message. A customer may open 5 tickets an hour and write 20 messages in 10 minutes, the\nsame for staff; over that the answer is `429` with `Retry-After`."
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 Subject (1 to 120 characters) or text (1 to 4000 characters) invalid, or no Idempotency-Key (`bad_request`, `idempotency_key_required`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/support/tickets",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "support",
+                    "tickets"
+                  ]
+                },
+                "description": "Open a support ticket\n\nA customer writes to the shop. Tenant staff write to the platform with the same call. The ticket starts `open` with\nthe text as its first message. A customer may open 5 tickets an hour and write 20 messages in 10 minutes, the\nsame for staff; over that the answer is `429` with `Retry-After`."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/support/tickets",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "support",
+                    "tickets"
+                  ]
+                },
+                "description": "Open a support ticket\n\nA customer writes to the shop. Tenant staff write to the platform with the same call. The ticket starts `open` with\nthe text as its first message. A customer may open 5 tickets an hour and write 20 messages in 10 minutes, the\nsame for staff; over that the answer is `429` with `Retry-After`."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/support/tickets",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "support",
+                    "tickets"
+                  ]
+                },
+                "description": "Open a support ticket\n\nA customer writes to the shop. Tenant staff write to the platform with the same call. The ticket starts `open` with\nthe text as its first message. A customer may open 5 tickets an hour and write 20 messages in 10 minutes, the\nsame for staff; over that the answer is `429` with `Retry-After`."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "409 The key was used for a different request (`idempotency_key_reused`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/support/tickets",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "support",
+                    "tickets"
+                  ]
+                },
+                "description": "Open a support ticket\n\nA customer writes to the shop. Tenant staff write to the platform with the same call. The ticket starts `open` with\nthe text as its first message. A customer may open 5 tickets an hour and write 20 messages in 10 minutes, the\nsame for staff; over that the answer is `429` with `Retry-After`."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "413",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/support/tickets",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "support",
+                    "tickets"
+                  ]
+                },
+                "description": "Open a support ticket\n\nA customer writes to the shop. Tenant staff write to the platform with the same call. The ticket starts `open` with\nthe text as its first message. A customer may open 5 tickets an hour and write 20 messages in 10 minutes, the\nsame for staff; over that the answer is `429` with `Retry-After`."
+              },
+              "status": "413",
+              "code": 413,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "429",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/support/tickets",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "support",
+                    "tickets"
+                  ]
+                },
+                "description": "Open a support ticket\n\nA customer writes to the shop. Tenant staff write to the platform with the same call. The ticket starts `open` with\nthe text as its first message. A customer may open 5 tickets an hour and write 20 messages in 10 minutes, the\nsame for staff; over that the answer is `429` with `Retry-After`."
+              },
+              "status": "Too Many Requests",
+              "code": 429,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "Read one ticket with its messages and history",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/support/tickets/:uuid",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "support",
+                "tickets",
+                ":uuid"
+              ]
+            },
+            "description": "Read one ticket with its messages and history\n\nA customer reads only their own tickets. Staff read the shop's customer tickets and the tickets to the platform they\nmay see (see the list). Any other ticket, of this tenant or another, is `not_found`. A customer is not told which\nstaff member wrote a reply."
+          },
+          "response": [
+            {
+              "name": "200 The ticket.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/support/tickets/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "support",
+                    "tickets",
+                    ":uuid"
+                  ]
+                },
+                "description": "Read one ticket with its messages and history\n\nA customer reads only their own tickets. Staff read the shop's customer tickets and the tickets to the platform they\nmay see (see the list). Any other ticket, of this tenant or another, is `not_found`. A customer is not told which\nstaff member wrote a reply."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/support/tickets/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "support",
+                    "tickets",
+                    ":uuid"
+                  ]
+                },
+                "description": "Read one ticket with its messages and history\n\nA customer reads only their own tickets. Staff read the shop's customer tickets and the tickets to the platform they\nmay see (see the list). Any other ticket, of this tenant or another, is `not_found`. A customer is not told which\nstaff member wrote a reply."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/support/tickets/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "support",
+                    "tickets",
+                    ":uuid"
+                  ]
+                },
+                "description": "Read one ticket with its messages and history\n\nA customer reads only their own tickets. Staff read the shop's customer tickets and the tickets to the platform they\nmay see (see the list). Any other ticket, of this tenant or another, is `not_found`. A customer is not told which\nstaff member wrote a reply."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "Add a reply",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/support/tickets/:uuid/replies",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "support",
+                "tickets",
+                ":uuid",
+                "replies"
+              ]
+            },
+            "description": "Add a reply\n\nReplies are append-only: there is no way to edit or delete one, a correction is a new reply. A reply by the\nanswering side moves an `open` ticket to `pending`; a reply by the asking side moves a `pending` or `resolved`\nticket back to `open` (a resolved ticket only within 14 days). A closed ticket takes no reply. When the shop answers a\ncustomer, the customer is sent a short message that holds the ticket subject, never the reply text."
+          },
+          "response": [
+            {
+              "name": "200 Same Idempotency-Key and text as an earlier reply; nothing written.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/support/tickets/:uuid/replies",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "support",
+                    "tickets",
+                    ":uuid",
+                    "replies"
+                  ]
+                },
+                "description": "Add a reply\n\nReplies are append-only: there is no way to edit or delete one, a correction is a new reply. A reply by the\nanswering side moves an `open` ticket to `pending`; a reply by the asking side moves a `pending` or `resolved`\nticket back to `open` (a resolved ticket only within 14 days). A closed ticket takes no reply. When the shop answers a\ncustomer, the customer is sent a short message that holds the ticket subject, never the reply text."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "201 The ticket with the new reply.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/support/tickets/:uuid/replies",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "support",
+                    "tickets",
+                    ":uuid",
+                    "replies"
+                  ]
+                },
+                "description": "Add a reply\n\nReplies are append-only: there is no way to edit or delete one, a correction is a new reply. A reply by the\nanswering side moves an `open` ticket to `pending`; a reply by the asking side moves a `pending` or `resolved`\nticket back to `open` (a resolved ticket only within 14 days). A closed ticket takes no reply. When the shop answers a\ncustomer, the customer is sent a short message that holds the ticket subject, never the reply text."
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 Text invalid (1 to 4000 characters) or no Idempotency-Key (`bad_request`, `idempotency_key_required`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/support/tickets/:uuid/replies",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "support",
+                    "tickets",
+                    ":uuid",
+                    "replies"
+                  ]
+                },
+                "description": "Add a reply\n\nReplies are append-only: there is no way to edit or delete one, a correction is a new reply. A reply by the\nanswering side moves an `open` ticket to `pending`; a reply by the asking side moves a `pending` or `resolved`\nticket back to `open` (a resolved ticket only within 14 days). A closed ticket takes no reply. When the shop answers a\ncustomer, the customer is sent a short message that holds the ticket subject, never the reply text."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/support/tickets/:uuid/replies",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "support",
+                    "tickets",
+                    ":uuid",
+                    "replies"
+                  ]
+                },
+                "description": "Add a reply\n\nReplies are append-only: there is no way to edit or delete one, a correction is a new reply. A reply by the\nanswering side moves an `open` ticket to `pending`; a reply by the asking side moves a `pending` or `resolved`\nticket back to `open` (a resolved ticket only within 14 days). A closed ticket takes no reply. When the shop answers a\ncustomer, the customer is sent a short message that holds the ticket subject, never the reply text."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/support/tickets/:uuid/replies",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "support",
+                    "tickets",
+                    ":uuid",
+                    "replies"
+                  ]
+                },
+                "description": "Add a reply\n\nReplies are append-only: there is no way to edit or delete one, a correction is a new reply. A reply by the\nanswering side moves an `open` ticket to `pending`; a reply by the asking side moves a `pending` or `resolved`\nticket back to `open` (a resolved ticket only within 14 days). A closed ticket takes no reply. When the shop answers a\ncustomer, the customer is sent a short message that holds the ticket subject, never the reply text."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "409",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/support/tickets/:uuid/replies",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "support",
+                    "tickets",
+                    ":uuid",
+                    "replies"
+                  ]
+                },
+                "description": "Add a reply\n\nReplies are append-only: there is no way to edit or delete one, a correction is a new reply. A reply by the\nanswering side moves an `open` ticket to `pending`; a reply by the asking side moves a `pending` or `resolved`\nticket back to `open` (a resolved ticket only within 14 days). A closed ticket takes no reply. When the shop answers a\ncustomer, the customer is sent a short message that holds the ticket subject, never the reply text."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "413",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/support/tickets/:uuid/replies",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "support",
+                    "tickets",
+                    ":uuid",
+                    "replies"
+                  ]
+                },
+                "description": "Add a reply\n\nReplies are append-only: there is no way to edit or delete one, a correction is a new reply. A reply by the\nanswering side moves an `open` ticket to `pending`; a reply by the asking side moves a `pending` or `resolved`\nticket back to `open` (a resolved ticket only within 14 days). A closed ticket takes no reply. When the shop answers a\ncustomer, the customer is sent a short message that holds the ticket subject, never the reply text."
+              },
+              "status": "413",
+              "code": 413,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "429",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/support/tickets/:uuid/replies",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "support",
+                    "tickets",
+                    ":uuid",
+                    "replies"
+                  ]
+                },
+                "description": "Add a reply\n\nReplies are append-only: there is no way to edit or delete one, a correction is a new reply. A reply by the\nanswering side moves an `open` ticket to `pending`; a reply by the asking side moves a `pending` or `resolved`\nticket back to `open` (a resolved ticket only within 14 days). A closed ticket takes no reply. When the shop answers a\ncustomer, the customer is sent a short message that holds the ticket subject, never the reply text."
+              },
+              "status": "Too Many Requests",
+              "code": 429,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "Change the status of a ticket",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/support/tickets/:uuid/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "support",
+                "tickets",
+                ":uuid",
+                "status"
+              ]
+            },
+            "description": "Change the status of a ticket\n\nMoves the ticket along the state machine and records who did it and when. `open` to `pending` is for the answering\nside only; a resolved ticket is reopened by the asking side within 14 days, by the answering side at any time;\n`closed` is final. Asking for the status the ticket already has changes nothing and answers `200`. When the shop\nresolves, reopens or closes a customer's ticket the customer is sent a short message with the subject and the status."
+          },
+          "response": [
+            {
+              "name": "200 The ticket in its new status.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/support/tickets/:uuid/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "support",
+                    "tickets",
+                    ":uuid",
+                    "status"
+                  ]
+                },
+                "description": "Change the status of a ticket\n\nMoves the ticket along the state machine and records who did it and when. `open` to `pending` is for the answering\nside only; a resolved ticket is reopened by the asking side within 14 days, by the answering side at any time;\n`closed` is final. Asking for the status the ticket already has changes nothing and answers `200`. When the shop\nresolves, reopens or closes a customer's ticket the customer is sent a short message with the subject and the status."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 Unknown status (`bad_request`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/support/tickets/:uuid/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "support",
+                    "tickets",
+                    ":uuid",
+                    "status"
+                  ]
+                },
+                "description": "Change the status of a ticket\n\nMoves the ticket along the state machine and records who did it and when. `open` to `pending` is for the answering\nside only; a resolved ticket is reopened by the asking side within 14 days, by the answering side at any time;\n`closed` is final. Asking for the status the ticket already has changes nothing and answers `200`. When the shop\nresolves, reopens or closes a customer's ticket the customer is sent a short message with the subject and the status."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/support/tickets/:uuid/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "support",
+                    "tickets",
+                    ":uuid",
+                    "status"
+                  ]
+                },
+                "description": "Change the status of a ticket\n\nMoves the ticket along the state machine and records who did it and when. `open` to `pending` is for the answering\nside only; a resolved ticket is reopened by the asking side within 14 days, by the answering side at any time;\n`closed` is final. Asking for the status the ticket already has changes nothing and answers `200`. When the shop\nresolves, reopens or closes a customer's ticket the customer is sent a short message with the subject and the status."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/support/tickets/:uuid/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "support",
+                    "tickets",
+                    ":uuid",
+                    "status"
+                  ]
+                },
+                "description": "Change the status of a ticket\n\nMoves the ticket along the state machine and records who did it and when. `open` to `pending` is for the answering\nside only; a resolved ticket is reopened by the asking side within 14 days, by the answering side at any time;\n`closed` is final. Asking for the status the ticket already has changes nothing and answers `200`. When the shop\nresolves, reopens or closes a customer's ticket the customer is sent a short message with the subject and the status."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "409",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/support/tickets/:uuid/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "support",
+                    "tickets",
+                    ":uuid",
+                    "status"
+                  ]
+                },
+                "description": "Change the status of a ticket\n\nMoves the ticket along the state machine and records who did it and when. `open` to `pending` is for the answering\nside only; a resolved ticket is reopened by the asking side within 14 days, by the answering side at any time;\n`closed` is final. Asking for the status the ticket already has changes nothing and answers `200`. When the shop\nresolves, reopens or closes a customer's ticket the customer is sent a short message with the subject and the status."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "Escalate a customer ticket to the platform (owner and counter staff)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/support/tickets/:uuid/escalate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "support",
+                "tickets",
+                ":uuid",
+                "escalate"
+              ]
+            },
+            "description": "Escalate a customer ticket to the platform (owner and counter staff)\n\nMakes a new ticket to the platform from a customer ticket. The platform never sees the customer ticket: the new\nticket holds the subject and note written here and the messages named in `copy_messages` (at most 10, copied as they\nwere written, marked `copied`), and no customer identifier and no other message. Each ticket can be escalated once."
+          },
+          "response": [
+            {
+              "name": "200 Same Idempotency-Key as an earlier call; the first escalation, nothing written.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/support/tickets/:uuid/escalate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "support",
+                    "tickets",
+                    ":uuid",
+                    "escalate"
+                  ]
+                },
+                "description": "Escalate a customer ticket to the platform (owner and counter staff)\n\nMakes a new ticket to the platform from a customer ticket. The platform never sees the customer ticket: the new\nticket holds the subject and note written here and the messages named in `copy_messages` (at most 10, copied as they\nwere written, marked `copied`), and no customer identifier and no other message. Each ticket can be escalated once."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "201 The new ticket to the platform.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/support/tickets/:uuid/escalate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "support",
+                    "tickets",
+                    ":uuid",
+                    "escalate"
+                  ]
+                },
+                "description": "Escalate a customer ticket to the platform (owner and counter staff)\n\nMakes a new ticket to the platform from a customer ticket. The platform never sees the customer ticket: the new\nticket holds the subject and note written here and the messages named in `copy_messages` (at most 10, copied as they\nwere written, marked `copied`), and no customer identifier and no other message. Each ticket can be escalated once."
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 Subject or note invalid, or a message to copy is not on this ticket (`bad_request`, `idempotency_key_required`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/support/tickets/:uuid/escalate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "support",
+                    "tickets",
+                    ":uuid",
+                    "escalate"
+                  ]
+                },
+                "description": "Escalate a customer ticket to the platform (owner and counter staff)\n\nMakes a new ticket to the platform from a customer ticket. The platform never sees the customer ticket: the new\nticket holds the subject and note written here and the messages named in `copy_messages` (at most 10, copied as they\nwere written, marked `copied`), and no customer identifier and no other message. Each ticket can be escalated once."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/support/tickets/:uuid/escalate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "support",
+                    "tickets",
+                    ":uuid",
+                    "escalate"
+                  ]
+                },
+                "description": "Escalate a customer ticket to the platform (owner and counter staff)\n\nMakes a new ticket to the platform from a customer ticket. The platform never sees the customer ticket: the new\nticket holds the subject and note written here and the messages named in `copy_messages` (at most 10, copied as they\nwere written, marked `copied`), and no customer identifier and no other message. Each ticket can be escalated once."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/support/tickets/:uuid/escalate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "support",
+                    "tickets",
+                    ":uuid",
+                    "escalate"
+                  ]
+                },
+                "description": "Escalate a customer ticket to the platform (owner and counter staff)\n\nMakes a new ticket to the platform from a customer ticket. The platform never sees the customer ticket: the new\nticket holds the subject and note written here and the messages named in `copy_messages` (at most 10, copied as they\nwere written, marked `copied`), and no customer identifier and no other message. Each ticket can be escalated once."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/support/tickets/:uuid/escalate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "support",
+                    "tickets",
+                    ":uuid",
+                    "escalate"
+                  ]
+                },
+                "description": "Escalate a customer ticket to the platform (owner and counter staff)\n\nMakes a new ticket to the platform from a customer ticket. The platform never sees the customer ticket: the new\nticket holds the subject and note written here and the messages named in `copy_messages` (at most 10, copied as they\nwere written, marked `copied`), and no customer identifier and no other message. Each ticket can be escalated once."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "409 The ticket was already escalated (`already_escalated`), or the key was used for a different request (`idempotency_key_reused`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/support/tickets/:uuid/escalate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "support",
+                    "tickets",
+                    ":uuid",
+                    "escalate"
+                  ]
+                },
+                "description": "Escalate a customer ticket to the platform (owner and counter staff)\n\nMakes a new ticket to the platform from a customer ticket. The platform never sees the customer ticket: the new\nticket holds the subject and note written here and the messages named in `copy_messages` (at most 10, copied as they\nwere written, marked `copied`), and no customer identifier and no other message. Each ticket can be escalated once."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "429",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/support/tickets/:uuid/escalate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "support",
+                    "tickets",
+                    ":uuid",
+                    "escalate"
+                  ]
+                },
+                "description": "Escalate a customer ticket to the platform (owner and counter staff)\n\nMakes a new ticket to the platform from a customer ticket. The platform never sees the customer ticket: the new\nticket holds the subject and note written here and the messages named in `copy_messages` (at most 10, copied as they\nwere written, marked `copied`), and no customer identifier and no other message. Each ticket can be escalated once."
+              },
+              "status": "Too Many Requests",
+              "code": 429,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Support (platform)",
+      "description": "Platform support users work the tickets that tenants wrote to the platform. Customer tickets are never visible here.",
+      "item": [
+        {
+          "name": "List the tickets raised to the platform (platform support)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/v1/support/tickets?tenant=",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "v1",
+                "support",
+                "tickets"
+              ],
+              "query": [
+                {
+                  "key": "tenant",
+                  "value": "",
+                  "description": "Only the tickets of this tenant (its public uuid).",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "List the tickets raised to the platform (platform support)\n\nTickets that tenants wrote to the platform, of every tenant, newest activity first. Customer tickets are never in\nit. Every tenant that appears in a page gets an audit row in its own trail. Not tenant scoped: it is reached on the\nplatform host. The platform sign in is not part of this API yet, so the routes are mounted only where it is wired."
+          },
+          "response": [
+            {
+              "name": "200 One page of tickets, without messages.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/support/tickets?tenant=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "support",
+                    "tickets"
+                  ],
+                  "query": [
+                    {
+                      "key": "tenant",
+                      "value": "",
+                      "description": "Only the tickets of this tenant (its public uuid).",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "List the tickets raised to the platform (platform support)\n\nTickets that tenants wrote to the platform, of every tenant, newest activity first. Customer tickets are never in\nit. Every tenant that appears in a page gets an audit row in its own trail. Not tenant scoped: it is reached on the\nplatform host. The platform sign in is not part of this API yet, so the routes are mounted only where it is wired."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 Unknown status, or a uuid that is not one (`bad_request`).",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/support/tickets?tenant=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "support",
+                    "tickets"
+                  ],
+                  "query": [
+                    {
+                      "key": "tenant",
+                      "value": "",
+                      "description": "Only the tickets of this tenant (its public uuid).",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "List the tickets raised to the platform (platform support)\n\nTickets that tenants wrote to the platform, of every tenant, newest activity first. Customer tickets are never in\nit. Every tenant that appears in a page gets an audit row in its own trail. Not tenant scoped: it is reached on the\nplatform host. The platform sign in is not part of this API yet, so the routes are mounted only where it is wired."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "Read one ticket raised to the platform (platform support)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/v1/support/tickets/:uuid",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "v1",
+                "support",
+                "tickets",
+                ":uuid"
+              ]
+            },
+            "description": "Read one ticket raised to the platform (platform support)\n\nAudited in the tenant's trail, in the same transaction. A customer ticket is `not_found` whatever its uuid."
+          },
+          "response": [
+            {
+              "name": "200 The ticket, with the tenant it belongs to.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/support/tickets/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "support",
+                    "tickets",
+                    ":uuid"
+                  ]
+                },
+                "description": "Read one ticket raised to the platform (platform support)\n\nAudited in the tenant's trail, in the same transaction. A customer ticket is `not_found` whatever its uuid."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Answer a ticket raised to the platform (platform support)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/v1/support/tickets/:uuid/replies",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "v1",
+                "support",
+                "tickets",
+                ":uuid",
+                "replies"
+              ]
+            },
+            "description": "Answer a ticket raised to the platform (platform support)\n\nAppend-only, audited with the platform user and role. Same rules as the tenant side reply; the platform is the answering side."
+          },
+          "response": [
+            {
+              "name": "200 Same Idempotency-Key and text as an earlier reply; nothing written.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/support/tickets/:uuid/replies",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "support",
+                    "tickets",
+                    ":uuid",
+                    "replies"
+                  ]
+                },
+                "description": "Answer a ticket raised to the platform (platform support)\n\nAppend-only, audited with the platform user and role. Same rules as the tenant side reply; the platform is the answering side."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "201 The ticket with the new reply.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/support/tickets/:uuid/replies",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "support",
+                    "tickets",
+                    ":uuid",
+                    "replies"
+                  ]
+                },
+                "description": "Answer a ticket raised to the platform (platform support)\n\nAppend-only, audited with the platform user and role. Same rules as the tenant side reply; the platform is the answering side."
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 Text invalid or no Idempotency-Key (`bad_request`, `idempotency_key_required`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/support/tickets/:uuid/replies",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "support",
+                    "tickets",
+                    ":uuid",
+                    "replies"
+                  ]
+                },
+                "description": "Answer a ticket raised to the platform (platform support)\n\nAppend-only, audited with the platform user and role. Same rules as the tenant side reply; the platform is the answering side."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "Change the status of a ticket raised to the platform (platform support)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/v1/support/tickets/:uuid/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "v1",
+                "support",
+                "tickets",
+                ":uuid",
+                "status"
+              ]
+            },
+            "description": "Change the status of a ticket raised to the platform (platform support)\n\nSame state machine as the tenant side; the platform is the answering side. Audited with the platform user and role."
+          },
+          "response": [
+            {
+              "name": "200 The ticket in its new status.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/support/tickets/:uuid/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "support",
+                    "tickets",
+                    ":uuid",
+                    "status"
+                  ]
+                },
+                "description": "Change the status of a ticket raised to the platform (platform support)\n\nSame state machine as the tenant side; the platform is the answering side. Audited with the platform user and role."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 Unknown status (`bad_request`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/support/tickets/:uuid/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "support",
+                    "tickets",
+                    ":uuid",
+                    "status"
+                  ]
+                },
+                "description": "Change the status of a ticket raised to the platform (platform support)\n\nSame state machine as the tenant side; the platform is the answering side. Audited with the platform user and role."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/support/tickets/:uuid/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "support",
+                    "tickets",
+                    ":uuid",
+                    "status"
+                  ]
+                },
+                "description": "Change the status of a ticket raised to the platform (platform support)\n\nSame state machine as the tenant side; the platform is the answering side. Audited with the platform user and role."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/support/tickets/:uuid/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "support",
+                    "tickets",
+                    ":uuid",
+                    "status"
+                  ]
+                },
+                "description": "Change the status of a ticket raised to the platform (platform support)\n\nSame state machine as the tenant side; the platform is the answering side. Audited with the platform user and role."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/support/tickets/:uuid/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "support",
+                    "tickets",
+                    ":uuid",
+                    "status"
+                  ]
+                },
+                "description": "Change the status of a ticket raised to the platform (platform support)\n\nSame state machine as the tenant side; the platform is the answering side. Audited with the platform user and role."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "409",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/support/tickets/:uuid/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "support",
+                    "tickets",
+                    ":uuid",
+                    "status"
+                  ]
+                },
+                "description": "Change the status of a ticket raised to the platform (platform support)\n\nSame state machine as the tenant side; the platform is the answering side. Audited with the platform user and role."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Reconciliation",
       "description": "Daily reports that compare the shop's payment gateway with its purchases and ledger. Read only; a finding never changes the ledger.",
       "item": [
@@ -11301,6 +13231,162 @@
               },
               "status": "Forbidden",
               "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/reconciliation/days/:date/versions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "reconciliation",
+                    "days",
+                    ":date",
+                    "versions"
+                  ],
+                  "variable": [
+                    {
+                      "key": "date",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Every version of one business day's report (owner, accountant)\n\nNewest first, without findings. A new version exists only when a re-run came to a different result."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "409",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/reconciliation/days/:date/versions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "reconciliation",
+                    "days",
+                    ":date",
+                    "versions"
+                  ],
+                  "variable": [
+                    {
+                      "key": "date",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Every version of one business day's report (owner, accountant)\n\nNewest first, without findings. A new version exists only when a re-run came to a different result."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "413",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/reconciliation/days/:date/versions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "reconciliation",
+                    "days",
+                    ":date",
+                    "versions"
+                  ],
+                  "variable": [
+                    {
+                      "key": "date",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Every version of one business day's report (owner, accountant)\n\nNewest first, without findings. A new version exists only when a re-run came to a different result."
+              },
+              "status": "413",
+              "code": 413,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "429",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/reconciliation/days/:date/versions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "reconciliation",
+                    "days",
+                    ":date",
+                    "versions"
+                  ],
+                  "variable": [
+                    {
+                      "key": "date",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Every version of one business day's report (owner, accountant)\n\nNewest first, without findings. A new version exists only when a re-run came to a different result."
+              },
+              "status": "Too Many Requests",
+              "code": 429,
               "header": [],
               "body": "",
               "_postman_previewlanguage": "text"

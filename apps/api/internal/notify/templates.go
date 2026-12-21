@@ -22,6 +22,8 @@ const (
 	KindSIPCancelled         = "sip.cancelled"
 	KindKYCVerified          = "kyc.verified"
 	KindKYCRejected          = "kyc.rejected"
+	KindSupportReply         = "support.reply"
+	KindSupportStatus        = "support.status"
 )
 
 // Template is the fixed wording of one kind. Text holds {name} placeholders filled from the parameters.
@@ -93,6 +95,14 @@ var templates = map[string]Template{
 		Params:  []string{"shop", "reason"},
 		Subject: "Your KYC could not be verified",
 		Text:    "{shop}: we could not verify your KYC: {reason}. You can try again with the right details."},
+	KindSupportReply: {Name: "support_reply",
+		Params:  []string{"shop", "subject"},
+		Subject: "New reply to your support request",
+		Text:    "{shop}: there is a new reply to your support request \"{subject}\". Open the app to read it."},
+	KindSupportStatus: {Name: "support_status",
+		Params:  []string{"shop", "subject", "status"},
+		Subject: "Your support request is {status}",
+		Text:    "{shop}: your support request \"{subject}\" is now {status}."},
 }
 
 // Kinds lists every kind that has a template.

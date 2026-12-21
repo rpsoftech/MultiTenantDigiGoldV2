@@ -242,6 +242,12 @@ var readOnlyWrites = map[string]string{
 	"POST /v1/admin/exports":                               "registers a request for an export of the tenant's own data (idempotent on its key, audited), no balances; owner only, covered by export_test.go",
 	"POST /v1/admin/exports/:uuid/link":                    "signs an expiring download link for the tenant's own export (audited), no balances; owner only, covered by export_test.go",
 	"POST /integration/v1/webhook-deliveries/:uuid/resend": "same re-send by API key with the webhooks:write scope, no balances; covered by webhooks_test.go",
+	"POST /v1/support/tickets":                             "opens a support ticket (a customer to the tenant, tenant staff to the platform), no balances; idempotent on the key, covered by support_test.go",
+	"POST /v1/support/tickets/:uuid/replies":               "appends a reply to a support ticket, no balances; idempotent on the key, covered by support_test.go",
+	"POST /v1/support/tickets/:uuid/status":                "moves a support ticket along its state machine, no balances; a repeat is a no-op, covered by support_test.go",
+	"POST /v1/support/tickets/:uuid/escalate":              "copies chosen messages of a customer ticket into a new ticket to the platform, no balances; idempotent on the key, covered by support_test.go",
+	"POST /platform/v1/support/tickets/:uuid/replies":      "platform support answers a ticket raised to the platform, no balances; idempotent on the key, covered by support_test.go",
+	"POST /platform/v1/support/tickets/:uuid/status":       "platform support moves a ticket raised to the platform, no balances; a repeat is a no-op, covered by support_test.go",
 }
 
 // ledgerWriters are the packages that call ledger.Post or ledger.Reverse, with the test that replays each.

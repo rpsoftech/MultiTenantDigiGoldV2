@@ -38,6 +38,9 @@ var ExportTables = []ExportTable{
 	{Name: "fraud_decisions"},
 	{Name: "recon_reports"},
 	{Name: "recon_findings"},
+	{Name: "support_tickets"},
+	{Name: "support_ticket_messages"},
+	{Name: "support_ticket_transitions"},
 	{Name: "audit_logs"},
 	{Name: "tenant_exports"},
 }
@@ -61,7 +64,6 @@ var ExportExcluded = map[string]string{
 	"notifications":             "message delivery queue",
 	"counter_credit_otps":       "one time code hashes",
 	"config_versions":           "tenant configuration owned by the render engine, exported with it later",
-	"support_tickets":           "not used yet",
 	"reconciliation_runs":       "replaced by recon_reports",
 	"vendor_orders":             "vendor platform data, not the tenant's",
 	"vendor_audit":              "vendor platform data, not the tenant's",
