@@ -33,7 +33,7 @@ describe('TenantService', () => {
     delete process.env['TRUST_PROXY'];
   });
 
-  it('prefers forwarded host only when proxy is trusted', async () => {
+  it('never prefers a forwarded host, even when the environment trusts a proxy', async () => {
     process.env['TRUST_PROXY'] = 'true';
     const source = new InMemoryConfigSource();
     source.addTenant('t-one', ['one.test'], sampleConfig('One'));
@@ -43,7 +43,9 @@ describe('TenantService', () => {
         { provide: REQUEST, useValue: new Request('http://x/', { headers: { host: 'internal', 'x-forwarded-host': 'one.test' } }) },
       ],
     });
-    expect((await TestBed.inject(TenantService).load())?.tenantId).toBe('t-one');
+    const svc = TestBed.inject(TenantService);
+    expect(svc.host()).toBe('internal');
+    expect(await svc.load()).toBeNull();
   });
 
   it('ignores forwarded host when proxy is not trusted', async () => {

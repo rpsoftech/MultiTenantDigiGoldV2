@@ -6,11 +6,40 @@ import {
 } from '@angular/ssr/node';
 import express from 'express';
 import { join } from 'node:path';
+import { apiTenantLookup, HostGuard } from './server/host-guard';
 
 const browserDistFolder = join(import.meta.dirname, '../browser');
 
 const app = express();
-const angularApp = new AngularNodeAppEngine();
+// The host guard below is the host check, so the engine accepts whatever passes it. No forwarded header is trusted,
+// whatever the environment says: the guard only looks at Host.
+const angularApp = new AngularNodeAppEngine({ allowedHosts: ['*'], trustProxyHeaders: [] });
+
+const apiOrigin = process.env['API_ORIGIN'];
+const hostGuard = new HostGuard({
+  env: process.env,
+  lookup: apiOrigin ? apiTenantLookup(apiOrigin) : undefined,
+});
+
+/**
+ * Reject unknown hosts before anything else is served.
+ */
+app.use((req, res, next) => {
+  // Only a path may follow the host. An absolute target, or one URL parsing reads as protocol-relative ("//" or
+  // "/\\"), names another host.
+  if (!/^\/(?![/\\])/.test(req.url)) {
+    res.status(400).type('text/plain').send('Bad request');
+    return;
+  }
+  hostGuard
+    .check(req.headers.host)
+    .then((verdict) => {
+      if (verdict === 'allowed') next();
+      else if (verdict === 'unavailable') res.status(503).type('text/plain').send('Try again shortly');
+      else res.status(400).type('text/plain').send('Unknown host');
+    })
+    .catch(next);
+});
 
 /**
  * Example Express Rest API endpoints can be defined here.
