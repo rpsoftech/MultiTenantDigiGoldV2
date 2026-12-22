@@ -1,6 +1,6 @@
-# Shared service definitions. Combine with one environment file:
-#   docker compose -f compose.yml -f compose.local.yml up
-# Images are built or pulled per environment, see the overrides.
+# Shared service definitions.
+#   local:   docker compose -f compose.yml -f compose.local.yml up
+#   servers: docker compose -f compose.server.yml (which extends the services here)
 name: digigold
 
 x-service: &service
@@ -164,19 +164,5 @@ services:
       retries: 5
       start_period: 20s
 
-  caddy:
-    <<: *service
-    image: caddy:2.10-alpine
-    depends_on:
-      api: { condition: service_healthy }
-      web: { condition: service_healthy }
-    volumes:
-      - caddy_data:/data
-      - caddy_config:/config
-
 networks:
   internal: {}
-
-volumes:
-  caddy_data: {}
-  caddy_config: {}

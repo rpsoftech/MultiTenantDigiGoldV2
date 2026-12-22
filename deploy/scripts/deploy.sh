@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Deploy a release on the server. Usage: deploy.sh <staging|production> <image-tag>
-# Run from the server deploy directory (default /opt/digigold) which holds:
-#   compose/ (synced from the repo), .env (secrets, never in git), .release/ (state)
+# Run from the deploy directory of the server's checkout (<repo>/deploy), which holds compose/ and .release/ (state).
+# Settings and secrets come from .env in that directory or, when there is none, in the repository root.
+# Uses compose/compose.server.yml, plus compose/compose.proxy.yml when the server has one (docs/deployment.md).
 # Pulls images, applies database migrations, restarts the stack, waits for health.
 # With BACKUP_STORE=local the backup folder is mounted (compose.backup.yml), and with CHANGELOG_ARCHIVE=local the
 # change log archive folder (compose.changelog.yml). A one-off container checks that the image user can write to each
@@ -18,15 +19,25 @@ ROOT="${DEPLOY_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 STATE="$ROOT/.release"
 HEALTH_TIMEOUT="${HEALTH_TIMEOUT:-120}"
 
-case "$ENVIRONMENT" in staging | production) ;; *) echo "bad environment: $ENVIRONMENT" >&2; exit 2 ;; esac
+# The api serves its docs on staging only.
+case "$ENVIRONMENT" in
+  staging) export API_DOCS_ENABLED=true ;;
+  production) export API_DOCS_ENABLED=false ;;
+  *) echo "bad environment: $ENVIRONMENT" >&2; exit 2 ;;
+esac
 [[ "$TAG" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "bad tag: $TAG" >&2; exit 2; }
+
+ENV_FILE="$ROOT/.env"
+[[ -f "$ENV_FILE" ]] || ENV_FILE="$ROOT/../.env"
+FILES=(-f "$ROOT/compose/compose.server.yml")
+[[ -f "$ROOT/compose/compose.proxy.yml" ]] && FILES+=(-f "$ROOT/compose/compose.proxy.yml")
 
 EXTRA_FILES=()
 
 compose() {
   IMAGE_TAG="$1" docker compose --project-directory "$ROOT/compose" \
-    --env-file "$ROOT/.env" \
-    -f "$ROOT/compose/compose.yml" -f "$ROOT/compose/compose.$ENVIRONMENT.yml" \
+    --env-file "$ENV_FILE" \
+    "${FILES[@]}" \
     ${EXTRA_FILES[@]+"${EXTRA_FILES[@]}"} "${@:2}"
 }
 
@@ -58,7 +69,9 @@ mkdir -p "$STATE"
 # One deploy at a time. The database also serialises migrators with an advisory lock; this lock stops two
 # deploys from racing on "up" and on the release state files.
 if command -v flock > /dev/null 2>&1; then
-  exec 9> "$STATE/deploy.lock"
+  # update.sh already holds this lock on fd 9: opening the file again would release it for a moment. The flock
+  # below then only confirms it, and fails when fd 9 is not the lock.
+  [[ -n "${DEPLOY_LOCK_INHERITED:-}" ]] || exec 9> "$STATE/deploy.lock"
   flock -n 9 || { echo "another deploy is running (lock $STATE/deploy.lock)" >&2; exit 3; }
 fi
 

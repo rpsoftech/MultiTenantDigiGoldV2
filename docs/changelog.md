@@ -126,7 +126,7 @@ With `CHANGELOG_ARCHIVE=local` one folder of the server is mounted into the work
 it has no mount.
 
 - The mount is in `deploy/compose/compose.changelog.yml`. `deploy.sh` adds it when `CHANGELOG_ARCHIVE=local`, also on a
-  rollback. A `docker compose up` or `run` by hand must add `-f compose/compose.changelog.yml` too, or it recreates the
+  rollback. A `docker compose up` or `run` by hand must add `-f compose/compose.server.yml -f compose/compose.changelog.yml` too, or it recreates the
   worker without the mount and new archive files are lost with it. Local development:
   `docker compose -f compose.yml -f compose.local.yml -f compose.changelog.yml up` with a `CHANGELOG_ARCHIVE_HOST_DIR`
   of your own.

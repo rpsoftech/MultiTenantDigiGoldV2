@@ -1,7 +1,7 @@
 name: Release
 
-# A version tag vX.Y.Z on main deploys to production and publishes release notes.
-# The production environment must have required reviewers set in repository settings.
+# A version tag vX.Y.Z on main builds the release images and publishes release notes. Nothing is deployed from
+# here: production is updated on the server with deploy/scripts/update.sh (docs/release.md).
 on:
   push:
     tags: ["v[0-9]*.[0-9]*.[0-9]*"]
@@ -64,11 +64,3 @@ jobs:
           flags=()
           case "$TAG" in *-*) flags+=(--prerelease) ;; esac
           gh release create "$TAG" --title "$TAG" --notes-file RELEASE_NOTES.md "${flags[@]}"
-
-  deploy:
-    needs: build
-    uses: ./.github/workflows/deploy-server.yml
-    with:
-      environment: production
-      tag: ${{ github.ref_name }}
-    secrets: inherit

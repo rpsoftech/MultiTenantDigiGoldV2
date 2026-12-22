@@ -30,7 +30,7 @@ worker.
 | `BACKUP_HOST_DIR` | Folder **on the server** mounted there. Default `/opt/digigold/backups`. |
 
 - The mount is in `deploy/compose/compose.backup.yml`. `deploy.sh` adds it when `BACKUP_STORE=local`, also on a rollback.
-  A `docker compose up` or `run` by hand must add `-f compose/compose.backup.yml` too, or it recreates the containers
+  A `docker compose up` or `run` by hand must add `-f compose/compose.server.yml -f compose/compose.backup.yml` too, or it recreates the containers
   without the mount and new backups are lost with them. Local development:
   `docker compose -f compose.yml -f compose.local.yml -f compose.backup.yml up` with a `BACKUP_HOST_DIR` of your own.
 - The folder belongs to uid and gid `10001`, the fixed user of the api image. Creating it is a one time step, see

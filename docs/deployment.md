@@ -2,11 +2,13 @@
 
 ## Runtime
 
-Every service runs as a container. Caddy is the only public entry point.
+Every service runs as a container. On a server the reverse proxy is the server's own, outside compose, and is the only public entry point.
 
-- `worker`: the api image started with the worker entrypoint (`/usr/local/bin/worker`). It consumes events (one time codes, customer messages), runs the outbox recovery job and the SIP scheduler, and serves only `/healthz` and `/readyz` on `WORKER_HTTP_ADDR` (default `:8083`, not routed by Caddy). The api serves requests without it and events wait in the database until a worker runs, so deploy and restart it independently. See [architecture.md](architecture.md).
+- `worker`: the api image started with the worker entrypoint (`/usr/local/bin/worker`). It consumes events (one time codes, customer messages), runs the outbox recovery job and the SIP scheduler, and serves only `/healthz` and `/readyz` on `WORKER_HTTP_ADDR` (default `:8083`, not routed by the reverse proxy). The api serves requests without it and events wait in the database until a worker runs, so deploy and restart it independently. See [architecture.md](architecture.md).
 - `api`, `rates`, `vendor`, `web`: images built from `deploy/docker/*.Dockerfile`, published to GHCR as `digigold-<service>:<tag>`.
-- `caddy`: terminates TLS and routes `/api/*` to the api and everything else to the web SSR server. The `Host` header is passed through, because tenants are identified by domain.
+- Reverse proxy (not part of compose on staging and production): terminates TLS and routes `/api/*` to the api and everything else to the web SSR server. The `Host` header is passed through unchanged, because tenants are identified by domain. Local development runs Caddy in compose (`compose.local.yml`, plain http).
+- Compose files: `compose.server.yml` is the one file for staging and production. It takes the service definitions from `compose.yml` (`extends`) and adds the registry images and the two published ports. Local development uses `compose.yml` with `compose.local.yml`.
+- Published ports on a server: api `127.0.0.1:8080` and web `127.0.0.1:4000` (`BIND_ADDRESS`, `API_PORT`, `WEB_PORT` in `.env`). rates, vendor and worker publish nothing. Never set `BIND_ADDRESS` to a public address without a firewall: Docker opens published ports past most host firewall rules, and the api trusts proxy headers from private addresses.
 - Database and redis are external on staging and production (managed or separate host, in India). Local compose runs its own.
 
 ## PostgreSQL version
@@ -27,44 +29,86 @@ Raising the major version is a manual change on each server, in this order: stag
 
 Keep the old volume until production has run on the new version for a full day. A managed database follows the provider's own upgrade procedure, with the same backup first.
 
-## Certificates
+## Reverse proxy
+
+[`deploy/caddy/Caddyfile.server.example`](../deploy/caddy/Caddyfile.server.example) is a working sample for Caddy installed on the server. It sends `/api/*` to `127.0.0.1:8080` and everything else to `127.0.0.1:4000`, passes `Host` unchanged, sets the security headers, and issues certificates:
 
 - `PLATFORM_DOMAIN` and `*.PLATFORM_DOMAIN`: normal automatic certificates. Wildcard needs a DNS challenge, so subdomains are served per name until a DNS provider module is chosen.
-- Tenant custom domains: Caddy issues on demand. Before issuing it calls `TLS_ASK_URL` with `?domain=<host>`. The api must return `200` for a domain that belongs to an active tenant and `404` otherwise. Without this endpoint on-demand TLS must stay off, or anyone could force issuance.
-- The api endpoint `/internal/tls/ask` exists. It needs the shared secret `TLS_ASK_TOKEN` and is not registered when that is empty. Caddy sends the secret as the `token` query parameter, so `TLS_ASK_URL` carries it. The staging and production compose files build that URL from `TLS_ASK_TOKEN` in the server `.env`.
-- Staging uses the Let's Encrypt staging CA by default, so tests do not hit production rate limits.
+- Tenant custom domains: on demand. Before issuing, the proxy calls the api at `/internal/tls/ask?token=...&domain=<host>`. The api returns `200` for a domain that belongs to an active tenant and `404` otherwise. Without this check on-demand TLS must stay off, or anyone could force issuance. The api registers the route only when `TLS_ASK_TOKEN` is set in `.env`; give the proxy the same value in its own environment. Do not route `/internal/*` from outside (the sample does not).
+- On staging use the Let's Encrypt staging CA (commented line in the sample), so tests do not hit production rate limits.
+
+Another proxy works when it does the same: route by path, keep `Host`, and **replace** `X-Forwarded-For` with the client address (nginx: `proxy_set_header X-Forwarded-For $remote_addr;` and `proxy_set_header Host $host;`). A forwarded value supplied by the client must not survive, because rate limits and audit entries use it.
+
+### Client addresses (`TRUSTED_PROXIES`)
+
+The api believes `X-Forwarded-For` only from trusted peers. Left empty it trusts loopback and private ranges, which covers a proxy on the same server: through a published port its requests arrive from the Docker network gateway. So leave it empty, and remove any value that named a proxy container. To narrow it, set the gateway address of the compose network (`docker network inspect digigold_internal`), or the proxy network's subnet with the override below, then check that the client address in the api log is the real one and not the gateway.
+
+### Proxy running in Docker
+
+A proxy in a container cannot reach the host's `127.0.0.1`. Create `deploy/compose/compose.proxy.yml` on the server (ignored by git; `deploy.sh` adds it when it exists) to join api and web to the proxy's network:
+
+```yaml
+services:
+  api:
+    networks:
+      internal: {}
+      proxy: { aliases: [digigold-api] }
+  web:
+    networks:
+      internal: {}
+      proxy: { aliases: [digigold-web] }
+networks:
+  proxy:
+    external: true
+    name: your_proxy_network
+```
+
+The proxy then uses `digigold-api:8080` and `digigold-web:4000`, also in the certificate check URL.
 
 ## Secrets and environment
 
-Nothing secret is in git. The server holds `/opt/digigold/.env` (path set by variable `DEPLOY_PATH`), created by hand once from `.env.example`. Compose refuses to start when a required value is missing.
+Nothing secret is in git. The server holds `.env` in the root of its checkout (or `deploy/.env`, which wins when both exist), created by hand once from `.env.example`. Compose refuses to start when a required value is missing. `.env` is ignored by git, so updates never touch it.
 
-GitHub environments `staging` and `production` hold:
-
-| Name | Kind | Meaning |
-| --- | --- | --- |
-| `DEPLOY_HOST` | secret | server address |
-| `DEPLOY_USER` | secret | ssh user |
-| `DEPLOY_SSH_KEY` | secret | private key for that user, deploy only |
-| `DEPLOY_KNOWN_HOSTS` | secret | pinned host key line |
-| `DEPLOY_PATH` | variable | default `/opt/digigold` |
-
-Set required reviewers on the `production` environment. The server runs `docker login ghcr.io` once with a read-only package token.
-
-If `DEPLOY_HOST` is not set the deploy job logs a warning and skips, so the pipeline is safe before servers exist.
+GitHub holds no server secrets: no workflow connects to a server, so the old `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` secrets and the `DEPLOY_PATH` variable can be deleted. The server needs a login that can read packages (`docker login ghcr.io`) and its checkout must be able to `git fetch`, as it already can.
 
 ## Pipeline
 
 | Event | Workflow | Result |
 | --- | --- | --- |
-| PR touching deploy or workflow files | `deploy-checks` | compose config, caddy validate, actionlint, hadolint, shellcheck, secrets guard, changelog render |
+| PR touching deploy or workflow files | `deploy-checks` | compose config, caddy validate (local and sample proxy files), actionlint, hadolint, shellcheck, secrets guard, changelog render |
 | PR opened or edited | `pr-title` | title must be a semantic commit |
-| merge to `staging/phase-N` or `main` | `staging` | build images tagged `sha-<12 chars>`, deploy to staging |
-| tag `vX.Y.Z` on `main` | `release` | build images tagged `vX.Y.Z`, publish release notes, deploy to production after approval |
-| manual | `rollback` | restore a tag or the previous release |
+| merge to `staging/phase-N` or `main` | `staging` | build and push images tagged `sha-<12 chars>` |
+| tag `vX.Y.Z` on `main` | `release` | build and push images tagged `vX.Y.Z`, publish release notes |
 
-The staging job is also the server update hook: each run syncs `deploy/compose`, `deploy/caddy` and `deploy/scripts` to the server before it runs `deploy.sh`, so server config never drifts from the deployed branch.
+CI only builds and pushes images. Nothing is deployed until someone runs `update.sh` on the server (see [Updating a server](#updating-a-server)).
 
 Services whose source is not in the tree yet (no `go.mod` or `package.json`) are skipped by the image build.
+
+## Updating a server
+
+Running the command is the deployment, and on production it is also the approval: there is no GitHub approval step any more, so only people who may release to production get a shell on that server.
+
+Run it from the server's checkout (here `/opt/digigold`):
+
+```sh
+deploy/scripts/update.sh staging                 # head of STAGING_BRANCH (default staging/phase-1)
+deploy/scripts/update.sh staging main            # another branch, a version tag or a commit
+deploy/scripts/update.sh production v1.2.0       # production takes a version tag only
+```
+
+`update.sh` does, in order:
+
+1. Takes `deploy/.release/update.lock` and `deploy.lock`, so two updates, or an update and a `rollback.sh`, cannot overlap (the second one exits with code 3).
+2. Stops (code 5) if a tracked file was changed on the server, then fetches with the checkout's own remote (`origin`, or `UPDATE_REMOTE`) and resolves the commit.
+3. Checks that all four images `digigold-{api,web,vendor,rates}` exist for it (tag `sha-<12 chars>`, or the version tag). If one is missing it stops with exit code 4 and nothing on the server changes: CI is still building or has failed, or the registry login is missing.
+4. Switches the checkout to that commit (detached HEAD). Untracked and ignored files such as `.env` are never overwritten: if the commit would do that, git refuses and nothing changes.
+5. Runs that commit's `deploy.sh` (pull, migrate, start, health check, roll back). With `BACKUP_STORE=local` it adds `compose.backup.yml` from the checkout, and with `CHANGELOG_ARCHIVE=local` `compose.changelog.yml`, and checks the [backup folder](#backup-folder) and the [change log archive folder](#change-log-archive-folder) first.
+
+Nothing is built on the server. A change to `update.sh` itself takes effect from the next run. When `deploy.sh` fails, the old containers keep running (or are rolled back) but the checkout stays on the new commit.
+
+### Automatic updates (optional, not set up)
+
+Staging could poll with a systemd timer or cron entry that runs `update.sh staging` as the deploy user every few minutes; a run before CI has finished stops at the image check. It is not set up on purpose: it would also run the migration step and health checks for an unchanged release each time, so add a "same commit as current" check before turning one on. Do not put production on a timer.
 
 ## Migrations
 
@@ -76,15 +120,29 @@ Services whose source is not in the tree yet (no `go.mod` or `package.json`) are
 
 ## First deploy runbook (staging or production)
 
-1. **Server.** A plain VPS in India with Docker and the compose plugin, `flock` (util-linux), and a deploy user in the `docker` group. Create `/opt/digigold` (or your `DEPLOY_PATH`) owned by that user. Open ports 80, 443 (tcp and udp). Point `PLATFORM_DOMAIN` and `*.PLATFORM_DOMAIN` DNS at the server. Run `docker login ghcr.io` once with a read-only package token.
+1. **Server.** A plain VPS in India with Docker and the compose plugin, `git`, `flock` (util-linux), a reverse proxy, and a deploy user in the `docker` group who owns a full (not shallow) checkout of the repository, here `/opt/digigold`. Open ports 80, 443 (tcp and udp). Point `PLATFORM_DOMAIN` and `*.PLATFORM_DOMAIN` DNS at the server. As the deploy user, run `docker login ghcr.io` once with a token that can only read packages (`read:packages`); the password is typed at the prompt, never put on the command line.
 2. **Database and redis.** Create the Postgres database (version in `deploy/postgres-version`) with an owner user, and a redis. Put their URLs in `.env`. Nothing else to create: the first migration creates the application role.
-3. **`/opt/digigold/.env`.** Copy `.env.example`, fill it, `chmod 600`. Required (compose refuses to start without them): `APP_ENV`, `DATABASE_URL` (owner role), `REDIS_URL`, `AUTH_SECRET` (at least 32 characters, `openssl rand -base64 48`), `RATES_INGEST_TOKEN`, `VENDOR_SECRET_KEY` (`openssl rand -base64 32`), `IMAGE_REGISTRY`, `PLATFORM_DOMAIN`, `ACME_EMAIL`. Also set `TLS_ASK_TOKEN`, `SECRETS_KEYS` and `SECRETS_ACTIVE_KEY`. Leave `ACME_CA` empty on production. Optional keys (`DATABASE_ROLE`, `TRUSTED_PROXIES`, `KYC_*`, notification and worker settings) are in `.env.example`.
+3. **`.env` in the checkout root.** Copy `.env.example`, fill it, `chmod 600`. Required (compose refuses to start without them): `APP_ENV`, `DATABASE_URL` (owner role), `REDIS_URL`, `AUTH_SECRET` (at least 32 characters, `openssl rand -base64 48`), `RATES_INGEST_TOKEN`, `VENDOR_SECRET_KEY` (`openssl rand -base64 32`), `IMAGE_REGISTRY`, `PLATFORM_DOMAIN`. Also set `TLS_ASK_TOKEN`, `SECRETS_KEYS` and `SECRETS_ACTIVE_KEY`. Optional keys (`DATABASE_ROLE`, `TRUSTED_PROXIES`, `KYC_*`, notification and worker settings) are in `.env.example`.
    For backups and tenant exports also create the [backup folder](#backup-folder), and for the change log archive the
    [change log archive folder](#change-log-archive-folder).
 4. **No payment keys in env.** Razorpay and other provider credentials are per tenant, stored encrypted in the database under `SECRETS_KEYS`, and entered through the admin. Do not add them to `.env`. Losing `SECRETS_KEYS` loses every stored credential: back it up outside the server.
-5. **GitHub environment.** In the `staging` and `production` environments set the secrets `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` and the optional variable `DEPLOY_PATH`. Add required reviewers on `production`.
-6. **First deploy.** Merge to `staging/phase-N` (staging) or push a `vX.Y.Z` tag on `main` (production). The workflow syncs `compose`, `caddy` and `scripts`, then `deploy.sh` pulls, migrates, starts and waits up to 120 s for every container to be healthy. First run: `history.log` shows `deployed <tag>`.
-7. **Health checks.** On the server `docker compose ... ps` shows every service `healthy`. The api `/healthz` is not routed by Caddy: check it on the server with `docker compose exec api wget -qO- http://127.0.0.1:8080/healthz`, and from outside open `https://$PLATFORM_DOMAIN/` (served by web). Worker health (port 8083) is inside the network only.
+5. **Reverse proxy.** Configure it as in [Reverse proxy](#reverse-proxy).
+6. **First run.** Bring the checkout to a commit that has `update.sh`, then run it:
+
+   ```sh
+   cd /opt/digigold
+   git fetch origin && git checkout staging/phase-1 && git pull
+   deploy/scripts/update.sh staging
+   ```
+
+   For production check out `main` and run `deploy/scripts/update.sh production vX.Y.Z`. `deploy.sh` pulls, migrates, starts and waits up to 120 s for every container to be healthy. First run: `deploy/.release/history.log` shows `deployed <tag>`.
+7. **Health checks.** Every service is `healthy` in:
+
+   ```sh
+   IMAGE_TAG=$(cat deploy/.release/current) docker compose --project-directory deploy/compose --env-file .env -f deploy/compose/compose.server.yml ps
+   ```
+
+   On the server `curl http://127.0.0.1:8080/healthz` checks the api (not routed by the proxy), and from outside open `https://$PLATFORM_DOMAIN/` (served by web). Worker health (port 8083) is inside the compose network only.
 8. **Smoke test.** Check migrations ran (`select count(*) from schema_migrations;` equals the number of files in `db/migrations`), create a tenant, load its storefront by domain, and request an OTP login (the worker sends it, so it also proves the worker and redis).
 9. **Rollback.** See below. A failed migration needs no rollback: nothing was restarted.
 
@@ -142,8 +200,8 @@ database and ship after the next release.
 
 ## Rollback
 
-1. Run workflow `rollback`, choose the environment, leave `tag` blank for the previous release or give a tag such as `v1.2.0`.
-2. Or on the server: `/opt/digigold/scripts/rollback.sh production [tag]`.
+1. On the server: `deploy/scripts/rollback.sh <staging|production>` returns to the previous good release, and `rollback.sh production v1.2.0` to a given image tag. It changes images only and keeps the compose files of the commit that is checked out.
+2. When the older release also needs its own compose files, run `update.sh` with that release instead: `update.sh production v1.2.0`, or `update.sh staging <commit>`. It refuses commits from before `update.sh` existed.
 3. `deploy.sh` also rolls back on its own when the new stack is not healthy within 120 seconds.
 
 Rollback changes images only (`rollback.sh` calls `deploy.sh`, which migrates with the older image: it has nothing new to apply and ignores newer ones). Database migrations are forward only. A migration must stay compatible with the previous release for one version, so a rollback is always safe. Money and ledger data are never reversed by a rollback.
