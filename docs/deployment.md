@@ -39,6 +39,16 @@ Keep the old volume until production has run on the new version for a full day. 
 
 Another proxy works when it does the same: route by path, keep `Host`, and **replace** `X-Forwarded-For` with the client address (nginx: `proxy_set_header X-Forwarded-For $remote_addr;` and `proxy_set_header Host $host;`). A forwarded value supplied by the client must not survive, because rate limits and audit entries use it.
 
+### Hosts the web server answers
+
+The web server renders only for hosts it knows, and answers any other with `400`. It builds server-side requests from the host, so this check stays on even behind a proxy that filters names.
+
+- `PLATFORM_DOMAIN`, its subdomains, and loopback (the container health check): always.
+- Any other host: the web server asks the api (`GET http://api:8080/v1/tenant` with that `Host`) and accepts it when a tenant owns the domain, suspended and lapsed tenants included. A yes is kept for 60 seconds and a no for 10, so a new custom domain works within seconds without a restart. While the api is unreachable, hosts it confirmed earlier keep working and others get `503`.
+- `*.test`: only when `APP_ENV` is neither `staging` nor `production`.
+
+Compose passes `PLATFORM_DOMAIN` and `API_ORIGIN` to `web`; nothing else needs setting.
+
 ### Client addresses (`TRUSTED_PROXIES`)
 
 The api believes `X-Forwarded-For` only from trusted peers. Left empty it trusts loopback and private ranges, which covers a proxy on the same server: through a published port its requests arrive from the Docker network gateway. So leave it empty, and remove any value that named a proxy container. To narrow it, set the gateway address of the compose network (`docker network inspect digigold_internal`), or the proxy network's subnet with the override below, then check that the client address in the api log is the real one and not the gateway.

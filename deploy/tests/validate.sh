@@ -214,6 +214,17 @@ if grep -A2 'handle /api/\*' "$sample" | grep -q 'reverse_proxy 127.0.0.1:8080' 
   && grep -q 'on_demand$' "$sample"; then ok "sample proxy config routes and asks"
 else bad "sample proxy config"; fi
 
+# The web server checks the request host, so it needs the platform domain and the api to ask about tenant domains.
+for env in local server; do
+  blk=$(service "$(dc "$env" config 2>/dev/null || true)" web)
+  if printf '%s\n' "$blk" | grep -q 'PLATFORM_DOMAIN: platform.example.test$' \
+    && printf '%s\n' "$blk" | grep -q 'API_ORIGIN: http://api:8080$' \
+    && printf '%s\n' "$blk" | grep -q 'APP_ENV: test$'; then
+    ok "compose $env web can check hosts"; else bad "compose $env web lacks PLATFORM_DOMAIN, API_ORIGIN or APP_ENV"; fi
+done
+if grep -q '^### Hosts the web server answers' docs/deployment.md; then ok "runbook describes the web host check"
+else bad "docs/deployment.md lacks the web host check"; fi
+
 # One PostgreSQL major version everywhere: every postgres image tag equals deploy/postgres-version.
 pg_want="$(tr -d '[:space:]' < deploy/postgres-version)"
 pg_bad=$(grep -rhoE 'postgres:[0-9][0-9a-z.-]*' .github deploy/compose apps/api/README.md services/*/README.md README.md docs 2>/dev/null \

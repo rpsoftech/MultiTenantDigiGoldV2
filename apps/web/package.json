@@ -7,7 +7,8 @@
     "start": "ng serve",
     "build": "ng build",
     "lint": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.spec.json --noEmit",
-    "test": "ng test --no-watch",
+    "test": "ng test --no-watch && npm run test:ssr",
+    "test:ssr": "ng build --output-path dist/ssr-test && node --test ssr-tests/hosts.test.mjs",
     "serve:ssr": "node dist/web/server/server.mjs"
   },
   "dependencies": {
