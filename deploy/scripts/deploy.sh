@@ -35,6 +35,9 @@ setting() { # args: rendered-config name
   printf '%s\n' "$1" | sed -n "s/^ *$2: *//p" | sed -n 1p | tr -d "\"'\r"
 }
 
+# A path with a "." or ".." segment can name another folder than it reads, which the overlap check would miss.
+has_dot_segment() { [[ "$1/" == */./* || "$1/" == */../* ]]; }
+
 wait_healthy() {
   local tag="$1" deadline=$((SECONDS + HEALTH_TIMEOUT))
   while ((SECONDS < deadline)); do
@@ -77,12 +80,16 @@ fi
 archive="$(setting "$config" CHANGELOG_ARCHIVE | tr '[:upper:]' '[:lower:]')"
 if [[ "$archive" == local ]]; then
   archive_dir="$(setting "$config" CHANGELOG_ARCHIVE_DIR)"
-  if [[ "$archive_dir" != /?* ]]; then
-    echo "CHANGELOG_ARCHIVE=local needs CHANGELOG_ARCHIVE_DIR, an absolute folder path; nothing changed" >&2
+  if [[ "$archive_dir" != /?* ]] || has_dot_segment "$archive_dir"; then
+    echo "CHANGELOG_ARCHIVE=local needs CHANGELOG_ARCHIVE_DIR, an absolute folder path without . or .. ; nothing changed" >&2
     exit 5
   fi
   # Two mounts on one path replace each other, and one inside the other hides files.
   if [[ "$backup_store" == local ]]; then
+    if has_dot_segment "$backup_dir"; then
+      echo "BACKUP_DIR must not contain . or .. segments; nothing changed" >&2
+      exit 5
+    fi
     a="$(printf '%s/' "$archive_dir" | tr -s /)"
     b="$(printf '%s/' "$backup_dir" | tr -s /)"
     if [[ "$a" == "$b"* || "$b" == "$a"* ]]; then

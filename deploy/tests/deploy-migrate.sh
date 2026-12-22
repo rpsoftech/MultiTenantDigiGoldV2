@@ -192,6 +192,15 @@ FAKE_ARCHIVE_DIR=/var/lib/digigold/backups refused "same folder for both"
 FAKE_ARCHIVE_DIR=/var/lib/digigold//backups/ refused "same folder written differently"
 FAKE_ARCHIVE_DIR=/var/lib/digigold/backups/changelog refused "archive inside backups"
 FAKE_ARCHIVE_DIR=/var/lib/digigold refused "backups inside archive"
+# "." and ".." segments would hide an overlap from the comparison, so they are refused.
+FAKE_ARCHIVE_DIR=/var/lib/digigold/changelog/../backups refused "archive reaching backups through .."
+FAKE_ARCHIVE_DIR=/var/lib/digigold/./backups refused "archive reaching backups through ."
+FAKE_ARCHIVE_DIR=/var/lib/digigold/backups/.. refused "archive ending in .."
+FAKE_DIR=/var/lib/digigold/backups/../changelog FAKE_ARCHIVE_DIR=/var/lib/digigold/changelog \
+  refused "backups reaching the archive through .."
+: > "$tmp/log"
+if FAKE_ARCHIVE_DIR=/var/lib/digigold/..changelog run_deploy sha-fff > "$tmp/out" 2>&1; then
+  ok "a name that only starts with dots is allowed"; else bad "dotted name refused: $(cat "$tmp/out")"; fi
 : > "$tmp/log"
 if FAKE_ARCHIVE_DIR=/var/lib/digigold/backups-changelog run_deploy sha-fff > "$tmp/out" 2>&1; then
   ok "a shared name prefix is not an overlap"; else bad "sibling folder refused: $(cat "$tmp/out")"; fi

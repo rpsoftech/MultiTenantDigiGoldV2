@@ -133,7 +133,7 @@ it has no mount.
 - The folder belongs to uid and gid `10001`, the fixed user of the api image. Creating it is a one time step, see
   [deployment.md](deployment.md#change-log-archive-folder). Docker never creates it.
 - Before migrations and `up`, `deploy.sh` writes and removes a test file there from a one-off container of the new image.
-  A missing or read only folder, a `CHANGELOG_ARCHIVE_DIR` that is not absolute, or one that overlaps `BACKUP_DIR`,
+  A missing or read only folder, a `CHANGELOG_ARCHIVE_DIR` that is not absolute or has `.` or `..` segments, or one that overlaps `BACKUP_DIR`,
   stops the deploy with exit code 5 and the running release keeps serving.
 
 ### Who can touch it
