@@ -3,8 +3,9 @@
 # Run from the server deploy directory (default /opt/digigold) which holds:
 #   compose/ (synced from the repo), .env (secrets, never in git), .release/ (state)
 # Pulls images, applies database migrations, restarts the stack, waits for health.
-# With BACKUP_STORE=local the backup folder is mounted (compose.backup.yml) and a one-off container checks that the
-# image user can write to it before anything else happens; a missing or read only folder stops the deploy.
+# With BACKUP_STORE=local the backup folder is mounted (compose.backup.yml), and with CHANGELOG_ARCHIVE=local the
+# change log archive folder (compose.changelog.yml). A one-off container checks that the image user can write to each
+# before anything else happens; a missing or read only folder stops the deploy.
 # Migrations run in a one-off container of the new image BEFORE any running container is touched; when they
 # fail the deploy stops and the running release keeps serving. Migrations are forward only and must stay
 # compatible with the previous release. When the new stack is unhealthy it rolls back to the previous tag
@@ -33,6 +34,9 @@ compose() {
 setting() { # args: rendered-config name
   printf '%s\n' "$1" | sed -n "s/^ *$2: *//p" | sed -n 1p | tr -d "\"'\r"
 }
+
+# A path with a "." or ".." segment can name another folder than it reads, which the overlap check would miss.
+has_dot_segment() { [[ "$1/" == */./* || "$1/" == */../* ]]; }
 
 wait_healthy() {
   local tag="$1" deadline=$((SECONDS + HEALTH_TIMEOUT))
@@ -71,19 +75,48 @@ if [[ "$backup_store" == local ]]; then
     echo "BACKUP_STORE=local needs BACKUP_DIR, an absolute folder path; nothing changed" >&2
     exit 5
   fi
-  EXTRA_FILES=(-f "$ROOT/compose/compose.backup.yml")
+  EXTRA_FILES+=(-f "$ROOT/compose/compose.backup.yml")
+fi
+archive="$(setting "$config" CHANGELOG_ARCHIVE | tr '[:upper:]' '[:lower:]')"
+if [[ "$archive" == local ]]; then
+  archive_dir="$(setting "$config" CHANGELOG_ARCHIVE_DIR)"
+  if [[ "$archive_dir" != /?* ]] || has_dot_segment "$archive_dir"; then
+    echo "CHANGELOG_ARCHIVE=local needs CHANGELOG_ARCHIVE_DIR, an absolute folder path without . or .. ; nothing changed" >&2
+    exit 5
+  fi
+  # Two mounts on one path replace each other, and one inside the other hides files.
+  if [[ "$backup_store" == local ]]; then
+    if has_dot_segment "$backup_dir"; then
+      echo "BACKUP_DIR must not contain . or .. segments; nothing changed" >&2
+      exit 5
+    fi
+    a="$(printf '%s/' "$archive_dir" | tr -s /)"
+    b="$(printf '%s/' "$backup_dir" | tr -s /)"
+    if [[ "$a" == "$b"* || "$b" == "$a"* ]]; then
+      echo "CHANGELOG_ARCHIVE_DIR and BACKUP_DIR must be separate folders, neither inside the other; nothing changed" >&2
+      exit 5
+    fi
+  fi
+  EXTRA_FILES+=(-f "$ROOT/compose/compose.changelog.yml")
 fi
 
 compose "$TAG" pull
 
-# Check the backup folder as the image user, in a one-off container, before migrations and "up".
-# shellcheck disable=SC2016 # BACKUP_DIR is expanded inside the container
-if [[ "$backup_store" == local ]] && ! compose "$TAG" run --rm --no-deps -T --entrypoint sh worker \
-  -c 'f="$(mktemp "$BACKUP_DIR/.write-check.XXXXXX")" && rm -f "$f"'; then
-  echo "$(date -u +%FT%TZ) failed $TAG: backup folder not usable, nothing restarted" >> "$STATE/history.log"
-  echo "the backup folder (BACKUP_HOST_DIR, default /opt/digigold/backups) is missing or not writable by the image" >&2
-  echo "user 10001, deploy aborted, running release unchanged (${CURRENT:-none}). See docs/deployment.md." >&2
-  exit 5
+# Check each mounted folder as the image user, in a one-off container, before migrations and "up".
+check_folder() { # args: variable-with-the-container-path name host-setting default-host-folder
+  if ! compose "$TAG" run --rm --no-deps -T --entrypoint sh worker \
+    -c "f=\"\$(mktemp \"\$$1/.write-check.XXXXXX\")\" && rm -f \"\$f\""; then
+    echo "$(date -u +%FT%TZ) failed $TAG: $2 folder not usable, nothing restarted" >> "$STATE/history.log"
+    echo "the $2 folder ($3, default $4) is missing or not writable by the image" >&2
+    echo "user 10001, deploy aborted, running release unchanged (${CURRENT:-none}). See docs/deployment.md." >&2
+    exit 5
+  fi
+}
+if [[ "$backup_store" == local ]]; then
+  check_folder BACKUP_DIR backup BACKUP_HOST_DIR /opt/digigold/backups
+fi
+if [[ "$archive" == local ]]; then
+  check_folder CHANGELOG_ARCHIVE_DIR "change log archive" CHANGELOG_ARCHIVE_HOST_DIR /opt/digigold/changelog
 fi
 
 # Migrate first. A failure aborts here, before "up", so running containers are not touched.
