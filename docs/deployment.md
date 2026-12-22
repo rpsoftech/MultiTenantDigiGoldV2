@@ -36,21 +36,9 @@ Keep the old volume until production has run on the new version for a full day. 
 
 ## Secrets and environment
 
-Nothing secret is in git. The server holds `/opt/digigold/.env` (path set by variable `DEPLOY_PATH`), created by hand once from `.env.example`. Compose refuses to start when a required value is missing.
+Nothing secret is in git. The server holds `/opt/digigold/.env` (or in another deploy directory, the `DEPLOY_PATH` of the runbook), created by hand once from `.env.example`. Compose refuses to start when a required value is missing.
 
-GitHub environments `staging` and `production` hold:
-
-| Name | Kind | Meaning |
-| --- | --- | --- |
-| `DEPLOY_HOST` | secret | server address |
-| `DEPLOY_USER` | secret | ssh user |
-| `DEPLOY_SSH_KEY` | secret | private key for that user, deploy only |
-| `DEPLOY_KNOWN_HOSTS` | secret | pinned host key line |
-| `DEPLOY_PATH` | variable | default `/opt/digigold` |
-
-Set required reviewers on the `production` environment. The server runs `docker login ghcr.io` once with a read-only package token.
-
-If `DEPLOY_HOST` is not set the deploy job logs a warning and skips, so the pipeline is safe before servers exist.
+GitHub holds no server secrets: no workflow connects to a server, so the old `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` secrets and the `DEPLOY_PATH` variable can be deleted. The server holds two read-only credentials of its own: a deploy key for the repository and a package token for the registry (see the first deploy runbook).
 
 ## Pipeline
 
@@ -58,13 +46,36 @@ If `DEPLOY_HOST` is not set the deploy job logs a warning and skips, so the pipe
 | --- | --- | --- |
 | PR touching deploy or workflow files | `deploy-checks` | compose config, caddy validate, actionlint, hadolint, shellcheck, secrets guard, changelog render |
 | PR opened or edited | `pr-title` | title must be a semantic commit |
-| merge to `staging/phase-N` or `main` | `staging` | build images tagged `sha-<12 chars>`, deploy to staging |
-| tag `vX.Y.Z` on `main` | `release` | build images tagged `vX.Y.Z`, publish release notes, deploy to production after approval |
-| manual | `rollback` | restore a tag or the previous release |
+| merge to `staging/phase-N` or `main` | `staging` | build and push images tagged `sha-<12 chars>` |
+| tag `vX.Y.Z` on `main` | `release` | build and push images tagged `vX.Y.Z`, publish release notes |
 
-The staging job is also the server update hook: each run syncs `deploy/compose`, `deploy/caddy` and `deploy/scripts` to the server before it runs `deploy.sh`, so server config never drifts from the deployed branch.
+CI only builds and pushes images. Nothing is deployed until someone runs `update.sh` on the server (see [Updating a server](#updating-a-server)).
 
 Services whose source is not in the tree yet (no `go.mod` or `package.json`) are skipped by the image build.
+
+## Updating a server
+
+Running the command is the deployment, and on production it is also the approval: there is no GitHub approval step any more, so only people who may release to production get a shell on that server.
+
+```sh
+/opt/digigold/scripts/update.sh staging                 # head of STAGING_BRANCH (default staging/phase-1)
+/opt/digigold/scripts/update.sh staging main            # another branch, a version tag or a commit
+/opt/digigold/scripts/update.sh production v1.2.0       # production takes a version tag only
+```
+
+`update.sh` does, in order:
+
+1. Takes `.release/update.lock` and `.release/deploy.lock`, so two updates, or an update and a `rollback.sh`, cannot overlap (the second one exits with code 3).
+2. Fetches the repository with the deploy key into `.repo.git` and resolves the commit.
+3. Checks that all four images `digigold-{api,web,vendor,rates}` exist for it (tag `sha-<12 chars>`, or the version tag). If one is missing it stops with exit code 4 and nothing on the server changes: CI is still building or has failed, or the registry login is missing.
+4. Copies that commit's `deploy/compose`, `deploy/caddy` and `deploy/scripts` into the deploy directory, one rename per file. `.env`, `.release`, the backup and archive folders, and any file that is not in the repository are left alone.
+5. Runs that commit's `deploy.sh` (migrate, start, health check, roll back).
+
+Nothing is built on the server. A change to `update.sh` itself takes effect from the next run.
+
+### Automatic updates (optional, not set up)
+
+Staging could poll with a systemd timer or cron entry that runs `update.sh staging` as the deploy user every few minutes; a run before CI has finished stops at the image check. It is not set up on purpose: it would also run the migration step and health checks for an unchanged release each time, so add a "same commit as current" check before turning one on. Do not put production on a timer.
 
 ## Migrations
 
@@ -76,20 +87,28 @@ Services whose source is not in the tree yet (no `go.mod` or `package.json`) are
 
 ## First deploy runbook (staging or production)
 
-1. **Server.** A plain VPS in India with Docker and the compose plugin, `flock` (util-linux), and a deploy user in the `docker` group. Create `/opt/digigold` (or your `DEPLOY_PATH`) owned by that user. Open ports 80, 443 (tcp and udp). Point `PLATFORM_DOMAIN` and `*.PLATFORM_DOMAIN` DNS at the server. Run `docker login ghcr.io` once with a read-only package token.
+1. **Server.** A plain VPS in India with Docker and the compose plugin, `git`, `flock` (util-linux), and a deploy user in the `docker` group. Create `/opt/digigold` (or your `DEPLOY_PATH`) owned by that user. Open ports 80, 443 (tcp and udp). Point `PLATFORM_DOMAIN` and `*.PLATFORM_DOMAIN` DNS at the server. As the deploy user, run `docker login ghcr.io` once with a token that can only read packages (`read:packages`); the password is typed at the prompt, never put on the command line.
 2. **Database and redis.** Create the Postgres database (version in `deploy/postgres-version`) with an owner user, and a redis. Put their URLs in `.env`. Nothing else to create: the first migration creates the application role.
 3. **`/opt/digigold/.env`.** Copy `.env.example`, fill it, `chmod 600`. Required (compose refuses to start without them): `APP_ENV`, `DATABASE_URL` (owner role), `REDIS_URL`, `AUTH_SECRET` (at least 32 characters, `openssl rand -base64 48`), `RATES_INGEST_TOKEN`, `VENDOR_SECRET_KEY` (`openssl rand -base64 32`), `IMAGE_REGISTRY`, `PLATFORM_DOMAIN`, `ACME_EMAIL`. Also set `TLS_ASK_TOKEN`, `SECRETS_KEYS` and `SECRETS_ACTIVE_KEY`. Leave `ACME_CA` empty on production. Optional keys (`DATABASE_ROLE`, `TRUSTED_PROXIES`, `KYC_*`, notification and worker settings) are in `.env.example`.
 4. **No payment keys in env.** Razorpay and other provider credentials are per tenant, stored encrypted in the database under `SECRETS_KEYS`, and entered through the admin. Do not add them to `.env`. Losing `SECRETS_KEYS` loses every stored credential: back it up outside the server.
-5. **GitHub environment.** In the `staging` and `production` environments set the secrets `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` and the optional variable `DEPLOY_PATH`. Add required reviewers on `production`.
-6. **First deploy.** Merge to `staging/phase-N` (staging) or push a `vX.Y.Z` tag on `main` (production). The workflow syncs `compose`, `caddy` and `scripts`, then `deploy.sh` pulls, migrates, starts and waits up to 120 s for every container to be healthy. First run: `history.log` shows `deployed <tag>`.
+5. **Read-only deploy key.** As the deploy user, `ssh-keygen -t ed25519 -N '' -f ~/.ssh/digigold_deploy`. Add `~/.ssh/digigold_deploy.pub` in the repository under Settings, Deploy keys, with write access off. Record GitHub's host key once with `ssh -T -i ~/.ssh/digigold_deploy git@github.com` and compare the fingerprint it shows with the one GitHub publishes before answering `yes`. In `.env` set `UPDATE_REPO_URL=git@github.com:<owner>/<repo>.git`, `UPDATE_SSH_KEY=/home/<user>/.ssh/digigold_deploy` and, on staging, `STAGING_BRANCH` when it is not `staging/phase-1`.
+6. **First run.** The server has no scripts yet, so run `update.sh` once from a throwaway clone, naming the deploy directory:
+
+   ```sh
+   GIT_SSH_COMMAND='ssh -i ~/.ssh/digigold_deploy' git clone --depth 1 --branch staging/phase-1 git@github.com:<owner>/<repo>.git /tmp/digigold-bootstrap
+   DEPLOY_ROOT=/opt/digigold /tmp/digigold-bootstrap/deploy/scripts/update.sh staging
+   rm -rf /tmp/digigold-bootstrap
+   ```
+
+   For production use a branch that has `update.sh` (`main`) in the clone and `update.sh production vX.Y.Z`. The script fetches, checks the images, copies `compose`, `caddy` and `scripts` into `/opt/digigold`, then `deploy.sh` pulls, migrates, starts and waits up to 120 s for every container to be healthy. First run: `history.log` shows `deployed <tag>`.
 7. **Health checks.** On the server `docker compose ... ps` shows every service `healthy`. The api `/healthz` is not routed by Caddy: check it on the server with `docker compose exec api wget -qO- http://127.0.0.1:8080/healthz`, and from outside open `https://$PLATFORM_DOMAIN/` (served by web). Worker health (port 8083) is inside the network only.
 8. **Smoke test.** Check migrations ran (`select count(*) from schema_migrations;` equals the number of files in `db/migrations`), create a tenant, load its storefront by domain, and request an OTP login (the worker sends it, so it also proves the worker and redis).
 9. **Rollback.** See below. A failed migration needs no rollback: nothing was restarted.
 
 ## Rollback
 
-1. Run workflow `rollback`, choose the environment, leave `tag` blank for the previous release or give a tag such as `v1.2.0`.
-2. Or on the server: `/opt/digigold/scripts/rollback.sh production [tag]`.
+1. On the server: `/opt/digigold/scripts/rollback.sh <staging|production>` returns to the previous good release, and `rollback.sh production v1.2.0` to a given image tag. It changes images only and keeps the deploy files that are on disk.
+2. When the older release also needs its own compose and caddy files, run `update.sh` with that release instead: `update.sh production v1.2.0`, or `update.sh staging <commit>`.
 3. `deploy.sh` also rolls back on its own when the new stack is not healthy within 120 seconds.
 
 Rollback changes images only (`rollback.sh` calls `deploy.sh`, which migrates with the older image: it has nothing new to apply and ignores newer ones). Database migrations are forward only. A migration must stay compatible with the previous release for one version, so a rollback is always safe. Money and ledger data are never reversed by a rollback.

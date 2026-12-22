@@ -1,7 +1,7 @@
 name: Staging
 
-# Every merge to a phase staging branch or to main builds images and deploys them to staging.
-# This is also the server update hook: deploy files are synced on each run.
+# Every merge to a phase staging branch or to main builds and pushes images. Nothing is deployed from here:
+# the server pulls with deploy/scripts/update.sh (docs/deployment.md).
 on:
   push:
     branches: [main, "staging/**"]
@@ -30,11 +30,3 @@ jobs:
     uses: ./.github/workflows/build-images.yml
     with:
       tag: ${{ needs.tag.outputs.tag }}
-
-  deploy:
-    needs: [tag, build]
-    uses: ./.github/workflows/deploy-server.yml
-    with:
-      environment: staging
-      tag: ${{ needs.tag.outputs.tag }}
-    secrets: inherit

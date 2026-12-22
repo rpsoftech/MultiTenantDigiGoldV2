@@ -42,10 +42,10 @@ A multitenant digital gold and e-commerce platform. One codebase serves every te
 
 ## Releases and environments
 
-- Merging a pull request into `staging/phase-N` deploys to the staging server.
-- When a phase is finished, its staging branch merges into `main`. `main` holds all finished phases and also deploys to staging.
+- Merging a pull request into `staging/phase-N` builds and pushes the images. CI deploys nothing: the server pulls them when someone runs `deploy/scripts/update.sh` on it (`docs/deployment.md`).
+- When a phase is finished, its staging branch merges into `main`. `main` holds all finished phases, and staging can be updated from it too.
 - Required status checks must be ones a pull request branch can pass. Never require a check that only runs on a protected branch.
-- A semantic version tag on `main` (for example `v1.0.0`) is a production release.
+- A semantic version tag on `main` (for example `v1.0.0`) is a production release. Running `update.sh production vX.Y.Z` on the server releases it, and is the approval.
 - Mobile over-the-air updates (Capgo, with staging and production channels) come in phase 3.
 
 ## Containers

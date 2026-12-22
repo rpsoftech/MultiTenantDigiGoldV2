@@ -7,7 +7,7 @@ Container and deployment files. Full guide: [docs/deployment.md](../docs/deploym
 | `docker/` | One Dockerfile per service: `api`, `rates`, `vendor`, `web`. The `api` image also holds the `worker` binary |
 | `compose/` | `compose.yml` plus `compose.local.yml`, `compose.staging.yml`, `compose.production.yml` |
 | `caddy/` | `Caddyfile` (certificates, on-demand tenant domains), `Caddyfile.local` |
-| `scripts/` | `deploy.sh`, `rollback.sh`, run on the server |
+| `scripts/` | `update.sh` (fetch and deploy), `deploy.sh`, `rollback.sh`, run on the server |
 | `tests/` | `validate.sh`, static checks also run in CI |
 
 Local run:

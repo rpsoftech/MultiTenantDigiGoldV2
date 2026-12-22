@@ -190,9 +190,18 @@ name_re='cla''ude|anthr''opic|cop''ilot|chat''gpt'
 if grep -rIiE "$name_re" .dockerignore deploy .github docs cliff.toml 2>/dev/null; then
   bad "tool name found"; else ok "no tool names"; fi
 
+# CI only builds and pushes images: no workflow reaches a server. The server pulls with update.sh.
+if grep -rnE 'DEPLOY_(HOST|USER|SSH_KEY|KNOWN_HOSTS)|(^|[^a-z])ssh |deploy/scripts/(deploy|rollback|update)\.sh "' .github/workflows; then
+  bad "a workflow deploys over ssh"; else ok "no workflow deploys to a server"; fi
+for wf in staging release; do
+  if grep -q 'uses: ./.github/workflows/build-images.yml' ".github/workflows/$wf.yml"; then
+    ok "$wf builds the images"; else bad "$wf must build the images"; fi
+done
+# The rollback tag stays optional on the server: without one, rollback.sh restores the previous release.
+# shellcheck disable=SC2016 # the text is matched as written
+if grep -qF 'TAG="${2:-}"' deploy/scripts/rollback.sh && grep -q '.release/previous' deploy/scripts/rollback.sh; then
+  ok "rollback.sh tag optional"; else bad "rollback.sh tag required"; fi
 # Workflow input and path consistency.
-if grep -A3 '^      tag:' .github/workflows/deploy-server.yml | grep -q 'required: false'; then
-  ok "deploy-server tag optional"; else bad "deploy-server tag required"; fi
 if [ "$(grep -c '".dockerignore"' .github/workflows/deploy-validate.yml)" -eq 2 ]; then
   ok "deploy-checks watches .dockerignore on push and pr"; else bad ".dockerignore path filter"; fi
 
@@ -234,6 +243,9 @@ if run_deploy "" v1.0.0 v2.0.0; then bad "passed"; else
   if grep -q 'also unhealthy' "$tmp/root/.release/history.log"; then ok "rollback reports unhealthy previous release"
   else bad "unhealthy rollback not reported"; fi
 fi
+
+# update.sh: fetch, image check, file sync, lock, refusals.
+if bash deploy/tests/update-pull.sh; then ok "update.sh behaviour"; else bad "update.sh behaviour"; fi
 
 # --- go version check (deploy/tests/check-go-version.sh) ---
 if deploy/tests/check-go-version.sh >/dev/null; then ok "image go versions satisfy go.mod"; else bad "image go versions"; fi
