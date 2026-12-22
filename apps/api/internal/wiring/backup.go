@@ -29,6 +29,18 @@ func newBackup(cfg config.Config, pool *db.Pool, log *slog.Logger) (*backup.Serv
 			return nil, errors.New("BACKUP_STORE=local needs BACKUP_DIR, an absolute folder path")
 		}
 		store = archive.Local{Dir: bc.Dir}
+	case "s3":
+		o := archive.S3Options(bc.S3)
+		if cfg.Env == "production" {
+			if err := o.CheckIndia(); err != nil {
+				return nil, fmt.Errorf("BACKUP_STORE=s3 in production: %w", err)
+			}
+		}
+		s3, err := archive.NewS3(o)
+		if err != nil {
+			return nil, fmt.Errorf("BACKUP_STORE=s3 (BACKUP_S3_*): %w", err)
+		}
+		store = s3
 	default:
 		return nil, fmt.Errorf("BACKUP_STORE %q is not supported", bc.Store)
 	}
