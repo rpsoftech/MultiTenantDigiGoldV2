@@ -235,6 +235,9 @@ else ok "postgres tags match $pg_want"; fi
 if grep -q 'postgres_data:/var/lib/postgresql$' deploy/compose/compose.local.yml; then ok "postgres volume mount path"
 else bad "postgres volume must mount /var/lib/postgresql"; fi
 
+# --- staging database and redis (compose.data.yml) ---
+if bash deploy/tests/data-compose.sh; then ok "staging data compose"; else bad "staging data compose"; fi
+
 # --- backup folder (BACKUP_STORE=local) ---
 
 # The overlay mounts one host folder into api and worker at BACKUP_DIR, and nothing into migrate.
