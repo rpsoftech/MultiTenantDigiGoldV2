@@ -3,6 +3,8 @@
 # Run from the server deploy directory (default /opt/digigold) which holds:
 #   compose/ (synced from the repo), .env (secrets, never in git), .release/ (state)
 # Pulls images, applies database migrations, restarts the stack, waits for health.
+# With BACKUP_STORE=local the backup folder is mounted (compose.backup.yml) and a one-off container checks that the
+# image user can write to it before anything else happens; a missing or read only folder stops the deploy.
 # Migrations run in a one-off container of the new image BEFORE any running container is touched; when they
 # fail the deploy stops and the running release keeps serving. Migrations are forward only and must stay
 # compatible with the previous release. When the new stack is unhealthy it rolls back to the previous tag
@@ -18,10 +20,18 @@ HEALTH_TIMEOUT="${HEALTH_TIMEOUT:-120}"
 case "$ENVIRONMENT" in staging | production) ;; *) echo "bad environment: $ENVIRONMENT" >&2; exit 2 ;; esac
 [[ "$TAG" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "bad tag: $TAG" >&2; exit 2; }
 
+EXTRA_FILES=()
+
 compose() {
   IMAGE_TAG="$1" docker compose --project-directory "$ROOT/compose" \
     --env-file "$ROOT/.env" \
-    -f "$ROOT/compose/compose.yml" -f "$ROOT/compose/compose.$ENVIRONMENT.yml" "${@:2}"
+    -f "$ROOT/compose/compose.yml" -f "$ROOT/compose/compose.$ENVIRONMENT.yml" \
+    ${EXTRA_FILES[@]+"${EXTRA_FILES[@]}"} "${@:2}"
+}
+
+# The value the containers will get for a setting, as compose itself reads the env file and the shell.
+setting() { # args: rendered-config name
+  printf '%s\n' "$1" | sed -n "s/^ *$2: *//p" | sed -n 1p | tr -d "\"'\r"
 }
 
 wait_healthy() {
@@ -52,7 +62,29 @@ CURRENT=""
 [[ -f "$STATE/current" ]] && CURRENT="$(cat "$STATE/current")"
 
 echo "deploying $TAG to $ENVIRONMENT (was: ${CURRENT:-none})"
+
+config="$(compose "$TAG" config)"
+backup_store="$(setting "$config" BACKUP_STORE | tr '[:upper:]' '[:lower:]')"
+if [[ "$backup_store" == local ]]; then
+  backup_dir="$(setting "$config" BACKUP_DIR)"
+  if [[ "$backup_dir" != /?* ]]; then
+    echo "BACKUP_STORE=local needs BACKUP_DIR, an absolute folder path; nothing changed" >&2
+    exit 5
+  fi
+  EXTRA_FILES=(-f "$ROOT/compose/compose.backup.yml")
+fi
+
 compose "$TAG" pull
+
+# Check the backup folder as the image user, in a one-off container, before migrations and "up".
+# shellcheck disable=SC2016 # BACKUP_DIR is expanded inside the container
+if [[ "$backup_store" == local ]] && ! compose "$TAG" run --rm --no-deps -T --entrypoint sh worker \
+  -c 'f="$(mktemp "$BACKUP_DIR/.write-check.XXXXXX")" && rm -f "$f"'; then
+  echo "$(date -u +%FT%TZ) failed $TAG: backup folder not usable, nothing restarted" >> "$STATE/history.log"
+  echo "the backup folder (BACKUP_HOST_DIR, default /opt/digigold/backups) is missing or not writable by the image" >&2
+  echo "user 10001, deploy aborted, running release unchanged (${CURRENT:-none}). See docs/deployment.md." >&2
+  exit 5
+fi
 
 # Migrate first. A failure aborts here, before "up", so running containers are not touched.
 if ! compose "$TAG" run --rm -T migrate; then

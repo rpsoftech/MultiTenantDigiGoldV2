@@ -19,6 +19,28 @@ another tenant does not open. The backup keys are their own set: not `SECRETS_KE
 Losing every master key loses every backup. Keep a copy of the keys somewhere that is neither the database server nor the
 backup server.
 
+## The backup folder
+
+The containers do not keep the objects: with `BACKUP_STORE=local` one folder of the server is mounted into the api and the
+worker.
+
+| Setting | Meaning |
+|---|---|
+| `BACKUP_DIR` | Absolute path **inside** the containers, for example `/var/lib/digigold/backups`. Required. |
+| `BACKUP_HOST_DIR` | Folder **on the server** mounted there. Default `/opt/digigold/backups`. |
+
+- The mount is in `deploy/compose/compose.backup.yml`. `deploy.sh` adds it when `BACKUP_STORE=local`, also on a rollback.
+  A `docker compose up` or `run` by hand must add `-f compose/compose.backup.yml` too, or it recreates the containers
+  without the mount and new backups are lost with them. Local development:
+  `docker compose -f compose.yml -f compose.local.yml -f compose.backup.yml up` with a `BACKUP_HOST_DIR` of your own.
+- The folder belongs to uid and gid `10001`, the fixed user of the api image. Creating it is a one time step, see
+  [deployment.md](deployment.md#backup-folder). Docker never creates it.
+- Before migrations and `up`, `deploy.sh` writes and removes a test file there from a one-off container of the new image.
+  A missing or read only folder stops the deploy with exit code 5 and the running release keeps serving.
+- The migrate service does not mount it. No temporary space is needed inside the containers: `pg_dump` and `pg_restore`
+  work through pipes, the dump and the zip are held in memory, and the store writes its temporary file next to the
+  object, in the backup folder.
+
 ## Database backups (`backup.run`)
 
 Needs `BACKUP_STORE`, `BACKUP_DIR`, `BACKUP_MASTER_KEYS` and `BACKUP_DATABASE_URL`.
@@ -83,4 +105,4 @@ Needs `BACKUP_STORE`, `BACKUP_DIR` and `BACKUP_MASTER_KEYS`; links also need `BA
   store (see open questions in the pull request).
 - The tables of one export are read in one transaction but not at one snapshot: a row written while the export runs can
   appear in one table and not in a related one. The ledger is append-only, so replaying it gives balances anyway.
-- Only the `local` store exists. The "separate server" is whatever is mounted at `BACKUP_DIR`.
+- Only the `local` store exists. The "separate server" is whatever is mounted at `BACKUP_HOST_DIR` on the server.

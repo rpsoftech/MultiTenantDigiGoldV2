@@ -21,9 +21,10 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
     && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /out/worker ${WORKER_PKG}
 
 FROM alpine:${ALPINE_VERSION} AS runtime
+# The uid and gid of "app" are fixed: the host backup folder is owned by them (docs/deployment.md). Do not change them.
 # postgresql18-client (pg_dump, pg_restore) is for the worker's backup job; its major version is deploy/postgres-version.
 RUN apk add --no-cache ca-certificates tzdata wget postgresql18-client \
-    && addgroup -S app && adduser -S -G app app
+    && addgroup -S -g 10001 app && adduser -S -u 10001 -G app app
 ARG VERSION=dev
 LABEL org.opencontainers.image.version="${VERSION}"
 ENV PORT=8080
