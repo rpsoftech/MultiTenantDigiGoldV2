@@ -36,9 +36,12 @@ sub=""
 for a in "$@"; do
   case "$a" in run | up | pull | ps | prune | config) sub="$a" ;; esac
 done
+if [[ "$sub" == run && "$args" == *" --entrypoint "* ]]; then sub=check; fi
 echo "$sub tag=${IMAGE_TAG:-} $*" >> "$FAKE_LOG"
 echo "inherited=${DEPLOY_LOCK_INHERITED:-}" >> "$FAKE_LOG"
 case "$sub" in
+  config) printf '      BACKUP_DIR: %s\n      BACKUP_STORE: %s\n' "${FAKE_DIR:-}" "${FAKE_STORE:-}" ;;
+  check) BACKUP_DIR="${FAKE_HOST_DIR:?}" sh -c "${!#}" 2> /dev/null || exit 1 ;;
   up)
     if flock -n "$FAKE_ROOT/.release/update.lock" true; then echo free >> "$FAKE_LOG.lock"; else echo held >> "$FAKE_LOG.lock"; fi ;;
   ps)
@@ -217,5 +220,23 @@ update staging
 if [[ "$code" == 0 ]] && grep -q '^manifest ghcr.io/second/' "$tmp/log" && grep -q -- "--env-file $root/deploy/.env " "$tmp/log"; then
   ok "deploy/.env wins over the root .env"; else bad "deploy/.env not used: $(cat "$tmp/out")"; fi
 if [[ "$(sha256sum < "$root/.env")" == "$env_sum" ]]; then ok ".env still untouched"; else bad ".env changed"; fi
+
+# 8. Local backups through update.sh: the mount file comes from the checkout, after the server file and the server's
+# override, and the folder is checked before migrations. A missing folder leaves the running release alone.
+export FAKE_STORE=local FAKE_DIR=/var/lib/digigold/backups FAKE_HOST_DIR="$tmp/backups"
+mkdir -p "$FAKE_HOST_DIR"
+update staging
+if [[ "$code" == 0 ]]; then ok "update with local backups succeeds"; else bad "local backups: $(cat "$tmp/out")"; fi
+files="compose\.server\.yml -f $root/deploy/compose/compose\.proxy\.yml -f $root/deploy/compose/compose\.backup\.yml"
+for s in check run up; do
+  if grep "^$s " "$tmp/log" | grep -q "$files"; then ok "$s mounts the backup folder from the checkout"
+  else bad "$s compose files: $(grep "^$s " "$tmp/log")"; fi
+done
+before="$(current)"
+FAKE_HOST_DIR="$tmp/nope" update staging "${one::12}"
+if [[ "$code" == 5 && "$(current)" == "$before" ]] && ! grep -qE '^(run|up) ' "$tmp/log"; then
+  ok "missing backup folder: nothing migrated or restarted"
+else bad "missing backup folder: exit $code: $(cat "$tmp/out")"; fi
+unset FAKE_STORE FAKE_DIR FAKE_HOST_DIR
 
 exit $fail

@@ -102,7 +102,7 @@ deploy/scripts/update.sh production v1.2.0       # production takes a version ta
 2. Stops (code 5) if a tracked file was changed on the server, then fetches with the checkout's own remote (`origin`, or `UPDATE_REMOTE`) and resolves the commit.
 3. Checks that all four images `digigold-{api,web,vendor,rates}` exist for it (tag `sha-<12 chars>`, or the version tag). If one is missing it stops with exit code 4 and nothing on the server changes: CI is still building or has failed, or the registry login is missing.
 4. Switches the checkout to that commit (detached HEAD). Untracked and ignored files such as `.env` are never overwritten: if the commit would do that, git refuses and nothing changes.
-5. Runs that commit's `deploy.sh` (pull, migrate, start, health check, roll back).
+5. Runs that commit's `deploy.sh` (pull, migrate, start, health check, roll back). With `BACKUP_STORE=local` it adds `compose.backup.yml` from the checkout and checks the [backup folder](#backup-folder) first.
 
 Nothing is built on the server. A change to `update.sh` itself takes effect from the next run. When `deploy.sh` fails, the old containers keep running (or are rolled back) but the checkout stays on the new commit.
 
@@ -123,6 +123,7 @@ Staging could poll with a systemd timer or cron entry that runs `update.sh stagi
 1. **Server.** A plain VPS in India with Docker and the compose plugin, `git`, `flock` (util-linux), a reverse proxy, and a deploy user in the `docker` group who owns a full (not shallow) checkout of the repository, here `/opt/digigold`. Open ports 80, 443 (tcp and udp). Point `PLATFORM_DOMAIN` and `*.PLATFORM_DOMAIN` DNS at the server. As the deploy user, run `docker login ghcr.io` once with a token that can only read packages (`read:packages`); the password is typed at the prompt, never put on the command line.
 2. **Database and redis.** Create the Postgres database (version in `deploy/postgres-version`) with an owner user, and a redis. Put their URLs in `.env`. Nothing else to create: the first migration creates the application role.
 3. **`.env` in the checkout root.** Copy `.env.example`, fill it, `chmod 600`. Required (compose refuses to start without them): `APP_ENV`, `DATABASE_URL` (owner role), `REDIS_URL`, `AUTH_SECRET` (at least 32 characters, `openssl rand -base64 48`), `RATES_INGEST_TOKEN`, `VENDOR_SECRET_KEY` (`openssl rand -base64 32`), `IMAGE_REGISTRY`, `PLATFORM_DOMAIN`. Also set `TLS_ASK_TOKEN`, `SECRETS_KEYS` and `SECRETS_ACTIVE_KEY`. Optional keys (`DATABASE_ROLE`, `TRUSTED_PROXIES`, `KYC_*`, notification and worker settings) are in `.env.example`.
+   For backups and tenant exports also create the [backup folder](#backup-folder).
 4. **No payment keys in env.** Razorpay and other provider credentials are per tenant, stored encrypted in the database under `SECRETS_KEYS`, and entered through the admin. Do not add them to `.env`. Losing `SECRETS_KEYS` loses every stored credential: back it up outside the server.
 5. **Reverse proxy.** Configure it as in [Reverse proxy](#reverse-proxy).
 6. **First run.** Bring the checkout to a commit that has `update.sh`, then run it:
@@ -143,6 +144,31 @@ Staging could poll with a systemd timer or cron entry that runs `update.sh stagi
    On the server `curl http://127.0.0.1:8080/healthz` checks the api (not routed by the proxy), and from outside open `https://$PLATFORM_DOMAIN/` (served by web). Worker health (port 8083) is inside the compose network only.
 8. **Smoke test.** Check migrations ran (`select count(*) from schema_migrations;` equals the number of files in `db/migrations`), create a tenant, load its storefront by domain, and request an OTP login (the worker sends it, so it also proves the worker and redis).
 9. **Rollback.** See below. A failed migration needs no rollback: nothing was restarted.
+
+## Backup folder
+
+Needed on every server with `BACKUP_STORE=local` (see [backups.md](backups.md)). Do it once, before the deploy that turns
+backups on. The deploy itself needs no root.
+
+1. Create the folder, owned by the user of the api image (uid and gid `10001`):
+
+   ```sh
+   sudo install -d -o 10001 -g 10001 -m 700 /opt/digigold/backups
+   ```
+
+2. To keep the backups on a separate backup server in India, mount it on that folder (`/etc/fstab`) before the containers
+   start, and run `sudo chown 10001:10001 /opt/digigold/backups` on the mounted filesystem. Leave the empty folder under
+   the mount point owned by root: then a deploy while the mount is missing fails instead of filling the local disk.
+   Recreate the api and worker containers after mounting the folder again.
+3. Set in `.env`: `BACKUP_STORE=local`, `BACKUP_DIR=/var/lib/digigold/backups`, the keys, and `BACKUP_HOST_DIR` only when
+   the folder is not `/opt/digigold/backups`.
+
+If a server already ran with `BACKUP_STORE=local` without this folder, its backups are inside the containers. Copy them out
+before the next deploy (`docker compose ... cp worker:<BACKUP_DIR>/. <folder>`, and the same for `api`), then
+`sudo chown -R 10001:10001` the folder.
+
+Images built before the fixed uid cannot write to the folder, so rolling back to one of them fails the folder check. To do
+it anyway, empty `BACKUP_STORE` for that rollback: backups and exports are off until the next release.
 
 ## Rollback
 
