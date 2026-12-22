@@ -69,6 +69,20 @@ describe('HostGuard', () => {
     expect(await g.check('shop.example.com')).toBe('unknown');
   });
 
+  it('warns about a platform domain that is not a host name', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      guard({ PLATFORM_DOMAIN: 'gold.example' });
+      guard({ PLATFORM_DOMAIN: '  ' });
+      expect(warn).not.toHaveBeenCalled();
+      const { g } = guard({ PLATFORM_DOMAIN: 'https://gold.example' });
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('https://gold.example'));
+      expect(await g.check('gold.example')).toBe('unknown');
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it('keeps a yes for a minute and a no for ten seconds', async () => {
     const { g, calls, state } = guard();
     await g.check('shop.example.com');
@@ -117,6 +131,23 @@ describe('HostGuard', () => {
 });
 
 describe('apiTenantLookup', () => {
+  it('answers from the status when the connection is lost during the body', async () => {
+    const api = createServer((_req, res) => {
+      res.writeHead(200, { 'content-length': '100' });
+      res.write('x');
+      setTimeout(() => res.socket!.resetAndDestroy(), 20);
+    });
+    await new Promise<void>((r) => api.listen(0, '127.0.0.1', r));
+    try {
+      const lookup = apiTenantLookup(`http://127.0.0.1:${(api.address() as AddressInfo).port}`);
+      expect(await lookup('ok.example')).toBe(true);
+      // An unhandled error after the reset would fail the run.
+      await new Promise((r) => setTimeout(r, 100));
+    } finally {
+      api.close();
+    }
+  });
+
   it('sends the host to the tenant route and reads the status', async () => {
     const seen: string[] = [];
     const api = createServer((req, res) => {

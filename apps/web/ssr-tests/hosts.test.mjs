@@ -7,8 +7,10 @@ import { fileURLToPath } from 'node:url';
 
 const entry = fileURLToPath(new URL('../dist/ssr-test/server/server.mjs', import.meta.url));
 
-/** Stands in for the api: one custom domain belongs to a tenant. */
+/** Stands in for the api: one custom domain belongs to a tenant, and two make it fail. */
 const api = createServer((req, res) => {
+  if (req.headers.host === 'slow.example.com') return; // never answers
+  if (req.headers.host === 'reset.example.com') return void req.socket.destroy();
   res.statusCode = req.url === '/v1/tenant' && req.headers.host === 'shop.example.com' ? 200 : 404;
   res.end();
 });
@@ -79,4 +81,18 @@ test('ignores a forwarded host', async () => {
 
 test('rejects an absolute request target', async () => {
   assert.equal((await get({ host: 'gold.example' }, 'http://evil.example.com/')).status, 400);
+});
+
+test('rejects a request target that names another host', async () => {
+  for (const path of ['//evil.example.com/', '/\\evil.example.com/']) {
+    assert.equal((await get({ host: 'gold.example' }, path)).status, 400, path);
+  }
+});
+
+test('answers 503 when the api drops the connection or does not answer in time', async () => {
+  for (const host of ['reset.example.com', 'slow.example.com']) {
+    assert.equal((await get({ host })).status, 503, host);
+  }
+  // The server is still up.
+  assert.equal((await get({ host: 'gold.example' })).status, 200);
 });

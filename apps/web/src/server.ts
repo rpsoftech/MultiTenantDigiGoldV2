@@ -25,8 +25,9 @@ const hostGuard = new HostGuard({
  * Reject unknown hosts before anything else is served.
  */
 app.use((req, res, next) => {
-  // Only a path may follow the host: an absolute request target would change the URL that is rendered.
-  if (!req.url.startsWith('/')) {
+  // Only a path may follow the host. An absolute target, or one URL parsing reads as protocol-relative ("//" or
+  // "/\\"), names another host.
+  if (!/^\/(?![/\\])/.test(req.url)) {
     res.status(400).type('text/plain').send('Bad request');
     return;
   }

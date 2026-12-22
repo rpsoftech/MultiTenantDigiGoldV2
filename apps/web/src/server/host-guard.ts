@@ -45,7 +45,11 @@ export class HostGuard {
   constructor({ env, lookup, now = Date.now }: HostGuardOptions) {
     this.lookup = lookup;
     this.now = now;
-    const platform = parseHost(env['PLATFORM_DOMAIN']?.trim());
+    const configured = env['PLATFORM_DOMAIN']?.trim();
+    const platform = parseHost(configured);
+    if (configured && !platform) {
+      console.warn(`PLATFORM_DOMAIN "${configured}" is not a plain host name and is ignored`);
+    }
     if (platform) {
       this.exact.add(platform);
       this.suffixes.push(`.${platform}`);
@@ -105,6 +109,8 @@ export function apiTenantLookup(apiOrigin: string): TenantLookup {
     new Promise((resolve, reject) => {
       // fetch does not let a caller set Host.
       const req = send(url, { headers: { host: hostname }, signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS) }, (res) => {
+        // The status is all that matters. A connection lost while the body drains must not go unhandled.
+        res.on('error', () => {});
         res.resume();
         const status = res.statusCode ?? 0;
         if (status === 200 || status === 403) resolve(true);
