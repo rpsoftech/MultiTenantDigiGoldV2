@@ -60,3 +60,7 @@ are untouched. The ids stay opaque to clients; do not rely on their order or tim
 - 0018 adds shipping: `watermark`, `shipments` and `tenant_keys`, reached only through `changelog.ship_batch`,
   `changelog.record_shipments`, `changelog.tenant_key` and `changelog.put_tenant_key` (security definer). The API role
   has no grants on the tables themselves.
+
+## Page config (0027)
+
+- `config_versions` (from 0001) is what the web app builds pages from. A saved version never changes: the API role can insert and move `is_live`, nothing else.

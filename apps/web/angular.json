@@ -57,7 +57,11 @@
               ],
               "outputHashing": "all"
             },
+            "demo": {
+              "fileReplacements": [{ "replace": "src/app/tenant/providers.ts", "with": "src/app/tenant/providers.mock.ts" }]
+            },
             "development": {
+              "fileReplacements": [{ "replace": "src/app/tenant/providers.ts", "with": "src/app/tenant/providers.mock.ts" }],
               "optimization": false,
               "extractLicenses": false,
               "sourceMap": true

@@ -22,6 +22,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/events"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/fraud"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pageconfig"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pricing"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/recon"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/secretbox"
@@ -90,6 +91,8 @@ func (c *Core) APIDeps() (server.Deps, error) {
 		deps.Redis = redisPinger{c.Redis}
 	}
 	deps.Resolver = resolver
+	// The public read needs no sign in, so it is served whether or not authentication is on.
+	deps.PageConfig = &pageconfig.Service{Pool: c.Pool}
 	deps.Pricing = newPricing(c.Pool, c.Redis)
 	deps.TLSAskToken = cfg.TLSAskToken
 	deps.TrustedProxies = cfg.TrustedProxies

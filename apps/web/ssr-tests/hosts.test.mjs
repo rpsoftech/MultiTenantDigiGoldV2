@@ -7,10 +7,31 @@ import { fileURLToPath } from 'node:url';
 
 const entry = fileURLToPath(new URL('../dist/ssr-test/server/server.mjs', import.meta.url));
 
+const pageConfigHosts = [];
+const PAGE = {
+  tenant_id: '33333333-3333-4333-8333-333333333333',
+  version: 2,
+  config: {
+    schemaVersion: 1,
+    theme: { primaryColor: '#000000', backgroundColor: '#ffffff', textColor: '#222222' },
+    pages: {
+      home: {
+        sections: [{ type: 'header', variant: 'centered', props: { brandName: 'Saved Jewellers', links: [] } }],
+      },
+    },
+  },
+};
+
 /** Stands in for the api: one custom domain belongs to a tenant, and two make it fail. */
 const api = createServer((req, res) => {
   if (req.headers.host === 'slow.example.com') return; // never answers
   if (req.headers.host === 'reset.example.com') return void req.socket.destroy();
+  if (req.url === '/v1/page-config') {
+    pageConfigHosts.push(req.headers.host);
+    if (req.headers.host === 'broken.gold.example') return void res.writeHead(500).end();
+    if (req.headers.host !== 'shop.example.com') return void res.writeHead(404).end();
+    return void res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(PAGE));
+  }
   res.statusCode = req.url === '/v1/tenant' && req.headers.host === 'shop.example.com' ? 200 : 404;
   res.end();
 });
@@ -95,4 +116,25 @@ test('answers 503 when the api drops the connection or does not answer in time',
   }
   // The server is still up.
   assert.equal((await get({ host: 'gold.example' })).status, 200);
+});
+
+test("renders the tenant's saved page from the api, named by the request host", async () => {
+  const res = await get({ host: 'shop.example.com' });
+  assert.equal(res.status, 200);
+  assert.match(res.body, /Saved Jewellers/);
+  assert.match(res.body, /v-centered/);
+  assert.doesNotMatch(res.body, /Shop One|digigold-mock-data/);
+  assert.ok(pageConfigHosts.includes('shop.example.com'));
+});
+
+test('says a domain with no tenant is not available', async () => {
+  const res = await get({ host: 'gold.example' });
+  assert.equal(res.status, 200);
+  assert.match(res.body, /This shop is not available\./);
+});
+
+test('answers 503 when the page config cannot be read', async () => {
+  const res = await get({ host: 'broken.gold.example' });
+  assert.equal(res.status, 503);
+  assert.match(res.body, /We could not load this shop\./);
 });

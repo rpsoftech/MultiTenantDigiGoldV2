@@ -8,14 +8,16 @@ package archtest
 // module may use: config, db, httpx, txhttp, sqlq, server, wiring and the test helpers.
 var Modules = []string{
 	"apikeys", "audit", "auth", "backup", "changelog", "counter", "events", "fraud", "invoice", "kyc", "ledger", "notify", "notifydelivery",
-	"otpdelivery", "otpgate", "pricing", "purchase", "recon", "sip", "support", "tenancy", "tenantconfig", "webhooks", "withdrawal",
+	"otpdelivery", "otpgate", "pageconfig", "pricing", "purchase", "recon", "sip", "support", "tenancy", "tenantconfig", "webhooks", "withdrawal",
 }
 
 // TableOwner says which module owns every table. A table that is not listed here fails the test, so a new
 // migration has to name its owner. "future" marks tables that no code in this module touches yet; "vendor" belongs
 // to the vendor platform (services/vendor) and the API must never touch it.
 var TableOwner = map[string]string{
-	"tenants": "tenancy", "tenant_domains": "tenancy", "config_versions": "tenancy",
+	"tenants": "tenancy", "tenant_domains": "tenancy",
+
+	"config_versions": "pageconfig",
 
 	"customers": "auth", "staff_users": "auth", "auth_sessions": "auth", "auth_rate_events": "auth",
 	"otp_challenges": "auth", "staff_totp": "auth", "staff_recovery_codes": "auth", "staff_mfa_challenges": "auth",

@@ -8,6 +8,8 @@ import { VaultApi } from './vault-api';
  */
 @Injectable()
 export class MockVaultApi implements VaultApi {
+  // Stays in any bundle that contains this class. scripts/mock-guard.mjs looks for it.
+  readonly marker = 'digigold-mock-data';
   private bal: Balance = { gold_mg: 2500, silver_mg: 0 };
   private rows: PassbookEntry[] = [
     { uuid: 'e1', kind: 'buy_counter', metal: 'gold', quantity_mg: 2500, amount_paise: 1500000, created_at: '2026-01-02T05:00:00Z' },

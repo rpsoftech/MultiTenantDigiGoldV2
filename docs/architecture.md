@@ -69,7 +69,8 @@ package (`<module>db`) is private to it.
 
 | Module | Owns (tables) | Talks to |
 | --- | --- | --- |
-| `tenancy` | `tenants`, `tenant_domains`, `config_versions` | none |
+| `tenancy` | `tenants`, `tenant_domains` | none |
+| `pageconfig` | `config_versions` | `audit`, `auth` (roles), `tenancy` (tenant name and uuid) |
 | `auth` | `customers`, `staff_users`, `auth_sessions`, `auth_rate_events`, `otp_challenges` | `otpdelivery`, `events` |
 | `audit` | `audit_logs` | none |
 | `tenantconfig` | `provider_configs` | `audit`, `auth` (roles), `tenancy` (platform default tenant), `secretbox` (shared) |
