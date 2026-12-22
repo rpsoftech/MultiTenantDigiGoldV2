@@ -185,6 +185,51 @@ else ok "postgres tags match $pg_want"; fi
 if grep -q 'postgres_data:/var/lib/postgresql$' deploy/compose/compose.local.yml; then ok "postgres volume mount path"
 else bad "postgres volume must mount /var/lib/postgresql"; fi
 
+# --- backup folder (BACKUP_STORE=local) ---
+
+# The overlay mounts one host folder into api and worker at BACKUP_DIR, and nothing into migrate.
+block() { # args: rendered-config service
+  printf '%s\n' "$1" | awk -v s="  $2:" '$0==s{f=1;next} /^[^ ]|^  [a-z]+:/{f=0} f'
+}
+# Git Bash on Windows rewrites values that look like paths; keep BACKUP_DIR as written.
+export MSYS2_ENV_CONV_EXCL='BACKUP_DIR;BACKUP_HOST_DIR'
+for env in local staging production; do
+  files=(--project-directory deploy/compose -f deploy/compose/compose.yml -f "deploy/compose/compose.$env.yml")
+  cfg=$(BACKUP_DIR=/srv/bk docker compose "${files[@]}" -f deploy/compose/compose.backup.yml --profile migrate config 2>/dev/null || true)
+  for svc in api worker; do
+    blk=$(block "$cfg" "$svc")
+    if printf '%s\n' "$blk" | grep -A2 'type: bind' | grep -q 'source: .*opt[/\\]digigold[/\\]backups$' \
+      && printf '%s\n' "$blk" | grep -q 'target: /srv/bk$' \
+      && printf '%s\n' "$blk" | grep -q 'BACKUP_DIR: /srv/bk$'; then
+      ok "compose $env $svc mounts the backup folder at BACKUP_DIR"
+    else bad "compose $env $svc backup mount"; fi
+  done
+  if block "$cfg" migrate | grep -q 'DATABASE_URL' && ! block "$cfg" migrate | grep -q 'volumes:'; then
+    ok "compose $env migrate has no mount"; else bad "compose $env migrate must not mount volumes"; fi
+  cfg=$(BACKUP_DIR=/srv/bk BACKUP_HOST_DIR=/mnt/other docker compose "${files[@]}" -f deploy/compose/compose.backup.yml config 2>/dev/null || true)
+  if [ "$(printf '%s\n' "$cfg" | grep -c 'source: .*mnt[/\\]other$')" -ge 2 ]; then
+    ok "compose $env honours BACKUP_HOST_DIR"; else bad "compose $env ignores BACKUP_HOST_DIR"; fi
+  if env -u BACKUP_DIR docker compose "${files[@]}" -f deploy/compose/compose.backup.yml config -q 2>/dev/null; then
+    bad "compose $env backup mount accepted missing BACKUP_DIR"; else ok "compose $env backup mount requires BACKUP_DIR"; fi
+  # Without the overlay (backups off) api and worker mount nothing.
+  cfg=$(docker compose "${files[@]}" config 2>/dev/null || true)
+  if block "$cfg" api | grep -q 'image:' && ! { block "$cfg" api; block "$cfg" worker; } | grep -q 'volumes:'; then
+    ok "compose $env without backups mounts nothing"; else bad "compose $env mounts a volume with backups off"; fi
+done
+unset MSYS2_ENV_CONV_EXCL
+if grep -q 'create_host_path: false' deploy/compose/compose.backup.yml; then ok "docker never creates the backup folder"
+else bad "compose.backup.yml must set create_host_path: false"; fi
+if grep -q 'compose.backup.yml' deploy/scripts/deploy.sh; then ok "deploy.sh adds the backup mount"
+else bad "deploy.sh must add compose.backup.yml"; fi
+if grep -q 'addgroup -S -g 10001 app && adduser -S -u 10001 ' deploy/docker/api.Dockerfile \
+  && grep -qx 'USER app' deploy/docker/api.Dockerfile; then
+  ok "api image user has the fixed uid and gid"; else bad "api image user must be app with uid and gid 10001"; fi
+if grep -q '10001' docs/deployment.md; then ok "runbook creates the folder for uid 10001"
+else bad "docs/deployment.md lacks the backup folder step"; fi
+for var in BACKUP_STORE BACKUP_DIR BACKUP_HOST_DIR; do
+  if grep -q "^$var=" .env.example; then ok ".env.example lists $var"; else bad ".env.example lacks $var"; fi
+done
+
 # Policy: no tool or assistant names in repo files.
 name_re='cla''ude|anthr''opic|cop''ilot|chat''gpt'
 if grep -rIiE "$name_re" .dockerignore deploy .github docs cliff.toml 2>/dev/null; then

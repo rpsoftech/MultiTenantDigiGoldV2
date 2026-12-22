@@ -79,12 +79,38 @@ Services whose source is not in the tree yet (no `go.mod` or `package.json`) are
 1. **Server.** A plain VPS in India with Docker and the compose plugin, `flock` (util-linux), and a deploy user in the `docker` group. Create `/opt/digigold` (or your `DEPLOY_PATH`) owned by that user. Open ports 80, 443 (tcp and udp). Point `PLATFORM_DOMAIN` and `*.PLATFORM_DOMAIN` DNS at the server. Run `docker login ghcr.io` once with a read-only package token.
 2. **Database and redis.** Create the Postgres database (version in `deploy/postgres-version`) with an owner user, and a redis. Put their URLs in `.env`. Nothing else to create: the first migration creates the application role.
 3. **`/opt/digigold/.env`.** Copy `.env.example`, fill it, `chmod 600`. Required (compose refuses to start without them): `APP_ENV`, `DATABASE_URL` (owner role), `REDIS_URL`, `AUTH_SECRET` (at least 32 characters, `openssl rand -base64 48`), `RATES_INGEST_TOKEN`, `VENDOR_SECRET_KEY` (`openssl rand -base64 32`), `IMAGE_REGISTRY`, `PLATFORM_DOMAIN`, `ACME_EMAIL`. Also set `TLS_ASK_TOKEN`, `SECRETS_KEYS` and `SECRETS_ACTIVE_KEY`. Leave `ACME_CA` empty on production. Optional keys (`DATABASE_ROLE`, `TRUSTED_PROXIES`, `KYC_*`, notification and worker settings) are in `.env.example`.
+   For backups and tenant exports also create the [backup folder](#backup-folder).
 4. **No payment keys in env.** Razorpay and other provider credentials are per tenant, stored encrypted in the database under `SECRETS_KEYS`, and entered through the admin. Do not add them to `.env`. Losing `SECRETS_KEYS` loses every stored credential: back it up outside the server.
 5. **GitHub environment.** In the `staging` and `production` environments set the secrets `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` and the optional variable `DEPLOY_PATH`. Add required reviewers on `production`.
 6. **First deploy.** Merge to `staging/phase-N` (staging) or push a `vX.Y.Z` tag on `main` (production). The workflow syncs `compose`, `caddy` and `scripts`, then `deploy.sh` pulls, migrates, starts and waits up to 120 s for every container to be healthy. First run: `history.log` shows `deployed <tag>`.
 7. **Health checks.** On the server `docker compose ... ps` shows every service `healthy`. The api `/healthz` is not routed by Caddy: check it on the server with `docker compose exec api wget -qO- http://127.0.0.1:8080/healthz`, and from outside open `https://$PLATFORM_DOMAIN/` (served by web). Worker health (port 8083) is inside the network only.
 8. **Smoke test.** Check migrations ran (`select count(*) from schema_migrations;` equals the number of files in `db/migrations`), create a tenant, load its storefront by domain, and request an OTP login (the worker sends it, so it also proves the worker and redis).
 9. **Rollback.** See below. A failed migration needs no rollback: nothing was restarted.
+
+## Backup folder
+
+Needed on every server with `BACKUP_STORE=local` (see [backups.md](backups.md)). Do it once, before the deploy that turns
+backups on. The deploy itself needs no root.
+
+1. Create the folder, owned by the user of the api image (uid and gid `10001`):
+
+   ```sh
+   sudo install -d -o 10001 -g 10001 -m 700 /opt/digigold/backups
+   ```
+
+2. To keep the backups on a separate backup server in India, mount it on that folder (`/etc/fstab`) before the containers
+   start, and run `sudo chown 10001:10001 /opt/digigold/backups` on the mounted filesystem. Leave the empty folder under
+   the mount point owned by root: then a deploy while the mount is missing fails instead of filling the local disk.
+   Recreate the api and worker containers after mounting the folder again.
+3. Set in `.env`: `BACKUP_STORE=local`, `BACKUP_DIR=/var/lib/digigold/backups`, the keys, and `BACKUP_HOST_DIR` only when
+   the folder is not `/opt/digigold/backups`.
+
+If a server already ran with `BACKUP_STORE=local` without this folder, its backups are inside the containers. Copy them out
+before the next deploy (`docker compose ... cp worker:<BACKUP_DIR>/. <folder>`, and the same for `api`), then
+`sudo chown -R 10001:10001` the folder.
+
+Images built before the fixed uid cannot write to the folder, so rolling back to one of them fails the folder check. To do
+it anyway, empty `BACKUP_STORE` for that rollback: backups and exports are off until the next release.
 
 ## Rollback
 
