@@ -55,7 +55,9 @@ mkdir -p "$STATE"
 # One deploy at a time. The database also serialises migrators with an advisory lock; this lock stops two
 # deploys from racing on "up" and on the release state files.
 if command -v flock > /dev/null 2>&1; then
-  exec 9> "$STATE/deploy.lock"
+  # update.sh already holds this lock on fd 9: opening the file again would release it for a moment. The flock
+  # below then only confirms it, and fails when fd 9 is not the lock.
+  [[ -n "${DEPLOY_LOCK_INHERITED:-}" ]] || exec 9> "$STATE/deploy.lock"
   flock -n 9 || { echo "another deploy is running (lock $STATE/deploy.lock)" >&2; exit 3; }
 fi
 

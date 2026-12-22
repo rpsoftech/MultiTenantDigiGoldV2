@@ -25,6 +25,10 @@ die() { # args: exit-code message...
   exit "$code"
 }
 
+valid_ref() { # args: ref
+  [[ "$1" =~ ^[A-Za-z0-9][A-Za-z0-9._/+-]*$ && "$1" != *..* ]]
+}
+
 setting() { # args: name default
   local value="${!1:-}"
   if [[ -z "$value" ]]; then
@@ -40,9 +44,7 @@ main() {
   script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
   case "$environment" in staging | production) ;; *) die 2 "bad environment: $environment" ;; esac
-  if [[ -n "$ref" ]] && { [[ ! "$ref" =~ ^[A-Za-z0-9][A-Za-z0-9._/+-]*$ ]] || [[ "$ref" == *..* ]]; }; then
-    die 2 "bad ref: $ref"
-  fi
+  if [[ -n "$ref" ]] && ! valid_ref "$ref"; then die 2 "bad ref: $ref"; fi
   if [[ "$environment" == production ]]; then
     [[ -n "$ref" ]] || die 2 "production needs a version tag: update.sh production vX.Y.Z"
     "$script_dir/check-tag.sh" "$ref" || die 2 "production needs a version tag vX.Y.Z, not '$ref'"
@@ -64,10 +66,14 @@ main() {
   branch="$(setting STAGING_BRANCH staging/phase-1)"
   remote="$(setting UPDATE_REMOTE origin)"
   [[ -n "$registry" ]] || die 2 "set IMAGE_REGISTRY in $ENV_FILE"
+  if [[ "$environment" == staging && -z "$ref" ]]; then
+    ref="$branch"
+    valid_ref "$ref" || die 2 "bad ref in STAGING_BRANCH: $ref"
+  fi
 
   # Two locks, both held until this process (and then deploy.sh) ends. update.lock keeps a second update out from the
-  # fetch to the health check. deploy.lock keeps a manual deploy.sh or rollback.sh out while the files change;
-  # deploy.sh opens it again for itself.
+  # fetch to the health check. deploy.lock keeps a manual deploy.sh or rollback.sh out; deploy.sh takes over fd 9 as
+  # it is (DEPLOY_LOCK_INHERITED), so the lock is never released in between.
   mkdir -p "$ROOT/.release"
   exec 8> "$ROOT/.release/update.lock"
   flock -n 8 || die 3 "another update is running (lock $ROOT/.release/update.lock)"
@@ -89,7 +95,6 @@ $changed"
     sha="$(resolve "refs/tags/$ref")" || die 2 "no tag $ref in the repository"
     tag="$ref"
   else
-    ref="${ref:-$branch}"
     if sha="$(resolve "refs/remotes/$remote/$ref")"; then
       :
     elif sha="$(resolve "refs/tags/$ref")"; then
@@ -131,7 +136,7 @@ server is not logged in to the registry (docker login ghcr.io)."
   git -C "$repo" checkout --quiet --detach --no-overwrite-ignore "$sha" \
     || die 5 "cannot switch the checkout to ${sha:0:12}, nothing changed (see the message above)"
 
-  DEPLOY_ROOT="$ROOT" exec "$ROOT/scripts/deploy.sh" "$environment" "$tag"
+  DEPLOY_LOCK_INHERITED=1 DEPLOY_ROOT="$ROOT" exec "$ROOT/scripts/deploy.sh" "$environment" "$tag"
 }
 
 {

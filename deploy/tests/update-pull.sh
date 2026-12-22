@@ -13,6 +13,9 @@ if ! command -v flock > /dev/null 2>&1; then
   exit 0
 fi
 
+# Settings come from the server's env file here. A caller's values (validate.sh exports dummies) would win over it.
+unset IMAGE_REGISTRY IMAGE_TAG STAGING_BRANCH UPDATE_REMOTE DEPLOY_LOCK_INHERITED
+
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/bin" "$tmp/remote"
@@ -34,6 +37,7 @@ for a in "$@"; do
   case "$a" in run | up | pull | ps | prune | config) sub="$a" ;; esac
 done
 echo "$sub tag=${IMAGE_TAG:-} $*" >> "$FAKE_LOG"
+echo "inherited=${DEPLOY_LOCK_INHERITED:-}" >> "$FAKE_LOG"
 case "$sub" in
   up)
     if flock -n "$FAKE_ROOT/.release/update.lock" true; then echo free >> "$FAKE_LOG.lock"; else echo held >> "$FAKE_LOG.lock"; fi ;;
@@ -118,6 +122,7 @@ for s in api web vendor rates; do
 done
 if grep -q '^up .*compose\.server\.yml .*compose\.proxy\.yml' "$tmp/log"; then ok "server file and the server's override used"
 else bad "compose files: $(grep '^up ' "$tmp/log")"; fi
+if grep -qx 'inherited=1' "$tmp/log"; then ok "deploy.sh is handed the deploy lock"; else bad "deploy lock not handed over"; fi
 if grep -q NEW-SCRIPT-RAN "$tmp/out"; then bad "the running script read the new file"; else ok "the running script kept its own copy"; fi
 if [[ "$(stat -c %i "$script")" != "$inode" ]] && grep -q '# release two' "$script"; then ok "update.sh replaced itself"
 else bad "update.sh not replaced"; fi
@@ -143,6 +148,18 @@ for lock in update deploy; do
   refused "$lock lock held" 3 staging
   exec 7>&-
 done
+
+# deploy.sh keeps the lock it is handed: no reopening, so no moment without it. Without the flag it is refused.
+exec 9> "$root/deploy/.release/deploy.lock"
+flock 9
+: > "$tmp/log"
+if PATH="$tmp/bin:$PATH" FAKE_LOG="$tmp/log" FAKE_ROOT="$root/deploy" HEALTH_TIMEOUT=4 DEPLOY_LOCK_INHERITED=1 \
+  "$root/deploy/scripts/deploy.sh" staging "sha-${two::12}" > "$tmp/out" 2>&1; then ok "deploy.sh takes over a held lock"
+else bad "inherited lock: $(cat "$tmp/out")"; fi
+if PATH="$tmp/bin:$PATH" FAKE_LOG="$tmp/log" FAKE_ROOT="$root/deploy" HEALTH_TIMEOUT=4 \
+  "$root/deploy/scripts/deploy.sh" staging "sha-${two::12}" > "$tmp/out" 2>&1; then bad "deploy ran while the lock was held"
+else ok "a manual deploy is refused while the lock is held"; fi
+exec 9>&-
 
 # 4. Local edits to tracked files, and files a commit would overwrite, stop the update.
 # A file no commit changes, so only update.sh itself (not git) would refuse it.
@@ -173,6 +190,8 @@ done
 # A name git accepts is still refused when it has characters a ref may not have here.
 g branch 'x;rm' "$one"
 refused "existing branch with a bad name" 2 staging 'x;rm'
+# The branch from the settings goes through the same check as a ref given on the command line.
+STAGING_BRANCH='x;rm' refused "bad STAGING_BRANCH" 2 staging
 refused "bad environment" 2 nope
 refused "no arguments" 2
 UPDATE_REMOTE=nowhere refused "unreachable remote" 4 staging
