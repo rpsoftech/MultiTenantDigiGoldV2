@@ -9,6 +9,19 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 fail=0
 ok() { echo "ok   $*"; }
 bad() { echo "FAIL $*" >&2; fail=1; }
+# The compose files used per setup: "local" is the base plus the local override, "server" is staging and production.
+dc() { # args: setup compose-arguments...
+  local setup="$1"
+  shift
+  if [ "$setup" = local ]; then
+    docker compose --project-directory deploy/compose -f deploy/compose/compose.yml -f deploy/compose/compose.local.yml "$@"
+  else
+    docker compose --project-directory deploy/compose -f deploy/compose/compose.server.yml "$@"
+  fi
+}
+service() { # args: rendered-config service
+  printf '%s\n' "$1" | awk -v s="  $2:" '$0==s{f=1;next} /^[^ ]|^  [a-z]+:/{f=0} f'
+}
 
 # Dummy values only. Real values live in the server env file.
 export APP_ENV=test DATABASE_URL=postgres://u:p@db:5432/x REDIS_URL=redis://r:6379 \
@@ -17,17 +30,15 @@ export APP_ENV=test DATABASE_URL=postgres://u:p@db:5432/x REDIS_URL=redis://r:63
   VENDOR_SECRET_KEY=ZHVtbXlkdW1teWR1bW15ZHVtbXlkdW1teWR1bW15ZHU= \
   AUTH_SECRET=dummydummydummydummydummydummydummy RATES_INGEST_TOKEN=dummytoken
 
-for env in local staging production; do
-  if docker compose --project-directory deploy/compose \
-    -f deploy/compose/compose.yml -f "deploy/compose/compose.$env.yml" config -q; then
+for env in local server; do
+  if dc "$env" config -q; then
     ok "compose $env"
   else bad "compose $env"; fi
 done
 
 # The worker is the api image run with the worker entrypoint, and it has its own health check.
-for env in local staging production; do
-  cfg=$(docker compose --project-directory deploy/compose \
-    -f deploy/compose/compose.yml -f "deploy/compose/compose.$env.yml" config 2>/dev/null || true)
+for env in local server; do
+  cfg=$(dc "$env" config 2>/dev/null || true)
   worker=$(printf '%s\n' "$cfg" | awk '/^  worker:/{f=1;next} /^  [a-z]+:/{f=0} f')
   if printf '%s\n' "$worker" | grep -q '/usr/local/bin/worker' && printf '%s\n' "$worker" | grep -q '8083/readyz'; then
     ok "compose $env worker service"
@@ -39,16 +50,16 @@ if grep -q 'ARG WORKER_PKG=./cmd/worker' deploy/docker/api.Dockerfile \
 
 # Compose must refuse to start without required secrets.
 if env -u DATABASE_URL docker compose --project-directory deploy/compose \
-  -f deploy/compose/compose.yml -f deploy/compose/compose.staging.yml config -q 2>/dev/null; then
-  bad "compose staging accepted missing DATABASE_URL"
+  -f deploy/compose/compose.server.yml config -q 2>/dev/null; then
+  bad "compose server accepted missing DATABASE_URL"
 else ok "compose requires DATABASE_URL"; fi
 
 # Production and staging must not use a moving tag by default behaviour check.
 if grep -rnE 'image:.*:latest' deploy/compose; then bad "latest tag used"; else ok "no latest tag"; fi
 
 caddy_dir="$(pwd -W 2>/dev/null || pwd)/deploy/caddy"
-for f in deploy/caddy/Caddyfile deploy/caddy/Caddyfile.local; do
-  if MSYS_NO_PATHCONV=1 docker run --rm -e ACME_EMAIL=ops@example.test -e PLATFORM_DOMAIN=platform.example.test \
+for f in deploy/caddy/Caddyfile.server.example deploy/caddy/Caddyfile.local; do
+  if MSYS_NO_PATHCONV=1 docker run --rm -e TLS_ASK_TOKEN=dummytoken -e PLATFORM_DOMAIN=platform.example.test \
     -v "$caddy_dir:/etc/caddy:ro" caddy:2.10-alpine \
     caddy validate --config "/etc/caddy/$(basename "$f")" --adapter caddyfile >/dev/null 2>&1; then
     ok "caddy $(basename "$f")"
@@ -75,16 +86,14 @@ if grep -qE '^COPY db/migrations /app/db/migrations' deploy/docker/api.Dockerfil
   ok "api image contains db/migrations"; else bad "api image must COPY db/migrations and set MIGRATIONS_DIR"; fi
 if [ -n "$(ls db/migrations/*.sql 2>/dev/null)" ] && ! grep -qE '^db($|/)' .dockerignore; then
   ok "migrations are not dockerignored"; else bad "db/migrations missing or dockerignored"; fi
-for env in local staging production; do
-  cfg=$(docker compose --project-directory deploy/compose \
-    -f deploy/compose/compose.yml -f "deploy/compose/compose.$env.yml" --profile migrate config 2>/dev/null || true)
+for env in local server; do
+  cfg=$(dc "$env" --profile migrate config 2>/dev/null || true)
   mig=$(printf '%s\n' "$cfg" | awk '/^  migrate:/{f=1;next} /^  [a-z]+:/{f=0} f')
   if ! printf '%s\n' "$mig" | grep -q 'MIGRATIONS_DIR' && printf '%s\n' "$mig" | grep -q 'DATABASE_URL' \
     && printf '%s\n' "$mig" | grep -q 'migrate$'; then
     ok "compose $env migrate service"; else bad "compose $env migrate service (env or command missing)"; fi
   # "up" must not start the one-off migrate service.
-  if docker compose --project-directory deploy/compose \
-    -f deploy/compose/compose.yml -f "deploy/compose/compose.$env.yml" config --services 2>/dev/null | grep -qx migrate; then
+  if dc "$env" config --services 2>/dev/null | grep -qx migrate; then
     bad "compose $env starts migrate on up (profile missing)"; else ok "compose $env up skips migrate"; fi
 done
 
@@ -106,7 +115,7 @@ printf 'AUTH_SECRET=%s\nRATES_INGEST_TOKEN=t\nVENDOR_SECRET_KEY=%s\nDATABASE_URL
 # The shell values above would win over the env file, so drop them for this render.
 rendered=$(unset APP_ENV DATABASE_URL REDIS_URL POSTGRES_PASSWORD ACME_EMAIL PLATFORM_DOMAIN IMAGE_REGISTRY \
   VENDOR_SECRET_KEY AUTH_SECRET RATES_INGEST_TOKEN; IMAGE_TAG=v0.0.0 docker compose --project-directory deploy/compose \
-  --env-file "$envcopy" -f deploy/compose/compose.yml -f deploy/compose/compose.staging.yml --profile migrate config 2>/dev/null || true)
+  --env-file "$envcopy" -f deploy/compose/compose.server.yml --profile migrate config 2>/dev/null || true)
 rm -f "$envcopy"
 if [ -n "$rendered" ] && ! printf '%s\n' "$rendered" | grep -q 'MIGRATIONS_DIR'; then
   ok "env file copied from .env.example does not override MIGRATIONS_DIR"; else bad "MIGRATIONS_DIR reaches a container from the env file"; fi
@@ -118,8 +127,8 @@ if [ -z "$nonexec" ]; then ok "deploy scripts are executable in git"; else bad "
 # Required variables: compose refuses to render without each of them, and each is in .env.example.
 for var in AUTH_SECRET DATABASE_URL REDIS_URL RATES_INGEST_TOKEN VENDOR_SECRET_KEY APP_ENV; do
   if env -u "$var" docker compose --project-directory deploy/compose \
-    -f deploy/compose/compose.yml -f deploy/compose/compose.staging.yml config -q 2>/dev/null; then
-    bad "compose staging accepted missing $var"; else ok "compose requires $var"; fi
+    -f deploy/compose/compose.server.yml config -q 2>/dev/null; then
+    bad "compose server accepted missing $var"; else ok "compose requires $var"; fi
   if grep -q "^$var=" .env.example; then ok ".env.example lists $var"; else bad ".env.example lacks $var"; fi
 done
 # Optional settings the services read must still be passed through and documented.
@@ -128,8 +137,7 @@ for var in DATABASE_ROLE TRUSTED_PROXIES KYC_PROVIDER SECRETS_KEYS MARKET_HOLIDA
   if grep -q "^$var=" .env.example; then ok ".env.example lists $var"; else bad ".env.example lacks $var"; fi
 done
 # The rendered api and worker environments carry AUTH_SECRET and DATABASE_ROLE.
-cfg=$(docker compose --project-directory deploy/compose \
-  -f deploy/compose/compose.yml -f deploy/compose/compose.staging.yml config 2>/dev/null || true)
+cfg=$(dc server config 2>/dev/null || true)
 for svc in api worker; do
   blk=$(printf '%s\n' "$cfg" | awk -v s="  $svc:" '$0==s{f=1;next} /^  [a-z]+:/{f=0} f')
   if printf '%s\n' "$blk" | grep -q 'AUTH_SECRET:' && printf '%s\n' "$blk" | grep -q 'DATABASE_ROLE:'; then
@@ -141,11 +149,11 @@ if [ "${#AUTH_SECRET}" -ge 32 ]; then ok "sample AUTH_SECRET is long enough"; el
 # --- review fixes: regression checks ---
 
 # Registry must be set for staging and production, not for local (it builds).
-for env in staging production; do
-  if env -u IMAGE_REGISTRY docker compose --project-directory deploy/compose \
-    -f deploy/compose/compose.yml -f "deploy/compose/compose.$env.yml" config -q 2>/dev/null; then
-    bad "compose $env accepted missing IMAGE_REGISTRY"
-  else ok "compose $env requires IMAGE_REGISTRY"; fi
+for var in IMAGE_REGISTRY IMAGE_TAG; do
+  if env -u "$var" docker compose --project-directory deploy/compose \
+    -f deploy/compose/compose.server.yml config -q 2>/dev/null; then
+    bad "compose server accepted missing $var"
+  else ok "compose server requires $var"; fi
 done
 if env -u IMAGE_REGISTRY docker compose --project-directory deploy/compose \
   -f deploy/compose/compose.yml -f deploy/compose/compose.local.yml config -q 2>/dev/null; then
@@ -168,12 +176,43 @@ if grep -q 'check-tag.sh' .github/workflows/release.yml; then ok "release verifi
 # Merging into a phase staging branch deploys to staging, as AGENTS.md says. Docs are on in staging only.
 if grep -qF 'branches: [main, "staging/**"]' .github/workflows/staging.yml; then
   ok "staging deploys from main and staging/**"; else bad "staging.yml must trigger on staging/**"; fi
-for env in staging production; do
-  docs=$(docker compose --project-directory deploy/compose -f deploy/compose/compose.yml     -f "deploy/compose/compose.$env.yml" config 2>/dev/null | grep -c 'API_DOCS_ENABLED' || true)
-  if [ "$env" = staging ] && [ "$docs" -eq 1 ]; then ok "api docs on in staging"
-  elif [ "$env" = production ] && [ "$docs" -eq 0 ]; then ok "api docs off in production"
-  else bad "api docs flag wrong in $env"; fi
+# Off unless deploy.sh turns them on for staging (checked with the fake docker below).
+if dc server config 2>/dev/null | grep -q 'API_DOCS_ENABLED: "false"'; then
+  ok "api docs off by default on servers"; else bad "api docs must be off by default on servers"; fi
+
+# --- server compose: no proxy, only api and web published, on a local address ---
+cfg=$(dc server --profile migrate config 2>/dev/null || true)
+names=$(dc server --profile migrate config --services 2>/dev/null | sort | tr '\n' ' ')
+if [ "$names" = "api migrate rates vendor web worker " ]; then ok "server runs no proxy, database or redis"
+else bad "server services: $names"; fi
+for svc in api web; do
+  blk=$(service "$cfg" "$svc")
+  if [ "$(printf '%s\n' "$blk" | grep -c 'published:')" -eq 1 ] && printf '%s\n' "$blk" | grep -q 'host_ip: 127.0.0.1'; then
+    ok "server $svc published on 127.0.0.1 only"; else bad "server $svc must publish one port on 127.0.0.1"; fi
 done
+for svc in rates vendor worker migrate; do
+  if [ -n "$(service "$cfg" "$svc")" ] && ! service "$cfg" "$svc" | grep -q 'ports:'; then
+    ok "server $svc not published"; else bad "server $svc must not publish a port"; fi
+done
+cfg=$(BIND_ADDRESS=10.1.2.3 API_PORT=18080 WEB_PORT=14000 dc server config 2>/dev/null || true)
+if service "$cfg" api | grep -q 'host_ip: 10.1.2.3' && service "$cfg" api | grep -q 'published: "18080"' \
+  && service "$cfg" web | grep -q 'host_ip: 10.1.2.3' && service "$cfg" web | grep -q 'published: "14000"'; then
+  ok "bind address and ports are configurable"; else bad "BIND_ADDRESS, API_PORT or WEB_PORT ignored"; fi
+if dc local config --services 2>/dev/null | grep -qx caddy; then ok "local keeps caddy"; else bad "local needs caddy"; fi
+for var in BIND_ADDRESS API_PORT WEB_PORT; do
+  if grep -q "^$var=" .env.example; then ok ".env.example lists $var"; else bad ".env.example lacks $var"; fi
+done
+if grep -qE '^(ACME_EMAIL|ACME_CA|TLS_ASK_URL)=' .env.example; then bad ".env.example keeps proxy-only settings"
+else ok ".env.example has no proxy-only settings"; fi
+# The sample proxy config routes /api/* to the api and the rest to web, keeps Host and asks before issuing.
+sample=deploy/caddy/Caddyfile.server.example
+# shellcheck disable=SC2016 # the sample text is matched as written
+if grep -A2 'handle /api/\*' "$sample" | grep -q 'reverse_proxy 127.0.0.1:8080' \
+  && grep -q 'reverse_proxy 127.0.0.1:4000' "$sample" \
+  && [ "$(grep -c 'header_up Host {host}' "$sample")" -eq 2 ] \
+  && grep -q 'ask http://127.0.0.1:8080/internal/tls/ask?token={$TLS_ASK_TOKEN}' "$sample" \
+  && grep -q 'on_demand$' "$sample"; then ok "sample proxy config routes and asks"
+else bad "sample proxy config"; fi
 
 # One PostgreSQL major version everywhere: every postgres image tag equals deploy/postgres-version.
 pg_want="$(tr -d '[:space:]' < deploy/postgres-version)"
@@ -209,11 +248,12 @@ if [ "$(grep -c '".dockerignore"' .github/workflows/deploy-validate.yml)" -eq 2 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/bin" "$tmp/root/compose" "$tmp/root/.release"
-touch "$tmp/root/.env" "$tmp/root/compose/compose.yml" "$tmp/root/compose/compose.staging.yml"
+touch "$tmp/root/.env" "$tmp/root/compose/compose.server.yml"
 cat > "$tmp/bin/docker" <<'STUB'
 #!/usr/bin/env bash
 # Fake docker. Healthy only for tags listed in $GOOD_TAGS. Logs every call.
 echo "tag=$IMAGE_TAG $*" >> "$CALL_LOG"
+echo "docs=${API_DOCS_ENABLED:-unset}" >> "$CALL_LOG"
 case " $* " in
   *" ps -q "*) case " $GOOD_TAGS " in *" $IMAGE_TAG "*) echo abc123 ;; esac ;;
   *".State"*) case " $GOOD_TAGS " in *" $IMAGE_TAG "*) printf 'api running\nweb running\n' ;; esac ;;
@@ -246,6 +286,17 @@ fi
 
 # update.sh: fetch, image check, file sync, lock, refusals.
 if bash deploy/tests/update-pull.sh; then ok "update.sh behaviour"; else bad "update.sh behaviour"; fi
+
+# The environment decides the api docs, and a server without compose.proxy.yml runs the server file alone.
+for pair in staging:true production:false; do
+  : > "$tmp/calls.log"; rm -f "$tmp/root/.release/"*
+  API_DOCS_ENABLED=other PATH="$tmp/bin:$PATH" CALL_LOG="$tmp/calls.log" GOOD_TAGS=v2.0.0 DEPLOY_ROOT="$tmp/root" \
+    HEALTH_TIMEOUT=2 deploy/scripts/deploy.sh "${pair%:*}" v2.0.0 >/dev/null 2>&1 || true
+  if grep -qx "docs=${pair#*:}" "$tmp/calls.log" && ! grep '^docs=' "$tmp/calls.log" | grep -qvx "docs=${pair#*:}"; then
+    ok "deploy.sh sets api docs ${pair#*:} on ${pair%:*}"; else bad "deploy.sh api docs on ${pair%:*}"; fi
+  if grep -q 'compose.server.yml up -d' "$tmp/calls.log"; then ok "deploy.sh uses the one server file on ${pair%:*}"
+  else bad "deploy.sh compose files on ${pair%:*}"; fi
+done
 
 # --- go version check (deploy/tests/check-go-version.sh) ---
 if deploy/tests/check-go-version.sh >/dev/null; then ok "image go versions satisfy go.mod"; else bad "image go versions"; fi

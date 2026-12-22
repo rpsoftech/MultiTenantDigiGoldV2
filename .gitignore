@@ -29,3 +29,9 @@ Thumbs.db
 # mobile
 android/app/build/
 ios/App/Pods/
+
+# server deploy state and per-server overrides
+/deploy/.release/
+/deploy/compose/compose.proxy.yml
+/backups/
+/changelog/

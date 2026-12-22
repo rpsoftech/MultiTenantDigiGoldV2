@@ -9,10 +9,10 @@ isolation reason. Not before.
 | Process | Binary | Does | Endpoints |
 | --- | --- | --- | --- |
 | API | `apps/api/cmd/api` | Public HTTP API. Saves events, publishes them, never consumes them. `api migrate` applies migrations. | `/healthz`, `/readyz`, `/v1/...` on `HTTP_ADDR` |
-| Worker | `apps/api/cmd/worker` | Event consumer (one time codes, customer messages), the outbox recovery job, the SIP scheduler. | `/healthz`, `/readyz` on `WORKER_HTTP_ADDR` (default `:8083`), not routed by Caddy |
+| Worker | `apps/api/cmd/worker` | Event consumer (one time codes, customer messages), the outbox recovery job, the SIP scheduler. | `/healthz`, `/readyz` on `WORKER_HTTP_ADDR` (default `:8083`), not routed by the reverse proxy |
 | Rates | `services/rates` | Vendor rate ingestion and fan-out. | own |
 | Vendor | `services/vendor` | Vendor platform (software only). | own |
-| Edge | Caddy | TLS, on-demand certificates for tenant domains, routing. | 80, 443 |
+| Edge | Reverse proxy of the server (Caddy in local development) | TLS, on-demand certificates for tenant domains, routing. | 80, 443 |
 
 The API and the worker are built from the same parts (`internal/wiring`), and ship in one image (`digigold-api`); the
 worker is the same image started with the entrypoint `/usr/local/bin/worker`.
@@ -164,7 +164,7 @@ Do not split `ledger`, purchase or withdrawal this way.
 
 ## Gateway: Caddy path-prefix routing
 
-Caddy stays the one edge. There is no Go gateway. A Go gateway is added only if Caddy cannot do something we need (for
+The reverse proxy stays the one edge (on servers it is the server's own, see deployment.md; Caddy is the sample). There is no Go gateway. A Go gateway is added only if Caddy cannot do something we need (for
 example per-tenant rate limits or auth offload that cannot be a forward-auth call).
 
 Every module serves its routes under its own prefix (`/v1/auth`, `/v1/counter`, `/v1/withdrawals`, `/v1/kyc`, ...), so

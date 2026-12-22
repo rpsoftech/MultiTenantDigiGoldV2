@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Deploy a release on the server. Usage: deploy.sh <staging|production> <image-tag>
-# Run from the server deploy directory (default /opt/digigold) which holds:
-#   compose/ (synced from the repo), .env (secrets, never in git), .release/ (state)
+# Run from the deploy directory of the server's checkout (<repo>/deploy), which holds compose/ and .release/ (state).
+# Settings and secrets come from .env in that directory or, when there is none, in the repository root.
+# Uses compose/compose.server.yml, plus compose/compose.proxy.yml when the server has one (docs/deployment.md).
 # Pulls images, applies database migrations, restarts the stack, waits for health.
 # Migrations run in a one-off container of the new image BEFORE any running container is touched; when they
 # fail the deploy stops and the running release keeps serving. Migrations are forward only and must stay
@@ -15,13 +16,23 @@ ROOT="${DEPLOY_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 STATE="$ROOT/.release"
 HEALTH_TIMEOUT="${HEALTH_TIMEOUT:-120}"
 
-case "$ENVIRONMENT" in staging | production) ;; *) echo "bad environment: $ENVIRONMENT" >&2; exit 2 ;; esac
+# The api serves its docs on staging only.
+case "$ENVIRONMENT" in
+  staging) export API_DOCS_ENABLED=true ;;
+  production) export API_DOCS_ENABLED=false ;;
+  *) echo "bad environment: $ENVIRONMENT" >&2; exit 2 ;;
+esac
 [[ "$TAG" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "bad tag: $TAG" >&2; exit 2; }
+
+ENV_FILE="$ROOT/.env"
+[[ -f "$ENV_FILE" ]] || ENV_FILE="$ROOT/../.env"
+FILES=(-f "$ROOT/compose/compose.server.yml")
+[[ -f "$ROOT/compose/compose.proxy.yml" ]] && FILES+=(-f "$ROOT/compose/compose.proxy.yml")
 
 compose() {
   IMAGE_TAG="$1" docker compose --project-directory "$ROOT/compose" \
-    --env-file "$ROOT/.env" \
-    -f "$ROOT/compose/compose.yml" -f "$ROOT/compose/compose.$ENVIRONMENT.yml" "${@:2}"
+    --env-file "$ENV_FILE" \
+    "${FILES[@]}" "${@:2}"
 }
 
 wait_healthy() {

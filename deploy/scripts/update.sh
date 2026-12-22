@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
-# Update this server from the repository. Usage: update.sh <staging|production> [ref]
-#   staging:    ref is a branch, version tag or commit. Default: STAGING_BRANCH (default staging/phase-1).
+# Update this server from its checkout of the repository. Usage: update.sh <staging|production> [ref]
+#   staging:    ref is a branch of the remote, a version tag or a commit. Default: STAGING_BRANCH (default
+#               staging/phase-1).
 #   production: ref is required and must be a version tag vX.Y.Z.
-# Fetches the repository, checks that CI published all four images for the commit, copies that commit's deploy files
-# (compose, caddy, scripts) into the deploy directory and hands over to its deploy.sh. Nothing is built here, and
-# nothing changes when a check fails. .env, .release, backups and archive folders are never written by the file copy.
+# Run it from the checkout itself. It fetches with the checkout's own remote and credentials, checks that CI published
+# all four images for the commit, switches the checkout to that commit (detached) and hands over to its deploy.sh.
+# Nothing is built here, and nothing changes when a check fails. Untracked and ignored files (.env, .release, data
+# folders) are never overwritten; a change to a tracked file stops the update.
 #
-# Settings come from the environment or from <deploy directory>/.env:
+# Settings come from the environment or from the env file deploy.sh uses (deploy/.env, else <repo>/.env):
 #   IMAGE_REGISTRY   required, for example ghcr.io/<owner>
-#   UPDATE_REPO_URL  required, the repository, for example git@github.com:<owner>/<repo>.git
-#   UPDATE_SSH_KEY   optional, path of the read-only deploy key
 #   STAGING_BRANCH   optional
-# DEPLOY_ROOT names the deploy directory when the script is not run from <deploy directory>/scripts (first run).
+#   UPDATE_REMOTE    optional, the git remote to fetch (default origin)
 #
-# The whole body is in main(), so bash has read all of it before the copy replaces this file.
+# The whole body is in main(), so bash has read all of it before the checkout replaces this file.
 set -euo pipefail
 
 SERVICES=(api web vendor rates)
@@ -28,7 +28,7 @@ die() { # args: exit-code message...
 setting() { # args: name default
   local value="${!1:-}"
   if [[ -z "$value" ]]; then
-    value="$(sed -n "s/^$1=//p" "$ROOT/.env" | tail -n 1 | sed -e 's/[[:space:]]#.*$//' -e 's/[[:space:]]*$//' | tr -d "\"'\r")"
+    value="$(sed -n "s/^$1=//p" "$ENV_FILE" | tail -n 1 | sed -e 's/[[:space:]]#.*$//' -e 's/[[:space:]]*$//' | tr -d "\"'\r")"
   fi
   printf '%s' "${value:-$2}"
 }
@@ -48,25 +48,22 @@ main() {
     "$script_dir/check-tag.sh" "$ref" || die 2 "production needs a version tag vX.Y.Z, not '$ref'"
   fi
 
-  ROOT="${DEPLOY_ROOT:-$(cd "$script_dir/.." && pwd)}"
-  [[ -f "$ROOT/.env" ]] || die 2 "no $ROOT/.env (set DEPLOY_ROOT to the deploy directory, for example /opt/digigold)"
-  local tool
-  for tool in git docker tar flock; do
+  local repo tool
+  for tool in git docker flock; do
     command -v "$tool" > /dev/null 2>&1 || die 2 "$tool is not installed"
   done
+  repo="$(git -C "$script_dir" rev-parse --show-toplevel 2> /dev/null)" \
+    || die 2 "$script_dir is not in a git checkout: run update.sh from the server's checkout"
+  ROOT="$(cd "$script_dir/.." && pwd)"
+  ENV_FILE="$ROOT/.env"
+  [[ -f "$ENV_FILE" ]] || ENV_FILE="$ROOT/../.env"
+  [[ -f "$ENV_FILE" ]] || die 2 "no .env in $ROOT or in $repo (see docs/deployment.md)"
 
-  local registry url branch key
+  local registry branch remote
   registry="$(setting IMAGE_REGISTRY "")"
-  url="$(setting UPDATE_REPO_URL "")"
   branch="$(setting STAGING_BRANCH staging/phase-1)"
-  key="$(setting UPDATE_SSH_KEY "")"
-  [[ -n "$registry" ]] || die 2 "set IMAGE_REGISTRY in $ROOT/.env"
-  [[ -n "$url" ]] || die 2 "set UPDATE_REPO_URL in $ROOT/.env"
-  if [[ -n "$key" ]]; then
-    [[ -f "$key" ]] || die 2 "UPDATE_SSH_KEY: no file $key"
-    GIT_SSH_COMMAND="ssh -i $(printf '%q' "$key") -o IdentitiesOnly=yes -o BatchMode=yes"
-    export GIT_SSH_COMMAND
-  fi
+  remote="$(setting UPDATE_REMOTE origin)"
+  [[ -n "$registry" ]] || die 2 "set IMAGE_REGISTRY in $ENV_FILE"
 
   # Two locks, both held until this process (and then deploy.sh) ends. update.lock keeps a second update out from the
   # fetch to the health check. deploy.lock keeps a manual deploy.sh or rollback.sh out while the files change;
@@ -77,19 +74,23 @@ main() {
   exec 9> "$ROOT/.release/deploy.lock"
   flock -n 9 || die 3 "a deploy is running (lock $ROOT/.release/deploy.lock)"
 
-  local repo="$ROOT/.repo.git"
-  [[ -d "$repo" ]] || git init --quiet --bare "$repo"
-  git --git-dir="$repo" fetch --quiet --prune "$url" '+refs/heads/*:refs/heads/*' '+refs/tags/*:refs/tags/*' \
-    || die 4 "cannot fetch the repository (check UPDATE_REPO_URL and the deploy key)"
+  local changed
+  changed="$(git -C "$repo" status --porcelain --untracked-files=no)"
+  [[ -z "$changed" ]] || die 5 "tracked files were changed on this server, nothing changed:
+$changed"
+  if ! { git -C "$repo" fetch --quiet --prune "$remote" \
+    && git -C "$repo" fetch --quiet --force "$remote" '+refs/tags/*:refs/tags/*'; }; then
+    die 4 "cannot fetch from '$remote' (check the checkout's remote and its credentials)"
+  fi
 
-  resolve() { git --git-dir="$repo" rev-parse --verify --quiet "$1^{commit}"; }
+  resolve() { git -C "$repo" rev-parse --verify --quiet "$1^{commit}"; }
   local sha="" tag=""
   if [[ "$environment" == production ]]; then
     sha="$(resolve "refs/tags/$ref")" || die 2 "no tag $ref in the repository"
     tag="$ref"
   else
     ref="${ref:-$branch}"
-    if sha="$(resolve "refs/heads/$ref")"; then
+    if sha="$(resolve "refs/remotes/$remote/$ref")"; then
       :
     elif sha="$(resolve "refs/tags/$ref")"; then
       # A version tag has its own images.
@@ -101,6 +102,13 @@ main() {
     fi
   fi
   tag="${tag:-sha-${sha:0:12}}"
+
+  # Switching to a commit without these would remove the scripts this server is run with.
+  local needed
+  for needed in deploy/scripts/update.sh deploy/scripts/deploy.sh deploy/compose/compose.server.yml; do
+    git -C "$repo" cat-file -e "$sha:$needed" 2> /dev/null \
+      || die 4 "commit ${sha:0:12} is too old for update.sh (no $needed), nothing changed (rollback.sh changes images only)"
+  done
 
   echo "updating $environment to $ref (commit ${sha:0:12}, images $tag)"
 
@@ -119,23 +127,9 @@ images are not available, nothing changed. CI is still building or has failed (c
 server is not logged in to the registry (docker login ghcr.io)."
   fi
 
-  # Extract next to the target, so each file is then moved into place with one rename.
-  stage="$(mktemp -d "$ROOT/.update.XXXXXX")"
-  trap 'rm -rf "$stage"' EXIT
-  git --git-dir="$repo" -c tar.umask=0022 archive "$sha" deploy/compose deploy/caddy deploy/scripts | tar -x -C "$stage" \
-    || die 4 "commit ${sha:0:12} has no deploy files, nothing changed"
-  [[ -x "$stage/deploy/scripts/deploy.sh" ]] || die 4 "commit ${sha:0:12} has no runnable deploy.sh, nothing changed"
-
-  # A rename gives a new file, so a script that is running (this one) keeps reading its old copy. Files that are no
-  # longer in the repository stay, and so does anything an operator added.
-  local file target
-  while IFS= read -r -d '' file; do
-    target="$ROOT/${file#"$stage/deploy/"}"
-    mkdir -p "$(dirname "$target")"
-    mv -f "$file" "$target"
-  done < <(find "$stage/deploy" -type f -print0)
-  rm -rf "$stage"
-  trap - EXIT
+  # git checks before it writes: a commit that would overwrite an untracked or ignored file changes nothing.
+  git -C "$repo" checkout --quiet --detach --no-overwrite-ignore "$sha" \
+    || die 5 "cannot switch the checkout to ${sha:0:12}, nothing changed (see the message above)"
 
   DEPLOY_ROOT="$ROOT" exec "$ROOT/scripts/deploy.sh" "$environment" "$tag"
 }

@@ -45,7 +45,20 @@ services:
       context: ../..
       dockerfile: deploy/docker/web.Dockerfile
 
+  # The local reverse proxy. Servers have their own, outside compose.
   caddy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    init: true
+    networks: [internal]
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    depends_on:
+      api: { condition: service_healthy }
+      web: { condition: service_healthy }
     ports: ["80:80"]
     volumes:
       - ../caddy/Caddyfile.local:/etc/caddy/Caddyfile:ro
@@ -81,3 +94,5 @@ services:
 
 volumes:
   postgres_data: {}
+  caddy_data: {}
+  caddy_config: {}
