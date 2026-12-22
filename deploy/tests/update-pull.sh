@@ -40,8 +40,12 @@ if [[ "$sub" == run && "$args" == *" --entrypoint "* ]]; then sub=check; fi
 echo "$sub tag=${IMAGE_TAG:-} $*" >> "$FAKE_LOG"
 echo "inherited=${DEPLOY_LOCK_INHERITED:-}" >> "$FAKE_LOG"
 case "$sub" in
-  config) printf '      BACKUP_DIR: %s\n      BACKUP_STORE: %s\n' "${FAKE_DIR:-}" "${FAKE_STORE:-}" ;;
-  check) BACKUP_DIR="${FAKE_HOST_DIR:?}" sh -c "${!#}" 2> /dev/null || exit 1 ;;
+  config)
+    printf '      BACKUP_DIR: %s\n      BACKUP_STORE: %s\n' "${FAKE_DIR:-}" "${FAKE_STORE:-}"
+    printf '      CHANGELOG_ARCHIVE: %s\n      CHANGELOG_ARCHIVE_DIR: %s\n' "${FAKE_ARCHIVE:-}" "${FAKE_ARCHIVE_DIR:-}" ;;
+  check)
+    BACKUP_DIR="${FAKE_HOST_DIR:-/nonexistent}" CHANGELOG_ARCHIVE_DIR="${FAKE_ARCHIVE_HOST_DIR:-/nonexistent}" \
+      sh -c "${!#}" 2> /dev/null || exit 1 ;;
   up)
     if flock -n "$FAKE_ROOT/.release/update.lock" true; then echo free >> "$FAKE_LOG.lock"; else echo held >> "$FAKE_LOG.lock"; fi ;;
   ps)
@@ -238,5 +242,27 @@ if [[ "$code" == 5 && "$(current)" == "$before" ]] && ! grep -qE '^(run|up) ' "$
   ok "missing backup folder: nothing migrated or restarted"
 else bad "missing backup folder: exit $code: $(cat "$tmp/out")"; fi
 unset FAKE_STORE FAKE_DIR FAKE_HOST_DIR
+
+# 9. The local change log archive through update.sh, alone and together with backups.
+export FAKE_ARCHIVE=local FAKE_ARCHIVE_DIR=/var/lib/digigold/changelog FAKE_ARCHIVE_HOST_DIR="$tmp/changelog"
+mkdir -p "$FAKE_ARCHIVE_HOST_DIR"
+update staging
+if [[ "$code" == 0 ]]; then ok "update with a local archive succeeds"; else bad "local archive: $(cat "$tmp/out")"; fi
+files="compose\.server\.yml -f $root/deploy/compose/compose\.proxy\.yml -f $root/deploy/compose/compose\.changelog\.yml"
+for s in check run up; do
+  if grep "^$s " "$tmp/log" | grep -q "$files"; then ok "$s mounts the archive folder from the checkout"
+  else bad "$s compose files: $(grep "^$s " "$tmp/log")"; fi
+done
+export FAKE_STORE=local FAKE_DIR=/var/lib/digigold/backups FAKE_HOST_DIR="$tmp/backups"
+update staging
+if [[ "$code" == 0 ]] && grep '^up ' "$tmp/log" | grep 'compose\.backup\.yml' | grep -q 'compose\.changelog\.yml' \
+  && [[ "$(grep -c '^check ' "$tmp/log")" == 2 ]]; then ok "both folders are checked and mounted"
+else bad "both folders: exit $code: $(cat "$tmp/out")"; fi
+before="$(current)"
+FAKE_ARCHIVE_HOST_DIR="$tmp/nope" update staging "${one::12}"
+if [[ "$code" == 5 && "$(current)" == "$before" ]] && ! grep -qE '^(run|up) ' "$tmp/log"; then
+  ok "missing archive folder: nothing migrated or restarted"
+else bad "missing archive folder: exit $code: $(cat "$tmp/out")"; fi
+unset FAKE_STORE FAKE_DIR FAKE_HOST_DIR FAKE_ARCHIVE FAKE_ARCHIVE_DIR FAKE_ARCHIVE_HOST_DIR
 
 exit $fail

@@ -102,7 +102,7 @@ deploy/scripts/update.sh production v1.2.0       # production takes a version ta
 2. Stops (code 5) if a tracked file was changed on the server, then fetches with the checkout's own remote (`origin`, or `UPDATE_REMOTE`) and resolves the commit.
 3. Checks that all four images `digigold-{api,web,vendor,rates}` exist for it (tag `sha-<12 chars>`, or the version tag). If one is missing it stops with exit code 4 and nothing on the server changes: CI is still building or has failed, or the registry login is missing.
 4. Switches the checkout to that commit (detached HEAD). Untracked and ignored files such as `.env` are never overwritten: if the commit would do that, git refuses and nothing changes.
-5. Runs that commit's `deploy.sh` (pull, migrate, start, health check, roll back). With `BACKUP_STORE=local` it adds `compose.backup.yml` from the checkout and checks the [backup folder](#backup-folder) first.
+5. Runs that commit's `deploy.sh` (pull, migrate, start, health check, roll back). With `BACKUP_STORE=local` it adds `compose.backup.yml` from the checkout, and with `CHANGELOG_ARCHIVE=local` `compose.changelog.yml`, and checks the [backup folder](#backup-folder) and the [change log archive folder](#change-log-archive-folder) first.
 
 Nothing is built on the server. A change to `update.sh` itself takes effect from the next run. When `deploy.sh` fails, the old containers keep running (or are rolled back) but the checkout stays on the new commit.
 
@@ -123,7 +123,8 @@ Staging could poll with a systemd timer or cron entry that runs `update.sh stagi
 1. **Server.** A plain VPS in India with Docker and the compose plugin, `git`, `flock` (util-linux), a reverse proxy, and a deploy user in the `docker` group who owns a full (not shallow) checkout of the repository, here `/opt/digigold`. Open ports 80, 443 (tcp and udp). Point `PLATFORM_DOMAIN` and `*.PLATFORM_DOMAIN` DNS at the server. As the deploy user, run `docker login ghcr.io` once with a token that can only read packages (`read:packages`); the password is typed at the prompt, never put on the command line.
 2. **Database and redis.** Create the Postgres database (version in `deploy/postgres-version`) with an owner user, and a redis. Put their URLs in `.env`. Nothing else to create: the first migration creates the application role.
 3. **`.env` in the checkout root.** Copy `.env.example`, fill it, `chmod 600`. Required (compose refuses to start without them): `APP_ENV`, `DATABASE_URL` (owner role), `REDIS_URL`, `AUTH_SECRET` (at least 32 characters, `openssl rand -base64 48`), `RATES_INGEST_TOKEN`, `VENDOR_SECRET_KEY` (`openssl rand -base64 32`), `IMAGE_REGISTRY`, `PLATFORM_DOMAIN`. Also set `TLS_ASK_TOKEN`, `SECRETS_KEYS` and `SECRETS_ACTIVE_KEY`. Optional keys (`DATABASE_ROLE`, `TRUSTED_PROXIES`, `KYC_*`, notification and worker settings) are in `.env.example`.
-   For backups and tenant exports also create the [backup folder](#backup-folder).
+   For backups and tenant exports also create the [backup folder](#backup-folder), and for the change log archive the
+   [change log archive folder](#change-log-archive-folder).
 4. **No payment keys in env.** Razorpay and other provider credentials are per tenant, stored encrypted in the database under `SECRETS_KEYS`, and entered through the admin. Do not add them to `.env`. Losing `SECRETS_KEYS` loses every stored credential: back it up outside the server.
 5. **Reverse proxy.** Configure it as in [Reverse proxy](#reverse-proxy).
 6. **First run.** Bring the checkout to a commit that has `update.sh`, then run it:
@@ -169,6 +170,33 @@ before the next deploy (`docker compose ... cp worker:<BACKUP_DIR>/. <folder>`, 
 
 Images built before the fixed uid cannot write to the folder, so rolling back to one of them fails the folder check. To do
 it anyway, empty `BACKUP_STORE` for that rollback: backups and exports are off until the next release.
+
+## Change log archive folder
+
+Needed on every server with `CHANGELOG_ARCHIVE=local` (see [changelog.md](changelog.md#archive)). Only the worker uses
+it. Do it once, before the deploy that turns the archive on.
+
+1. Create the folder, owned by the user of the api image:
+
+   ```sh
+   sudo install -d -o 10001 -g 10001 -m 700 /opt/digigold/changelog
+   ```
+
+2. To keep the archive on separate storage in India, mount it on that folder as for the
+   [backup folder](#backup-folder): the same ownership rules apply, and the worker container is recreated after mounting
+   the folder again.
+3. Set in `.env`: `CHANGELOG_ARCHIVE=local`, `CHANGELOG_ARCHIVE_DIR=/var/lib/digigold/changelog`,
+   `CHANGELOG_MASTER_KEYS`, and `CHANGELOG_ARCHIVE_HOST_DIR` only when the folder is not `/opt/digigold/changelog`.
+   `CHANGELOG_ARCHIVE_DIR` and `BACKUP_DIR` must be separate folders, neither inside the other.
+
+If a server already ran with `CHANGELOG_ARCHIVE=local` without this folder, its archive files are inside the worker
+container and the next deploy removes them, although `changelog.shipments` lists them as shipped. Before that deploy, stop
+the worker (`docker compose ... stop worker`), copy the files into the new folder
+(`docker compose ... cp worker:<CHANGELOG_ARCHIVE_DIR>/. /opt/digigold/changelog`), then run
+`sudo chown -R 10001:10001 /opt/digigold/changelog`. The deploy starts the worker again.
+
+To roll back to an image built before the fixed uid, empty `CHANGELOG_ARCHIVE` for that rollback: entries stay in the
+database and ship after the next release.
 
 ## Rollback
 

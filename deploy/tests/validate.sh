@@ -270,6 +270,45 @@ for var in BACKUP_STORE BACKUP_DIR BACKUP_HOST_DIR; do
   if grep -q "^$var=" .env.example; then ok ".env.example lists $var"; else bad ".env.example lacks $var"; fi
 done
 
+# --- change log archive folder (CHANGELOG_ARCHIVE=local) ---
+
+# The overlay mounts one host folder into the worker only, at CHANGELOG_ARCHIVE_DIR.
+export MSYS2_ENV_CONV_EXCL='BACKUP_DIR;BACKUP_HOST_DIR;CHANGELOG_ARCHIVE_DIR;CHANGELOG_ARCHIVE_HOST_DIR'
+for env in local server; do
+  if [ "$env" = local ]; then files=(--project-directory deploy/compose -f deploy/compose/compose.yml -f deploy/compose/compose.local.yml)
+  else files=(--project-directory deploy/compose -f deploy/compose/compose.server.yml); fi
+  cfg=$(CHANGELOG_ARCHIVE_DIR=/srv/cl docker compose "${files[@]}" -f deploy/compose/compose.changelog.yml --profile migrate config 2>/dev/null || true)
+  blk=$(block "$cfg" worker)
+  if printf '%s\n' "$blk" | grep -A2 'type: bind' | grep -q 'source: .*opt[/\\]digigold[/\\]changelog$' \
+    && printf '%s\n' "$blk" | grep -q 'target: /srv/cl$' \
+    && printf '%s\n' "$blk" | grep -q 'CHANGELOG_ARCHIVE_DIR: /srv/cl$'; then
+    ok "compose $env worker mounts the archive folder at CHANGELOG_ARCHIVE_DIR"
+  else bad "compose $env worker archive mount"; fi
+  if block "$cfg" api | grep -q 'image:' && ! { block "$cfg" api; block "$cfg" migrate; } | grep -q 'volumes:'; then
+    ok "compose $env archive is not mounted into api or migrate"; else bad "compose $env archive mounted beyond the worker"; fi
+  cfg=$(CHANGELOG_ARCHIVE_DIR=/srv/cl CHANGELOG_ARCHIVE_HOST_DIR=/mnt/other docker compose "${files[@]}" -f deploy/compose/compose.changelog.yml config 2>/dev/null || true)
+  if block "$cfg" worker | grep -q 'source: .*mnt[/\\]other$'; then
+    ok "compose $env honours CHANGELOG_ARCHIVE_HOST_DIR"; else bad "compose $env ignores CHANGELOG_ARCHIVE_HOST_DIR"; fi
+  cfg=$(BACKUP_DIR=/srv/bk CHANGELOG_ARCHIVE_DIR=/srv/cl docker compose "${files[@]}" \
+    -f deploy/compose/compose.backup.yml -f deploy/compose/compose.changelog.yml config 2>/dev/null || true)
+  blk=$(block "$cfg" worker)
+  if printf '%s\n' "$blk" | grep -q 'target: /srv/bk$' && printf '%s\n' "$blk" | grep -q 'target: /srv/cl$'; then
+    ok "compose $env worker keeps both mounts"; else bad "compose $env worker loses a mount with both files"; fi
+  if env -u CHANGELOG_ARCHIVE_DIR docker compose "${files[@]}" -f deploy/compose/compose.changelog.yml config -q 2>/dev/null; then
+    bad "compose $env archive mount accepted missing CHANGELOG_ARCHIVE_DIR"
+  else ok "compose $env archive mount requires CHANGELOG_ARCHIVE_DIR"; fi
+done
+unset MSYS2_ENV_CONV_EXCL
+if grep -q 'create_host_path: false' deploy/compose/compose.changelog.yml; then ok "docker never creates the archive folder"
+else bad "compose.changelog.yml must set create_host_path: false"; fi
+if grep -q 'compose.changelog.yml' deploy/scripts/deploy.sh; then ok "deploy.sh adds the archive mount"
+else bad "deploy.sh must add compose.changelog.yml"; fi
+if grep -q -- '-o 10001 .*/opt/digigold/changelog' docs/deployment.md; then ok "runbook creates the archive folder for uid 10001"
+else bad "docs/deployment.md lacks the archive folder step"; fi
+for var in CHANGELOG_ARCHIVE CHANGELOG_ARCHIVE_DIR CHANGELOG_ARCHIVE_HOST_DIR CHANGELOG_MASTER_KEYS CHANGELOG_ACTIVE_KEY; do
+  if grep -q "^$var=" .env.example; then ok ".env.example lists $var"; else bad ".env.example lacks $var"; fi
+done
+
 # Policy: no tool or assistant names in repo files.
 name_re='cla''ude|anthr''opic|cop''ilot|chat''gpt'
 if grep -rIiE "$name_re" .dockerignore deploy .github docs cliff.toml 2>/dev/null; then

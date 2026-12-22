@@ -113,11 +113,28 @@ can be listed, exported or deleted on its own.
 | Setting | Value |
 | --- | --- |
 | `CHANGELOG_ARCHIVE` | `local` for files under a folder; empty for off. `r2` comes with the R2 adapter |
-| `CHANGELOG_ARCHIVE_DIR` | absolute folder for `local`; mount it on storage that outlives the container |
+| `CHANGELOG_ARCHIVE_DIR` | absolute folder **inside** the worker container for `local`, for example `/var/lib/digigold/changelog` |
+| `CHANGELOG_ARCHIVE_HOST_DIR` | folder **on the server** mounted there. Default `/opt/digigold/changelog` |
 | `CHANGELOG_MASTER_KEYS` | required when the archive is on |
 | `CHANGELOG_ACTIVE_KEY` | optional when there is one master key |
 
 A setting that is half there stops the worker at startup.
+
+### The archive folder
+
+With `CHANGELOG_ARCHIVE=local` one folder of the server is mounted into the worker. The api does not read the archive, so
+it has no mount.
+
+- The mount is in `deploy/compose/compose.changelog.yml`. `deploy.sh` adds it when `CHANGELOG_ARCHIVE=local`, also on a
+  rollback. A `docker compose up` or `run` by hand must add `-f compose/compose.server.yml -f compose/compose.changelog.yml` too, or it recreates the
+  worker without the mount and new archive files are lost with it. Local development:
+  `docker compose -f compose.yml -f compose.local.yml -f compose.changelog.yml up` with a `CHANGELOG_ARCHIVE_HOST_DIR`
+  of your own.
+- The folder belongs to uid and gid `10001`, the fixed user of the api image. Creating it is a one time step, see
+  [deployment.md](deployment.md#change-log-archive-folder). Docker never creates it.
+- Before migrations and `up`, `deploy.sh` writes and removes a test file there from a one-off container of the new image.
+  A missing or read only folder, a `CHANGELOG_ARCHIVE_DIR` that is not absolute or has `.` or `..` segments, or one that overlaps `BACKUP_DIR`,
+  stops the deploy with exit code 5 and the running release keeps serving.
 
 ### Who can touch it
 
