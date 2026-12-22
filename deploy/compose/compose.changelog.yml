@@ -1,0 +1,12 @@
+# Change log archive folder for CHANGELOG_ARCHIVE=local. deploy.sh adds this file when the env file turns the local
+# archive on; a compose "up" by hand must add it too, or the archive is written inside the container and lost. See
+# docs/changelog.md. Only the worker reads and writes the archive. The host folder is never created by docker: a
+# missing folder (or an unmounted storage server) is an error, not an empty root owned directory.
+services:
+  worker:
+    volumes:
+      - type: bind
+        source: ${CHANGELOG_ARCHIVE_HOST_DIR:-/opt/digigold/changelog}
+        target: ${CHANGELOG_ARCHIVE_DIR:?set CHANGELOG_ARCHIVE_DIR to an absolute folder path}
+        bind:
+          create_host_path: false

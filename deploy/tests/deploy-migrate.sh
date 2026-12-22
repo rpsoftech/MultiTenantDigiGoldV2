@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests deploy.sh with a fake docker on PATH: the migrate step runs before "up", a failed migration aborts
 # the deploy without touching running containers, and a second deploy is refused while one holds the lock.
-# With local backups the backup folder is mounted and checked before anything changes.
+# With local backups or a local change log archive the folder is mounted and checked before anything changes.
 #   deploy/tests/deploy-migrate.sh
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
@@ -17,8 +17,9 @@ mkdir -p "$tmp/bin" "$tmp/root/compose"
 
 # Fake docker. It logs the compose sub command, fails the migrate "run" when FAKE_MIGRATE_FAIL is set, and reports one
 # healthy api container for "ps" unless FAKE_UNHEALTHY is set. "config" prints the backup settings from FAKE_STORE and
-# FAKE_DIR. The backup folder check (a "run" with --entrypoint) is logged as "check" and its script is really run, with
-# BACKUP_DIR set to FAKE_HOST_DIR, standing in for the mounted folder.
+# FAKE_DIR, and the archive settings from FAKE_ARCHIVE and FAKE_ARCHIVE_DIR. A folder check (a "run" with --entrypoint)
+# is logged as "check" and its script is really run, with BACKUP_DIR set to FAKE_HOST_DIR and CHANGELOG_ARCHIVE_DIR to
+# FAKE_ARCHIVE_HOST_DIR, standing in for the mounted folders.
 cat > "$tmp/bin/docker" <<'SHIM'
 #!/usr/bin/env bash
 args=" $* "
@@ -30,8 +31,13 @@ if [[ "$sub" == run && "$args" == *" --entrypoint "* ]]; then sub=check; fi
 echo "$sub tag=${IMAGE_TAG:-} $*" >> "$FAKE_LOG"
 case "$sub" in
   run) [[ -z "${FAKE_MIGRATE_FAIL:-}" ]] || exit 1 ;;
-  config) printf '      BACKUP_DIR: %s\n      BACKUP_STORE: %s\n' "${FAKE_DIR:-\"\"}" "${FAKE_STORE:-\"\"}" ;;
-  check) BACKUP_DIR="${FAKE_HOST_DIR:?}" sh -c "${!#}" 2> /dev/null || exit 1 ;;
+  config)
+    printf '      BACKUP_DIR: %s\n      BACKUP_STORE: %s\n' "${FAKE_DIR:-\"\"}" "${FAKE_STORE:-\"\"}"
+    printf '      CHANGELOG_ARCHIVE: %s\n      CHANGELOG_ARCHIVE_DIR: %s\n' "${FAKE_ARCHIVE:-\"\"}" "${FAKE_ARCHIVE_DIR:-\"\"}"
+    ;;
+  check)
+    BACKUP_DIR="${FAKE_HOST_DIR:-/nonexistent}" CHANGELOG_ARCHIVE_DIR="${FAKE_ARCHIVE_HOST_DIR:-/nonexistent}" \
+      sh -c "${!#}" 2> /dev/null || exit 1 ;;
   ps)
     if [[ "$args" == *" -q "* ]]; then echo abc123; exit 0; fi
     if [[ -n "${FAKE_UNHEALTHY:-}" ]]; then echo "api starting"; exit 0; fi
@@ -143,5 +149,62 @@ if FAKE_UNHEALTHY=1 run_deploy sha-iii > "$tmp/out" 2>&1; then bad "unhealthy de
 if grep '^up tag=sha-hhh ' "$tmp/log" | grep -q 'compose\.backup\.yml'; then ok "rollback keeps the backup mount"
 else bad "rollback dropped the backup mount"; fi
 unset FAKE_STORE FAKE_DIR FAKE_HOST_DIR
+
+# 11. Local change log archive, backups off: only the archive file is used, and the folder is checked first.
+rm -f "$tmp/root/.release/"*
+export FAKE_ARCHIVE=local FAKE_ARCHIVE_DIR=/var/lib/digigold/changelog FAKE_ARCHIVE_HOST_DIR="$tmp/changelog"
+mkdir -p "$FAKE_ARCHIVE_HOST_DIR"
+: > "$tmp/log"
+if run_deploy sha-fff > "$tmp/out" 2>&1; then ok "deploy with a local archive succeeds"; else bad "local archive: $(cat "$tmp/out")"; fi
+c="$(order check)"; m="$(order run)"; u="$(order up)"
+if [[ -n "$c" && -n "$m" && -n "$u" && "$c" -lt "$m" && "$m" -lt "$u" ]]; then ok "archive check runs before migrate and up"
+else bad "archive check order (check=$c run=$m up=$u)"; fi
+for s in check run up; do
+  if grep "^$s " "$tmp/log" | grep -q 'compose\.changelog\.yml'; then ok "$s uses the archive mount"
+  else bad "$s lacks compose.changelog.yml"; fi
+done
+if grep -q 'compose\.backup\.yml' "$tmp/log"; then bad "archive alone added the backup mount"
+else ok "archive alone: no backup mount"; fi
+if [[ -z "$(ls -A "$FAKE_ARCHIVE_HOST_DIR")" ]]; then ok "archive check leaves no file"; else bad "archive check left a file"; fi
+
+# 12. An unusable archive folder stops the deploy before anything changes.
+FAKE_ARCHIVE_HOST_DIR="$tmp/nope" refused "missing archive folder"
+if grep -q 'change log archive folder not usable' "$tmp/root/.release/history.log"; then ok "refused archive deploy logged"
+else bad "history log lacks the archive folder failure"; fi
+if grep -q 'CHANGELOG_ARCHIVE_HOST_DIR' "$tmp/out"; then ok "message names the archive setting"
+else bad "message must name CHANGELOG_ARCHIVE_HOST_DIR"; fi
+if [[ -d "$tmp/readonly" ]] && ! ( : > "$tmp/readonly/probe" ) 2> /dev/null; then
+  FAKE_ARCHIVE_HOST_DIR="$tmp/readonly" refused "read only archive folder"
+fi
+FAKE_ARCHIVE_DIR="" refused "no CHANGELOG_ARCHIVE_DIR"
+FAKE_ARCHIVE_DIR=relative/path refused "relative CHANGELOG_ARCHIVE_DIR"
+
+# 13. With both on, both folders are checked and mounted, and they must not overlap inside the container.
+export FAKE_STORE=local FAKE_DIR=/var/lib/digigold/backups FAKE_HOST_DIR="$tmp/backups"
+: > "$tmp/log"
+if run_deploy sha-fff > "$tmp/out" 2>&1; then ok "deploy with both folders succeeds"; else bad "both folders: $(cat "$tmp/out")"; fi
+if [[ "$(grep -c '^check ' "$tmp/log")" == 2 ]]; then ok "both folders are checked"; else bad "want 2 folder checks"; fi
+if grep '^up ' "$tmp/log" | grep 'compose\.backup\.yml' | grep -q 'compose\.changelog\.yml'; then ok "up uses both mounts"
+else bad "up lacks one of the mounts"; fi
+FAKE_HOST_DIR="$tmp/nope" refused "missing backup folder with the archive on"
+FAKE_ARCHIVE_HOST_DIR="$tmp/nope" refused "missing archive folder with backups on"
+FAKE_ARCHIVE_DIR=/var/lib/digigold/backups refused "same folder for both"
+FAKE_ARCHIVE_DIR=/var/lib/digigold//backups/ refused "same folder written differently"
+FAKE_ARCHIVE_DIR=/var/lib/digigold/backups/changelog refused "archive inside backups"
+FAKE_ARCHIVE_DIR=/var/lib/digigold refused "backups inside archive"
+: > "$tmp/log"
+if FAKE_ARCHIVE_DIR=/var/lib/digigold/backups-changelog run_deploy sha-fff > "$tmp/out" 2>&1; then
+  ok "a shared name prefix is not an overlap"; else bad "sibling folder refused: $(cat "$tmp/out")"; fi
+unset FAKE_STORE FAKE_DIR FAKE_HOST_DIR
+
+# 14. The archive name is matched in any case, and a rollback after an unhealthy release keeps the mount.
+: > "$tmp/log"
+if FAKE_ARCHIVE='"Local"' run_deploy sha-hhh > "$tmp/out" 2>&1 && grep -q '^check ' "$tmp/log"; then
+  ok "quoted mixed case archive is local"; else bad "archive name Local not recognised"; fi
+: > "$tmp/log"
+if FAKE_UNHEALTHY=1 run_deploy sha-iii > "$tmp/out" 2>&1; then bad "unhealthy deploy reported success"; fi
+if grep '^up tag=sha-hhh ' "$tmp/log" | grep -q 'compose\.changelog\.yml'; then ok "rollback keeps the archive mount"
+else bad "rollback dropped the archive mount"; fi
+unset FAKE_ARCHIVE FAKE_ARCHIVE_DIR FAKE_ARCHIVE_HOST_DIR
 
 exit $fail
