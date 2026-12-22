@@ -45,6 +45,10 @@ func (c *Core) Serve(ctx context.Context, w *Worker, ln net.Listener) error {
 		start("sip", func() { w.SIP.Run(ctx, time.Minute) })
 		jobs++
 	}
+	if w.VendorBuys != nil {
+		start("vendor.orders", func() { w.VendorBuys.Run(ctx, 2*time.Second) })
+		jobs++
+	}
 	if w.Partitions != nil {
 		start("changelog.partitions", func() { w.Partitions.Run(ctx, 24*time.Hour) })
 		jobs++

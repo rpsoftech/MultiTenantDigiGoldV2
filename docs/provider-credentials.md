@@ -6,7 +6,7 @@ stores a secret, for example webhook signing secrets). Table: `provider_configs`
 
 ## What is stored and how
 
-- One row per tenant and kind (`payment`, `whatsapp`, `sms`, `email`, `erp`). Setting a kind again rotates it.
+- One row per tenant and kind (`payment`, `whatsapp`, `sms`, `email`, `erp`, `vendor`). Setting a kind again rotates it.
 - The credentials are one JSON document, sealed with **envelope encryption**: a random data key per row encrypts it
   (AES-256-GCM); the data key is wrapped by a **master key** that lives in the environment, never in the database. The
   row stores the wrapped data key, the ciphertext and the id of the master key (`key_id`). The tenant, kind and

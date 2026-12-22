@@ -184,3 +184,10 @@ sql:
         <<: *go
         package: invoicedb
         out: internal/invoice/invoicedb
+  - <<: *area
+    queries: internal/vendorbuy/queries
+    gen:
+      go:
+        <<: *go
+        package: vendorbuydb
+        out: internal/vendorbuy/vendorbuydb

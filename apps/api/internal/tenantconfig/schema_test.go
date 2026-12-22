@@ -10,7 +10,7 @@ import (
 )
 
 func TestKindMessagingIsTheOnlyFallbackKind(t *testing.T) {
-	want := map[Kind]bool{KindWhatsApp: true, KindSMS: true, KindEmail: true, KindPayment: false, KindERP: false}
+	want := map[Kind]bool{KindWhatsApp: true, KindSMS: true, KindEmail: true, KindPayment: false, KindERP: false, KindVendor: false}
 	if len(want) != len(Kinds) {
 		t.Fatal("a kind was added: decide whether it falls back and list it here")
 	}

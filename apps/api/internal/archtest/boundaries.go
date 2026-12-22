@@ -8,7 +8,7 @@ package archtest
 // module may use: config, db, httpx, txhttp, sqlq, server, wiring and the test helpers.
 var Modules = []string{
 	"apikeys", "audit", "auth", "backup", "changelog", "counter", "events", "fraud", "invoice", "kyc", "ledger", "notify", "notifydelivery",
-	"otpdelivery", "otpgate", "pricing", "purchase", "recon", "sip", "support", "tenancy", "tenantconfig", "webhooks", "withdrawal",
+	"otpdelivery", "otpgate", "pricing", "purchase", "recon", "sip", "support", "tenancy", "tenantconfig", "vendorbuy", "webhooks", "withdrawal",
 }
 
 // TableOwner says which module owns every table. A table that is not listed here fails the test, so a new
@@ -58,7 +58,10 @@ var TableOwner = map[string]string{
 
 	"webhook_endpoints": "webhooks", "webhook_deliveries": "webhooks", "webhook_delivery_attempts": "webhooks",
 
-	"vendor_audit": "vendor", "vendor_clients": "vendor", "vendor_orders": "vendor", "vendor_purchases": "vendor",
+	// vendor_orders is the API's record of what it asked the vendor for; the other vendor_* tables are the vendor's.
+	"vendor_orders": "vendorbuy",
+
+	"vendor_audit": "vendor", "vendor_clients": "vendor", "vendor_purchases": "vendor",
 	"vendor_rates": "vendor", "vendor_settlement_lines": "vendor", "vendor_settlements": "vendor",
 }
 
@@ -74,6 +77,7 @@ var PeriodicJobs = map[string][]string{
 	"changelog/partitions.go": {"changelog.partitions"},
 	"changelog/ship.go":       {"changelog.ship"},
 	"fraud/service.go":        {"fraud.scan"},
+	"vendorbuy/job.go":        {"vendor.orders"},
 }
 
 // ImportException allows module From to import the sqlc package of module To.
