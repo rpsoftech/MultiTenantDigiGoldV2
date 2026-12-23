@@ -17,8 +17,8 @@ func TestReconJobNeedsTheCredentialService(t *testing.T) {
 	if err != nil || job == nil {
 		t.Fatalf("%v %v", job, err)
 	}
-	// The vendor side is the explicit "not available" check until vendor orders exist, and the job holds every source.
-	if _, ok := job.Vendor.(recon.NoVendor); !ok || job.Payments == nil || job.Ledger == nil || job.Gateways == nil {
+	// The vendor side compares our vendor orders, and the job holds every source.
+	if v, ok := job.Vendor.(recon.OrderCheck); !ok || v.Sales == nil || v.Quotes == nil || v.Orders == nil || job.Payments == nil || job.Ledger == nil || job.Gateways == nil {
 		t.Fatalf("%+v", job)
 	}
 	if _, ok := job.Gateways.Get("razorpay"); !ok {

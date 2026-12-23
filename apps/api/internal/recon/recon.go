@@ -1,5 +1,6 @@
 // Package recon compares, once a day per tenant, the payment gateway against our purchase rows and our ledger, and
-// stores a versioned, append-only report of what does not match (issue #21). It only reads the money tables: a
+// stores a versioned, append-only report of what does not match (issue #21). It also compares the dynamic price sales
+// with the vendor orders (issue #148). It only reads the money tables: a
 // finding never changes the ledger. A correction is a separate, reviewed action. See docs/reconciliation.md.
 package recon
 
@@ -30,6 +31,14 @@ const (
 	RefundedButCredited = "refunded_but_credited"
 	// CapturedUnrecorded: the gateway captured a payment we have no record of at all.
 	CapturedUnrecorded = "captured_unrecorded"
+	// VendorOrderMissing: metal was sold at a dynamic price and no vendor order was queued for it.
+	VendorOrderMissing = "vendor_order_missing"
+	// VendorOrderFailed: the vendor refused the order. It is not sent again until staff set it back.
+	VendorOrderFailed = "vendor_order_failed"
+	// VendorOrderPending: the order was still not bought when the day was reconciled. The shop carries the rate risk.
+	VendorOrderPending = "vendor_order_pending"
+	// VendorOrderMismatch: the order's metal or quantity is not the sale's, or no dynamic price sale is behind it.
+	VendorOrderMismatch = "vendor_order_mismatch"
 )
 
 // Severity of a finding.
@@ -51,6 +60,7 @@ const (
 	GatewayChecked     = "checked"
 	GatewayNone        = "no_gateway"
 	GatewayFailed      = "failed"
+	VendorChecked      = "checked"
 	VendorNotAvailable = "not_available"
 )
 
@@ -133,14 +143,14 @@ type Ledger interface {
 	OnlineCreditsByKeys(ctx context.Context, keys []string) ([]Credit, error)
 }
 
-// Vendor compares the ledger with the vendor's orders for a day. Until the vendor auto-purchase hand-off exists
-// (issue #15) nothing writes vendor orders, so the only implementation says ErrNotAvailable and the report records
-// vendor_check = not_available. It never answers "all clear" for data it did not look at.
+// Vendor compares the ledger with the vendor's orders for a day. OrderCheck is the real one. A source that cannot look
+// says ErrNotAvailable and the report records vendor_check = not_available. It never answers "all clear" for data it
+// did not look at.
 type Vendor interface {
 	Check(ctx context.Context, day Day, from, to time.Time) ([]Finding, error)
 }
 
-// NoVendor is the Vendor used while there are no vendor orders to compare against.
+// NoVendor is a Vendor that compares nothing and says so.
 type NoVendor struct{}
 
 // Check implements Vendor.

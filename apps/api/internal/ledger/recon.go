@@ -62,3 +62,29 @@ func (r Reader) OnlineCreditsByKeys(ctx context.Context, keys []string) ([]Onlin
 	})
 	return out, err
 }
+
+// Sale is one completed metal sale as the daily reconciliation reads it.
+type Sale struct {
+	TransactionUUID string
+	// QuoteID is the internal id of the locked quote. It never leaves the server.
+	QuoteID    int64
+	Metal      string
+	QuantityMg int64
+}
+
+// SalesOn lists the tenant's completed sales with a quote created in [from, to). The tenant comes from ctx.
+func (r Reader) SalesOn(ctx context.Context, from, to time.Time) ([]Sale, error) {
+	tenantID, ok := db.TenantID(ctx)
+	if !ok {
+		return nil, db.ErrNoTenant
+	}
+	var out []Sale
+	err := r.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		rows, err := ledgerdb.New(tx).ListSales(ctx, ledgerdb.ListSalesParams{TenantID: tenantID, FromTime: from, ToTime: to})
+		for _, x := range rows {
+			out = append(out, Sale{TransactionUUID: x.TransactionUuid, QuoteID: x.QuoteID, Metal: x.Metal, QuantityMg: x.QuantityMg})
+		}
+		return err
+	})
+	return out, err
+}
