@@ -1,3 +1,4 @@
+import { ApiError } from '../api';
 import { button, element } from '../dom';
 import { grams, rupees, when } from '../format';
 import { t } from '../i18n';
@@ -9,6 +10,53 @@ interface Entry {
   quantity_mg: number;
   amount_paise: number;
   created_at: string;
+  /** Present on purchases only: what an invoice is asked for. */
+  transaction_uuid?: string;
+}
+
+interface Invoice {
+  number: string;
+  total_paise: number;
+  tax: { taxable_paise: number; cgst_paise: number; sgst_paise: number; igst_paise: number };
+}
+
+const REFUSALS: Record<string, string> = {
+  not_invoiceable: 'error.notInvoiceable',
+  invoice_not_configured: 'error.invoiceNotConfigured',
+};
+
+/** The button of a purchase. The server makes the invoice the first time and returns the same one after that. */
+function invoice(context: Context, transaction: string): Node[] {
+  const { doc, api } = context;
+  const answer = element(doc, 'div');
+  const ask = button(doc, t('history.invoice'), async () => {
+    if (ask.disabled) return;
+    ask.disabled = true;
+    answer.textContent = '';
+    try {
+      const made = (await api.authed('/v1/invoices', { method: 'POST', body: { transaction_uuid: transaction } })) as Invoice;
+      if (typeof made?.number !== 'string' || !made.tax) throw new ApiError(0, 'bad_answer');
+      const amounts: [string, number][] = [
+        ['invoice.total', made.total_paise],
+        ['invoice.taxable', made.tax.taxable_paise],
+        ['invoice.cgst', made.tax.cgst_paise],
+        ['invoice.sgst', made.tax.sgst_paise],
+        ['invoice.igst', made.tax.igst_paise],
+      ];
+      answer.replaceChildren(
+        element(doc, 'p', `${t('invoice.number')} ${made.number}`),
+        ...amounts.map(([key, paise]) => element(doc, 'p', `${t(key)}: ${rupees(paise)}`)),
+      );
+      ask.remove();
+    } catch (error) {
+      const refusal = error instanceof ApiError ? REFUSALS[error.code] : undefined;
+      if (refusal) answer.textContent = t(refusal);
+      else fail(context, answer, error);
+      ask.disabled = false;
+    }
+  });
+  answer.setAttribute('role', 'status');
+  return [ask, answer];
 }
 
 async function page(context: Context, before: string): Promise<{ rows: HTMLElement[]; next: string }> {
@@ -18,6 +66,7 @@ async function page(context: Context, before: string): Promise<{ rows: HTMLEleme
     element(doc, 'li', undefined, [
       element(doc, 'strong', t(`kind.${e.kind}`)),
       element(doc, 'span', ` ${t(`metal.${e.metal}`)} ${grams(e.quantity_mg)} · ${rupees(e.amount_paise)} · ${when(e.created_at)}`),
+      ...(e.transaction_uuid ? invoice(context, e.transaction_uuid) : []),
     ]),
   );
   const next = (answer as { next_before?: unknown }).next_before;

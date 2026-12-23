@@ -29,6 +29,8 @@ type Entry struct {
 	QuantityMg  int64
 	AmountPaise int64
 	CreatedAt   time.Time
+	// TransactionUUID names the purchase behind the entry, to ask for its invoice. Empty for anything else.
+	TransactionUUID string
 }
 
 // Holdings reads the balances of one customer of the tenant in ctx.
@@ -60,7 +62,7 @@ func (r Reader) Passbook(ctx context.Context, customerID int64, before string, l
 		}
 		out, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (Entry, error) {
 			var e Entry
-			err := row.Scan(&e.UUID, &e.Kind, &e.Metal, &e.QuantityMg, &e.AmountPaise, &e.CreatedAt)
+			err := row.Scan(&e.UUID, &e.Kind, &e.Metal, &e.QuantityMg, &e.AmountPaise, &e.CreatedAt, &e.TransactionUUID)
 			return e, err
 		})
 		if err != nil {
