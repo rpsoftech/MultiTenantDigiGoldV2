@@ -12,6 +12,7 @@ import (
 const getStaffForLogin = `-- name: GetStaffForLogin :one
 SELECT id, uuid::text AS uuid, password_hash, role::text AS role, active FROM staff_users
 WHERE tenant_id = $1::bigint AND email = $2 AND role IS NOT NULL
+FOR SHARE
 `
 
 type GetStaffForLoginParams struct {
@@ -27,6 +28,8 @@ type GetStaffForLoginRow struct {
 	Active       bool
 }
 
+// FOR SHARE makes a sign in and a password change of the same account take turns, so no session can be opened with
+// a password that was replaced while it was being checked.
 func (q *Queries) GetStaffForLogin(ctx context.Context, arg GetStaffForLoginParams) (GetStaffForLoginRow, error) {
 	row := q.db.QueryRow(ctx, getStaffForLogin, arg.TenantID, arg.Email)
 	var i GetStaffForLoginRow

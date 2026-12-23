@@ -1841,6 +1841,203 @@
           ]
         },
         {
+          "name": "Change the own password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/staff/password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "staff",
+                "password"
+              ]
+            },
+            "description": "Change the own password\n\nA signed in staff member replaces their password by giving the current one. The session that makes the call\nstays signed in; every other session of the account ends, and so does any sign in waiting at the second step."
+          },
+          "response": [
+            {
+              "name": "204 The password is changed.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/staff/password",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "staff",
+                    "password"
+                  ]
+                },
+                "description": "Change the own password\n\nA signed in staff member replaces their password by giving the current one. The session that makes the call\nstays signed in; every other session of the account ends, and so does any sign in waiting at the second step."
+              },
+              "status": "No Content",
+              "code": 204,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "400 The body is invalid (`bad_request`), the current password is wrong (`wrong_password`), the new one is shorter than 10 characters (`weak_password`) or is the current one (`same_password`). A wrong current password counts against the limits below.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/staff/password",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "staff",
+                    "password"
+                  ]
+                },
+                "description": "Change the own password\n\nA signed in staff member replaces their password by giving the current one. The session that makes the call\nstays signed in; every other session of the account ends, and so does any sign in waiting at the second step."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"wrong_password\",\n    \"message\": \"the current password is wrong\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401 No valid session (`unauthorized`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/staff/password",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "staff",
+                    "password"
+                  ]
+                },
+                "description": "Change the own password\n\nA signed in staff member replaces their password by giving the current one. The session that makes the call\nstays signed in; every other session of the account ends, and so does any sign in waiting at the second step."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"unauthorized\",\n    \"message\": \"sign in required\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "403 Not a staff session (`forbidden`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/staff/password",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "staff",
+                    "password"
+                  ]
+                },
+                "description": "Change the own password\n\nA signed in staff member replaces their password by giving the current one. The session that makes the call\nstays signed in; every other session of the account ends, and so does any sign in waiting at the second step."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"forbidden\",\n    \"message\": \"not allowed\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "429 Too many wrong current passwords (`rate_limited`). The `Retry-After` header says how many seconds to wait. The limits are 5 per staff member and 20 per client address in 15 minutes.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/staff/password",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "auth",
+                    "staff",
+                    "password"
+                  ]
+                },
+                "description": "Change the own password\n\nA signed in staff member replaces their password by giving the current one. The session that makes the call\nstays signed in; every other session of the account ends, and so does any sign in waiting at the second step."
+              },
+              "status": "Too Many Requests",
+              "code": 429,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"rate_limited\",\n    \"message\": \"too many attempts, try again later\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
           "name": "Send a login code",
           "request": {
             "method": "POST",

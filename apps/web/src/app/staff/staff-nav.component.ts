@@ -28,6 +28,7 @@ export class StaffNavComponent {
     { path: '/admin/provider-configs', key: 'providers.title' },
     { path: '/admin/webhooks', key: 'webhooks.title' },
     { path: '/admin/api-keys', key: 'apikeys.title' },
+    { path: '/admin/password', key: 'password.title' },
   ];
   private readonly api = inject(StaffApi);
   private readonly router = inject(Router);

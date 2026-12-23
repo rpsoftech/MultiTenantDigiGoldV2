@@ -40,6 +40,7 @@ func Register(r fiber.Router, s *Service) {
 	authed.Post("/staff/totp/confirm", anyStaff, s.totpConfirm)
 	authed.Post("/staff/totp/recovery-codes", anyStaff, s.totpRecoveryCodes)
 	authed.Post("/sessions/:uuid/revoke", s.RequireRole(RoleOwner), s.revokeSession)
+	authed.Post("/staff/password", anyStaff, s.changePassword)
 }
 
 // RequireAuth is middleware that requires a valid bearer access token.
