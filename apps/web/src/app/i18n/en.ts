@@ -1,3 +1,5 @@
+import { EN_SHOP } from './en.shop';
+
 /** English strings. Every user-facing string lives here and is shown through the `t` pipe. */
 export const EN: Record<string, string> = {
   'nav.home': 'Home',
@@ -408,3 +410,5 @@ Object.assign(EN, {
   'error.secretsUnavailable': 'This is not set up on the server yet. Contact support.',
   'error.notResendable': 'This cannot be sent again while it is still being tried, or while its address is off.',
 });
+
+Object.assign(EN, EN_SHOP);
