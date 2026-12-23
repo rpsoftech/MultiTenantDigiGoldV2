@@ -5,13 +5,16 @@ a real server, real phone and real provider can show. For the API side run `docs
 
 ## Before you start
 
-The screens below need these on the server. A missing one shows as "not available" or "not set up".
+The server needs these set, or some screens cannot be tried.
 
-- `OTP_SENDER` or a WhatsApp provider, so codes reach a phone.
-- `SECRETS_KEYS`, to save provider keys and webhook secrets and for the staff second step.
+- `OTP_SENDER=provider` with `NOTIFY_WHATSAPP_PROVIDER`, so codes reach a phone. With `OTP_SENDER=log` codes are only
+  written to the worker log: read them there.
+- `SECRETS_KEYS`. Without it `/admin/provider-configs` and `/admin/webhooks` show "Something went wrong", and the staff
+  second step cannot be set up.
 - `KYC_PROVIDER`, for `/kyc`. A published KYC terms row must also be added to `terms_versions` by SQL: no screen or
   route publishes it.
-- `BACKUP_STORE`, for data exports.
+- For data exports: `BACKUP_STORE`, `BACKUP_MASTER_KEYS`, `BACKUP_LINK_SECRET`, and `BACKUP_DIR` when the store is
+  `local` (`docs/backups.md`).
 
 ## Sign in
 

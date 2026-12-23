@@ -140,7 +140,9 @@ test('invoices: issue one, read it, download it, and a statement of last month',
   await statement.getByRole('button', { name: 'Show entries' }).click();
   await statement.getByRole('button', { name: 'Get invoice' }).click();
   await expect(invoice).toHaveCount(2);
+  const again = page.waitForResponse((r) => r.url().endsWith('/v1/invoices') && r.request().method() === 'POST');
   await statement.getByRole('button', { name: 'Get invoice' }).click();
+  await (await again).finished();
   await expect(page.locator('.issue-invoice button')).toBeEnabled();
   await expect(alert).toHaveCount(0);
   await expect(invoice).toHaveCount(2);

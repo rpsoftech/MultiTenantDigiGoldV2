@@ -1,14 +1,9 @@
 // Data for the counter desk and customer account screen tests.
 import { randomUUID } from 'node:crypto';
 import { call, codeFrom, signInCustomer } from './api.mjs';
-import { compose, SHOP_HOST } from './compose.mjs';
+import { SHOP_HOST } from './compose.mjs';
+import { sql as psql } from './owner.mjs';
 import { signInStaff } from './staff.mjs';
-
-export const psql = (sql) =>
-  compose(['exec', '-T', 'postgres', 'psql', '-v', 'ON_ERROR_STOP=1', '-q', '-t', '-A', '-U', 'digigold', '-d', 'digigold'], {
-    input: sql,
-    stdio: ['pipe', 'pipe', 'inherit'],
-  }).trim();
 
 /** A new customer with gold bought at the counter, and the transaction that bought it. */
 export async function richCustomer(amountPaise = 1_000_000) {

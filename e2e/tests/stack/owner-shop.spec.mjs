@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { checkScreen } from '../../lib/a11y.mjs';
 import { call, clearRateLimits, creditAtCounter, signInCustomer } from '../../lib/api.mjs';
-import { compose, OWNER_EMAIL, OWNER_PASSWORD, SHOP_HOST } from '../../lib/compose.mjs';
+import { OWNER_EMAIL, OWNER_PASSWORD, SHOP_HOST } from '../../lib/compose.mjs';
+import { sql } from '../../lib/owner.mjs';
 import { addStaff, enrollSecondStep, istDate, newEmail, STAFF_PASSWORD, totp } from '../../lib/shop-staff.mjs';
 import { expect, signInStaff, test, useStaffSession } from '../../lib/staff.mjs';
 
@@ -71,7 +72,7 @@ test('staff sign in with an authenticator code', async ({ page }) => {
   const code = totp(secret, 1);
   await page.getByLabel('Six digit code').fill(code === '000000' ? '111111' : '000000');
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(alert(page)).not.toHaveText('Fill in every field that is not optional.');
+  await expect(alert(page)).toHaveText('That code is wrong or has expired.');
   await checkScreen(page, 'staff sign in: wrong code');
 
   await page.getByLabel('Six digit code').fill(code);
@@ -119,16 +120,14 @@ test('sips lists plans, filters them and pages through them', async ({ ownerPage
   const old = await start(10_000);
   await call('POST', `/v1/sips/${old.uuid}/cancel`, { token });
   // Seeded with psql: the api allows one customer only a few plans, and a page holds 50.
-  compose(['exec', '-T', 'postgres', 'psql', '-v', 'ON_ERROR_STOP=1', '-q', '-U', 'digigold', '-d', 'digigold', '-c',
-    `INSERT INTO sips (tenant_id, customer_id, metal, amount_paise, frequency, run_time, status, created_at, cancelled_at, cancel_reason)
+  sql(`INSERT INTO sips (tenant_id, customer_id, metal, amount_paise, frequency, run_time, status, created_at, cancelled_at, cancel_reason)
      SELECT s.tenant_id, s.customer_id, s.metal, s.amount_paise, s.frequency, s.run_time, 'cancelled', s.created_at - interval '1 day',
             s.cancelled_at, s.cancel_reason
        FROM sips s, generate_series(1, 51) WHERE s.uuid = '${old.uuid}'
-        AND (SELECT count(*) FROM sips x WHERE x.tenant_id = s.tenant_id) < 52`]);
+        AND (SELECT count(*) FROM sips x WHERE x.tenant_id = s.tenant_id) < 52`);
   const failing = await start(11_100);
   // Seeded with psql: only a failed debit of the scheduler raises this count.
-  compose(['exec', '-T', 'postgres', 'psql', '-v', 'ON_ERROR_STOP=1', '-q', '-U', 'digigold', '-d', 'digigold', '-c',
-    `UPDATE sips SET failure_count = 2 WHERE uuid = '${failing.uuid}'`]);
+  sql(`UPDATE sips SET failure_count = 2 WHERE uuid = '${failing.uuid}'`);
   const paused = await start(12_300);
   await call('POST', `/v1/sips/${paused.uuid}/pause`, { token });
 
@@ -159,8 +158,7 @@ test('sips lists plans, filters them and pages through them', async ({ ownerPage
   await expect(row(failing)).toBeVisible();
 
   // Seeded with psql: earlier runs left cancelled plans with failed debits, and the empty list needs there to be none.
-  compose(['exec', '-T', 'postgres', 'psql', '-v', 'ON_ERROR_STOP=1', '-q', '-U', 'digigold', '-d', 'digigold', '-c',
-    `UPDATE sips SET failure_count = 0 WHERE status = 'cancelled'`]);
+  sql(`UPDATE sips SET failure_count = 0 WHERE status = 'cancelled'`);
   await page.getByLabel('State').selectOption('cancelled');
   await page.getByRole('button', { name: 'Show', exact: true }).click();
   await expect(page.getByText('No plans.')).toBeVisible();

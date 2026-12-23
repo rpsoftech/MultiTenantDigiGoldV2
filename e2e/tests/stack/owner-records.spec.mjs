@@ -233,9 +233,11 @@ test('support: answer a customer, send to the platform and write to it', async (
     token: customer.tokens.access_token, key: randomUUID(), body: { subject, body: 'I paid at the counter.' },
   });
 
-  // The owner may open only a few tickets an hour: the ones of earlier runs are made older.
+  // The owner may open only a few tickets an hour and messages every ten minutes: earlier runs' are made older.
   sql(`UPDATE support_tickets SET created_at = created_at - interval '2 hours'
     WHERE tenant_id = :shop AND raised_by_staff_uuid IS NOT NULL`);
+  // Messages are append only. Triggers are off for this one statement, in this throwaway database only.
+  sql(`SET session_replication_role = replica; UPDATE support_ticket_messages SET created_at = created_at - interval '2 hours' WHERE tenant_id = :shop`);
   await page.goto('/admin/support');
   const row = page.locator(`li[data-row="${ticket.uuid}"]`);
   await expect(row).toContainText('Open');
