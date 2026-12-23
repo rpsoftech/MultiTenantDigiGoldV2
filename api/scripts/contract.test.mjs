@@ -77,6 +77,8 @@ test("every route registered by the server is in the spec", () => {
     ["ledger", "g", "/v1/wallet"], ["sip", "g", "/v1/sips"],
     ["pageconfig", "g", "/v1/admin/page-config"], ["pageconfig", "r", "/v1"],
     ["backup", "g", "/v1/admin/exports"], ["backup", "r", "/v1"],
+    ["platform", "r", "/platform/v1"],
+    ["pageconfig", "pt", "/platform/v1/tenants/{tenant}"], ["tenantconfig", "pt", "/platform/v1/tenants/{tenant}"],
     ["invoice", "inv", "/v1/invoices"], ["invoice", "st", "/v1/statements"], ["invoice", "prof", "/v1/admin/invoice-settings"], ["invoice", "adm", "/v1/admin/invoices"],
   ]) {
     const src3 = readFileSync(join(apiDir, "..", "apps", "api", "internal", file, "http.go"), "utf8");
