@@ -167,7 +167,7 @@ export class PageConfigComponent {
         if (this.wanted === version) this.viewed.set({ version, text: pretty(v.config) });
       } catch (e) {
         if (this.wanted !== version) return;
-        this.wanted = null;
+        this.wanted = this.viewed()?.version ?? null;
         throw e;
       }
     }, KEYS);

@@ -176,6 +176,18 @@ describe('PageConfigComponent', () => {
     expect(el.querySelector('[data-version="2"] pre')?.textContent).toContain('Two');
   });
 
+  it('still hides the version on screen after another one could not be read', async () => {
+    const api = fakeApi();
+    api.versions.mockResolvedValue([version(3, 'Live Shop'), version(2, 'Two', false), version(1, 'One', false)]);
+    api.version.mockResolvedValueOnce(version(1, 'One', false)).mockRejectedValueOnce(new ApiError(0, 'network'));
+    const { el, press } = await setup(api);
+    await press('[data-version="1"] .view');
+    await press('[data-version="2"] .view');
+    await press('[data-version="1"] .view');
+    expect(el.querySelector('pre')).toBeNull();
+    expect(api.version).toHaveBeenCalledTimes(2);
+  });
+
   it.each([
     ['editing', (s: Awaited<ReturnType<typeof setup>>) => s.paste('{}')],
     ['saving', (s: Awaited<ReturnType<typeof setup>>) => s.press('.save')],
