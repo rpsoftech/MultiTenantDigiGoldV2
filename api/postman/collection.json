@@ -1862,7 +1862,7 @@
                 "password"
               ]
             },
-            "description": "Change the own password\n\nA signed in staff member replaces their password by giving the current one. The session that makes the call\nstays signed in; every other session of the account ends, and so does any sign in waiting at the second step."
+            "description": "Change the own password\n\nA signed in staff member replaces their password by giving the current one. The session that makes the call\nstays signed in; every other session of the account ends, and so does any sign in waiting at the second step.\nA platform admin acting for the shop cannot use this (`403`)."
           },
           "response": [
             {
@@ -1887,7 +1887,7 @@
                     "password"
                   ]
                 },
-                "description": "Change the own password\n\nA signed in staff member replaces their password by giving the current one. The session that makes the call\nstays signed in; every other session of the account ends, and so does any sign in waiting at the second step."
+                "description": "Change the own password\n\nA signed in staff member replaces their password by giving the current one. The session that makes the call\nstays signed in; every other session of the account ends, and so does any sign in waiting at the second step.\nA platform admin acting for the shop cannot use this (`403`)."
               },
               "status": "No Content",
               "code": 204,
@@ -1917,7 +1917,7 @@
                     "password"
                   ]
                 },
-                "description": "Change the own password\n\nA signed in staff member replaces their password by giving the current one. The session that makes the call\nstays signed in; every other session of the account ends, and so does any sign in waiting at the second step."
+                "description": "Change the own password\n\nA signed in staff member replaces their password by giving the current one. The session that makes the call\nstays signed in; every other session of the account ends, and so does any sign in waiting at the second step.\nA platform admin acting for the shop cannot use this (`403`)."
               },
               "status": "Bad Request",
               "code": 400,
@@ -1952,7 +1952,7 @@
                     "password"
                   ]
                 },
-                "description": "Change the own password\n\nA signed in staff member replaces their password by giving the current one. The session that makes the call\nstays signed in; every other session of the account ends, and so does any sign in waiting at the second step."
+                "description": "Change the own password\n\nA signed in staff member replaces their password by giving the current one. The session that makes the call\nstays signed in; every other session of the account ends, and so does any sign in waiting at the second step.\nA platform admin acting for the shop cannot use this (`403`)."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -1987,7 +1987,7 @@
                     "password"
                   ]
                 },
-                "description": "Change the own password\n\nA signed in staff member replaces their password by giving the current one. The session that makes the call\nstays signed in; every other session of the account ends, and so does any sign in waiting at the second step."
+                "description": "Change the own password\n\nA signed in staff member replaces their password by giving the current one. The session that makes the call\nstays signed in; every other session of the account ends, and so does any sign in waiting at the second step.\nA platform admin acting for the shop cannot use this (`403`)."
               },
               "status": "Forbidden",
               "code": 403,
@@ -2022,7 +2022,7 @@
                     "password"
                   ]
                 },
-                "description": "Change the own password\n\nA signed in staff member replaces their password by giving the current one. The session that makes the call\nstays signed in; every other session of the account ends, and so does any sign in waiting at the second step."
+                "description": "Change the own password\n\nA signed in staff member replaces their password by giving the current one. The session that makes the call\nstays signed in; every other session of the account ends, and so does any sign in waiting at the second step.\nA platform admin acting for the shop cannot use this (`403`)."
               },
               "status": "Too Many Requests",
               "code": 429,
@@ -16234,7 +16234,7 @@
                 }
               ]
             },
-            "description": "List the tickets raised to the platform (platform support)\n\nTickets that tenants wrote to the platform, of every tenant, newest activity first. Customer tickets are never in\nit. Every tenant that appears in a page gets an audit row in its own trail. Not tenant scoped: it is reached on the\nplatform host. The platform sign in is not part of this API yet, so the routes are mounted only where it is wired."
+            "description": "List the tickets raised to the platform (platform support)\n\nTickets that tenants wrote to the platform, of every tenant, newest activity first. Customer tickets are never in\nit. Every tenant that appears in a page gets an audit row in its own trail. Not tenant scoped: it is reached on the\nplatform host. God and support users, signed in at `/platform/v1/auth`."
           },
           "response": [
             {
@@ -16267,7 +16267,7 @@
                     }
                   ]
                 },
-                "description": "List the tickets raised to the platform (platform support)\n\nTickets that tenants wrote to the platform, of every tenant, newest activity first. Customer tickets are never in\nit. Every tenant that appears in a page gets an audit row in its own trail. Not tenant scoped: it is reached on the\nplatform host. The platform sign in is not part of this API yet, so the routes are mounted only where it is wired."
+                "description": "List the tickets raised to the platform (platform support)\n\nTickets that tenants wrote to the platform, of every tenant, newest activity first. Customer tickets are never in\nit. Every tenant that appears in a page gets an audit row in its own trail. Not tenant scoped: it is reached on the\nplatform host. God and support users, signed in at `/platform/v1/auth`."
               },
               "status": "OK",
               "code": 200,
@@ -16310,7 +16310,7 @@
                     }
                   ]
                 },
-                "description": "List the tickets raised to the platform (platform support)\n\nTickets that tenants wrote to the platform, of every tenant, newest activity first. Customer tickets are never in\nit. Every tenant that appears in a page gets an audit row in its own trail. Not tenant scoped: it is reached on the\nplatform host. The platform sign in is not part of this API yet, so the routes are mounted only where it is wired."
+                "description": "List the tickets raised to the platform (platform support)\n\nTickets that tenants wrote to the platform, of every tenant, newest activity first. Customer tickets are never in\nit. Every tenant that appears in a page gets an audit row in its own trail. Not tenant scoped: it is reached on the\nplatform host. God and support users, signed in at `/platform/v1/auth`."
               },
               "status": "Bad Request",
               "code": 400,
@@ -16747,6 +16747,5184 @@
               "header": [],
               "body": "",
               "_postman_previewlanguage": "text"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Platform sign in",
+      "description": "Sign in of platform users (`support`, `god`). Not tenant scoped. Two factor is mandatory.",
+      "item": [
+        {
+          "name": "Platform login, first step (password)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Platform login, first step (password)\n\nTwo factor is mandatory for every platform account: a right password never opens a session. The answer is a short lived\nsecond step token; `mfa.status` says whether to verify a code or to set two factor up first."
+          },
+          "response": [
+            {
+              "name": "200 Second step needed. Not cached.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Platform login, first step (password)\n\nTwo factor is mandatory for every platform account: a right password never opens a session. The answer is a short lived\nsecond step token; `mfa.status` says whether to verify a code or to set two factor up first."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 The body or a value is invalid (`bad_body`, `bad_request`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Platform login, first step (password)\n\nTwo factor is mandatory for every platform account: a right password never opens a session. The answer is a short lived\nsecond step token; `mfa.status` says whether to verify a code or to set two factor up first."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401 Wrong email or password, or the account is deactivated (`invalid_credentials`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Platform login, first step (password)\n\nTwo factor is mandatory for every platform account: a right password never opens a session. The answer is a short lived\nsecond step token; `mfa.status` says whether to verify a code or to set two factor up first."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "429 Too many attempts (`rate_limited`). `Retry-After` says how long to wait.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Platform login, first step (password)\n\nTwo factor is mandatory for every platform account: a right password never opens a session. The answer is a short lived\nsecond step token; `mfa.status` says whether to verify a code or to set two factor up first."
+              },
+              "status": "Too Many Requests",
+              "code": 429,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "503 The server has no master keys to check the second factor (`two_factor_unavailable`). Sign in fails closed.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Platform login, first step (password)\n\nTwo factor is mandatory for every platform account: a right password never opens a session. The answer is a short lived\nsecond step token; `mfa.status` says whether to verify a code or to set two factor up first."
+              },
+              "status": "Service Unavailable",
+              "code": 503,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Platform login, second step",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/v1/auth/login/totp",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "v1",
+                "auth",
+                "login",
+                "totp"
+              ]
+            },
+            "description": "Platform login, second step\n\nSend either an authenticator `code` or one `recovery_code`, not both. Each works once."
+          },
+          "response": [
+            {
+              "name": "200 Signed in. Not cached.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/auth/login/totp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "auth",
+                    "login",
+                    "totp"
+                  ]
+                },
+                "description": "Platform login, second step\n\nSend either an authenticator `code` or one `recovery_code`, not both. Each works once."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 The body or a value is invalid (`bad_body`, `bad_request`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/auth/login/totp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "auth",
+                    "login",
+                    "totp"
+                  ]
+                },
+                "description": "Platform login, second step\n\nSend either an authenticator `code` or one `recovery_code`, not both. Each works once."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401 Wrong or expired code (`invalid_code`), or the second step token is unknown, expired or used up (`unauthorized`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/auth/login/totp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "auth",
+                    "login",
+                    "totp"
+                  ]
+                },
+                "description": "Platform login, second step\n\nSend either an authenticator `code` or one `recovery_code`, not both. Each works once."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "429 Too many attempts (`rate_limited`). `Retry-After` says how long to wait.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/auth/login/totp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "auth",
+                    "login",
+                    "totp"
+                  ]
+                },
+                "description": "Platform login, second step\n\nSend either an authenticator `code` or one `recovery_code`, not both. Each works once."
+              },
+              "status": "Too Many Requests",
+              "code": 429,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "503 The server has no master keys to check the second factor (`two_factor_unavailable`). Sign in fails closed.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/auth/login/totp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "auth",
+                    "login",
+                    "totp"
+                  ]
+                },
+                "description": "Platform login, second step\n\nSend either an authenticator `code` or one `recovery_code`, not both. Each works once."
+              },
+              "status": "Service Unavailable",
+              "code": 503,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Start two factor setup at platform login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/v1/auth/login/totp/setup",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "v1",
+                "auth",
+                "login",
+                "totp",
+                "setup"
+              ]
+            },
+            "description": "Start two factor setup at platform login\n\nFor `mfa.status = enrollment_required`. The secret is shown once."
+          },
+          "response": [
+            {
+              "name": "200 The secret. Not cached.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/auth/login/totp/setup",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "auth",
+                    "login",
+                    "totp",
+                    "setup"
+                  ]
+                },
+                "description": "Start two factor setup at platform login\n\nFor `mfa.status = enrollment_required`. The secret is shown once."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 The body or a value is invalid (`bad_body`, `bad_request`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/auth/login/totp/setup",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "auth",
+                    "login",
+                    "totp",
+                    "setup"
+                  ]
+                },
+                "description": "Start two factor setup at platform login\n\nFor `mfa.status = enrollment_required`. The secret is shown once."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401 Wrong or expired code (`invalid_code`), or the second step token is unknown, expired or used up (`unauthorized`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/auth/login/totp/setup",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "auth",
+                    "login",
+                    "totp",
+                    "setup"
+                  ]
+                },
+                "description": "Start two factor setup at platform login\n\nFor `mfa.status = enrollment_required`. The secret is shown once."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "409 Already set up (`already_enrolled`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/auth/login/totp/setup",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "auth",
+                    "login",
+                    "totp",
+                    "setup"
+                  ]
+                },
+                "description": "Start two factor setup at platform login\n\nFor `mfa.status = enrollment_required`. The secret is shown once."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "503 The server has no master keys to check the second factor (`two_factor_unavailable`). Sign in fails closed.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/auth/login/totp/setup",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "auth",
+                    "login",
+                    "totp",
+                    "setup"
+                  ]
+                },
+                "description": "Start two factor setup at platform login\n\nFor `mfa.status = enrollment_required`. The secret is shown once."
+              },
+              "status": "Service Unavailable",
+              "code": 503,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Finish two factor setup at platform login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/v1/auth/login/totp/confirm",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "v1",
+                "auth",
+                "login",
+                "totp",
+                "confirm"
+              ]
+            },
+            "description": "Finish two factor setup at platform login\n\nOpens the session and returns the recovery codes, once."
+          },
+          "response": [
+            {
+              "name": "200 Signed in, with `recovery_codes`. Not cached.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/auth/login/totp/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "auth",
+                    "login",
+                    "totp",
+                    "confirm"
+                  ]
+                },
+                "description": "Finish two factor setup at platform login\n\nOpens the session and returns the recovery codes, once."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 The body or a value is invalid (`bad_body`, `bad_request`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/auth/login/totp/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "auth",
+                    "login",
+                    "totp",
+                    "confirm"
+                  ]
+                },
+                "description": "Finish two factor setup at platform login\n\nOpens the session and returns the recovery codes, once."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401 Wrong or expired code (`invalid_code`), or the second step token is unknown, expired or used up (`unauthorized`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/auth/login/totp/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "auth",
+                    "login",
+                    "totp",
+                    "confirm"
+                  ]
+                },
+                "description": "Finish two factor setup at platform login\n\nOpens the session and returns the recovery codes, once."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "409 Already set up or never started (`already_enrolled`, `not_enrolled`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/auth/login/totp/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "auth",
+                    "login",
+                    "totp",
+                    "confirm"
+                  ]
+                },
+                "description": "Finish two factor setup at platform login\n\nOpens the session and returns the recovery codes, once."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "429 Too many attempts (`rate_limited`). `Retry-After` says how long to wait.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/auth/login/totp/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "auth",
+                    "login",
+                    "totp",
+                    "confirm"
+                  ]
+                },
+                "description": "Finish two factor setup at platform login\n\nOpens the session and returns the recovery codes, once."
+              },
+              "status": "Too Many Requests",
+              "code": 429,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "503 The server has no master keys to check the second factor (`two_factor_unavailable`). Sign in fails closed.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/auth/login/totp/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "auth",
+                    "login",
+                    "totp",
+                    "confirm"
+                  ]
+                },
+                "description": "Finish two factor setup at platform login\n\nOpens the session and returns the recovery codes, once."
+              },
+              "status": "Service Unavailable",
+              "code": 503,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Current platform session (god, support)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/v1/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "v1",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Current platform session (god, support)"
+          },
+          "response": [
+            {
+              "name": "200 Who is signed in.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/auth/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "auth",
+                    "me"
+                  ]
+                },
+                "description": "Current platform session (god, support)"
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/auth/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "auth",
+                    "me"
+                  ]
+                },
+                "description": "Current platform session (god, support)"
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/auth/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "auth",
+                    "me"
+                  ]
+                },
+                "description": "Current platform session (god, support)"
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "Sign out (god, support)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/v1/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "v1",
+                "auth",
+                "logout"
+              ]
+            },
+            "description": "Sign out (god, support)\n\nEnds the session and every impersonation it opened."
+          },
+          "response": [
+            {
+              "name": "204 Signed out.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/auth/logout",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "auth",
+                    "logout"
+                  ]
+                },
+                "description": "Sign out (god, support)\n\nEnds the session and every impersonation it opened."
+              },
+              "status": "No Content",
+              "code": 204,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/auth/logout",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "auth",
+                    "logout"
+                  ]
+                },
+                "description": "Sign out (god, support)\n\nEnds the session and every impersonation it opened."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/auth/logout",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "auth",
+                    "logout"
+                  ]
+                },
+                "description": "Sign out (god, support)\n\nEnds the session and every impersonation it opened."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "Enter the authenticator code again (god, support)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/v1/auth/reverify",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "v1",
+                "auth",
+                "reverify"
+              ]
+            },
+            "description": "Enter the authenticator code again (god, support)\n\nNeeded within the last 5 minutes before an impersonation or a change to platform accounts. A recovery code does not do."
+          },
+          "response": [
+            {
+              "name": "200 Valid until this time.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/auth/reverify",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "auth",
+                    "reverify"
+                  ]
+                },
+                "description": "Enter the authenticator code again (god, support)\n\nNeeded within the last 5 minutes before an impersonation or a change to platform accounts. A recovery code does not do."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 The body or a value is invalid (`bad_body`, `bad_request`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/auth/reverify",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "auth",
+                    "reverify"
+                  ]
+                },
+                "description": "Enter the authenticator code again (god, support)\n\nNeeded within the last 5 minutes before an impersonation or a change to platform accounts. A recovery code does not do."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/auth/reverify",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "auth",
+                    "reverify"
+                  ]
+                },
+                "description": "Enter the authenticator code again (god, support)\n\nNeeded within the last 5 minutes before an impersonation or a change to platform accounts. A recovery code does not do."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/auth/reverify",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "auth",
+                    "reverify"
+                  ]
+                },
+                "description": "Enter the authenticator code again (god, support)\n\nNeeded within the last 5 minutes before an impersonation or a change to platform accounts. A recovery code does not do."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "429 Too many attempts (`rate_limited`). `Retry-After` says how long to wait.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/auth/reverify",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "auth",
+                    "reverify"
+                  ]
+                },
+                "description": "Enter the authenticator code again (god, support)\n\nNeeded within the last 5 minutes before an impersonation or a change to platform accounts. A recovery code does not do."
+              },
+              "status": "Too Many Requests",
+              "code": 429,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "503 The server has no master keys to check the second factor (`two_factor_unavailable`). Sign in fails closed.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/auth/reverify",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "auth",
+                    "reverify"
+                  ]
+                },
+                "description": "Enter the authenticator code again (god, support)\n\nNeeded within the last 5 minutes before an impersonation or a change to platform accounts. A recovery code does not do."
+              },
+              "status": "Service Unavailable",
+              "code": 503,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Platform accounts",
+      "description": "The platform's own staff. God users only.",
+      "item": [
+        {
+          "name": "List platform accounts (god)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/v1/admins",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "v1",
+                "admins"
+              ]
+            },
+            "description": "List platform accounts (god)"
+          },
+          "response": [
+            {
+              "name": "200 One page, oldest first.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/admins",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "admins"
+                  ]
+                },
+                "description": "List platform accounts (god)"
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 Bad `limit` or `after` (`bad_request`).",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/admins",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "admins"
+                  ]
+                },
+                "description": "List platform accounts (god)"
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/admins",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "admins"
+                  ]
+                },
+                "description": "List platform accounts (god)"
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/admins",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "admins"
+                  ]
+                },
+                "description": "List platform accounts (god)"
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "Create a platform account (god)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/v1/admins",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "v1",
+                "admins"
+              ]
+            },
+            "description": "Create a platform account (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify` (else 403 `reverify_required`).\nPlatform accounts are for platform staff only: an email that any shop uses is refused. The creation is audited.\nThe first account is made on the server with `api create-superadmin`."
+          },
+          "response": [
+            {
+              "name": "201 Created. Two factor is set up at the first sign in.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/admins",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "admins"
+                  ]
+                },
+                "description": "Create a platform account (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify` (else 403 `reverify_required`).\nPlatform accounts are for platform staff only: an email that any shop uses is refused. The creation is audited.\nThe first account is made on the server with `api create-superadmin`."
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 The body or a value is invalid (`bad_body`, `bad_request`, `weak_password`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/admins",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "admins"
+                  ]
+                },
+                "description": "Create a platform account (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify` (else 403 `reverify_required`).\nPlatform accounts are for platform staff only: an email that any shop uses is refused. The creation is audited.\nThe first account is made on the server with `api create-superadmin`."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/admins",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "admins"
+                  ]
+                },
+                "description": "Create a platform account (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify` (else 403 `reverify_required`).\nPlatform accounts are for platform staff only: an email that any shop uses is refused. The creation is audited.\nThe first account is made on the server with `api create-superadmin`."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/admins",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "admins"
+                  ]
+                },
+                "description": "Create a platform account (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify` (else 403 `reverify_required`).\nPlatform accounts are for platform staff only: an email that any shop uses is refused. The creation is audited.\nThe first account is made on the server with `api create-superadmin`."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "409 `email_taken` or `shop_account`.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/admins",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "admins"
+                  ]
+                },
+                "description": "Create a platform account (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify` (else 403 `reverify_required`).\nPlatform accounts are for platform staff only: an email that any shop uses is refused. The creation is audited.\nThe first account is made on the server with `api create-superadmin`."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Deactivate or activate a platform account (god)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/v1/admins/:uuid",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "v1",
+                "admins",
+                ":uuid"
+              ],
+              "variable": [
+                {
+                  "key": "uuid",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Deactivate or activate a platform account (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify` (else 403 `reverify_required`).\nDeactivating ends the account's sessions and impersonations at once. Your own account cannot be changed."
+          },
+          "response": [
+            {
+              "name": "204 Changed.",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/admins/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "admins",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Deactivate or activate a platform account (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify` (else 403 `reverify_required`).\nDeactivating ends the account's sessions and impersonations at once. Your own account cannot be changed."
+              },
+              "status": "No Content",
+              "code": 204,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "400 The body or a value is invalid (`bad_body`, `bad_request`).",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/admins/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "admins",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Deactivate or activate a platform account (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify` (else 403 `reverify_required`).\nDeactivating ends the account's sessions and impersonations at once. Your own account cannot be changed."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/admins/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "admins",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Deactivate or activate a platform account (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify` (else 403 `reverify_required`).\nDeactivating ends the account's sessions and impersonations at once. Your own account cannot be changed."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/admins/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "admins",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Deactivate or activate a platform account (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify` (else 403 `reverify_required`).\nDeactivating ends the account's sessions and impersonations at once. Your own account cannot be changed."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 No such thing (`not_found`).",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/admins/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "admins",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Deactivate or activate a platform account (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify` (else 403 `reverify_required`).\nDeactivating ends the account's sessions and impersonations at once. Your own account cannot be changed."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "409 `own_account`.",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/admins/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "admins",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Deactivate or activate a platform account (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify` (else 403 `reverify_required`).\nDeactivating ends the account's sessions and impersonations at once. Your own account cannot be changed."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Platform tenants",
+      "description": "Onboarding, status and plans of tenants.",
+      "item": [
+        {
+          "name": "List tenants (god, support)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/v1/tenants",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "v1",
+                "tenants"
+              ]
+            },
+            "description": "List tenants (god, support)"
+          },
+          "response": [
+            {
+              "name": "200 One page, oldest first.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants"
+                  ]
+                },
+                "description": "List tenants (god, support)"
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 Bad `limit` or `after` (`bad_request`).",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants"
+                  ]
+                },
+                "description": "List tenants (god, support)"
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants"
+                  ]
+                },
+                "description": "List tenants (god, support)"
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants"
+                  ]
+                },
+                "description": "List tenants (god, support)"
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "Onboard a tenant (god)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/v1/tenants",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "v1",
+                "tenants"
+              ]
+            },
+            "description": "Onboard a tenant (god)\n\nCreates the tenant, its domain and its owner. A repeat with the same values changes nothing and answers 200."
+          },
+          "response": [
+            {
+              "name": "200 It was there already.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants"
+                  ]
+                },
+                "description": "Onboard a tenant (god)\n\nCreates the tenant, its domain and its owner. A repeat with the same values changes nothing and answers 200."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "201 Created.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants"
+                  ]
+                },
+                "description": "Onboard a tenant (god)\n\nCreates the tenant, its domain and its owner. A repeat with the same values changes nothing and answers 200."
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 The body or a value is invalid (`bad_body`, `bad_request`, `weak_password`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants"
+                  ]
+                },
+                "description": "Onboard a tenant (god)\n\nCreates the tenant, its domain and its owner. A repeat with the same values changes nothing and answers 200."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants"
+                  ]
+                },
+                "description": "Onboard a tenant (god)\n\nCreates the tenant, its domain and its owner. A repeat with the same values changes nothing and answers 200."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants"
+                  ]
+                },
+                "description": "Onboard a tenant (god)\n\nCreates the tenant, its domain and its owner. A repeat with the same values changes nothing and answers 200."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "409 `domain_taken` or `platform_account`.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants"
+                  ]
+                },
+                "description": "Onboard a tenant (god)\n\nCreates the tenant, its domain and its owner. A repeat with the same values changes nothing and answers 200."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "One tenant (god, support)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/v1/tenants/:tenant",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "v1",
+                "tenants",
+                ":tenant"
+              ]
+            },
+            "description": "One tenant (god, support)"
+          },
+          "response": [
+            {
+              "name": "200 The tenant.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant"
+                  ]
+                },
+                "description": "One tenant (god, support)"
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant"
+                  ]
+                },
+                "description": "One tenant (god, support)"
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant"
+                  ]
+                },
+                "description": "One tenant (god, support)"
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 No such thing (`not_found`).",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant"
+                  ]
+                },
+                "description": "One tenant (god, support)"
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Activate, suspend or lapse a tenant (god)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "v1",
+                "tenants",
+                ":tenant",
+                "status"
+              ]
+            },
+            "description": "Activate, suspend or lapse a tenant (god)\n\nTakes effect on the next request. A suspended tenant is closed; a lapsed one is read only and can export until\n`export_until`, which is required for `lapsed` and refused otherwise."
+          },
+          "response": [
+            {
+              "name": "200 The tenant as it is now.",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "status"
+                  ]
+                },
+                "description": "Activate, suspend or lapse a tenant (god)\n\nTakes effect on the next request. A suspended tenant is closed; a lapsed one is read only and can export until\n`export_until`, which is required for `lapsed` and refused otherwise."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 The body or a value is invalid (`bad_body`, `bad_request`).",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "status"
+                  ]
+                },
+                "description": "Activate, suspend or lapse a tenant (god)\n\nTakes effect on the next request. A suspended tenant is closed; a lapsed one is read only and can export until\n`export_until`, which is required for `lapsed` and refused otherwise."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "status"
+                  ]
+                },
+                "description": "Activate, suspend or lapse a tenant (god)\n\nTakes effect on the next request. A suspended tenant is closed; a lapsed one is read only and can export until\n`export_until`, which is required for `lapsed` and refused otherwise."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "status"
+                  ]
+                },
+                "description": "Activate, suspend or lapse a tenant (god)\n\nTakes effect on the next request. A suspended tenant is closed; a lapsed one is read only and can export until\n`export_until`, which is required for `lapsed` and refused otherwise."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 No such thing (`not_found`).",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "status"
+                  ]
+                },
+                "description": "Activate, suspend or lapse a tenant (god)\n\nTakes effect on the next request. A suspended tenant is closed; a lapsed one is read only and can export until\n`export_until`, which is required for `lapsed` and refused otherwise."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Set the billing plan (god)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/plan",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "v1",
+                "tenants",
+                ":tenant",
+                "plan"
+              ]
+            },
+            "description": "Set the billing plan (god)"
+          },
+          "response": [
+            {
+              "name": "200 The tenant as it is now.",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/plan",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "plan"
+                  ]
+                },
+                "description": "Set the billing plan (god)"
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 The body or a value is invalid (`bad_body`, `bad_request`).",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/plan",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "plan"
+                  ]
+                },
+                "description": "Set the billing plan (god)"
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/plan",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "plan"
+                  ]
+                },
+                "description": "Set the billing plan (god)"
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/plan",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "plan"
+                  ]
+                },
+                "description": "Set the billing plan (god)"
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 No such thing (`not_found`).",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/plan",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "plan"
+                  ]
+                },
+                "description": "Set the billing plan (god)"
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Choose the tenant whose messaging settings others fall back to (god)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/platform-default",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "v1",
+                "tenants",
+                ":tenant",
+                "platform-default"
+              ]
+            },
+            "description": "Choose the tenant whose messaging settings others fall back to (god)\n\nAt most one tenant is the default: enabling it takes the flag from the others."
+          },
+          "response": [
+            {
+              "name": "200 The tenant as it is now.",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/platform-default",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "platform-default"
+                  ]
+                },
+                "description": "Choose the tenant whose messaging settings others fall back to (god)\n\nAt most one tenant is the default: enabling it takes the flag from the others."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 The body or a value is invalid (`bad_body`, `bad_request`).",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/platform-default",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "platform-default"
+                  ]
+                },
+                "description": "Choose the tenant whose messaging settings others fall back to (god)\n\nAt most one tenant is the default: enabling it takes the flag from the others."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/platform-default",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "platform-default"
+                  ]
+                },
+                "description": "Choose the tenant whose messaging settings others fall back to (god)\n\nAt most one tenant is the default: enabling it takes the flag from the others."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/platform-default",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "platform-default"
+                  ]
+                },
+                "description": "Choose the tenant whose messaging settings others fall back to (god)\n\nAt most one tenant is the default: enabling it takes the flag from the others."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 No such thing (`not_found`).",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/platform-default",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "platform-default"
+                  ]
+                },
+                "description": "Choose the tenant whose messaging settings others fall back to (god)\n\nAt most one tenant is the default: enabling it takes the flag from the others."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Platform appearance",
+      "description": "A tenant's page config, changed by the platform. The only change a support user may make to a shop.",
+      "item": [
+        {
+          "name": "Live page config of a tenant (god, support)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/page-config",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "v1",
+                "tenants",
+                ":tenant",
+                "page-config"
+              ]
+            },
+            "description": "Live page config of a tenant (god, support)\n\nGod and support users. The same rules as the shop's own route; audited with the platform user."
+          },
+          "response": [
+            {
+              "name": "200 The live version.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/page-config",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "page-config"
+                  ]
+                },
+                "description": "Live page config of a tenant (god, support)\n\nGod and support users. The same rules as the shop's own route; audited with the platform user."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/page-config",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "page-config"
+                  ]
+                },
+                "description": "Live page config of a tenant (god, support)\n\nGod and support users. The same rules as the shop's own route; audited with the platform user."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/page-config",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "page-config"
+                  ]
+                },
+                "description": "Live page config of a tenant (god, support)\n\nGod and support users. The same rules as the shop's own route; audited with the platform user."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 No such thing (`not_found`).",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/page-config",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "page-config"
+                  ]
+                },
+                "description": "Live page config of a tenant (god, support)\n\nGod and support users. The same rules as the shop's own route; audited with the platform user."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Save a new live version for a tenant (god, support)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/page-config",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "v1",
+                "tenants",
+                ":tenant",
+                "page-config"
+              ]
+            },
+            "description": "Save a new live version for a tenant (god, support)\n\nGod and support users. The same rules as the shop's own route; audited with the platform user."
+          },
+          "response": [
+            {
+              "name": "200 The saved version.",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/page-config",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "page-config"
+                  ]
+                },
+                "description": "Save a new live version for a tenant (god, support)\n\nGod and support users. The same rules as the shop's own route; audited with the platform user."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 `invalid_config` or `bad_body`.",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/page-config",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "page-config"
+                  ]
+                },
+                "description": "Save a new live version for a tenant (god, support)\n\nGod and support users. The same rules as the shop's own route; audited with the platform user."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/page-config",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "page-config"
+                  ]
+                },
+                "description": "Save a new live version for a tenant (god, support)\n\nGod and support users. The same rules as the shop's own route; audited with the platform user."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/page-config",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "page-config"
+                  ]
+                },
+                "description": "Save a new live version for a tenant (god, support)\n\nGod and support users. The same rules as the shop's own route; audited with the platform user."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 No such thing (`not_found`).",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/page-config",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "page-config"
+                  ]
+                },
+                "description": "Save a new live version for a tenant (god, support)\n\nGod and support users. The same rules as the shop's own route; audited with the platform user."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "409 The live version is not `base_version` (`version_conflict`).",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/page-config",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "page-config"
+                  ]
+                },
+                "description": "Save a new live version for a tenant (god, support)\n\nGod and support users. The same rules as the shop's own route; audited with the platform user."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Saved versions of a tenant (god, support)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/page-config/versions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "v1",
+                "tenants",
+                ":tenant",
+                "page-config",
+                "versions"
+              ]
+            },
+            "description": "Saved versions of a tenant (god, support)\n\nGod and support users. The same rules as the shop's own route; audited with the platform user."
+          },
+          "response": [
+            {
+              "name": "200 Newest first.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/page-config/versions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "page-config",
+                    "versions"
+                  ]
+                },
+                "description": "Saved versions of a tenant (god, support)\n\nGod and support users. The same rules as the shop's own route; audited with the platform user."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/page-config/versions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "page-config",
+                    "versions"
+                  ]
+                },
+                "description": "Saved versions of a tenant (god, support)\n\nGod and support users. The same rules as the shop's own route; audited with the platform user."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/page-config/versions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "page-config",
+                    "versions"
+                  ]
+                },
+                "description": "Saved versions of a tenant (god, support)\n\nGod and support users. The same rules as the shop's own route; audited with the platform user."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 No such thing (`not_found`).",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/page-config/versions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "page-config",
+                    "versions"
+                  ]
+                },
+                "description": "Saved versions of a tenant (god, support)\n\nGod and support users. The same rules as the shop's own route; audited with the platform user."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "One saved version (god, support)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/page-config/versions/:version",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "v1",
+                "tenants",
+                ":tenant",
+                "page-config",
+                "versions",
+                ":version"
+              ],
+              "variable": [
+                {
+                  "key": "version",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "One saved version (god, support)\n\nGod and support users. The same rules as the shop's own route; audited with the platform user."
+          },
+          "response": [
+            {
+              "name": "200 The version.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/page-config/versions/:version",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "page-config",
+                    "versions",
+                    ":version"
+                  ],
+                  "variable": [
+                    {
+                      "key": "version",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "One saved version (god, support)\n\nGod and support users. The same rules as the shop's own route; audited with the platform user."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/page-config/versions/:version",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "page-config",
+                    "versions",
+                    ":version"
+                  ],
+                  "variable": [
+                    {
+                      "key": "version",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "One saved version (god, support)\n\nGod and support users. The same rules as the shop's own route; audited with the platform user."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/page-config/versions/:version",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "page-config",
+                    "versions",
+                    ":version"
+                  ],
+                  "variable": [
+                    {
+                      "key": "version",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "One saved version (god, support)\n\nGod and support users. The same rules as the shop's own route; audited with the platform user."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 No such thing (`not_found`).",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/page-config/versions/:version",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "page-config",
+                    "versions",
+                    ":version"
+                  ],
+                  "variable": [
+                    {
+                      "key": "version",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "One saved version (god, support)\n\nGod and support users. The same rules as the shop's own route; audited with the platform user."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Make an older version live (god, support)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/page-config/versions/:version/restore",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "v1",
+                "tenants",
+                ":tenant",
+                "page-config",
+                "versions",
+                ":version",
+                "restore"
+              ],
+              "variable": [
+                {
+                  "key": "version",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Make an older version live (god, support)\n\nGod and support users. The same rules as the shop's own route; audited with the platform user."
+          },
+          "response": [
+            {
+              "name": "200 The new live version.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/page-config/versions/:version/restore",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "page-config",
+                    "versions",
+                    ":version",
+                    "restore"
+                  ],
+                  "variable": [
+                    {
+                      "key": "version",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Make an older version live (god, support)\n\nGod and support users. The same rules as the shop's own route; audited with the platform user."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 `invalid_config` or `bad_body`.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/page-config/versions/:version/restore",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "page-config",
+                    "versions",
+                    ":version",
+                    "restore"
+                  ],
+                  "variable": [
+                    {
+                      "key": "version",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Make an older version live (god, support)\n\nGod and support users. The same rules as the shop's own route; audited with the platform user."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/page-config/versions/:version/restore",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "page-config",
+                    "versions",
+                    ":version",
+                    "restore"
+                  ],
+                  "variable": [
+                    {
+                      "key": "version",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Make an older version live (god, support)\n\nGod and support users. The same rules as the shop's own route; audited with the platform user."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/page-config/versions/:version/restore",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "page-config",
+                    "versions",
+                    ":version",
+                    "restore"
+                  ],
+                  "variable": [
+                    {
+                      "key": "version",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Make an older version live (god, support)\n\nGod and support users. The same rules as the shop's own route; audited with the platform user."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 No such thing (`not_found`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/page-config/versions/:version/restore",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "page-config",
+                    "versions",
+                    ":version",
+                    "restore"
+                  ],
+                  "variable": [
+                    {
+                      "key": "version",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Make an older version live (god, support)\n\nGod and support users. The same rules as the shop's own route; audited with the platform user."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "409 The live version is not `base_version` (`version_conflict`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/page-config/versions/:version/restore",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "page-config",
+                    "versions",
+                    ":version",
+                    "restore"
+                  ],
+                  "variable": [
+                    {
+                      "key": "version",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Make an older version live (god, support)\n\nGod and support users. The same rules as the shop's own route; audited with the platform user."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Platform providers",
+      "description": "A tenant's vendor and provider settings, managed by a god user.",
+      "item": [
+        {
+          "name": "Provider settings of a tenant (god)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/provider-configs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "v1",
+                "tenants",
+                ":tenant",
+                "provider-configs"
+              ]
+            },
+            "description": "Provider settings of a tenant (god)\n\nGod users only. Vendor and provider settings of one tenant; same rules as the owner's route. Credentials are never\nreturned. Served only when the server has `SECRETS_KEYS`."
+          },
+          "response": [
+            {
+              "name": "200 The slots.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/provider-configs",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "provider-configs"
+                  ]
+                },
+                "description": "Provider settings of a tenant (god)\n\nGod users only. Vendor and provider settings of one tenant; same rules as the owner's route. Credentials are never\nreturned. Served only when the server has `SECRETS_KEYS`."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/provider-configs",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "provider-configs"
+                  ]
+                },
+                "description": "Provider settings of a tenant (god)\n\nGod users only. Vendor and provider settings of one tenant; same rules as the owner's route. Credentials are never\nreturned. Served only when the server has `SECRETS_KEYS`."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/provider-configs",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "provider-configs"
+                  ]
+                },
+                "description": "Provider settings of a tenant (god)\n\nGod users only. Vendor and provider settings of one tenant; same rules as the owner's route. Credentials are never\nreturned. Served only when the server has `SECRETS_KEYS`."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 No such thing (`not_found`).",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/provider-configs",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "provider-configs"
+                  ]
+                },
+                "description": "Provider settings of a tenant (god)\n\nGod users only. Vendor and provider settings of one tenant; same rules as the owner's route. Credentials are never\nreturned. Served only when the server has `SECRETS_KEYS`."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Set or rotate a tenant's provider credentials (god)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/provider-configs/:kind",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "v1",
+                "tenants",
+                ":tenant",
+                "provider-configs",
+                ":kind"
+              ],
+              "variable": [
+                {
+                  "key": "kind",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Set or rotate a tenant's provider credentials (god)\n\nGod users only. Vendor and provider settings of one tenant; same rules as the owner's route. Credentials are never\nreturned. Served only when the server has `SECRETS_KEYS`."
+          },
+          "response": [
+            {
+              "name": "200 Stored.",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/provider-configs/:kind",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "provider-configs",
+                    ":kind"
+                  ],
+                  "variable": [
+                    {
+                      "key": "kind",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Set or rotate a tenant's provider credentials (god)\n\nGod users only. Vendor and provider settings of one tenant; same rules as the owner's route. Credentials are never\nreturned. Served only when the server has `SECRETS_KEYS`."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 The body or a value is invalid (`bad_body`, `bad_request`).",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/provider-configs/:kind",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "provider-configs",
+                    ":kind"
+                  ],
+                  "variable": [
+                    {
+                      "key": "kind",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Set or rotate a tenant's provider credentials (god)\n\nGod users only. Vendor and provider settings of one tenant; same rules as the owner's route. Credentials are never\nreturned. Served only when the server has `SECRETS_KEYS`."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/provider-configs/:kind",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "provider-configs",
+                    ":kind"
+                  ],
+                  "variable": [
+                    {
+                      "key": "kind",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Set or rotate a tenant's provider credentials (god)\n\nGod users only. Vendor and provider settings of one tenant; same rules as the owner's route. Credentials are never\nreturned. Served only when the server has `SECRETS_KEYS`."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/provider-configs/:kind",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "provider-configs",
+                    ":kind"
+                  ],
+                  "variable": [
+                    {
+                      "key": "kind",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Set or rotate a tenant's provider credentials (god)\n\nGod users only. Vendor and provider settings of one tenant; same rules as the owner's route. Credentials are never\nreturned. Served only when the server has `SECRETS_KEYS`."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 No such thing (`not_found`).",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/provider-configs/:kind",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "provider-configs",
+                    ":kind"
+                  ],
+                  "variable": [
+                    {
+                      "key": "kind",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Set or rotate a tenant's provider credentials (god)\n\nGod users only. Vendor and provider settings of one tenant; same rules as the owner's route. Credentials are never\nreturned. Served only when the server has `SECRETS_KEYS`."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Revoke a tenant's provider credentials (god)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/provider-configs/:kind",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "v1",
+                "tenants",
+                ":tenant",
+                "provider-configs",
+                ":kind"
+              ],
+              "variable": [
+                {
+                  "key": "kind",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Revoke a tenant's provider credentials (god)\n\nGod users only. Vendor and provider settings of one tenant; same rules as the owner's route. Credentials are never\nreturned. Served only when the server has `SECRETS_KEYS`."
+          },
+          "response": [
+            {
+              "name": "200 Revoked.",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/provider-configs/:kind",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "provider-configs",
+                    ":kind"
+                  ],
+                  "variable": [
+                    {
+                      "key": "kind",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Revoke a tenant's provider credentials (god)\n\nGod users only. Vendor and provider settings of one tenant; same rules as the owner's route. Credentials are never\nreturned. Served only when the server has `SECRETS_KEYS`."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/provider-configs/:kind",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "provider-configs",
+                    ":kind"
+                  ],
+                  "variable": [
+                    {
+                      "key": "kind",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Revoke a tenant's provider credentials (god)\n\nGod users only. Vendor and provider settings of one tenant; same rules as the owner's route. Credentials are never\nreturned. Served only when the server has `SECRETS_KEYS`."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/provider-configs/:kind",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "provider-configs",
+                    ":kind"
+                  ],
+                  "variable": [
+                    {
+                      "key": "kind",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Revoke a tenant's provider credentials (god)\n\nGod users only. Vendor and provider settings of one tenant; same rules as the owner's route. Credentials are never\nreturned. Served only when the server has `SECRETS_KEYS`."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 No such thing (`not_found`).",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/provider-configs/:kind",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "provider-configs",
+                    ":kind"
+                  ],
+                  "variable": [
+                    {
+                      "key": "kind",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Revoke a tenant's provider credentials (god)\n\nGod users only. Vendor and provider settings of one tenant; same rules as the owner's route. Credentials are never\nreturned. Served only when the server has `SECRETS_KEYS`."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Platform impersonation",
+      "description": "A god user acting as a tenant's owner, fully audited.",
+      "item": [
+        {
+          "name": "Act as the tenant's owner (god)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/impersonations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "v1",
+                "tenants",
+                ":tenant",
+                "impersonations"
+              ]
+            },
+            "description": "Act as the tenant's owner (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify` (else 403 `reverify_required`).\nReturns a `dgi_` token that lives 15 minutes and works as an owner token on this tenant's own domain. It cannot\nbe refreshed. The start, every request made with it and its end are written to the tenant's audit log with the acting\nplatform user. It cannot change the two factor of anyone."
+          },
+          "response": [
+            {
+              "name": "201 Started. Not cached.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/impersonations",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "impersonations"
+                  ]
+                },
+                "description": "Act as the tenant's owner (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify` (else 403 `reverify_required`).\nReturns a `dgi_` token that lives 15 minutes and works as an owner token on this tenant's own domain. It cannot\nbe refreshed. The start, every request made with it and its end are written to the tenant's audit log with the acting\nplatform user. It cannot change the two factor of anyone."
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 The body or a value is invalid (`bad_body`, `bad_request`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/impersonations",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "impersonations"
+                  ]
+                },
+                "description": "Act as the tenant's owner (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify` (else 403 `reverify_required`).\nReturns a `dgi_` token that lives 15 minutes and works as an owner token on this tenant's own domain. It cannot\nbe refreshed. The start, every request made with it and its end are written to the tenant's audit log with the acting\nplatform user. It cannot change the two factor of anyone."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/impersonations",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "impersonations"
+                  ]
+                },
+                "description": "Act as the tenant's owner (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify` (else 403 `reverify_required`).\nReturns a `dgi_` token that lives 15 minutes and works as an owner token on this tenant's own domain. It cannot\nbe refreshed. The start, every request made with it and its end are written to the tenant's audit log with the acting\nplatform user. It cannot change the two factor of anyone."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/impersonations",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "impersonations"
+                  ]
+                },
+                "description": "Act as the tenant's owner (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify` (else 403 `reverify_required`).\nReturns a `dgi_` token that lives 15 minutes and works as an owner token on this tenant's own domain. It cannot\nbe refreshed. The start, every request made with it and its end are written to the tenant's audit log with the acting\nplatform user. It cannot change the two factor of anyone."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 No such thing (`not_found`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/impersonations",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "impersonations"
+                  ]
+                },
+                "description": "Act as the tenant's owner (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify` (else 403 `reverify_required`).\nReturns a `dgi_` token that lives 15 minutes and works as an owner token on this tenant's own domain. It cannot\nbe refreshed. The start, every request made with it and its end are written to the tenant's audit log with the acting\nplatform user. It cannot change the two factor of anyone."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "End your impersonation (god)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/v1/impersonations/:uuid",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "v1",
+                "impersonations",
+                ":uuid"
+              ],
+              "variable": [
+                {
+                  "key": "uuid",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "End your impersonation (god)\n\nAlso possible with `/v1/auth/logout` on the impersonation token. Ending your own again answers 204 and changes\nnothing; one that is not yours is 404."
+          },
+          "response": [
+            {
+              "name": "204 Ended.",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/impersonations/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "impersonations",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "End your impersonation (god)\n\nAlso possible with `/v1/auth/logout` on the impersonation token. Ending your own again answers 204 and changes\nnothing; one that is not yours is 404."
+              },
+              "status": "No Content",
+              "code": 204,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/impersonations/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "impersonations",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "End your impersonation (god)\n\nAlso possible with `/v1/auth/logout` on the impersonation token. Ending your own again answers 204 and changes\nnothing; one that is not yours is 404."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/impersonations/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "impersonations",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "End your impersonation (god)\n\nAlso possible with `/v1/auth/logout` on the impersonation token. Ending your own again answers 204 and changes\nnothing; one that is not yours is 404."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 No such thing (`not_found`).",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/impersonations/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "impersonations",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "End your impersonation (god)\n\nAlso possible with `/v1/auth/logout` on the impersonation token. Ending your own again answers 204 and changes\nnothing; one that is not yours is 404."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
             }
           ]
         }

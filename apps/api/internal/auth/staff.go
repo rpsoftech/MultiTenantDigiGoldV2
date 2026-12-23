@@ -57,6 +57,12 @@ func CreateStaff(ctx context.Context, tx pgx.Tx, email, role, passwordHash strin
 	if !ok {
 		return "", db.ErrNoTenant
 	}
+	// A platform account is for platform staff only, so it never doubles as a shop account.
+	if n, err := emailAccounts(ctx, authdb.New(tx), email); err != nil {
+		return "", err
+	} else if n.Platform > 0 {
+		return "", ErrPlatformEmail
+	}
 	uuid, err := authdb.New(tx).InsertStaffUser(ctx, authdb.InsertStaffUserParams{
 		TenantID: tenantID, Email: email, Role: role, PasswordHash: passwordHash})
 	if err != nil {

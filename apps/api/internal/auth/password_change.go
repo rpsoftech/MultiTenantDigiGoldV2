@@ -24,7 +24,8 @@ var (
 // finished sign in of the account ends; the caller's own session stays. Wrong current passwords are limited per
 // account and per address.
 func (s *Service) ChangeOwnPassword(ctx context.Context, p Principal, current, next string, m Meta) error {
-	if p.Type != SubjectStaff {
+	// An impersonating platform admin has no password in the shop.
+	if p.Type != SubjectStaff || p.Impersonation != nil {
 		return ErrForbidden
 	}
 	tenantID, ok := db.TenantID(ctx)

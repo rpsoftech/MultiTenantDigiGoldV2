@@ -158,6 +158,7 @@ func (c *Core) APIDeps() (server.Deps, error) {
 		return deps, err
 	}
 	deps.Invoice = newInvoices(cfg, c.Pool, log)
+	WirePlatform(&deps, c.Pool, log)
 	return deps, nil
 }
 

@@ -60,6 +60,11 @@ func createTenant(ctx context.Context, cfg config.Config, args []string, stdin *
 
 // readPassword asks twice without echo on a terminal, and otherwise reads one line.
 func readPassword(stdin *os.File, prompt io.Writer) (string, error) {
+	return readSecret(stdin, prompt, "Owner password: ")
+}
+
+// readSecret is readPassword with the wording of the first prompt.
+func readSecret(stdin *os.File, prompt io.Writer, first string) (string, error) {
 	fd := int(stdin.Fd())
 	if !term.IsTerminal(fd) {
 		line, err := bufio.NewReader(stdin).ReadString('\n')
@@ -69,7 +74,7 @@ func readPassword(stdin *os.File, prompt io.Writer) (string, error) {
 		return strings.TrimRight(line, "\r\n"), nil
 	}
 	var typed [2]string
-	for i, label := range []string{"Owner password: ", "Repeat password: "} {
+	for i, label := range []string{first, "Repeat password: "} {
 		fmt.Fprint(prompt, label)
 		b, err := term.ReadPassword(fd)
 		fmt.Fprintln(prompt)

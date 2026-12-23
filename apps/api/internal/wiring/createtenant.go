@@ -31,6 +31,8 @@ type NewTenant struct {
 	Name       string
 	Domain     string
 	OwnerEmail string
+	// Plan is the billing model, empty for the default. A repeat does not change it.
+	Plan string
 }
 
 // CreatedTenant describes the tenant after CreateTenant.
@@ -78,11 +80,20 @@ func CreateTenant(ctx context.Context, pool *db.Pool, in NewTenant, password fun
 		return CreatedTenant{}, err
 	}
 	out := CreatedTenant{Domain: domain, OwnerEmail: email, OwnerActive: true}
-	txCtx := db.WithActor(db.WithTenantID(ctx, id), db.Actor{Kind: db.ActorSystem, Ref: "create-tenant"})
+	txCtx := db.WithTenantID(ctx, id)
+	// From the platform API the change log already names the platform user. From the command line it is the system.
+	if _, ok := db.OperatorFrom(ctx); !ok {
+		txCtx = db.WithActor(txCtx, db.Actor{Kind: db.ActorSystem, Ref: "create-tenant"})
+	}
 	err = pool.WithTenantTx(txCtx, func(ctx context.Context, tx pgx.Tx) error {
 		var err error
 		if out.TenantUUID, err = tenancy.Create(ctx, tx, name, domain); err != nil {
 			return err
+		}
+		if in.Plan != "" {
+			if err := tenancy.SetBilling(ctx, tx, in.Plan); err != nil {
+				return err
+			}
 		}
 		ownerUUID, err := auth.CreateStaff(ctx, tx, email, auth.RoleOwner, hash)
 		if err != nil {
@@ -90,7 +101,7 @@ func CreateTenant(ctx context.Context, pool *db.Pool, in NewTenant, password fun
 		}
 		return audit.Append(ctx, tx, id, time.Now(), audit.Entry{
 			ActorType: db.ActorSystem, Action: "tenant_created", Entity: "tenant", EntityID: id,
-			Detail: map[string]any{"name": name, "domain": domain, "owner_uuid": ownerUUID},
+			Detail: map[string]any{"name": name, "domain": domain, "owner_uuid": ownerUUID, "plan": in.Plan},
 		})
 	})
 	var pgErr *pgconn.PgError

@@ -8,7 +8,7 @@ package archtest
 // module may use: config, db, httpx, txhttp, sqlq, server, wiring and the test helpers.
 var Modules = []string{
 	"apikeys", "audit", "auth", "backup", "changelog", "counter", "events", "fraud", "invoice", "kyc", "ledger", "notify", "notifydelivery",
-	"otpdelivery", "otpgate", "pageconfig", "pricing", "purchase", "recon", "sip", "support", "tenancy", "tenantconfig", "vendorbuy", "webhooks",
+	"otpdelivery", "otpgate", "pageconfig", "platform", "pricing", "purchase", "recon", "sip", "support", "tenancy", "tenantconfig", "vendorbuy", "webhooks",
 	"withdrawal",
 }
 
@@ -23,6 +23,8 @@ var TableOwner = map[string]string{
 	"customers": "auth", "staff_users": "auth", "auth_sessions": "auth", "auth_rate_events": "auth",
 	"otp_challenges": "auth", "staff_totp": "auth", "staff_recovery_codes": "auth", "staff_mfa_challenges": "auth",
 	"staff_password_resets": "auth",
+	"platform_sessions":     "auth", "platform_totp": "auth", "platform_recovery_codes": "auth",
+	"platform_mfa_challenges": "auth", "platform_rate_events": "auth", "impersonation_sessions": "auth",
 
 	"audit_logs": "audit",
 
