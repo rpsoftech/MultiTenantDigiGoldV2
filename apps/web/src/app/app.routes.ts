@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { invoiceRoutes } from './staff/invoices.routes';
 import { integrationRoutes } from './staff/integrations.routes';
 import { sourceRoutes } from './tenant/providers';
 
@@ -11,6 +12,7 @@ export const routes: Routes = [
   ...integrationRoutes,
   { path: 'admin/forgot', loadComponent: () => import('./staff/forgot-password.component').then((m) => m.ForgotPasswordComponent) },
   { path: 'admin/reset', loadComponent: () => import('./staff/reset-password.component').then((m) => m.ResetPasswordComponent) },
+  ...invoiceRoutes,
   { path: 'admin/password', loadComponent: () => import('./staff/change-password.component').then((m) => m.ChangePasswordComponent) },
   { path: 'login', loadComponent: () => import('./auth/login.component').then((m) => m.LoginComponent) },
   ...['vault', 'buy', 'sip', 'withdraw'].map((page) => ({

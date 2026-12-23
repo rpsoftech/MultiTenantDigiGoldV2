@@ -1,3 +1,5 @@
+import { EN_INVOICES } from './en.invoices';
+
 /** English strings. Every user-facing string lives here and is shown through the `t` pipe. */
 export const EN: Record<string, string> = {
   'nav.home': 'Home',
@@ -433,3 +435,5 @@ Object.assign(EN, {
   'error.invalidReset': 'This link is wrong, used or expired. Ask for a new one.',
   'error.emailRequired': 'Enter your email.',
 });
+
+Object.assign(EN, EN_INVOICES);
