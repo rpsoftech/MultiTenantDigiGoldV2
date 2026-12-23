@@ -209,7 +209,11 @@ func (s *Service) RunExports(ctx context.Context, every time.Duration) {
 	t := time.NewTicker(every)
 	defer t.Stop()
 	for {
-		if res, err := s.ExportTick(ctx); err != nil {
+		res, err := s.ExportTick(ctx)
+		if err == nil && res.Failed == 0 && s.AfterExports != nil {
+			s.AfterExports(ctx)
+		}
+		if err != nil {
 			s.log().ErrorContext(ctx, "ALERT export tick failed", "job", exportJob, "error", err)
 		} else if res.Queued+res.Built+res.Expired > 0 {
 			s.log().InfoContext(ctx, "export tick", "job", exportJob, "tenants", res.Tenants, "queued", res.Queued, "built", res.Built, "expired", res.Expired, "failed", res.Failed)

@@ -123,6 +123,9 @@ services:
       <<: *messaging
       SIP_PROVIDER: ${SIP_PROVIDER:-}
       VENDOR_API_URL: ${VENDOR_API_URL:-http://vendor:8082}
+      HEARTBEAT_WORKER_URL: ${HEARTBEAT_WORKER_URL:-}
+      HEARTBEAT_BACKUP_URL: ${HEARTBEAT_BACKUP_URL:-}
+      HEARTBEAT_EXPORT_URL: ${HEARTBEAT_EXPORT_URL:-}
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8083/readyz"]
       interval: 15s

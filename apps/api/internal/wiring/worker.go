@@ -76,12 +76,9 @@ func (c *Core) Serve(ctx context.Context, w *Worker, ln net.Listener) error {
 		jobs++
 	}
 
-	app := fiber.New(fiber.Config{ErrorHandler: func(fc fiber.Ctx, _ error) error {
-		return fc.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"status": "error"})
-	}})
-	app.Get("/healthz", func(fc fiber.Ctx) error { return fc.JSON(fiber.Map{"status": "ok"}) })
-	app.Get("/readyz", func(fc fiber.Ctx) error {
-		pctx, cancel := context.WithTimeout(fc.Context(), 2*time.Second)
+	// health is what /readyz reports and what the worker heartbeat depends on.
+	health := func(ctx context.Context) (fiber.Map, bool) {
+		pctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 		defer cancel()
 		checks := fiber.Map{}
 		ok := true
@@ -103,6 +100,30 @@ func (c *Core) Serve(ctx context.Context, w *Worker, ln net.Listener) error {
 		} else {
 			checks["jobs"] = "running"
 		}
+		return checks, ok
+	}
+
+	// The heartbeat is not counted as a job: it must not make up for one that stopped.
+	if beat := newHeartbeat(c.Cfg.Heartbeat.WorkerURL, "worker", c.Log); beat != nil {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			beatWhile(ctx, workerBeatEvery, func(ctx context.Context) bool { _, ok := health(ctx); return ok }, beat)
+		}()
+	}
+	if c.Cfg.Heartbeat.BackupURL != "" && w.Backup == nil {
+		c.Log.Warn("HEARTBEAT_BACKUP_URL is set but database backups are off: no heartbeat will be sent")
+	}
+	if c.Cfg.Heartbeat.ExportURL != "" && w.Exports == nil {
+		c.Log.Warn("HEARTBEAT_EXPORT_URL is set but tenant exports are off: no heartbeat will be sent")
+	}
+
+	app := fiber.New(fiber.Config{ErrorHandler: func(fc fiber.Ctx, _ error) error {
+		return fc.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"status": "error"})
+	}})
+	app.Get("/healthz", func(fc fiber.Ctx) error { return fc.JSON(fiber.Map{"status": "ok"}) })
+	app.Get("/readyz", func(fc fiber.Ctx) error {
+		checks, ok := health(fc.Context())
 		status, label := fiber.StatusOK, "ready"
 		if !ok {
 			status, label = fiber.StatusServiceUnavailable, "not_ready"
