@@ -29,6 +29,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/kyc"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/ledger"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pageconfig"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pricing"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/purchase"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/purchase/gateway"
@@ -247,6 +248,7 @@ func New(t *testing.T) *Env {
 		Logger: cfgLog, DB: d.App, Auth: e.Auth, Pricing: e.Pricing, Counter: e.Counter, Withdrawal: e.Withdrawal, KYC: e.KYC,
 		ProviderConfigs: e.ProviderConfigs, APIKeys: e.APIKeys, Webhooks: e.Webhooks, Fraud: e.Fraud, Purchase: e.Purchase, Recon: e.Recon, Backup: e.Backup, Support: e.Support, Invoice: e.Invoice,
 		SupportPlatformAuth: testPlatformAuth,
+		PageConfig:          &pageconfig.Service{Pool: d.App, Now: e.Clock.Now},
 		Resolver:            &tenancy.Resolver{Store: tenancy.PGStore{Pool: d.App}},
 	})
 	if err != nil {
@@ -323,6 +325,7 @@ func (e *Env) session(t *testing.T, tn testutil.Tenant, tok auth.Tokens) Session
 // Resp is an HTTP answer.
 type Resp struct {
 	Status int
+	Header http.Header
 	Body   map[string]any
 }
 
@@ -386,7 +389,7 @@ func (e *Env) TryCallTenant(tn testutil.Tenant, token, method, path, key string,
 	raw, _ := io.ReadAll(resp.Body)
 	var m map[string]any
 	_ = json.Unmarshal(raw, &m)
-	return Resp{Status: resp.StatusCode, Body: m}, nil
+	return Resp{Status: resp.StatusCode, Header: resp.Header, Body: m}, nil
 }
 
 // Count runs a count query as the owner, bypassing row-level security.

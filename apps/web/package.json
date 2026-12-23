@@ -2,12 +2,20 @@
   "name": "@digigold/web",
   "version": "0.0.0",
   "private": true,
+  "nx": {
+    "targets": {
+      "build": {
+        "inputs": ["production", "^production", { "env": "ALLOW_MOCK_BUILD" }]
+      }
+    }
+  },
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
-    "build": "ng build",
+    "build": "node scripts/build.mjs",
     "lint": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.spec.json --noEmit",
-    "test": "ng test --no-watch && npm run test:ssr",
+    "test": "ng test --no-watch && npm run test:ssr && npm run test:guard",
+    "test:guard": "node --test scripts/mock-guard.test.mjs",
     "test:ssr": "ng build --output-path dist/ssr-test && node --test ssr-tests/hosts.test.mjs",
     "serve:ssr": "node dist/web/server/server.mjs"
   },

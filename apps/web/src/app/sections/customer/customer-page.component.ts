@@ -4,6 +4,7 @@ import { ApiClient } from '../../api/api-client';
 import { CustomerAuthService } from '../../auth/customer-auth.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { TenantContext, TenantService } from '../../tenant/tenant.service';
+import { ConfigUnavailableError } from '../../tenant/api-config-source';
 import { PageRendererComponent } from '../page-renderer.component';
 import { isBrowser } from '../../core/shared';
 
@@ -18,7 +19,7 @@ import { isBrowser } from '../../core/shared';
         <p class="cs-signout"><button type="button" (click)="signOut()">{{ 'nav.signOut' | t }}</button></p>
       }
     } @else if (loaded()) {
-      <p class="missing">{{ 'app.notFound' | t }}</p>
+      <p class="missing">{{ (unavailable() ? 'app.unavailable' : 'app.notFound') | t }}</p>
     }
   `,
   styles: `.missing { padding: 2rem; text-align: center; } .cs-signout { text-align: center; }`,
@@ -27,6 +28,7 @@ export class CustomerPageComponent {
   readonly page = input.required<string>();
   readonly ctx = signal<TenantContext | null>(null);
   readonly loaded = signal(false);
+  readonly unavailable = signal(false);
   readonly auth = inject(CustomerAuthService);
   private readonly router = inject(Router);
   private readonly api = inject(ApiClient);
@@ -42,7 +44,10 @@ export class CustomerPageComponent {
           void this.router.navigate(['/login'], { queryParams: { return: this.router.url } });
         }
       })
-      .catch(() => this.ctx.set(null))
+      .catch((error) => {
+        this.unavailable.set(error instanceof ConfigUnavailableError);
+        this.ctx.set(null);
+      })
       .finally(() => this.loaded.set(true));
   }
 

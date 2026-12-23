@@ -11,10 +11,18 @@ function isObject(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
+/**
+ * True for a value a browser could read as naming another host from what looks like a site path: "//" or "/\\".
+ * Tabs and line breaks are refused too, because URL parsing removes them ("/\t/" becomes "//").
+ */
+function leavesSite(v: string): boolean {
+  return /^\/[/\\]|[\t\n\r]/.test(v);
+}
+
 /** Allowed link targets: site paths, anchors, http(s), mailto and tel. */
 export function isSafeHref(href: string): boolean {
   const v = href.trim();
-  if (v.startsWith('//')) return false;
+  if (leavesSite(v)) return false;
   if (v.startsWith('/') || v.startsWith('#')) return true;
   return /^(https?:|mailto:|tel:)/i.test(v);
 }
@@ -22,7 +30,7 @@ export function isSafeHref(href: string): boolean {
 /** Allowed media targets: site paths and http(s). */
 export function isSafeMediaUrl(url: string): boolean {
   const v = url.trim();
-  if (v.startsWith('//')) return false;
+  if (leavesSite(v)) return false;
   return v.startsWith('/') || /^https?:/i.test(v);
 }
 

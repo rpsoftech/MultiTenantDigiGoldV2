@@ -18180,6 +18180,931 @@
       ]
     },
     {
+      "name": "Page config",
+      "description": "The versioned config the web app builds a shop's pages from. Saving makes a new live version; versions never change.",
+      "item": [
+        {
+          "name": "The live page config of the shop",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/page-config",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "page-config"
+              ]
+            },
+            "description": "The live page config of the shop\n\nPublic, resolved from the `Host` header. A shop that has saved nothing gets the default pages under its own name,\nas version 0."
+          },
+          "response": [
+            {
+              "name": "200 The live version.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/page-config",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "page-config"
+                  ]
+                },
+                "description": "The live page config of the shop\n\nPublic, resolved from the `Host` header. A shop that has saved nothing gets the default pages under its own name,\nas version 0."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "403 The tenant is suspended (`tenant_suspended`).",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/page-config",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "page-config"
+                  ]
+                },
+                "description": "The live page config of the shop\n\nPublic, resolved from the `Host` header. A shop that has saved nothing gets the default pages under its own name,\nas version 0."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"tenant_suspended\",\n    \"message\": \"this shop is suspended\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "404 No tenant owns the domain (`tenant_not_found`).",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/page-config",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "page-config"
+                  ]
+                },
+                "description": "The live page config of the shop\n\nPublic, resolved from the `Host` header. A shop that has saved nothing gets the default pages under its own name,\nas version 0."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"tenant_not_found\",\n    \"message\": \"unknown domain\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Save a new live version (owner)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/page-config",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "page-config"
+              ]
+            },
+            "description": "Save a new live version (owner)\n\nThe whole document is saved and becomes public at once. `base_version` is the live version the change was made\nfrom, 0 when nothing was saved yet, so two editors never overwrite each other and a retry adds no second version."
+          },
+          "response": [
+            {
+              "name": "200 The saved version.",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/page-config",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "page-config"
+                  ]
+                },
+                "description": "Save a new live version (owner)\n\nThe whole document is saved and becomes public at once. `base_version` is the live version the change was made\nfrom, 0 when nothing was saved yet, so two editors never overwrite each other and a retry adds no second version."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 The document breaks a rule (`invalid_config`, the message names it) or the body cannot be read (`bad_body`).",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/page-config",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "page-config"
+                  ]
+                },
+                "description": "Save a new live version (owner)\n\nThe whole document is saved and becomes public at once. `base_version` is the live version the change was made\nfrom, 0 when nothing was saved yet, so two editors never overwrite each other and a retry adds no second version."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"invalid_config\",\n    \"message\": \"invalid config: pages.home is required\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/page-config",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "page-config"
+                  ]
+                },
+                "description": "Save a new live version (owner)\n\nThe whole document is saved and becomes public at once. `base_version` is the live version the change was made\nfrom, 0 when nothing was saved yet, so two editors never overwrite each other and a retry adds no second version."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/page-config",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "page-config"
+                  ]
+                },
+                "description": "Save a new live version (owner)\n\nThe whole document is saved and becomes public at once. `base_version` is the live version the change was made\nfrom, 0 when nothing was saved yet, so two editors never overwrite each other and a retry adds no second version."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "409 The live version is not `base_version` (`version_conflict`). Reload and try again.",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/page-config",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "page-config"
+                  ]
+                },
+                "description": "Save a new live version (owner)\n\nThe whole document is saved and becomes public at once. `base_version` is the live version the change was made\nfrom, 0 when nothing was saved yet, so two editors never overwrite each other and a retry adds no second version."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"version_conflict\",\n    \"message\": \"the live version has changed, reload and try again\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Saved versions, newest first (owner)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/page-config/versions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "page-config",
+                "versions"
+              ]
+            },
+            "description": "Saved versions, newest first (owner)\n\nAt most 100, without their documents."
+          },
+          "response": [
+            {
+              "name": "200 The versions.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/page-config/versions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "page-config",
+                    "versions"
+                  ]
+                },
+                "description": "Saved versions, newest first (owner)\n\nAt most 100, without their documents."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/page-config/versions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "page-config",
+                    "versions"
+                  ]
+                },
+                "description": "Saved versions, newest first (owner)\n\nAt most 100, without their documents."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/page-config/versions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "page-config",
+                    "versions"
+                  ]
+                },
+                "description": "Saved versions, newest first (owner)\n\nAt most 100, without their documents."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "One saved version with its document (owner)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/page-config/versions/:version",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "page-config",
+                "versions",
+                ":version"
+              ],
+              "variable": [
+                {
+                  "key": "version",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "One saved version with its document (owner)"
+          },
+          "response": [
+            {
+              "name": "200 The version.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/page-config/versions/:version",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "page-config",
+                    "versions",
+                    ":version"
+                  ],
+                  "variable": [
+                    {
+                      "key": "version",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "One saved version with its document (owner)"
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/page-config/versions/:version",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "page-config",
+                    "versions",
+                    ":version"
+                  ],
+                  "variable": [
+                    {
+                      "key": "version",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "One saved version with its document (owner)"
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/page-config/versions/:version",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "page-config",
+                    "versions",
+                    ":version"
+                  ],
+                  "variable": [
+                    {
+                      "key": "version",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "One saved version with its document (owner)"
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 The shop has no such version (`not_found`).",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/page-config/versions/:version",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "page-config",
+                    "versions",
+                    ":version"
+                  ],
+                  "variable": [
+                    {
+                      "key": "version",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "One saved version with its document (owner)"
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"not_found\",\n    \"message\": \"not found\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Make a copy of an older version live (owner)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/page-config/versions/:version/restore",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "page-config",
+                "versions",
+                ":version",
+                "restore"
+              ],
+              "variable": [
+                {
+                  "key": "version",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Make a copy of an older version live (owner)\n\nThe copy is saved as the next version. Same `base_version` rule as saving."
+          },
+          "response": [
+            {
+              "name": "200 The new live version.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/page-config/versions/:version/restore",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "page-config",
+                    "versions",
+                    ":version",
+                    "restore"
+                  ],
+                  "variable": [
+                    {
+                      "key": "version",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Make a copy of an older version live (owner)\n\nThe copy is saved as the next version. Same `base_version` rule as saving."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 The old document no longer passes the rules (`invalid_config`) or the body cannot be read (`bad_body`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/page-config/versions/:version/restore",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "page-config",
+                    "versions",
+                    ":version",
+                    "restore"
+                  ],
+                  "variable": [
+                    {
+                      "key": "version",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Make a copy of an older version live (owner)\n\nThe copy is saved as the next version. Same `base_version` rule as saving."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"bad_body\",\n    \"message\": \"invalid request body\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/page-config/versions/:version/restore",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "page-config",
+                    "versions",
+                    ":version",
+                    "restore"
+                  ],
+                  "variable": [
+                    {
+                      "key": "version",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Make a copy of an older version live (owner)\n\nThe copy is saved as the next version. Same `base_version` rule as saving."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/page-config/versions/:version/restore",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "page-config",
+                    "versions",
+                    ":version",
+                    "restore"
+                  ],
+                  "variable": [
+                    {
+                      "key": "version",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Make a copy of an older version live (owner)\n\nThe copy is saved as the next version. Same `base_version` rule as saving."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 The shop has no such version (`not_found`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/page-config/versions/:version/restore",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "page-config",
+                    "versions",
+                    ":version",
+                    "restore"
+                  ],
+                  "variable": [
+                    {
+                      "key": "version",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Make a copy of an older version live (owner)\n\nThe copy is saved as the next version. Same `base_version` rule as saving."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"not_found\",\n    \"message\": \"not found\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "409 The live version is not `base_version` (`version_conflict`). Reload and try again.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/page-config/versions/:version/restore",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "page-config",
+                    "versions",
+                    ":version",
+                    "restore"
+                  ],
+                  "variable": [
+                    {
+                      "key": "version",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Make a copy of an older version live (owner)\n\nThe copy is saved as the next version. Same `base_version` rule as saving."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"version_conflict\",\n    \"message\": \"the live version has changed, reload and try again\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Internal",
       "description": "Routes for the edge proxy only. Never publish them to the internet.",
       "item": [

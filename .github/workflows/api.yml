@@ -5,6 +5,7 @@ on:
     paths:
       - "apps/api/**"
       - "db/migrations/**"
+      - "packages/config-schema/testdata/**"
       - "scripts/sqlc.sh"
       - "docs/backups.md"
       - "deploy/postgres-version"
@@ -14,6 +15,7 @@ on:
     paths:
       - "apps/api/**"
       - "db/migrations/**"
+      - "packages/config-schema/testdata/**"
       - "scripts/sqlc.sh"
       - "docs/backups.md"
       - "deploy/postgres-version"

@@ -23,6 +23,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/invoice"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/kyc"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notifydelivery"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pageconfig"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pricing"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/purchase"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/recon"
@@ -92,6 +93,9 @@ type Deps struct {
 	// Notifications applies delivery status callbacks of message providers at /webhooks/notifications/:provider.
 	// Optional.
 	Notifications *notifydelivery.Ingestor
+	// PageConfig serves the live page config at /v1/page-config and, with Auth, the owner's version routes under
+	// /v1/admin/page-config. Optional.
+	PageConfig *pageconfig.Service
 	// TrustedProxies lists the IPs or CIDRs of reverse proxies. Only requests from them may set the client
 	// address through X-Forwarded-For. Empty trusts loopback and private ranges (the container network).
 	TrustedProxies []string
@@ -150,6 +154,12 @@ func New(d Deps) (*fiber.App, error) {
 
 	v1 := app.Group("/v1", tenancy.Middleware(d.Resolver, d.Logger))
 	v1.Get("/tenant", currentTenant)
+	if d.PageConfig != nil {
+		pageconfig.PublicRoutes(v1, d.PageConfig, d.Logger)
+		if d.Auth != nil {
+			pageconfig.AdminRoutes(v1, d.PageConfig, d.Auth, d.Logger)
+		}
+	}
 	if d.Auth != nil {
 		auth.Register(v1, d.Auth)
 	}

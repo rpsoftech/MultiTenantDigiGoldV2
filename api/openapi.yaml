@@ -56,6 +56,8 @@ tags:
     description: Fraud checks. The owner reviews flags (velocity, duplicate accounts, unusual withdrawals), resolves them with a note and sets the tenant's limits. A flag on a withdrawal request may hold it; nothing here touches the ledger.
   - name: Invoices
     description: GST invoices, credit notes and monthly statements, with signed download links that expire. Documents are made from ledger records and never edited; a correction is a credit note or a later statement.
+  - name: Page config
+    description: The versioned config the web app builds a shop's pages from. Saving makes a new live version; versions never change.
   - name: Internal
     description: Routes for the edge proxy only. Never publish them to the internet.
   - name: Webhooks
@@ -122,6 +124,227 @@ paths:
                 version: v0.1.0
                 commit: e9657b1
                 built_at: "2026-01-01T00:00:00Z"
+  /v1/page-config:
+    get:
+      tags: [Page config]
+      operationId: getPageConfig
+      summary: The live page config of the shop
+      description: |
+        Public, resolved from the `Host` header. A shop that has saved nothing gets the default pages under its own name,
+        as version 0.
+      responses:
+        "200":
+          description: The live version.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LivePageConfig"
+        "403":
+          description: The tenant is suspended (`tenant_suspended`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: tenant_suspended
+                  message: this shop is suspended
+        "404":
+          description: No tenant owns the domain (`tenant_not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: tenant_not_found
+                  message: unknown domain
+  /v1/admin/page-config:
+    put:
+      tags: [Page config]
+      operationId: savePageConfig
+      summary: Save a new live version (owner)
+      description: |
+        The whole document is saved and becomes public at once. `base_version` is the live version the change was made
+        from, 0 when nothing was saved yet, so two editors never overwrite each other and a retry adds no second version.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [base_version, config]
+              properties:
+                base_version: { type: integer, minimum: 0 }
+                config:
+                  $ref: "#/components/schemas/PageConfigDocument"
+            example:
+              base_version: 0
+              config:
+                schemaVersion: 1
+                theme: { primaryColor: "#b8860b", backgroundColor: "#ffffff", textColor: "#222222" }
+                pages:
+                  home:
+                    sections:
+                      - type: header
+                        variant: classic
+                        props: { brandName: Example Jewellers, links: [] }
+      responses:
+        "200":
+          description: The saved version.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageConfigVersion"
+        "400":
+          description: The document breaks a rule (`invalid_config`, the message names it) or the body cannot be read (`bad_body`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: invalid_config
+                  message: "invalid config: pages.home is required"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: The live version is not `base_version` (`version_conflict`). Reload and try again.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: version_conflict
+                  message: the live version has changed, reload and try again
+  /v1/admin/page-config/versions:
+    get:
+      tags: [Page config]
+      operationId: listPageConfigVersions
+      summary: Saved versions, newest first (owner)
+      description: At most 100, without their documents.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The versions.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/PageConfigVersion"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/admin/page-config/versions/{version}:
+    get:
+      tags: [Page config]
+      operationId: getPageConfigVersion
+      summary: One saved version with its document (owner)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: version
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: The version.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageConfigVersion"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The shop has no such version (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: not_found
+                  message: not found
+  /v1/admin/page-config/versions/{version}/restore:
+    post:
+      tags: [Page config]
+      operationId: restorePageConfigVersion
+      summary: Make a copy of an older version live (owner)
+      description: The copy is saved as the next version. Same `base_version` rule as saving.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: version
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [base_version]
+              properties:
+                base_version: { type: integer, minimum: 0 }
+            example:
+              base_version: 2
+      responses:
+        "200":
+          description: The new live version.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageConfigVersion"
+        "400":
+          description: The old document no longer passes the rules (`invalid_config`) or the body cannot be read (`bad_body`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: bad_body
+                  message: invalid request body
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The shop has no such version (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: not_found
+                  message: not found
+        "409":
+          description: The live version is not `base_version` (`version_conflict`). Reload and try again.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: version_conflict
+                  message: the live version has changed, reload and try again
   /v1/tenant:
     get:
       tags: [Tenant]
@@ -5167,6 +5390,53 @@ components:
           type: string
           format: date-time
           description: Present for a lapsed tenant. Data can be exported until this time.
+    PageConfigDocument:
+      type: object
+      description: |
+        Pages made of typed sections with design variants. The rules are in `packages/config-schema`. At most 64 KiB.
+      required: [schemaVersion, theme, pages]
+      properties:
+        schemaVersion: { type: integer, enum: [1] }
+        theme:
+          type: object
+          required: [primaryColor, backgroundColor, textColor]
+          properties:
+            primaryColor: { type: string }
+            backgroundColor: { type: string }
+            textColor: { type: string }
+        pages:
+          type: object
+          required: [home]
+          additionalProperties:
+            type: object
+            required: [sections]
+            properties:
+              sections:
+                type: array
+                items:
+                  type: object
+                  required: [type, variant, props]
+                  properties:
+                    type: { type: string, enum: [header, hero, footer, balance, passbook, buy, sip, withdrawal] }
+                    variant: { type: string }
+                    props: { type: object }
+    PageConfigVersion:
+      type: object
+      required: [version, schema_version, live]
+      properties:
+        version: { type: integer, description: 0 is the default of a shop that saved nothing. }
+        schema_version: { type: integer }
+        published_at: { type: string, format: date-time }
+        live: { type: boolean }
+        config:
+          $ref: "#/components/schemas/PageConfigDocument"
+    LivePageConfig:
+      allOf:
+        - $ref: "#/components/schemas/PageConfigVersion"
+        - type: object
+          required: [tenant_id, config]
+          properties:
+            tenant_id: { type: string, format: uuid }
     Error:
       type: object
       required: [error]

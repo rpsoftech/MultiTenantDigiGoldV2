@@ -185,6 +185,13 @@ sql:
         package: invoicedb
         out: internal/invoice/invoicedb
   - <<: *area
+    queries: internal/pageconfig/queries
+    gen:
+      go:
+        <<: *go
+        package: pageconfigdb
+        out: internal/pageconfig/pageconfigdb
+  - <<: *area
     queries: internal/vendorbuy/queries
     gen:
       go:

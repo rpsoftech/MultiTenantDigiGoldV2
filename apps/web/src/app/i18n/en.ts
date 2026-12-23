@@ -10,6 +10,7 @@ export const EN: Record<string, string> = {
   'footer.terms': 'Terms',
   'footer.privacy': 'Privacy',
   'app.notFound': 'This shop is not available.',
+  'app.unavailable': 'We could not load this shop. Please try again shortly.',
   'admin.title': 'Live preview',
   'admin.draftBanner': 'Draft preview. Visitors do not see this until you publish.',
   'admin.header': 'Header style',
