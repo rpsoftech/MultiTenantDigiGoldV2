@@ -215,6 +215,58 @@ func TestBadResetTokensAreRateLimited(t *testing.T) {
 	if status, code := e.reset(t, "a.test", token, nextPassword); status != 429 || code != "rate_limited" {
 		t.Fatalf("want a limit: %d %s", status, code)
 	}
+	// The limit is checked before the new password is looked at or hashed.
+	if status, code := e.reset(t, "a.test", token, "short"); status != 429 {
+		t.Fatalf("a limited call reached the new password: %d %s", status, code)
+	}
+}
+
+func TestResetLinkUsedTwiceAtOnceWorksOnce(t *testing.T) {
+	e := newEnv(t, auth.Config{})
+	rec := mailEnv(t, e)
+	id := e.seedStaff(t, e.A, "c@a.test", "counter_staff")
+	token := e.token(t, rec, e.A, "a.test", "c@a.test")
+
+	// Hold the account, so that both calls are under way together.
+	ctx := context.Background()
+	tx, err := e.DB.Admin.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, `SELECT 1 FROM staff_users WHERE id = $1 FOR UPDATE`, id); err != nil {
+		t.Fatal(err)
+	}
+	// Two addresses: calls from one address already wait for each other at the rate limit.
+	done := make(chan error, 2)
+	for _, m := range []auth.Meta{m1, m2} {
+		go func() { done <- e.Svc.ResetPassword(e.ctx(e.A), token, nextPassword, m) }()
+	}
+	select {
+	case err := <-done:
+		t.Fatalf("a reset did not wait for the account: %v", err)
+	case <-time.After(time.Second):
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	worked, refused := 0, 0
+	for range 2 {
+		switch err := <-done; {
+		case err == nil:
+			worked++
+		case errors.Is(err, auth.ErrInvalidReset):
+			refused++
+		default:
+			t.Fatal(err)
+		}
+	}
+	if worked != 1 || refused != 1 {
+		t.Fatalf("worked %d, refused %d", worked, refused)
+	}
+	if n := e.auditCount(t, e.A, "staff_password_reset"); n != 1 {
+		t.Fatalf("audit: %d", n)
+	}
 }
 
 func TestResetStaysInItsShop(t *testing.T) {

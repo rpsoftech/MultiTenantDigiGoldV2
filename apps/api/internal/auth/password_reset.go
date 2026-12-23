@@ -112,13 +112,8 @@ func (s *Service) ResetPassword(ctx context.Context, token, next string, m Meta)
 	if !ok {
 		return db.ErrNoTenant
 	}
-	// Checked and hashed first, so a weak password does not spend the link.
-	hash, err := HashPassword(next)
-	if err != nil {
-		return err
-	}
 	var result error
-	err = s.db.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+	err := s.db.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		now := s.Now()
 		wait, limited, err := s.limited(ctx, tx, tenantID, now, "staff_reset_fail_ip", m.IP, s.cfg.StaffFailPerIP)
 		if err != nil {
@@ -151,14 +146,24 @@ func (s *Service) ResetPassword(ctx context.Context, token, next string, m Meta)
 		if err != nil {
 			return fmt.Errorf("auth: load staff: %w", err)
 		}
-		if hashToken(old) != r.PasswordFingerprint {
+		if !equalHash(hashToken(old), r.PasswordFingerprint) {
+			return fail()
+		}
+		// Hashed only for a good link: it is slow on purpose, so a limited or refused call does not pay for it. A weak
+		// password rolls the transaction back, so it does not spend the link.
+		hash, err := HashPassword(next)
+		if err != nil {
+			return err
+		}
+		used, err := q.UsePasswordReset(ctx, authdb.UsePasswordResetParams{TenantID: tenantID, ID: r.ID, Now: now})
+		if err != nil {
+			return fmt.Errorf("auth: use reset: %w", err)
+		}
+		if used != 1 {
 			return fail()
 		}
 		if err := q.SetStaffPassword(ctx, authdb.SetStaffPasswordParams{TenantID: tenantID, ID: r.StaffID, PasswordHash: hash}); err != nil {
 			return fmt.Errorf("auth: set password: %w", err)
-		}
-		if err := q.UsePasswordReset(ctx, authdb.UsePasswordResetParams{TenantID: tenantID, ID: r.ID, Now: now}); err != nil {
-			return fmt.Errorf("auth: use reset: %w", err)
 		}
 		// Sign ins first, as in ChangeOwnPassword.
 		if err := q.ConsumeStaffMFAChallenges(ctx, authdb.ConsumeStaffMFAChallengesParams{TenantID: tenantID, StaffID: r.StaffID, Now: now}); err != nil {

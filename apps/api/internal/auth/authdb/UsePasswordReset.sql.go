@@ -10,9 +10,9 @@ import (
 	"time"
 )
 
-const usePasswordReset = `-- name: UsePasswordReset :exec
+const usePasswordReset = `-- name: UsePasswordReset :execrows
 UPDATE staff_password_resets SET used_at = $1::timestamptz
-WHERE tenant_id = $2::bigint AND id = $3
+WHERE tenant_id = $2::bigint AND id = $3 AND used_at IS NULL
 `
 
 type UsePasswordResetParams struct {
@@ -21,7 +21,10 @@ type UsePasswordResetParams struct {
 	ID       int64
 }
 
-func (q *Queries) UsePasswordReset(ctx context.Context, arg UsePasswordResetParams) error {
-	_, err := q.db.Exec(ctx, usePasswordReset, arg.Now, arg.TenantID, arg.ID)
-	return err
+func (q *Queries) UsePasswordReset(ctx context.Context, arg UsePasswordResetParams) (int64, error) {
+	result, err := q.db.Exec(ctx, usePasswordReset, arg.Now, arg.TenantID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
