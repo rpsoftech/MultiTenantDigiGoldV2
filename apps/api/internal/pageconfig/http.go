@@ -62,7 +62,7 @@ func unknownShop(c fiber.Ctx) error {
 //	PUT  /admin/page-config                             save a new live version
 //	POST /admin/page-config/versions/:version/restore   save a copy of an older version
 func AdminRoutes(r fiber.Router, svc *Service, a *auth.Service, log *slog.Logger) {
-	h := handlers{svc: svc, log: log}
+	h := handlers{svc: svc, log: log, actor: staffActor}
 	g := r.Group("/admin/page-config", a.RequireAuth(), a.RequireRole(auth.RoleOwner))
 	g.Put("", h.save)
 	g.Get("/versions", h.list)
@@ -70,9 +70,36 @@ func AdminRoutes(r fiber.Router, svc *Service, a *auth.Service, log *slog.Logger
 	g.Post("/versions/:version/restore", h.restore)
 }
 
+// PlatformRoutes mounts the appearance of one tenant for platform users. mw authenticates the caller and puts the
+// tenant in the context (tenancy.NewContext and db.WithTenantID); actor names who saves.
+//
+//	GET  /page-config                             the live config
+//	GET  /page-config/versions                    saved versions, newest first
+//	GET  /page-config/versions/:version           one version with its config
+//	PUT  /page-config                             save a new live version
+//	POST /page-config/versions/:version/restore   save a copy of an older version
+func PlatformRoutes(pt fiber.Router, svc *Service, log *slog.Logger, actor func(fiber.Ctx) Actor, mw ...any) {
+	h := handlers{svc: svc, log: log, actor: actor}
+	with := func(f fiber.Handler) (any, []any) {
+		all := append(append([]any{}, mw...), f)
+		return all[0], all[1:]
+	}
+	first, rest := with(h.live)
+	pt.Get("/page-config", first, rest...)
+	first, rest = with(h.save)
+	pt.Put("/page-config", first, rest...)
+	first, rest = with(h.list)
+	pt.Get("/page-config/versions", first, rest...)
+	first, rest = with(h.get)
+	pt.Get("/page-config/versions/:version", first, rest...)
+	first, rest = with(h.restore)
+	pt.Post("/page-config/versions/:version/restore", first, rest...)
+}
+
 type handlers struct {
-	svc *Service
-	log *slog.Logger
+	svc   *Service
+	log   *slog.Logger
+	actor func(fiber.Ctx) Actor
 }
 
 type versionJSON struct {
@@ -142,7 +169,7 @@ type changeBody struct {
 	Config      json.RawMessage `json:"config"`
 }
 
-func actor(c fiber.Ctx) Actor {
+func staffActor(c fiber.Ctx) Actor {
 	p, _ := auth.PrincipalFrom(c.Context())
 	return Actor{StaffID: p.StaffID, IP: c.IP()}
 }
@@ -152,7 +179,7 @@ func (h handlers) save(c fiber.Ctx) error {
 	if c.Bind().JSON(&in) != nil || in.BaseVersion == nil || *in.BaseVersion < 0 || len(in.Config) == 0 {
 		return txhttp.BadBody(c)
 	}
-	v, err := h.svc.Save(c.Context(), actor(c), *in.BaseVersion, in.Config)
+	v, err := h.svc.Save(c.Context(), h.actor(c), *in.BaseVersion, in.Config)
 	if err != nil {
 		return h.fail(c, err)
 	}
@@ -168,7 +195,7 @@ func (h handlers) restore(c fiber.Ctx) error {
 	if c.Bind().JSON(&in) != nil || in.BaseVersion == nil || *in.BaseVersion < 0 {
 		return txhttp.BadBody(c)
 	}
-	v, err := h.svc.Restore(c.Context(), actor(c), *in.BaseVersion, n)
+	v, err := h.svc.Restore(c.Context(), h.actor(c), *in.BaseVersion, n)
 	if err != nil {
 		return h.fail(c, err)
 	}

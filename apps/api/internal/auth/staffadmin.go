@@ -97,6 +97,12 @@ func (s *Service) AddStaff(ctx context.Context, p Principal, email, role, passwo
 	}
 	var out Member
 	err = s.ownerTx(ctx, p, func(ctx context.Context, tx pgx.Tx, tenantID int64, now time.Time) error {
+		// A platform account never doubles as a shop account. The owner is told only that the address is taken.
+		if n, err := emailAccounts(ctx, authdb.New(tx), email); err != nil {
+			return err
+		} else if n.Platform > 0 {
+			return ErrEmailTaken
+		}
 		r, err := authdb.New(tx).InsertStaffMember(ctx, authdb.InsertStaffMemberParams{
 			TenantID: tenantID, Email: email, Role: role, PasswordHash: hash})
 		if errors.Is(err, pgx.ErrNoRows) {

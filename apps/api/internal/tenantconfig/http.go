@@ -19,16 +19,33 @@ import (
 //	PUT    /admin/provider-configs/:kind   set or rotate the credentials of a kind
 //	DELETE /admin/provider-configs/:kind   revoke: the credentials are destroyed
 func Routes(r fiber.Router, svc *Service, a *auth.Service, log *slog.Logger) {
-	h := handlers{svc: svc, log: log}
+	h := handlers{svc: svc, log: log, actor: staffActor}
 	g := r.Group("/admin/provider-configs", a.RequireAuth(), a.RequireRole(auth.RoleOwner))
 	g.Get("", h.list)
 	g.Put("/:kind", h.set)
 	g.Delete("/:kind", h.revoke)
 }
 
+// PlatformRoutes mounts the same credential endpoints for one tenant for platform users. mw authenticates the caller
+// and puts the tenant in the context (db.WithTenantID); actor names who changes.
+func PlatformRoutes(pt fiber.Router, svc *Service, log *slog.Logger, actor func(fiber.Ctx) Actor, mw ...any) {
+	h := handlers{svc: svc, log: log, actor: actor}
+	with := func(f fiber.Handler) (any, []any) {
+		all := append(append([]any{}, mw...), f)
+		return all[0], all[1:]
+	}
+	first, rest := with(h.list)
+	pt.Get("/provider-configs", first, rest...)
+	first, rest = with(h.set)
+	pt.Put("/provider-configs/:kind", first, rest...)
+	first, rest = with(h.revoke)
+	pt.Delete("/provider-configs/:kind", first, rest...)
+}
+
 type handlers struct {
-	svc *Service
-	log *slog.Logger
+	svc   *Service
+	log   *slog.Logger
+	actor func(fiber.Ctx) Actor
 }
 
 type statusJSON struct {
@@ -47,7 +64,7 @@ func toJSON(s Status) statusJSON {
 		Version: s.Version, RotatedAt: s.RotatedAt, RevokedAt: s.RevokedAt}
 }
 
-func actor(c fiber.Ctx) Actor {
+func staffActor(c fiber.Ctx) Actor {
 	p, _ := auth.PrincipalFrom(c.Context())
 	return Actor{StaffID: p.StaffID, IP: c.IP()}
 }
@@ -72,7 +89,7 @@ func (h handlers) set(c fiber.Ctx) error {
 	if c.Bind().JSON(&in) != nil {
 		return txhttp.BadBody(c)
 	}
-	st, err := h.svc.Set(c.Context(), actor(c), Kind(c.Params("kind")), in.Provider, Creds(in.Credentials))
+	st, err := h.svc.Set(c.Context(), h.actor(c), Kind(c.Params("kind")), in.Provider, Creds(in.Credentials))
 	switch {
 	case err == nil:
 		return c.JSON(toJSON(st))
@@ -87,7 +104,7 @@ func (h handlers) set(c fiber.Ctx) error {
 }
 
 func (h handlers) revoke(c fiber.Ctx) error {
-	st, err := h.svc.Revoke(c.Context(), actor(c), Kind(c.Params("kind")))
+	st, err := h.svc.Revoke(c.Context(), h.actor(c), Kind(c.Params("kind")))
 	switch {
 	case err == nil:
 		return c.JSON(toJSON(st))

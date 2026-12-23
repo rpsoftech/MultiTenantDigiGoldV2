@@ -53,6 +53,7 @@ var ExportTables = []ExportTable{
 // session and one time code material, delivery plumbing or other internals; none is the tenant's business data.
 var ExportExcluded = map[string]string{
 	"auth_sessions":             "login sessions: token hashes",
+	"impersonation_sessions":    "platform sessions: token hashes. What was done in them is in audit_logs",
 	"otp_challenges":            "one time code hashes",
 	"auth_rate_events":          "login throttling counters",
 	"staff_totp":                "authenticator secrets",

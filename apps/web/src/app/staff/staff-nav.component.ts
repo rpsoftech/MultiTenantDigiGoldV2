@@ -24,10 +24,23 @@ import { StaffApi } from './staff-api';
 })
 export class StaffNavComponent {
   readonly links = [
-    { path: '/admin/pricing', key: 'pricing.title' },
-    { path: '/admin/provider-configs', key: 'providers.title' },
-    { path: '/admin/webhooks', key: 'webhooks.title' },
-    { path: '/admin/api-keys', key: 'apikeys.title' },
+    { path: '/admin/dashboard', key: 'menu.dashboard' },
+    { path: '/admin/counter', key: 'menu.counter' },
+    { path: '/admin/withdrawals', key: 'menu.withdrawals' },
+    { path: '/admin/sips', key: 'menu.sips' },
+    { path: '/admin/transactions', key: 'menu.transactions' },
+    { path: '/admin/invoices', key: 'menu.invoices' },
+    { path: '/admin/reconciliation', key: 'menu.reconciliation' },
+    { path: '/admin/fraud', key: 'menu.fraud' },
+    { path: '/admin/support', key: 'menu.support' },
+    { path: '/admin/pricing', key: 'menu.pricing' },
+    { path: '/admin/page-config', key: 'menu.pageConfig' },
+    { path: '/admin/provider-configs', key: 'menu.providers' },
+    { path: '/admin/webhooks', key: 'menu.webhooks' },
+    { path: '/admin/api-keys', key: 'menu.apiKeys' },
+    { path: '/admin/staff', key: 'menu.staff' },
+    { path: '/admin/exports', key: 'menu.exports' },
+    { path: '/admin/password', key: 'menu.password' },
   ];
   private readonly api = inject(StaffApi);
   private readonly router = inject(Router);

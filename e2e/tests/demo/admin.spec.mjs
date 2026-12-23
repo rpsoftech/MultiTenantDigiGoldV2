@@ -54,3 +54,10 @@ test('api keys', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 2, name: 'ERP sync' })).toBeVisible();
   await checkScreen(page, 'demo api keys');
 });
+
+test('change password', async ({ page }) => {
+  await page.goto('/admin/password');
+  await page.getByRole('button', { name: 'Change password' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Fill in every field that is not optional.');
+  await checkScreen(page, 'demo change password');
+});
