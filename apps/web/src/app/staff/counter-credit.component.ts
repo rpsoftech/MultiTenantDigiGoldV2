@@ -50,7 +50,7 @@ import { Metal } from './staff-types';
           </form>
         }
         <button type="button" class="refresh" [disabled]="page.busy()" (click)="load(c.uuid)">{{ 'counter.refresh' | t }}</button>
-        <button type="button" class="secondary new" (click)="clear()">{{ 'counter.new' | t }}</button>
+        <button type="button" class="secondary new" [disabled]="page.busy()" (click)="clear()">{{ 'counter.new' | t }}</button>
       } @else {
         <form class="create" (submit)="$event.preventDefault(); create()" novalidate>
           <label for="cc-customer">{{ 'counter.customer' | t }}</label>
@@ -129,6 +129,8 @@ export class CounterCreditComponent {
   }
 
   clear(): void {
+    // An answer on its way would put the old credit back.
+    if (this.page.busy()) return;
     this.credit.set(null);
     this.page.error.set(null);
     this.customer.set('');
@@ -149,6 +151,7 @@ export class CounterCreditComponent {
     } catch (e) {
       // Closed meanwhile: show what it is now. The first error is still the one reported.
       if (e instanceof ApiError && CLOSED_CODES.includes(e.code)) {
+        this.code.set('');
         await this.api.credit(uuid).then((c) => this.show(c), () => undefined);
       }
       throw e;

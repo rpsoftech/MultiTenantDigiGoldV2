@@ -110,6 +110,42 @@ describe('CounterApi', () => {
     }
   });
 
+  it('drops the key after a refusal and after sign out, and keeps it when the outcome is unknown', async () => {
+    const { api, http: h } = http();
+    const send = async (status: number) => {
+      const done = api.confirmCredit('c1', '123456');
+      const req = h.expectOne('/v1/counter/credits/c1/confirm');
+      const key = req.request.headers.get('Idempotency-Key');
+      req.flush({}, { status, statusText: 'x' });
+      await done.catch(() => undefined);
+      return key;
+    };
+    const unknown = await send(500);
+    expect(await send(422)).toBe(unknown);
+    const afterRefusal = await send(503);
+    expect(afterRefusal).not.toBe(unknown);
+    TestBed.inject(StaffAuthService).clear();
+    TestBed.tick();
+    session();
+    TestBed.tick();
+    expect(await send(503)).not.toBe(afterRefusal);
+  });
+
+  it('forgets the earlier attempts on a request once it is closed', async () => {
+    const { api, http: h } = http();
+    const send = async (call: Promise<unknown>, url: string, status: number) => {
+      const req = h.expectOne(url);
+      const key = req.request.headers.get('Idempotency-Key');
+      req.flush({}, { status, statusText: 'x' });
+      await call.catch(() => undefined);
+      return key;
+    };
+    const url = '/v1/withdrawals/w1/complete';
+    const lost = await send(api.complete('w1', '123456', ''), url, 500);
+    await send(api.reject('w1', ''), '/v1/withdrawals/w1/reject', 200);
+    expect(await send(api.complete('w1', '123456', ''), url, 500)).not.toBe(lost);
+  });
+
   it('keeps the key while the same write has not succeeded, and only then', async () => {
     const { api, http: h } = http();
     const send = async (amount: number, ok: boolean) => {
@@ -193,7 +229,115 @@ describe('CounterCreditComponent', () => {
   });
 });
 
+describe('CounterCreditComponent while a write is on its way', () => {
+  async function pending(api: object) {
+    const s = setup(CounterCreditComponent, { credit: vi.fn().mockResolvedValue(credit()), ...api });
+    await settle(s.f);
+    type(s.el, '#cc-find', 'c1');
+    submit(q(s.el, 'form.lookup'));
+    await settle(s.f);
+    type(s.el, '#cc-code', '123456');
+    return s;
+  }
+
+  it('confirms once, and does not start a new credit until the answer is here', async () => {
+    let finish!: (v: unknown) => void;
+    const api = { confirmCredit: vi.fn().mockReturnValue(new Promise((r) => (finish = r))) };
+    const { f, el } = await pending(api);
+    submit(q(el, 'form.confirm'));
+    submit(q(el, 'form.confirm'));
+    f.detectChanges();
+    expect(q<HTMLButtonElement>(el, 'button.new').disabled).toBe(true);
+    f.componentInstance.clear();
+    expect(f.componentInstance.credit()).not.toBeNull();
+    finish(credit({ status: 'confirmed' }));
+    await settle(f);
+    expect(api.confirmCredit).toHaveBeenCalledTimes(1);
+    q(el, 'button.new').click();
+    await settle(f);
+    expect(el.querySelector('form.create')).not.toBeNull();
+  });
+
+  it('drops the code when locked, even if reading the credit again fails', async () => {
+    const api = {
+      credit: vi.fn().mockResolvedValueOnce(credit()).mockRejectedValue(new ApiError(0, 'network')),
+      confirmCredit: vi.fn().mockRejectedValue(new ApiError(429, 'otp_locked')),
+    };
+    const { f, el } = await pending(api);
+    submit(q(el, 'form.confirm'));
+    await settle(f);
+    expect(f.componentInstance.code()).toBe('');
+    expect(q(el, '.cs-error').textContent).toContain('counter.error.locked');
+  });
+});
+
 describe('CounterQueueComponent', () => {
+  async function typed(api: object) {
+    const s = setup(CounterQueueComponent, api);
+    await settle(s.f);
+    type(s.el, 'input.code', '123456');
+    type(s.el, 'input.note', 'coin');
+    q(s.el, 'button.reject').click();
+    await settle(s.f);
+    type(s.el, 'input.reason', 'left');
+    return s;
+  }
+  const kept = (c: CounterQueueComponent) => [c.codes(), c.notes(), c.reasons()];
+  /** The first read answers, every later one fails: only the write itself can have dropped what was typed. */
+  const once = () =>
+    vi.fn().mockResolvedValueOnce({ items: [item()], more: false }).mockRejectedValue(new ApiError(0, 'network'));
+
+  it('keeps nothing typed after completing or rejecting', async () => {
+    for (const [button, form] of [['form.complete', true], ['button.reject-yes', false]] as const) {
+      TestBed.resetTestingModule();
+      const api = {
+        queue: once(),
+        complete: vi.fn().mockResolvedValue({ uuid: 'w1', status: 'completed', quantity_mg: 1, payout_type: 'coin' }),
+        reject: vi.fn().mockResolvedValue({}),
+      };
+      const { f, el } = await typed(api);
+      if (form) submit(q(el, button));
+      else q(el, button).click();
+      await settle(f);
+      expect(kept(f.componentInstance)).toEqual([{}, {}, {}]);
+    }
+  });
+
+  it('drops the code when the request turns out to be closed', async () => {
+    const api = { queue: once(), complete: vi.fn().mockRejectedValue(new ApiError(409, 'not_open')) };
+    const { f, el } = await typed(api);
+    submit(q(el, 'form.complete'));
+    await settle(f);
+    expect(f.componentInstance.codes()).toEqual({});
+  });
+
+  it('keeps no code for a request that is on hold or gone at the next read', async () => {
+    for (const items of [[item({ on_hold: true })], []]) {
+      TestBed.resetTestingModule();
+      const api = { queue: vi.fn().mockResolvedValueOnce({ items: [item()], more: false }).mockResolvedValue({ items, more: false }) };
+      const { f, el } = await typed(api);
+      q(el, 'button.refresh').click();
+      await settle(f);
+      expect(f.componentInstance.codes()).toEqual({});
+    }
+  });
+
+  it('shows the latest read when an older one answers after it', async () => {
+    let first!: (v: unknown) => void;
+    const api = {
+      queue: vi.fn()
+        .mockReturnValueOnce(new Promise((r) => (first = r)))
+        .mockResolvedValue({ items: [item({ uuid: 'new' })], more: false }),
+    };
+    const { f, el } = setup(CounterQueueComponent, api);
+    f.detectChanges();
+    q(el, 'button.refresh').click();
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+    first({ items: [item({ uuid: 'old' })], more: false });
+    await settle(f);
+    expect(el.querySelector('[data-withdrawal]')!.getAttribute('data-withdrawal')).toBe('new');
+  });
+
   it('accepts a requested withdrawal and reads the queue again', async () => {
     const api = {
       queue: vi.fn()

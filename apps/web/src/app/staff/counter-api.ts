@@ -1,14 +1,24 @@
-import { inject, Injectable } from '@angular/core';
+import { effect, inject, Injectable } from '@angular/core';
+import { ApiError } from '../api/api-error';
 import { newKey } from '../core/shared';
 import { CounterCredit, CounterCreditRequest, QueueItem, WithdrawalResult } from './counter-types';
 import { StaffApi } from './staff-api';
+import { StaffAuthService } from './staff-auth.service';
 
 /** Counter credits and withdrawals. Every write carries an idempotency key. */
 @Injectable({ providedIn: 'root' })
 export class CounterApi {
   private readonly staff = inject(StaffApi);
-  /** Keys of writes that have not succeeded yet: sending the same thing again reuses the key. */
+  /** Keys of writes whose outcome is not known: sending the same thing again reuses the key. */
   private readonly keys = new Map<string, string>();
+
+  constructor() {
+    const auth = inject(StaffAuthService);
+    // Nothing of one sign in, codes included, is left for the next.
+    effect(() => {
+      if (!auth.signedIn()) this.keys.clear();
+    });
+  }
 
   createCredit(req: CounterCreditRequest): Promise<CounterCredit> {
     return this.write('/v1/counter/credits', req);
@@ -46,8 +56,26 @@ export class CounterApi {
     const attempt = path + JSON.stringify(body ?? null);
     const key = this.keys.get(attempt) ?? newKey();
     this.keys.set(attempt, key);
-    const result = await this.staff.call<T>('POST', path, body, { 'Idempotency-Key': key });
-    this.keys.delete(attempt);
-    return result;
+    try {
+      const result = await this.staff.call<T>('POST', path, body, { 'Idempotency-Key': key });
+      this.keys.delete(attempt);
+      this.forgetClosed(path);
+      return result;
+    } catch (e) {
+      if (refused(e)) this.keys.delete(attempt);
+      throw e;
+    }
   }
+
+  /** A closed request takes no more writes, so earlier attempts on it (and the codes in them) are dropped. */
+  private forgetClosed(path: string): void {
+    const closed = /^(.+\/)(confirm|cancel|complete|reject)$/.exec(path);
+    if (!closed) return;
+    for (const attempt of this.keys.keys()) if (attempt.startsWith(closed[1]!)) this.keys.delete(attempt);
+  }
+}
+
+/** True when the server answered that nothing was done. After the others the write may still have happened. */
+function refused(e: unknown): boolean {
+  return e instanceof ApiError && e.status >= 400 && e.status < 500 && ![401, 408, 429].includes(e.status);
 }

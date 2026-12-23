@@ -102,6 +102,8 @@ export class CounterQueueComponent {
   readonly notes = signal<Record<string, string>>({});
   readonly reasons = signal<Record<string, string>>({});
   private readonly api = inject(CounterApi);
+  /** Only the answer to the latest read is shown. */
+  private readSeq = 0;
   readonly page = staffPage('/admin/withdrawals');
 
   constructor() {
@@ -117,7 +119,7 @@ export class CounterQueueComponent {
   }
 
   async accept(w: QueueItem): Promise<void> {
-    await this.page.change(() => this.act(() => this.api.accept(w.uuid)), COUNTER_ERRORS);
+    await this.page.change(() => this.act(w.uuid, () => this.api.accept(w.uuid)), COUNTER_ERRORS);
   }
 
   async complete(w: QueueItem): Promise<void> {
@@ -125,7 +127,11 @@ export class CounterQueueComponent {
     if (!/^\d{6}$/.test(code)) return this.page.error.set('counter.error.code');
     const note = (this.notes()[w.uuid] ?? '').trim();
     await this.page.change(
-      () => this.act(async () => this.done.set(await this.api.complete(w.uuid, code, note))),
+      () =>
+        this.act(w.uuid, async () => {
+          this.done.set(await this.api.complete(w.uuid, code, note));
+          this.forget(w.uuid);
+        }),
       COUNTER_ERRORS,
     );
   }
@@ -133,8 +139,9 @@ export class CounterQueueComponent {
   async reject(w: QueueItem): Promise<void> {
     await this.page.change(
       () =>
-        this.act(async () => {
+        this.act(w.uuid, async () => {
           await this.api.reject(w.uuid, (this.reasons()[w.uuid] ?? '').trim());
+          this.forget(w.uuid);
           this.rejecting.set(null);
         }),
       COUNTER_ERRORS,
@@ -142,17 +149,47 @@ export class CounterQueueComponent {
   }
 
   private async read(): Promise<void> {
-    const queue = await this.api.queue();
+    const seq = ++this.readSeq;
+    let queue;
+    try {
+      queue = await this.api.queue();
+    } catch (e) {
+      if (seq !== this.readSeq) return;
+      throw e;
+    }
+    if (seq !== this.readSeq) return;
     this.items.set(queue.items);
     this.more.set(queue.more);
+    // Nothing typed is kept for a request that left the queue, and no code for one on hold.
+    const here = queue.items.map((w) => w.uuid);
+    this.keep(this.codes, queue.items.filter((w) => !w.on_hold).map((w) => w.uuid));
+    this.keep(this.notes, here);
+    this.keep(this.reasons, here);
+  }
+
+  private keep(map: WritableSignal<Record<string, string>>, uuids: string[]): void {
+    map.update((all) => Object.fromEntries(Object.entries(all).filter(([uuid]) => uuids.includes(uuid))));
+  }
+
+  private drop(map: WritableSignal<Record<string, string>>, uuid: string): void {
+    map.update(({ [uuid]: _, ...rest }) => rest);
+  }
+
+  private forget(uuid: string): void {
+    this.drop(this.codes, uuid);
+    this.drop(this.notes, uuid);
+    this.drop(this.reasons, uuid);
   }
 
   /** The queue is read again after a write, and after a refusal that means it is out of date. */
-  private async act(write: () => Promise<unknown>): Promise<void> {
+  private async act(uuid: string, write: () => Promise<unknown>): Promise<void> {
     try {
       await write();
     } catch (e) {
-      if (e instanceof ApiError && CLOSED_CODES.includes(e.code)) await this.read().catch(() => undefined);
+      if (e instanceof ApiError && CLOSED_CODES.includes(e.code)) {
+        this.drop(this.codes, uuid);
+        await this.read().catch(() => undefined);
+      }
       throw e;
     }
     await this.read();
