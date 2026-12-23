@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -28,10 +29,15 @@ type Dropped struct {
 // DropShipped removes from the database the months older than the current one and the HotMonths before it, once every
 // entry of them is in the archive. Each archive file of a month is read back and opened first; the database then
 // checks that those files are all of the month's files and hold as many entries per tenant as the partition. A month
-// that fails a check stays and is reported; later months are still tried. HotMonths below 1 drops nothing.
+// that fails a check stays and is reported; later months are still tried. A month another worker is dropping is left
+// to that worker. HotMonths below 1 drops nothing.
 func (s *Shipper) DropShipped(ctx context.Context) ([]Dropped, error) {
 	if s.HotMonths < 1 {
 		return nil, nil
+	}
+	if s.HotMonths > math.MaxInt32 {
+		// The database takes a 32 bit number: a larger one would wrap round and could keep far less than asked.
+		return nil, fmt.Errorf("changelog: HotMonths %d is too large", s.HotMonths)
 	}
 	if s.Store == nil || s.Keys == nil {
 		return nil, errors.New("changelog: dropping months needs an archive store and master keys")
@@ -53,6 +59,9 @@ func (s *Shipper) DropShipped(ctx context.Context) ([]Dropped, error) {
 			break
 		}
 		d, err := s.dropMonth(ctx, m)
+		if errors.Is(err, errOtherWorker) {
+			continue
+		}
 		if err != nil {
 			errs = append(errs, fmt.Errorf("changelog: keep month %s: %w", m.Format("2006-01"), err))
 			continue
@@ -61,6 +70,9 @@ func (s *Shipper) DropShipped(ctx context.Context) ([]Dropped, error) {
 	}
 	return out, errors.Join(errs...)
 }
+
+// errOtherWorker means another worker is dropping the month, or already has.
+var errOtherWorker = errors.New("changelog: another worker has this month")
 
 func (s *Shipper) dropMonth(ctx context.Context, month time.Time) (Dropped, error) {
 	var files []changelogdb.MonthShipmentsRow
@@ -86,6 +98,9 @@ func (s *Shipper) dropMonth(ctx context.Context, month time.Time) (Dropped, erro
 			Month: month, KeepMonths: int32(s.HotMonths), Verified: verified})
 		return err
 	})
+	if err == nil && d.Entries < 0 {
+		err = errOtherWorker
+	}
 	return d, err
 }
 
@@ -101,7 +116,7 @@ func (s *Shipper) checkStored(ctx context.Context, f changelogdb.MonthShipmentsR
 	}
 	// changelog/<tenant uuid or platform>/<yyyy>/<mm>/<file>
 	parts := strings.Split(f.ObjectKey, "/")
-	if len(parts) != 5 {
+	if len(parts) != 5 || parts[0] != "changelog" {
 		return fmt.Errorf("%w: %s: unexpected name", ErrVerify, f.ObjectKey)
 	}
 	key, err := s.TenantKey(ctx, f.TenantID)
@@ -109,8 +124,16 @@ func (s *Shipper) checkStored(ctx context.Context, f changelogdb.MonthShipmentsR
 		return fmt.Errorf("%w: %s: %w", ErrVerify, f.ObjectKey, err)
 	}
 	entries, err := OpenFile(key, parts[1], f.ObjectKey, body)
-	if err != nil || len(entries) != int(f.RowCount) {
-		return fmt.Errorf("%w: %s: does not open to %d entries: %w", ErrVerify, f.ObjectKey, f.RowCount, err)
+	if err != nil {
+		return fmt.Errorf("%w: %s: does not open: %w", ErrVerify, f.ObjectKey, err)
+	}
+	if len(entries) != int(f.RowCount) {
+		return fmt.Errorf("%w: %s: holds %d entries, recorded %d", ErrVerify, f.ObjectKey, len(entries), f.RowCount)
+	}
+	for _, e := range entries {
+		if e.TenantID != f.TenantID {
+			return fmt.Errorf("%w: %s: holds an entry of another tenant", ErrVerify, f.ObjectKey)
+		}
 	}
 	return nil
 }

@@ -37,7 +37,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 $$;
 
 -- Drops the partition of one month and returns how many entries it held. It raises, and drops nothing, when anything
--- of the month is not proven to be in the archive.
+-- of the month is not proven to be in the archive. It returns -1, and does nothing, when another transaction is
+-- dropping a month or has already dropped this one.
 CREATE FUNCTION changelog.drop_month(p_month date, p_keep integer, p_verified bigint[]) RETURNS bigint
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET lock_timeout = '5s' AS $$
 DECLARE
@@ -46,8 +47,19 @@ DECLARE
     differs boolean;
     n bigint;
 BEGIN
+    IF p_keep IS NULL OR p_keep < 1 THEN
+        RAISE EXCEPTION 'at least one month before the current one must be kept';
+    END IF;
+    IF p_month IS NULL OR p_month >= (date_trunc('month', now() AT TIME ZONE 'UTC') - make_interval(months => p_keep))::date
+    THEN
+        RAISE EXCEPTION 'change log month % is not old enough to drop', p_month;
+    END IF;
+    -- One drop at a time: two would each hold the share lock below and then wait for the other to let go of it.
+    IF NOT pg_try_advisory_xact_lock(hashtextextended('changelog.drop_month', 0)) THEN
+        RETURN -1;
+    END IF;
     IF NOT EXISTS (SELECT 1 FROM changelog.droppable_months(p_keep) d WHERE d.month = p_month) THEN
-        RAISE EXCEPTION 'change log month % is not old enough to drop, or has no partition', p_month;
+        RETURN -1;
     END IF;
     name := 'entries_' || to_char(p_month, 'YYYY_MM');
     -- Blocks writes to this month only, so what is checked below is what gets dropped.

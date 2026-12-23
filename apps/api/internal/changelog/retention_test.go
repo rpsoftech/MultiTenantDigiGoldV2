@@ -2,6 +2,8 @@ package changelog_test
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"strings"
 	"testing"
 	"time"
@@ -221,5 +223,104 @@ func TestRunShipsToABucketAndDrops(t *testing.T) {
 	keys, err := bucket.List(context.Background(), "changelog/"+a.UUID+"/")
 	if err != nil || len(keys) == 0 {
 		t.Fatal(keys, err)
+	}
+}
+
+// Two workers must not drop at once: while one holds the drop lock the other leaves the month alone, without an alert.
+func TestDropShippedLeavesAMonthToTheWorkerThatHasIt(t *testing.T) {
+	d, _, s := oldMonth(t)
+	ctx := context.Background()
+	other, err := d.Admin.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = other.Rollback(ctx) }()
+	if _, err := other.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('changelog.drop_month', 0))`); err != nil {
+		t.Fatal(err)
+	}
+	if dropped, err := s.DropShipped(ctx); err != nil || len(dropped) != 0 || !hasPartition(t, d, 3) {
+		t.Fatal(dropped, err)
+	}
+	if err := other.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if dropped, err := s.DropShipped(ctx); err != nil || len(dropped) != 1 {
+		t.Fatal(dropped, err)
+	}
+	// Asked again for a month that is gone, as by a worker that listed it before: nothing to do, nothing wrong.
+	var n int64
+	if err := d.Admin.QueryRow(ctx, `SELECT changelog.drop_month($1, 2, '{}')`, monthsAgo(3)).Scan(&n); err != nil || n != -1 {
+		t.Fatal(n, err)
+	}
+}
+
+// A number too large for the database must not wrap round to a small one and drop months that were to be kept.
+func TestDropShippedRefusesATooLargeHotMonths(t *testing.T) {
+	d, _, s := oldMonth(t)
+	wraps := int64(1)<<32 + 1 // 1 as a 32 bit number
+	s.HotMonths = int(wraps)
+	if dropped, err := s.DropShipped(context.Background()); err == nil || len(dropped) != 0 || !hasPartition(t, d, 3) {
+		t.Fatal(dropped, err)
+	}
+}
+
+// A file that is exactly the one recorded, and opens, can still hold the wrong thing. Such a month stays.
+func TestDropShippedChecksWhatARecordedFileHolds(t *testing.T) {
+	ctx := context.Background()
+	for name, tc := range map[string]struct {
+		rename   func(object string) string
+		edit     func(entries []changelog.Entry)
+		rowDelta int
+		reason   string
+	}{
+		"fewer entries than recorded": {rowDelta: 1, reason: "entries, recorded"},
+		"another tenant's entry": {edit: func(e []changelog.Entry) { e[0].TenantID += 1000 },
+			reason: "an entry of another tenant"},
+		"not under the change log": {rename: func(o string) string { return "other" + strings.TrimPrefix(o, "changelog") },
+			reason: "unexpected name"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			d, store, s := oldMonth(t)
+			var tenant int64
+			var object string
+			if err := d.Admin.QueryRow(ctx, `SELECT tenant_id, object_key FROM changelog.shipments
+				WHERE tenant_id > 0 ORDER BY id LIMIT 1`).Scan(&tenant, &object); err != nil {
+				t.Fatal(err)
+			}
+			key, err := s.TenantKey(ctx, tenant)
+			if err != nil {
+				t.Fatal(err)
+			}
+			body, err := store.Get(ctx, object)
+			if err != nil {
+				t.Fatal(err)
+			}
+			uuid := tenantUUID(t, d, tenant)
+			entries, err := changelog.OpenFile(key, uuid, object, body)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.edit != nil {
+				tc.edit(entries)
+			}
+			to := object
+			if tc.rename != nil {
+				to = tc.rename(object)
+			}
+			// Sealed and recorded properly, so only what it holds or where it is can stop the drop.
+			if body, err = changelog.SealFile(key, uuid, to, entries); err != nil {
+				t.Fatal(err)
+			}
+			if err := store.Put(ctx, to, body); err != nil {
+				t.Fatal(err)
+			}
+			sum := sha256.Sum256(body)
+			mustExec(t, d, `UPDATE changelog.shipments SET object_key = $2, sha256 = $3, size_bytes = $4,
+				row_count = row_count + $5 WHERE object_key = $1`, object, to, hex.EncodeToString(sum[:]), len(body), tc.rowDelta)
+			keptWith(t, d, s, tc.reason)
+			if _, err := s.DropShipped(ctx); strings.Contains(err.Error(), "%!") {
+				t.Fatalf("badly formed message: %v", err)
+			}
+		})
 	}
 }
