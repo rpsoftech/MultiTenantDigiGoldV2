@@ -3,8 +3,10 @@ package pageconfig
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -60,6 +62,23 @@ func TestDefaultConfig(t *testing.T) {
 	}
 	if err := Validate(DefaultConfig("  ")); err != nil {
 		t.Fatalf("a tenant with a blank name still gets a valid default: %v", err)
+	}
+}
+
+// Names every object has in the browser are unknown here too.
+func TestObjectPropertyNamesAreUnknown(t *testing.T) {
+	const doc = `{"schemaVersion":1,"theme":{"primaryColor":"#000000","backgroundColor":"#ffffff","textColor":"#222222"},"pages":{"home":{"sections":[{"type":"%s","variant":"%s","props":{"noteKey":"n","links":[]}}]}}}`
+	for _, name := range []string{"toString", "constructor", "__proto__", "hasOwnProperty"} {
+		for _, c := range []struct{ kind, variant, want string }{
+			{name, "x", "pages.home.sections[0].type is unknown"},
+			{"footer", name, "pages.home.sections[0].variant must be one of columns, simple"},
+		} {
+			err := Validate(fmt.Appendf(nil, doc, c.kind, c.variant))
+			var invalid *ValidationError
+			if !errors.As(err, &invalid) || !slices.Equal(invalid.Problems, []string{c.want}) {
+				t.Fatalf("type %s variant %s: %v", c.kind, c.variant, err)
+			}
+		}
 	}
 }
 
