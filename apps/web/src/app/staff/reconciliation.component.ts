@@ -66,7 +66,7 @@ const KEYS = { not_found: 'error.alreadyGone', bad_request: 'reconciliation.erro
           @if (!r.findings?.length) {
             <p>{{ 'reconciliation.noFindings' | t }}</p>
           } @else {
-            <table class="findings">
+            <table class="findings" tabindex="0">
               <thead>
                 <tr>
                   <th>{{ 'reconciliation.finding' | t }}</th>

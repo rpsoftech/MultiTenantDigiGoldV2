@@ -8,7 +8,9 @@ import { ShopExport } from './shop-types';
 import { StaffNavComponent } from './staff-nav.component';
 import { staffPage } from './staff-page';
 
+// A server with no export store has no export routes: they answer with the bare 404 of an unknown path.
 const KEYS = {
+  http_error: 'shop.error.exportsOff',
   too_many_pending: 'shop.error.tooManyPending',
   not_ready: 'shop.error.notReady',
   links_off: 'shop.error.linksOff',
@@ -72,7 +74,7 @@ export class DataExportsComponent {
   }
 
   async load(): Promise<void> {
-    await this.page.change(async () => this.items.set(await this.api.exports()));
+    await this.page.change(async () => this.items.set(await this.api.exports()), KEYS);
   }
 
   async request(): Promise<void> {

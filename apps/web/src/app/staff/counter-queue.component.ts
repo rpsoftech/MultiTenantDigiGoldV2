@@ -59,9 +59,9 @@ import { staffPage } from './staff-page';
             @if (w.on_hold) {
               <p class="hold">{{ 'counter.onHold' | t }}</p>
             }
-            @if (w.status === 'requested') {
+            @if (w.status === 'requested' && !w.on_hold) {
               <button type="button" class="accept" [disabled]="page.busy()" (click)="accept(w)">{{ 'counter.accept' | t }}</button>
-            } @else if (!w.on_hold) {
+            } @else if (w.status === 'accepted' && !w.on_hold) {
               <form class="complete" (submit)="$event.preventDefault(); complete(w)" novalidate>
                 <label [for]="'code-' + w.uuid">{{ 'counter.code' | t }}</label>
                 <input [id]="'code-' + w.uuid" class="code" inputmode="numeric" maxlength="6" autocomplete="off"

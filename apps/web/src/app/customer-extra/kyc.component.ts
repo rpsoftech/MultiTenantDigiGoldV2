@@ -15,6 +15,8 @@ const KEYS = {
   in_progress: 'error.kycInProgress',
   idempotency_key_reused: 'error.kycSubmitAgain',
   no_terms: 'error.noTerms',
+  // The server has no KYC routes until a provider is configured.
+  http_error: 'error.kycUnavailable',
 };
 
 /**

@@ -122,5 +122,6 @@ export const EN_SHOP: Record<string, string> = {
   'shop.error.nothingChanged': 'Nothing was changed.',
   'shop.error.tooManyPending': 'Three exports are already waiting. Try again when one is ready.',
   'shop.error.notReady': 'This export is not ready, or has expired.',
+  'shop.error.exportsOff': 'Data exports are not set up on this server. Contact support.',
   'shop.error.linksOff': 'Download links are not set up on this server. Contact support.',
 };

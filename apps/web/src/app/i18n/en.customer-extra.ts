@@ -83,6 +83,7 @@ export const CUSTOMER_EXTRA_EN: Record<string, string> = {
   'error.kycInProgress': 'A check is already running. Try again in a minute.',
   'error.kycSubmitAgain': 'Please enter the PAN and submit again.',
   'error.noTerms': 'The terms are not published yet, so KYC cannot start.',
+  'error.kycUnavailable': 'KYC is not available at this shop yet.',
   'error.invalidDocumentRequest': 'Check the transaction id or month and try again.',
   'error.notFoundHere': 'This was not found.',
   'error.invoiceNotConfigured': 'This shop has not set up invoices yet.',
