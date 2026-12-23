@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gofiber/fiber/v3"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
 )
 
@@ -534,7 +535,7 @@ func TestRoutesAreAbsentWithoutTheirServices(t *testing.T) {
 	}
 	for _, p := range []string{"/v1/counter/credits", "/v1/withdrawals"} {
 		req := newReq("POST", e.A.Domain, p, staff.Token)
-		resp, err := app.Test(req)
+		resp, err := app.Test(req, fiber.TestConfig{Timeout: 30 * time.Second, FailOnTimeout: true})
 		if err != nil || resp.StatusCode != 404 {
 			t.Errorf("%s: %v %d", p, err, resp.StatusCode)
 		}

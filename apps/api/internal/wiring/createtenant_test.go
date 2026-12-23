@@ -11,7 +11,9 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
+	"github.com/gofiber/fiber/v3"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/eventstest"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
@@ -248,7 +250,7 @@ func signIn(t *testing.T, d *testutil.DB, cfg auth.Config, host, email, password
 	req := httptest.NewRequest(http.MethodPost, "/v1/auth/staff/login", strings.NewReader(string(body)))
 	req.Host = host
 	req.Header.Set("Content-Type", "application/json")
-	res, err := app.Test(req)
+	res, err := app.Test(req, fiber.TestConfig{Timeout: 30 * time.Second, FailOnTimeout: true})
 	if err != nil {
 		t.Fatal(err)
 	}

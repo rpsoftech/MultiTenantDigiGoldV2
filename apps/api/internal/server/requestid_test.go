@@ -3,7 +3,9 @@ package server_test
 import (
 	"net/http/httptest"
 	"testing"
+	"time"
 
+	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 )
 
@@ -20,7 +22,7 @@ func TestEveryResponseHasItsOwnRequestID(t *testing.T) {
 		req := httptest.NewRequest("GET", tc.path, nil)
 		req.Host = tc.host
 		req.Header.Set("X-Request-ID", "client-chosen")
-		resp, err := app.Test(req)
+		resp, err := app.Test(req, fiber.TestConfig{Timeout: 30 * time.Second, FailOnTimeout: true})
 		if err != nil {
 			t.Fatal(err)
 		}

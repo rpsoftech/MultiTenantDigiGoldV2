@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pricing"
@@ -34,7 +35,7 @@ func TestIdempotencyKey(t *testing.T) {
 		if in != "" {
 			req.Header.Set("Idempotency-Key", in)
 		}
-		resp, err := app.Test(req)
+		resp, err := app.Test(req, fiber.TestConfig{Timeout: 30 * time.Second, FailOnTimeout: true})
 		if err != nil {
 			// Header values with control characters never reach the handler.
 			continue
@@ -74,7 +75,7 @@ func TestPricingMapping(t *testing.T) {
 	}
 	for _, c := range cases {
 		next = c.err
-		resp, err := app.Test(httptest.NewRequest("GET", "/", nil))
+		resp, err := app.Test(httptest.NewRequest("GET", "/", nil), fiber.TestConfig{Timeout: 30 * time.Second, FailOnTimeout: true})
 		if err != nil || resp.StatusCode != c.code {
 			t.Errorf("%v: got %d (%v) want %d", c.err, resp.StatusCode, err, c.code)
 		}

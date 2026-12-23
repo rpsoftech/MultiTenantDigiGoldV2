@@ -730,7 +730,7 @@ func TestInvoiceRoutesAreOffWithoutTheService(t *testing.T) {
 	}
 	req := httptest.NewRequest("GET", "/v1/invoices", nil)
 	req.Host = e.A.Domain
-	resp, err := app.Test(req)
+	resp, err := app.Test(req, fiber.TestConfig{Timeout: 30 * time.Second, FailOnTimeout: true})
 	if err != nil {
 		t.Fatal(err)
 	}

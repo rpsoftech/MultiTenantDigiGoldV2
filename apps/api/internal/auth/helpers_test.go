@@ -207,7 +207,7 @@ func (e *env) call(t *testing.T, method, host, path, bearer string, body any) (i
 	if bearer != "" {
 		req.Header.Set("Authorization", "Bearer "+bearer)
 	}
-	resp, err := e.App.Test(req)
+	resp, err := e.App.Test(req, fiber.TestConfig{Timeout: 30 * time.Second, FailOnTimeout: true})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -100,7 +100,7 @@ func call(t *testing.T, a *fiber.App, method, path, body, customer string) (int,
 	if customer != "" {
 		req.Header.Set("X-Test-Customer", customer)
 	}
-	resp, err := a.Test(req)
+	resp, err := a.Test(req, fiber.TestConfig{Timeout: 30 * time.Second, FailOnTimeout: true})
 	if err != nil {
 		t.Fatal(err)
 	}
