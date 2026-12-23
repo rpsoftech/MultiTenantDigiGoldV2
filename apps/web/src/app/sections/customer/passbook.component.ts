@@ -44,11 +44,17 @@ const INVOICE_KEYS: Record<string, string> = {
               @for (e of list; track e.uuid) {
                 <tr>
                   <td><time [attr.datetime]="e.created_at">{{ day(e.created_at) }}</time></td>
-                  <td>
-                    {{ kindKey(e.kind) | t }}
-                    @if (e.transaction_uuid; as tx) {
+                  <td>{{ kindKey(e.kind) | t }}</td>
+                  <td>{{ 'metal.' + e.metal | t }}</td>
+                  <td>{{ mg(e.quantity_mg) }}</td>
+                  <td>{{ e.amount_paise === undefined ? '' : money(e.amount_paise) }}</td>
+                </tr>
+                <!-- A row of its own: a button inside a column makes the table too wide for a phone. -->
+                @if (e.transaction_uuid; as tx) {
+                  <tr>
+                    <td colspan="5">
                       @if (invoices()[tx]; as number) {
-                        <a routerLink="/invoices" data-value>{{ number }}</a>
+                        {{ 'myInvoices.kind.invoice' | t }} <a routerLink="/invoices" data-value>{{ number }}</a>
                       } @else {
                         <button type="button" class="get-invoice" [disabled]="invoicing()" (click)="invoice(tx)">
                           {{ 'myInvoices.issue' | t }}
@@ -57,12 +63,9 @@ const INVOICE_KEYS: Record<string, string> = {
                       @if (refused()?.transaction === tx) {
                         <span role="alert">{{ refused()!.key | t }}</span>
                       }
-                    }
-                  </td>
-                  <td>{{ 'metal.' + e.metal | t }}</td>
-                  <td>{{ mg(e.quantity_mg) }}</td>
-                  <td>{{ e.amount_paise === undefined ? '' : money(e.amount_paise) }}</td>
-                </tr>
+                    </td>
+                  </tr>
+                }
               }
             </tbody>
           </table>
