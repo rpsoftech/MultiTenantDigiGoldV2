@@ -165,12 +165,20 @@ It takes the worker's `DATABASE_URL`, `CHANGELOG_ARCHIVE`, `CHANGELOG_ARCHIVE_DI
 | --- | --- |
 | `REPLAY_TARGET_DATABASE_URL` | required. An empty database, with a superuser login |
 | `REPLAY_SOURCE_DATABASE_URL` | where `changelog.shipments` is read. Default `DATABASE_URL`; set it to a restored copy to leave the live database alone |
+| `REPLAY_SKIP_LIVE_CHECK` | `true` when the live database is gone. See below |
+| `REPLAY_S3_BUCKET` | read the archive from this S3 bucket instead of the local folder |
+| `REPLAY_S3_ENDPOINT`, `REPLAY_S3_REGION`, `REPLAY_S3_ACCESS_KEY_ID`, `REPLAY_S3_SECRET_ACCESS_KEY` | how to reach that bucket. An empty endpoint means AWS; with `APP_ENV=production` the region must be in India |
 
-Only the `local` archive can be read so far.
+**When the live database is lost.** Restore a backup, set `REPLAY_SOURCE_DATABASE_URL` to the restored copy and
+`REPLAY_SKIP_LIVE_CHECK=true`. `DATABASE_URL` must still be set (the settings need it) but is not dialled. The target
+must still be empty.
+
+**A bucket.** The shipping job writes to the local folder only. `REPLAY_S3_BUCKET` is for a copy of that folder kept in
+a bucket, under the same names (`changelog/...` at the top of the bucket).
 
 What it does:
 
-1. Refuses a target that is the source or `DATABASE_URL` (it takes an advisory lock through one and tries it through
+1. Refuses a target that is the source or `DATABASE_URL`, unless that check is skipped (it takes an advisory lock through one and tries it through
    the other, so another host name does not hide it), holds any table, function, type or extra schema, or has a login
    that is not a superuser.
 2. Reads the files listed in `changelog.shipments` through the archive store, never by listing the folder. Each must

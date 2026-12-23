@@ -18,6 +18,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/changelog"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/changelog/archive"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/changelog/replay"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/s3test"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/secretbox"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/testutil"
 )
@@ -223,7 +224,7 @@ func TestReplayRebuildsTheLoggedTables(t *testing.T) {
 		total += len(got)
 		for _, col := range tb.Dropped {
 			var n int
-			if err := c.QueryRow(context.Background(), "SELECT count(*) FROM "+pgx.Identifier{tb.Table}.Sanitize()+
+			if err := c.QueryRow(context.Background(), "SELECT count(*) FROM "+pgx.Identifier{"public", tb.Table}.Sanitize()+
 				" WHERE "+pgx.Identifier{col}.Sanitize()+" IS NOT NULL").Scan(&n); err != nil {
 				t.Fatal(err)
 			}
@@ -281,6 +282,78 @@ func TestReplayRefusesANonEmptyTarget(t *testing.T) {
 		if _, err := replay.Run(context.Background(), s.options(target)); !errors.Is(err, replay.ErrTargetNotEmpty) {
 			t.Errorf("%s: %v", name, err)
 		}
+	}
+}
+
+// Another master key passes every file check and then cannot open the tenant's key.
+func TestReplayStopsOnTheWrongMasterKey(t *testing.T) {
+	s := newSource(t)
+	seed(t, s.db)
+	s.ship(t)
+	target := emptyDB(t, s.db)
+
+	o := s.options(target)
+	other, err := secretbox.NewKeyring(map[string][]byte{"m1": bytes.Repeat([]byte{8}, secretbox.KeySize)}, "m1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	o.Keys = other
+	if _, err := replay.Run(context.Background(), o); !errors.Is(err, secretbox.ErrOpen) {
+		t.Fatalf("got %v, want %v", err, secretbox.ErrOpen)
+	}
+	if !isEmpty(t, target) {
+		t.Error("the target was written to")
+	}
+}
+
+// The live database is gone and the source is a copy: the error names the live database, and without it the replay runs.
+func TestReplayWithoutTheLiveDatabase(t *testing.T) {
+	s := newSource(t)
+	seed(t, s.db)
+	s.ship(t)
+	o := s.options(emptyDB(t, s.db))
+	o.LiveURL = "postgres://nobody@127.0.0.1:1/gone?connect_timeout=2"
+	if _, err := replay.Run(context.Background(), o); err == nil || !strings.Contains(err.Error(), "connect live database") {
+		t.Fatalf("got %v", err)
+	}
+	o.LiveURL = ""
+	if _, err := replay.Run(context.Background(), o); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// The same archive is read from a bucket of an S3 compatible store.
+func TestReplayReadsFromABucket(t *testing.T) {
+	opts, _ := s3test.Bucket(t)
+	bucket, err := archive.NewS3(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := newSource(t)
+	seed(t, s.db)
+	s.ship(t)
+	ctx := context.Background()
+	keys, err := s.store.List(ctx, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range keys {
+		body, err := s.store.Get(ctx, k)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := bucket.Put(ctx, k, body); err != nil {
+			t.Fatal(err)
+		}
+	}
+	o := s.options(emptyDB(t, s.db))
+	o.Store = bucket
+	res, err := replay.Run(ctx, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Files != len(keys) || res.Rows == 0 {
+		t.Fatalf("result = %+v, %d files", res, len(keys))
 	}
 }
 

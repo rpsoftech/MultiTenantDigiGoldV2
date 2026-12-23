@@ -2,7 +2,9 @@ package replay
 
 import (
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/changelog"
@@ -69,6 +71,26 @@ func TestCheckComplete(t *testing.T) {
 		}
 		if err := checkComplete(tc.rows, st); !errors.Is(err, tc.want) {
 			t.Errorf("%s: got %v, want %v", name, err, tc.want)
+		}
+	}
+}
+
+func TestInsertColumns(t *testing.T) {
+	tb := table{columns: []column{{name: "id"}, {name: "total", generated: true}, {name: "added_later"}}}
+	fields := func(data string) map[string]json.RawMessage {
+		out := map[string]json.RawMessage{}
+		if err := json.Unmarshal([]byte(data), &out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	cols, err := insertColumns(tb, fields(`{"id":1,"total":2}`))
+	if err != nil || !slices.Equal(cols, []string{`"id"`}) {
+		t.Fatal(cols, err)
+	}
+	for _, bad := range []string{`{}`, `{"total":2}`, `{"id":1,"dropped_long_ago":2}`} {
+		if cols, err := insertColumns(tb, fields(bad)); err == nil {
+			t.Errorf("%s gave %v", bad, cols)
 		}
 	}
 }

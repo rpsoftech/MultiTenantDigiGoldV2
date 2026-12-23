@@ -3,6 +3,7 @@ package replay
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"sort"
@@ -161,7 +162,22 @@ func apply(ctx context.Context, tx pgx.Tx, id rowID, t table, data json.RawMessa
 	if err := json.Unmarshal(data, &fields); err != nil {
 		return false, err
 	}
-	// Only the columns the entry has: one added by a later migration keeps its default.
+	cols, err := insertColumns(t, fields)
+	if err != nil {
+		return false, err
+	}
+	list := strings.Join(cols, ", ")
+	_, err = tx.Exec(ctx, "INSERT INTO "+quoted+" ("+list+") OVERRIDING SYSTEM VALUE SELECT "+list+
+		" FROM jsonb_populate_record(NULL::"+quoted+", $1::text::jsonb)", string(data))
+	if err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+// insertColumns lists, quoted, the columns an entry fills. Only those it has: one added by a later migration keeps
+// its default. A generated column is computed again.
+func insertColumns(t table, fields map[string]json.RawMessage) ([]string, error) {
 	var cols []string
 	found := 0
 	for _, c := range t.columns {
@@ -174,15 +190,12 @@ func apply(ctx context.Context, tx pgx.Tx, id rowID, t table, data json.RawMessa
 		}
 	}
 	if found != len(fields) {
-		return false, fmt.Errorf("the entry has a column the table no longer has")
+		return nil, errors.New("the entry has a column the table no longer has")
 	}
-	list := strings.Join(cols, ", ")
-	_, err := tx.Exec(ctx, "INSERT INTO "+quoted+" ("+list+") OVERRIDING SYSTEM VALUE SELECT "+list+
-		" FROM jsonb_populate_record(NULL::"+quoted+", $1::text::jsonb)", string(data))
-	if err != nil {
-		return false, err
+	if len(cols) == 0 {
+		return nil, errors.New("the entry has no column to restore")
 	}
-	return true, nil
+	return cols, nil
 }
 
 // moveSequences sets the identity sequences past the restored ids.

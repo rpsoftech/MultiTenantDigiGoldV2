@@ -47,7 +47,8 @@ type Options struct {
 	SourceURL string
 	// TargetURL is the scratch database. It must be empty, and its role a superuser.
 	TargetURL string
-	// LiveURL is the live database when the source is a copy of it. The target is refused when it is this one.
+	// LiveURL is the live database when the source is a copy of it. The target is refused when it is this one. Empty
+	// skips that check, for when the live database is gone.
 	LiveURL string
 	// Store holds the archive files.
 	Store archive.Store
@@ -98,11 +99,11 @@ func checkTarget(ctx context.Context, o Options) error {
 	}
 	defer target.Close(context.WithoutCancel(ctx))
 
-	for _, other := range []string{o.SourceURL, o.LiveURL} {
-		if other == "" {
+	for _, other := range []struct{ role, url string }{{"source", o.SourceURL}, {"live database", o.LiveURL}} {
+		if other.url == "" {
 			continue
 		}
-		same, err := sameDatabase(ctx, target, other)
+		same, err := sameDatabase(ctx, target, other.role, other.url)
 		if err != nil {
 			return err
 		}
@@ -133,10 +134,10 @@ func checkTarget(ctx context.Context, o Options) error {
 
 // sameDatabase takes an advisory lock through otherURL and tries it on target. Advisory locks belong to one database,
 // so this holds whatever host name, address or login the two connection strings use.
-func sameDatabase(ctx context.Context, target *pgx.Conn, otherURL string) (bool, error) {
+func sameDatabase(ctx context.Context, target *pgx.Conn, role, otherURL string) (bool, error) {
 	other, err := pgx.Connect(ctx, otherURL)
 	if err != nil {
-		return false, fmt.Errorf("replay: connect source: %w", err)
+		return false, fmt.Errorf("replay: connect %s: %w", role, err)
 	}
 	defer other.Close(context.WithoutCancel(ctx))
 
@@ -146,7 +147,7 @@ func sameDatabase(ctx context.Context, target *pgx.Conn, otherURL string) (bool,
 	}
 	key := int64(binary.BigEndian.Uint64(b[:]))
 	if _, err := other.Exec(ctx, "SELECT pg_advisory_lock($1)", key); err != nil {
-		return false, fmt.Errorf("replay: lock source: %w", err)
+		return false, fmt.Errorf("replay: lock %s: %w", role, err)
 	}
 	var free bool
 	if err := target.QueryRow(ctx, "SELECT pg_try_advisory_lock($1)", key).Scan(&free); err != nil {

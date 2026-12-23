@@ -5,6 +5,8 @@ import (
 	"log/slog"
 	"strings"
 	"testing"
+
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/changelog/archive"
 )
 
 func lookup(env map[string]string) func(string) (string, bool) {
@@ -33,6 +35,44 @@ func TestOptions(t *testing.T) {
 	env["REPLAY_SOURCE_DATABASE_URL"] = "postgres://copy"
 	if o, err = options(lookup(env)); err != nil || o.SourceURL != "postgres://copy" || o.LiveURL != "postgres://live" {
 		t.Fatal(o.SourceURL, o.LiveURL, err)
+	}
+}
+
+func TestOptionsSkipLiveCheck(t *testing.T) {
+	env := valid()
+	env["REPLAY_SKIP_LIVE_CHECK"] = "true"
+	if _, err := options(lookup(env)); err == nil {
+		t.Fatal("skipping without a copy as the source must fail")
+	}
+	env["REPLAY_SOURCE_DATABASE_URL"] = "postgres://copy"
+	o, err := options(lookup(env))
+	if err != nil || o.LiveURL != "" || o.SourceURL != "postgres://copy" {
+		t.Fatal(o.LiveURL, o.SourceURL, err)
+	}
+	env["REPLAY_SKIP_LIVE_CHECK"] = "yes"
+	if _, err := options(lookup(env)); err == nil {
+		t.Fatal("any other value must fail")
+	}
+}
+
+func TestOptionsBucket(t *testing.T) {
+	env := valid()
+	delete(env, "CHANGELOG_ARCHIVE")
+	delete(env, "CHANGELOG_ARCHIVE_DIR")
+	env["REPLAY_S3_BUCKET"] = "copy"
+	if _, err := options(lookup(env)); err == nil {
+		t.Fatal("half an S3 setting must fail")
+	}
+	env["REPLAY_S3_REGION"] = "us-east-1"
+	env["REPLAY_S3_ACCESS_KEY_ID"] = "id"
+	env["REPLAY_S3_SECRET_ACCESS_KEY"] = "secret"
+	o, err := options(lookup(env))
+	if _, ok := o.Store.(*archive.S3); err != nil || !ok {
+		t.Fatalf("store %T: %v", o.Store, err)
+	}
+	env["APP_ENV"] = "production"
+	if _, err := options(lookup(env)); err == nil {
+		t.Fatal("production must refuse a bucket outside India")
 	}
 }
 
