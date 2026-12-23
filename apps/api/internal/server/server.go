@@ -166,7 +166,7 @@ func New(d Deps) (*fiber.App, error) {
 	// middleware never runs for it: the mobile app calls it on a host that need not be the shop's domain.
 	if d.PageConfig != nil {
 		if tenants, ok := d.Resolver.Store.(tenancy.UUIDStore); ok {
-			pageconfig.TenantRoutes(app, tenants, d.PageConfig, d.Logger)
+			pageconfig.TenantRoutes(app.Group("/v1"), tenants, d.PageConfig, d.Logger)
 		}
 	}
 

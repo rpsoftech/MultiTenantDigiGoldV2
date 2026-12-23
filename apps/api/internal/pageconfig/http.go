@@ -25,12 +25,12 @@ func PublicRoutes(r fiber.Router, svc *Service, log *slog.Logger) {
 }
 
 // TenantRoutes mounts the read the mobile app loads its pages from. The tenant comes from the uuid in the path, not
-// from the domain, so r must not be behind the domain middleware. Only what PublicRoutes shows is shown.
+// from the domain, so r is a /v1 router without the domain middleware. Only what PublicRoutes shows is shown.
 //
 //	GET /v1/tenants/:tenant_uuid/page-config
 func TenantRoutes(r fiber.Router, tenants tenancy.UUIDStore, svc *Service, log *slog.Logger) {
 	h := handlers{svc: svc, log: log}
-	r.Get("/v1/tenants/:tenant_uuid/page-config", func(c fiber.Ctx) error {
+	r.Get("/tenants/:tenant_uuid/page-config", func(c fiber.Ctx) error {
 		id, err := uuid.Parse(c.Params("tenant_uuid"))
 		if err != nil {
 			return unknownShop(c)
