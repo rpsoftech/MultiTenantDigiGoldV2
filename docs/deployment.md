@@ -48,7 +48,7 @@ The public domain serves the api under the api's own paths. There is no `/api` p
 | `/v1/*` | api | web and mobile apps, payment gateway webhooks, download links |
 | `/webhooks/*` | api | delivery callbacks of message providers |
 | `/integration/v1/*` | api | tenant systems with an API key |
-| `/platform/v1/*` | api | platform support |
+| `/platform/v1/*` | api | platform users ([platform-admin.md](platform-admin.md)) |
 | `/docs`, `/openapi.yaml` | api | API documentation, staging only (`404` in production) |
 | everything else | web | the storefront and admin pages |
 

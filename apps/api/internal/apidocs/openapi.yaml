@@ -52,6 +52,18 @@ tags:
     description: Support tickets. A customer writes to the shop, shop staff write to the platform. Replies are append-only and every status change is recorded.
   - name: Support (platform)
     description: Platform support users work the tickets that tenants wrote to the platform. Customer tickets are never visible here.
+  - name: Platform sign in
+    description: Sign in of platform users (`support`, `god`). Not tenant scoped. Two factor is mandatory.
+  - name: Platform accounts
+    description: The platform's own staff. God users only.
+  - name: Platform tenants
+    description: Onboarding, status and plans of tenants.
+  - name: Platform appearance
+    description: A tenant's page config, changed by the platform. The only change a support user may make to a shop.
+  - name: Platform providers
+    description: A tenant's vendor and provider settings, managed by a god user.
+  - name: Platform impersonation
+    description: A god user acting as a tenant's owner, fully audited.
   - name: Reconciliation
     description: Daily reports that compare the shop's payment gateway with its purchases and ledger. Read only; a finding never changes the ledger.
   - name: Exports
@@ -3605,7 +3617,7 @@ paths:
       description: |
         Tickets that tenants wrote to the platform, of every tenant, newest activity first. Customer tickets are never in
         it. Every tenant that appears in a page gets an audit row in its own trail. Not tenant scoped: it is reached on the
-        platform host. The platform sign in is not part of this API yet, so the routes are mounted only where it is wired.
+        platform host. God and support users, signed in at `/platform/v1/auth`.
       parameters:
         - $ref: "#/components/parameters/SupportStatus"
         - name: tenant
@@ -4744,6 +4756,496 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /platform/v1/auth/login:
+    post:
+      tags: [Platform sign in]
+      operationId: platformLogin
+      summary: Platform login, first step (password)
+      description: |
+        Two factor is mandatory for every platform account: a right password never opens a session. The answer is a short lived
+        second step token; `mfa.status` says whether to verify a code or to set two factor up first.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [email, password], properties: { email: { type: string }, password: { type: string, format: password } } }
+      responses:
+        "200": { description: "Second step needed. Not cached.", content: { application/json: { schema: { type: object, required: [mfa], properties: { mfa: { $ref: "#/components/schemas/PlatformMfa" } } } } } }
+        "400": { description: "The body or a value is invalid (`bad_body`, `bad_request`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "401": { description: "Wrong email or password, or the account is deactivated (`invalid_credentials`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { description: "Too many attempts (`rate_limited`). `Retry-After` says how long to wait.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { description: "The server has no master keys to check the second factor (`two_factor_unavailable`). Sign in fails closed.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /platform/v1/auth/login/totp:
+    post:
+      tags: [Platform sign in]
+      operationId: platformLoginTotp
+      summary: Platform login, second step
+      description: |
+        Send either an authenticator `code` or one `recovery_code`, not both. Each works once.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StaffTotpRequest" }
+      responses:
+        "200": { description: "Signed in. Not cached.", content: { application/json: { schema: { $ref: "#/components/schemas/PlatformTokens" } } } }
+        "400": { description: "The body or a value is invalid (`bad_body`, `bad_request`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "401": { description: "Wrong or expired code (`invalid_code`), or the second step token is unknown, expired or used up (`unauthorized`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { description: "Too many attempts (`rate_limited`). `Retry-After` says how long to wait.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { description: "The server has no master keys to check the second factor (`two_factor_unavailable`). Sign in fails closed.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /platform/v1/auth/login/totp/setup:
+    post:
+      tags: [Platform sign in]
+      operationId: platformLoginTotpSetup
+      summary: Start two factor setup at platform login
+      description: |
+        For `mfa.status = enrollment_required`. The secret is shown once.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StaffMfaToken" }
+      responses:
+        "200": { description: "The secret. Not cached.", content: { application/json: { schema: { $ref: "#/components/schemas/TotpEnrollment" } } } }
+        "400": { description: "The body or a value is invalid (`bad_body`, `bad_request`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "401": { description: "Wrong or expired code (`invalid_code`), or the second step token is unknown, expired or used up (`unauthorized`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "Already set up (`already_enrolled`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { description: "The server has no master keys to check the second factor (`two_factor_unavailable`). Sign in fails closed.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /platform/v1/auth/login/totp/confirm:
+    post:
+      tags: [Platform sign in]
+      operationId: platformLoginTotpConfirm
+      summary: Finish two factor setup at platform login
+      description: |
+        Opens the session and returns the recovery codes, once.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StaffTotpConfirmRequest" }
+      responses:
+        "200": { description: "Signed in, with `recovery_codes`. Not cached.", content: { application/json: { schema: { $ref: "#/components/schemas/PlatformTokens" } } } }
+        "400": { description: "The body or a value is invalid (`bad_body`, `bad_request`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "401": { description: "Wrong or expired code (`invalid_code`), or the second step token is unknown, expired or used up (`unauthorized`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "Already set up or never started (`already_enrolled`, `not_enrolled`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { description: "Too many attempts (`rate_limited`). `Retry-After` says how long to wait.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { description: "The server has no master keys to check the second factor (`two_factor_unavailable`). Sign in fails closed.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /platform/v1/auth/me:
+    get:
+      tags: [Platform sign in]
+      operationId: getPlatformSession
+      summary: Current platform session (god, support)
+      security:
+        - platformAuth: []
+      responses:
+        "200": { description: "Who is signed in.", content: { application/json: { schema: { $ref: "#/components/schemas/PlatformMe" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /platform/v1/auth/logout:
+    post:
+      tags: [Platform sign in]
+      operationId: platformLogout
+      summary: Sign out (god, support)
+      description: |
+        Ends the session and every impersonation it opened.
+      security:
+        - platformAuth: []
+      responses:
+        "204": { description: "Signed out." }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /platform/v1/auth/reverify:
+    post:
+      tags: [Platform sign in]
+      operationId: platformReverify
+      summary: Enter the authenticator code again (god, support)
+      description: |
+        Needed within the last 5 minutes before an impersonation or a change to platform accounts. A recovery code does not do.
+      security:
+        - platformAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StaffCodeRequest" }
+            example: { code: "123456" }
+      responses:
+        "200": { description: "Valid until this time.", content: { application/json: { schema: { type: object, required: [reverified_until], properties: { reverified_until: { type: string, format: date-time } } } } } }
+        "400": { description: "The body or a value is invalid (`bad_body`, `bad_request`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { description: "Too many attempts (`rate_limited`). `Retry-After` says how long to wait.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { description: "The server has no master keys to check the second factor (`two_factor_unavailable`). Sign in fails closed.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /platform/v1/admins:
+    get:
+      tags: [Platform accounts]
+      operationId: listPlatformAdmins
+      summary: List platform accounts (god)
+      security:
+        - platformAuth: []
+      responses:
+        "200": { description: "Every platform account.", content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/PlatformAccount" } } } } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [Platform accounts]
+      operationId: createPlatformAdmin
+      summary: Create a platform account (god)
+      description: |
+        God users only, after a fresh `/platform/v1/auth/reverify` (else 403 `reverify_required`).
+        Platform accounts are for platform staff only: an email that any shop uses is refused. The creation is audited.
+        The first account is made on the server with `api create-superadmin`.
+      security:
+        - platformAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [email, role, password], properties: { email: { type: string }, role: { type: string, enum: [support, god] }, password: { type: string, format: password } } }
+      responses:
+        "201": { description: "Created. Two factor is set up at the first sign in.", content: { application/json: { schema: { $ref: "#/components/schemas/PlatformAccount" } } } }
+        "400": { description: "The body or a value is invalid (`bad_body`, `bad_request`, `weak_password`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { description: "`email_taken` or `shop_account`.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /platform/v1/admins/{uuid}:
+    patch:
+      tags: [Platform accounts]
+      operationId: updatePlatformAdmin
+      summary: Deactivate or activate a platform account (god)
+      description: |
+        God users only, after a fresh `/platform/v1/auth/reverify` (else 403 `reverify_required`).
+        Deactivating ends the account's sessions and impersonations at once. Your own account cannot be changed.
+      security:
+        - platformAuth: []
+      parameters:
+        - { name: uuid, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [active], properties: { active: { type: boolean } } }
+            example: { active: false }
+      responses:
+        "204": { description: "Changed." }
+        "400": { description: "The body or a value is invalid (`bad_body`, `bad_request`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: "No such thing (`not_found`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "`own_account`.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /platform/v1/tenants:
+    get:
+      tags: [Platform tenants]
+      operationId: listPlatformTenants
+      summary: List tenants (god, support)
+      security:
+        - platformAuth: []
+      responses:
+        "200": { description: "Every tenant.", content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/PlatformTenantRecord" } } } } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [Platform tenants]
+      operationId: onboardTenant
+      summary: Onboard a tenant (god)
+      description: |
+        Creates the tenant, its domain and its owner. A repeat with the same values changes nothing and answers 200.
+      security:
+        - platformAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [name, domain, owner_email, owner_password], properties: { name: { type: string }, domain: { type: string }, owner_email: { type: string }, owner_password: { type: string, format: password }, plan: { type: string, enum: [subscription, per_transaction] } } }
+            example: { name: Example Jewellers, domain: shop.example.com, owner_email: owner@example.com, owner_password: "a long first password", plan: subscription }
+      responses:
+        "200": { description: "It was there already.", content: { application/json: { schema: { $ref: "#/components/schemas/PlatformTenantRecord" } } } }
+        "201": { description: "Created.", content: { application/json: { schema: { $ref: "#/components/schemas/PlatformTenantRecord" } } } }
+        "400": { description: "The body or a value is invalid (`bad_body`, `bad_request`, `weak_password`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { description: "`domain_taken` or `platform_account`.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /platform/v1/tenants/{tenant}:
+    get:
+      tags: [Platform tenants]
+      operationId: getPlatformTenant
+      summary: One tenant (god, support)
+      security:
+        - platformAuth: []
+      parameters:
+        - { $ref: "#/components/parameters/PlatformTenant" }
+      responses:
+        "200": { description: "The tenant.", content: { application/json: { schema: { $ref: "#/components/schemas/PlatformTenantRecord" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: "No such thing (`not_found`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /platform/v1/tenants/{tenant}/status:
+    put:
+      tags: [Platform tenants]
+      operationId: setTenantStatus
+      summary: Activate, suspend or lapse a tenant (god)
+      description: |
+        Takes effect on the next request. A suspended tenant is closed; a lapsed one is read only and can export until
+        `export_until`, which is required for `lapsed` and refused otherwise.
+      security:
+        - platformAuth: []
+      parameters:
+        - { $ref: "#/components/parameters/PlatformTenant" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [status], properties: { status: { type: string, enum: [active, suspended, lapsed] }, export_until: { type: string, format: date } } }
+            example: { status: lapsed, export_until: "2027-01-31" }
+      responses:
+        "200": { description: "The tenant as it is now.", content: { application/json: { schema: { $ref: "#/components/schemas/PlatformTenantRecord" } } } }
+        "400": { description: "The body or a value is invalid (`bad_body`, `bad_request`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: "No such thing (`not_found`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /platform/v1/tenants/{tenant}/plan:
+    put:
+      tags: [Platform tenants]
+      operationId: setTenantPlan
+      summary: Set the billing plan (god)
+      security:
+        - platformAuth: []
+      parameters:
+        - { $ref: "#/components/parameters/PlatformTenant" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [plan], properties: { plan: { type: string, enum: [subscription, per_transaction] } } }
+            example: { plan: per_transaction }
+      responses:
+        "200": { description: "The tenant as it is now.", content: { application/json: { schema: { $ref: "#/components/schemas/PlatformTenantRecord" } } } }
+        "400": { description: "The body or a value is invalid (`bad_body`, `bad_request`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: "No such thing (`not_found`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /platform/v1/tenants/{tenant}/platform-default:
+    put:
+      tags: [Platform tenants]
+      operationId: setPlatformDefaultTenant
+      summary: Choose the tenant whose messaging settings others fall back to (god)
+      description: |
+        At most one tenant is the default: enabling it takes the flag from the others.
+      security:
+        - platformAuth: []
+      parameters:
+        - { $ref: "#/components/parameters/PlatformTenant" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [enabled], properties: { enabled: { type: boolean } } }
+            example: { enabled: true }
+      responses:
+        "200": { description: "The tenant as it is now.", content: { application/json: { schema: { $ref: "#/components/schemas/PlatformTenantRecord" } } } }
+        "400": { description: "The body or a value is invalid (`bad_body`, `bad_request`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: "No such thing (`not_found`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /platform/v1/tenants/{tenant}/impersonations:
+    post:
+      tags: [Platform impersonation]
+      operationId: startImpersonation
+      summary: Act as the tenant's owner (god)
+      description: |
+        God users only, after a fresh `/platform/v1/auth/reverify` (else 403 `reverify_required`).
+        Returns a `dgi_` token that lives 15 minutes and works as an owner token on this tenant's own domain. It cannot
+        be refreshed. The start, every request made with it and its end are written to the tenant's audit log with the acting
+        platform user. It cannot change the two factor of anyone.
+      security:
+        - platformAuth: []
+      parameters:
+        - { $ref: "#/components/parameters/PlatformTenant" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [reason], properties: { reason: { type: string, minLength: 1, maxLength: 500 } } }
+            example: { reason: "Support ticket: price setup" }
+      responses:
+        "201": { description: "Started. Not cached.", content: { application/json: { schema: { $ref: "#/components/schemas/ImpersonationGrant" } } } }
+        "400": { description: "The body or a value is invalid (`bad_body`, `bad_request`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: "No such thing (`not_found`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /platform/v1/impersonations/{uuid}:
+    delete:
+      tags: [Platform impersonation]
+      operationId: endImpersonation
+      summary: End your impersonation (god)
+      description: |
+        Also possible with `/v1/auth/logout` on the impersonation token.
+      security:
+        - platformAuth: []
+      parameters:
+        - { name: uuid, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204": { description: "Ended." }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: "No such thing (`not_found`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /platform/v1/tenants/{tenant}/page-config:
+    get:
+      tags: [Platform appearance]
+      operationId: platformGetPageConfig
+      summary: Live page config of a tenant (god, support)
+      description: |
+        God and support users. The same rules as the shop's own route; audited with the platform user.
+      security:
+        - platformAuth: []
+      parameters:
+        - { $ref: "#/components/parameters/PlatformTenant" }
+      responses:
+        "200": { description: "The live version.", content: { application/json: { schema: { $ref: "#/components/schemas/PageConfigVersion" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: "No such thing (`not_found`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    put:
+      tags: [Platform appearance]
+      operationId: platformSavePageConfig
+      summary: Save a new live version for a tenant (god, support)
+      description: |
+        God and support users. The same rules as the shop's own route; audited with the platform user.
+      security:
+        - platformAuth: []
+      parameters:
+        - { $ref: "#/components/parameters/PlatformTenant" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [base_version, config], properties: { base_version: { type: integer, minimum: 0 }, config: { $ref: "#/components/schemas/PageConfigDocument" } } }
+      responses:
+        "200": { description: "The saved version.", content: { application/json: { schema: { $ref: "#/components/schemas/PageConfigVersion" } } } }
+        "400": { description: "`invalid_config` or `bad_body`.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: "No such thing (`not_found`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "The live version is not `base_version` (`version_conflict`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /platform/v1/tenants/{tenant}/page-config/versions:
+    get:
+      tags: [Platform appearance]
+      operationId: platformListPageConfigVersions
+      summary: Saved versions of a tenant (god, support)
+      description: |
+        God and support users. The same rules as the shop's own route; audited with the platform user.
+      security:
+        - platformAuth: []
+      parameters:
+        - { $ref: "#/components/parameters/PlatformTenant" }
+      responses:
+        "200": { description: "Newest first.", content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/PageConfigVersion" } } } } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: "No such thing (`not_found`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /platform/v1/tenants/{tenant}/page-config/versions/{version}:
+    get:
+      tags: [Platform appearance]
+      operationId: platformGetPageConfigVersion
+      summary: One saved version (god, support)
+      description: |
+        God and support users. The same rules as the shop's own route; audited with the platform user.
+      security:
+        - platformAuth: []
+      parameters:
+        - { $ref: "#/components/parameters/PlatformTenant" }
+        - { name: version, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        "200": { description: "The version.", content: { application/json: { schema: { $ref: "#/components/schemas/PageConfigVersion" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: "No such thing (`not_found`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /platform/v1/tenants/{tenant}/page-config/versions/{version}/restore:
+    post:
+      tags: [Platform appearance]
+      operationId: platformRestorePageConfigVersion
+      summary: Make an older version live (god, support)
+      description: |
+        God and support users. The same rules as the shop's own route; audited with the platform user.
+      security:
+        - platformAuth: []
+      parameters:
+        - { $ref: "#/components/parameters/PlatformTenant" }
+        - { name: version, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [base_version], properties: { base_version: { type: integer, minimum: 0 } } }
+      responses:
+        "200": { description: "The new live version.", content: { application/json: { schema: { $ref: "#/components/schemas/PageConfigVersion" } } } }
+        "400": { description: "`invalid_config` or `bad_body`.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: "No such thing (`not_found`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "The live version is not `base_version` (`version_conflict`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /platform/v1/tenants/{tenant}/provider-configs:
+    get:
+      tags: [Platform providers]
+      operationId: platformListProviderConfigs
+      summary: Provider settings of a tenant (god)
+      description: |
+        God users only. Vendor and provider settings of one tenant; same rules as the owner's route. Credentials are never
+        returned. Served only when the server has `SECRETS_KEYS`.
+      security:
+        - platformAuth: []
+      parameters:
+        - { $ref: "#/components/parameters/PlatformTenant" }
+      responses:
+        "200": { description: "The slots.", content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/ProviderConfig" } } } } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: "No such thing (`not_found`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /platform/v1/tenants/{tenant}/provider-configs/{kind}:
+    put:
+      tags: [Platform providers]
+      operationId: platformSetProviderConfig
+      summary: Set or rotate a tenant's provider credentials (god)
+      description: |
+        God users only. Vendor and provider settings of one tenant; same rules as the owner's route. Credentials are never
+        returned. Served only when the server has `SECRETS_KEYS`.
+      security:
+        - platformAuth: []
+      parameters:
+        - { $ref: "#/components/parameters/PlatformTenant" }
+        - { name: kind, in: path, required: true, schema: { type: string, enum: [payment, whatsapp, sms, email, erp, vendor] } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProviderConfigRequest" }
+      responses:
+        "200": { description: "Stored.", content: { application/json: { schema: { $ref: "#/components/schemas/ProviderConfig" } } } }
+        "400": { description: "The body or a value is invalid (`bad_body`, `bad_request`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: "No such thing (`not_found`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    delete:
+      tags: [Platform providers]
+      operationId: platformRevokeProviderConfig
+      summary: Revoke a tenant's provider credentials (god)
+      description: |
+        God users only. Vendor and provider settings of one tenant; same rules as the owner's route. Credentials are never
+        returned. Served only when the server has `SECRETS_KEYS`.
+      security:
+        - platformAuth: []
+      parameters:
+        - { $ref: "#/components/parameters/PlatformTenant" }
+        - { name: kind, in: path, required: true, schema: { type: string, enum: [payment, whatsapp, sms, email, erp, vendor] } }
+      responses:
+        "200": { description: "Revoked.", content: { application/json: { schema: { $ref: "#/components/schemas/ProviderConfig" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: "No such thing (`not_found`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
 components:
   securitySchemes:
     bearerAuth:
@@ -4767,7 +5269,7 @@ components:
     platformAuth:
       type: http
       scheme: bearer
-      description: Session of a platform support user (`support` or `god` role). The platform sign in is a separate piece of work; these routes are mounted where it is wired.
+      description: Session of a platform user (`support` or `god` role) from `/platform/v1/auth`. A `dgp_` token; it lives one hour and cannot be refreshed.
   parameters:
     WebhookUuid:
       name: uuid
@@ -4811,6 +5313,14 @@ components:
         minimum: 1
         maximum: 500
         default: 100
+    PlatformTenant:
+      name: tenant
+      in: path
+      required: true
+      description: Public uuid of the tenant.
+      schema:
+        type: string
+        format: uuid
     SupportUuid:
       name: uuid
       in: path
@@ -4939,6 +5449,67 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
   schemas:
+    PlatformMfa:
+      type: object
+      required: [status, token, expires_at]
+      properties:
+        status: { type: string, enum: [required, enrollment_required] }
+        token: { type: string, description: "Short lived `dgpm_` token for the totp routes." }
+        expires_at: { type: string, format: date-time }
+    PlatformTokens:
+      type: object
+      required: [token_type, access_token, access_expires_at, role, uuid]
+      properties:
+        token_type: { type: string, enum: [Bearer] }
+        access_token: { type: string }
+        access_expires_at: { type: string, format: date-time }
+        role: { type: string, enum: [support, god] }
+        uuid: { type: string, format: uuid }
+        recovery_codes:
+          type: array
+          items: { type: string }
+          description: Only when two factor setup finishes. Shown once.
+    PlatformMe:
+      type: object
+      required: [uuid, email, role, session, reverified]
+      properties:
+        uuid: { type: string, format: uuid }
+        email: { type: string }
+        role: { type: string, enum: [support, god] }
+        session: { type: string, format: uuid }
+        reverified: { type: boolean, description: The authenticator code was entered again in the last 5 minutes. }
+    PlatformAccount:
+      type: object
+      required: [uuid, email, role, active, two_factor, created_at]
+      properties:
+        uuid: { type: string, format: uuid }
+        email: { type: string }
+        role: { type: string, enum: [support, god] }
+        active: { type: boolean }
+        two_factor: { type: boolean }
+        created_at: { type: string, format: date-time }
+    PlatformTenantRecord:
+      type: object
+      required: [uuid, name, status, plan, platform_default, domains, created_at]
+      properties:
+        uuid: { type: string, format: uuid }
+        name: { type: string }
+        status: { type: string, enum: [active, suspended, lapsed] }
+        plan: { type: string, enum: [subscription, per_transaction] }
+        export_until: { type: string, format: date, description: Only for a lapsed tenant. }
+        platform_default: { type: boolean }
+        domains:
+          type: array
+          items: { type: string }
+        created_at: { type: string, format: date-time }
+    ImpersonationGrant:
+      type: object
+      required: [uuid, token_type, access_token, access_expires_at]
+      properties:
+        uuid: { type: string, format: uuid, description: "The impersonation, to end it." }
+        token_type: { type: string, enum: [Bearer] }
+        access_token: { type: string }
+        access_expires_at: { type: string, format: date-time }
     PricingValues:
       type: object
       required: [mode, fixed_rate_paise_g, margin_type, margin_value, gst_enabled, gst_bps, weekend_trading]
@@ -5856,6 +6427,9 @@ components:
           type: string
           enum: [owner, counter_staff, accountant]
           description: Staff only.
+        impersonated:
+          type: boolean
+          description: True when the token is a platform user acting as the owner. Show that on screen.
     Tokens:
       type: object
       required: [token_type, access_token, access_expires_at, refresh_token, refresh_expires_at, subject]

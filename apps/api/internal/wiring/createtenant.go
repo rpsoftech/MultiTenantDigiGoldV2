@@ -78,7 +78,11 @@ func CreateTenant(ctx context.Context, pool *db.Pool, in NewTenant, password fun
 		return CreatedTenant{}, err
 	}
 	out := CreatedTenant{Domain: domain, OwnerEmail: email, OwnerActive: true}
-	txCtx := db.WithActor(db.WithTenantID(ctx, id), db.Actor{Kind: db.ActorSystem, Ref: "create-tenant"})
+	txCtx := db.WithTenantID(ctx, id)
+	// From the platform API the change log already names the platform user. From the command line it is the system.
+	if _, ok := db.OperatorFrom(ctx); !ok {
+		txCtx = db.WithActor(txCtx, db.Actor{Kind: db.ActorSystem, Ref: "create-tenant"})
+	}
 	err = pool.WithTenantTx(txCtx, func(ctx context.Context, tx pgx.Tx) error {
 		var err error
 		if out.TenantUUID, err = tenancy.Create(ctx, tx, name, domain); err != nil {

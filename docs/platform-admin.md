@@ -1,0 +1,63 @@
+# Platform (super admin) API
+
+Platform users run the service. Their routes are under `/platform/v1`, are not tenant scoped and are described in
+`api/openapi.yaml`. There are no web screens for them yet.
+
+## Roles
+
+| Role | May |
+| --- | --- |
+| `support` | see tenants, change a tenant's appearance (page config), work support tickets raised to the platform |
+| `god` | all of that, plus onboard tenants, set status and plan, manage provider settings and platform accounts, and impersonate |
+
+Platform accounts are for platform staff only, never shop owners. An email that any shop uses cannot become a platform
+account, and a platform email cannot be added as shop staff.
+
+## First account
+
+Run it on the server, as for [create-tenant](deployment.md#create-the-first-tenant):
+
+```sh
+docker compose ... run --rm api create-superadmin --email you@example.com --role god
+```
+
+The password is asked for twice, or read from the first line of standard input (`run --rm -T`). Later accounts can be made
+by a god user with `POST /platform/v1/admins`. Every creation is audited.
+
+## Signing in
+
+`SECRETS_KEYS` is required: without it no platform user can sign in.
+
+1. `POST /platform/v1/auth/login` answers `mfa.token`, never a session.
+2. First time: `.../login/totp/setup`, then `.../login/totp/confirm`, which returns the recovery codes once.
+3. Later: `.../login/totp` with `code` or `recovery_code`.
+
+The session token (`dgp_`) lives one hour and is not refreshed.
+
+## Impersonation
+
+1. `POST /platform/v1/auth/reverify` with a fresh authenticator code (good for 5 minutes).
+2. `POST /platform/v1/tenants/{tenant}/impersonations` with a `reason`. The `dgi_` token lives 15 minutes.
+3. Call the shop's routes on the shop's own domain with that token. It acts as the owner.
+4. End it with `DELETE /platform/v1/impersonations/{uuid}` or `POST /v1/auth/logout`.
+
+It stops at once when the platform user signs out or is deactivated. It cannot change anyone's two factor.
+
+## Audit
+
+Rows are in `audit_logs` of the tenant, with the platform user as `actor_id`:
+
+| Action | When |
+| --- | --- |
+| `impersonation_start` | with the reason and expiry |
+| `impersonation_request` | method and path of every request, written before it runs |
+| actions of the request | stamped `god_impersonation` with the platform user by a database trigger |
+| `impersonation_end` | ended, signed out, or expired |
+
+An expired impersonation gets its end row at the next platform sign in or request, not at the minute it expires.
+Changes of platform accounts have no tenant; there is no API to read those rows yet.
+
+## Status and plan
+
+`active`, `suspended` (closed) or `lapsed` (read only, export until a date). A change applies on the next request. Plans
+are only a label for now (`subscription`, `per_transaction`): nothing is billed from it.
