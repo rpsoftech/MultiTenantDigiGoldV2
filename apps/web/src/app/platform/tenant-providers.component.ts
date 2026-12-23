@@ -110,11 +110,14 @@ export class TenantProvidersComponent implements OnInit {
   }
 
   async save(): Promise<void> {
-    const credentials = credentialsFrom(this.fields(), this.values());
+    const fields = this.fields();
+    const credentials = credentialsFrom(fields, this.values());
     this.saved.set(false);
     if (!credentials) return this.page.error.set('error.requiredFields');
     await this.page.change(async () => {
-      this.stored(await this.api.setProviderConfig(this.tenant(), this.kind(), this.provider(), credentials));
+      const sent = this.api.setProviderConfig(this.tenant(), this.kind(), this.provider(), credentials);
+      // Secrets leave the form whether or not they were accepted.
+      this.stored(await sent.finally(() => fields.filter((f) => f.secret).forEach((f) => this.type(f.name, ''))));
       this.values.set({});
       this.saved.set(true);
     }, KEYS);

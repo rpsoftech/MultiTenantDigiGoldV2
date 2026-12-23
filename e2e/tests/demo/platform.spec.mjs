@@ -22,6 +22,9 @@ const ANSWERS = {
   [`/tenants/${tenant.uuid}/provider-configs`]: {
     items: [{ uuid: 'p1', kind: 'vendor', provider: 'vendor_platform', status: 'active', hint: '****9f3a', version: 1, rotated_at: at }],
   },
+  [`/tenants/${tenant.uuid}/impersonations`]: {
+    uuid: 'i1', access_token: 'demo-impersonation-token', access_expires_at: '2099-01-01T00:00:00Z',
+  },
   '/support/tickets': { items: [ticket] },
   '/support/tickets/k1': ticket,
 };
@@ -52,6 +55,10 @@ test.describe('signed in', () => {
     await page.getByRole('link', { name: 'Asha Jewellers' }).click();
     await expect(page.getByRole('button', { name: 'Start impersonation' })).toBeVisible();
     await checkScreen(page, 'demo platform tenant');
+    await page.getByLabel('Reason').fill('price setup');
+    await page.getByRole('button', { name: 'Start impersonation' }).click();
+    await expect(page.getByRole('button', { name: 'End impersonation' })).toBeVisible();
+    await checkScreen(page, 'demo platform impersonation');
   });
 
   test('appearance and providers', async ({ page }) => {

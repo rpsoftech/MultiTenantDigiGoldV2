@@ -27,15 +27,22 @@ const RECORD: TenantRecord = {
   uuid: 't1', name: 'Shop', status: 'active', plan: 'subscription', platform_default: false,
   domains: ['shop.example.com'], created_at: '2026-01-01T00:00:00Z',
 };
-const GRANT = { uuid: 'i1', access_token: 'dgi_secret', access_expires_at: '2026-01-01T00:15:00Z' };
+const GRANT = { uuid: 'i1', access_token: 'dgi_secret', access_expires_at: new Date(Date.now() + 15 * 60_000).toISOString() };
 
-function setup<T>(component: Type<T>, api: object, inputs: Record<string, unknown> = {}, signedIn = true) {
+/** A promise the test settles when it chooses. */
+function later<T>() {
+  let resolve!: (v: T) => void;
+  const promise = new Promise<T>((r) => (resolve = r));
+  return { promise, resolve };
+}
+
+function setup<T>(component: Type<T>, api: object, inputs: Record<string, unknown> = {}, signedIn = true, role: 'god' | 'support' = 'god') {
   sessionStorage.clear();
   const seen = new Set<string>();
   TestBed.configureTestingModule({
     providers: [provideRouter([]), { provide: PlatformApi, useValue: api }, markedTranslation(seen)],
   });
-  if (signedIn) TestBed.inject(PlatformAuthService).set(SESSION);
+  if (signedIn) TestBed.inject(PlatformAuthService).set({ ...SESSION, role });
   const nav = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
   const f = TestBed.createComponent(component);
   for (const [k, v] of Object.entries(inputs)) f.componentRef.setInput(k, v);
@@ -149,7 +156,7 @@ describe('PlatformApi', () => {
   it('keeps the session after a wrong code and drops it when the session is gone', async () => {
     const { api: a, auth, http } = api();
     auth.set(SESSION);
-    auth.grant.set({ ...GRANT, tenant: 't1' });
+    auth.setGrant({ ...GRANT, tenant: 't1' });
     for (const [code, kept] of [['invalid_code', true], ['unauthorized', false]] as const) {
       const p = a.reverify('1');
       http.expectOne('/platform/v1/auth/reverify').flush({ error: { code } }, { status: 401, statusText: 'x' });
@@ -162,7 +169,7 @@ describe('PlatformApi', () => {
   it('stores the session without recovery codes or the impersonation token', () => {
     const { auth } = api();
     auth.set({ ...SESSION, recovery_codes: ['aaaa-bbbb'] });
-    auth.grant.set({ ...GRANT, tenant: 't1' });
+    auth.setGrant({ ...GRANT, tenant: 't1' });
     const stored = Object.keys(sessionStorage).map((k) => sessionStorage.getItem(k)).join();
     expect(stored).toContain('dgp_x');
     expect(stored).not.toContain('aaaa-bbbb');
@@ -376,5 +383,193 @@ describe('platform accounts and tickets', () => {
     q(el, '[data-move="closed"]').click();
     await settle(f);
     expect(api.moveTicket).toHaveBeenCalledWith('k1', 'closed');
+  });
+});
+
+describe('impersonation', () => {
+  const api = () => ({ tenant: vi.fn().mockImplementation(async (uuid: string) => ({ ...RECORD, uuid, name: uuid })) });
+
+  it('is offered to god users only', async () => {
+    const { f, el } = setup(TenantComponent, api(), { tenant: 't1' }, true, 'support');
+    await settle(f);
+    expect(el.querySelector('h1')!.textContent).toContain('t1');
+    expect(el.querySelector('.impersonate')).toBeNull();
+    expect(el.querySelector('.reverify')).toBeNull();
+  });
+
+  it('can be seen and ended from any platform screen, also when the server already ended it', async () => {
+    const tickets = {
+      tickets: vi.fn().mockResolvedValue({ items: [] }),
+      endImpersonation: vi.fn().mockRejectedValue(new ApiError(404, 'not_found')),
+    };
+    const { f, el, seen } = setup(TicketsComponent, tickets);
+    TestBed.inject(PlatformAuthService).setGrant({ ...GRANT, tenant: 't1' });
+    await settle(f);
+    expect(el.querySelector('.grant')).not.toBeNull();
+    expect(el.textContent).not.toContain('dgi_secret');
+    translated(el, seen);
+    q(el, '.end').click();
+    await settle(f);
+    expect(tickets.endImpersonation).toHaveBeenCalledWith('i1');
+    expect(el.querySelector('.grant')).toBeNull();
+  });
+
+  it('forgets the token once it expires', () => {
+    vi.useFakeTimers();
+    try {
+      sessionStorage.clear();
+      TestBed.configureTestingModule({});
+      const auth = TestBed.inject(PlatformAuthService);
+      auth.setGrant({ ...GRANT, access_expires_at: new Date(Date.now() - 1).toISOString(), tenant: 't1' });
+      expect(auth.grant()).toBeNull();
+      auth.setGrant({ ...GRANT, access_expires_at: new Date(Date.now() + 1000).toISOString(), tenant: 't1' });
+      vi.advanceTimersByTime(999);
+      expect(auth.grant()).not.toBeNull();
+      vi.advanceTimersByTime(1);
+      expect(auth.grant()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('platform screens under slow or failed requests', () => {
+  it('shows the tenant in the address, not one that answers late', async () => {
+    const first = later<TenantRecord>();
+    const api = { tenant: vi.fn().mockReturnValueOnce(first.promise).mockResolvedValue({ ...RECORD, uuid: 't2', name: 'Second' }) };
+    const { f, el } = setup(TenantComponent, api, { tenant: 't1' });
+    await settle(f);
+    f.componentRef.setInput('tenant', 't2');
+    await settle(f);
+    first.resolve(RECORD);
+    await settle(f);
+    expect(api.tenant).toHaveBeenLastCalledWith('t2');
+    expect(el.querySelector('h1')!.textContent).toContain('Second');
+  });
+
+  it('loads the tickets again when the tenant filter changes', async () => {
+    const api = { tickets: vi.fn().mockResolvedValue({ items: [] }) };
+    const { f } = setup(TicketsComponent, api, { tenant: 't1' });
+    await settle(f);
+    f.componentRef.setInput('tenant', undefined);
+    await settle(f);
+    expect(api.tickets).toHaveBeenLastCalledWith({ status: '', tenant: '', after: '' });
+  });
+
+  it('shows the ticket chosen last when an earlier one answers late', async () => {
+    const ticket = (uuid: string) => ({
+      uuid, tenant_uuid: 't1', subject: uuid, status: 'open', last_activity_at: '2026-01-01T00:00:00Z', messages: [],
+    });
+    const slow = later<unknown>();
+    const api = {
+      tickets: vi.fn().mockResolvedValue({ items: [ticket('k1'), ticket('k2')] }),
+      ticket: vi.fn().mockReturnValueOnce(slow.promise).mockResolvedValue(ticket('k2')),
+    };
+    const { f, el } = setup(TicketsComponent, api);
+    await settle(f);
+    q(el, '[data-row="k1"] .view').click();
+    q(el, '[data-row="k2"] .view').click();
+    await settle(f);
+    slow.resolve(ticket('k1'));
+    await settle(f);
+    expect(el.querySelector('.thread h2')!.textContent).toContain('k2');
+  });
+
+  it('shows the page version chosen last when an earlier one answers late', async () => {
+    const version = (n: number) => ({ version: n, live: n === 3, config: { n } });
+    const slow = later<unknown>();
+    const api = {
+      pageConfig: vi.fn().mockResolvedValue(version(3)),
+      pageVersions: vi.fn().mockResolvedValue([version(3), version(2), version(1)]),
+      pageVersion: vi.fn().mockReturnValueOnce(slow.promise).mockResolvedValue(version(2)),
+    };
+    const { f, el } = setup(TenantAppearanceComponent, api, { tenant: 't1' });
+    await settle(f);
+    q(el, '[data-version="1"] .view').click();
+    q(el, '[data-version="2"] .view').click();
+    await settle(f);
+    slow.resolve(version(1));
+    await settle(f);
+    expect(el.querySelectorAll('pre').length).toBe(1);
+    expect(q(el, '[data-version="2"] pre').textContent).toContain('"n": 2');
+  });
+
+  it('sends one request for a double click', async () => {
+    const slow = later<TenantRecord>();
+    const api = { tenant: vi.fn().mockResolvedValue(RECORD), setPlan: vi.fn().mockReturnValue(slow.promise) };
+    const { f, el } = setup(TenantComponent, api, { tenant: 't1' });
+    await settle(f);
+    submit(el, '.plan');
+    submit(el, '.plan');
+    expect(api.setPlan).toHaveBeenCalledTimes(1);
+    slow.resolve(RECORD);
+    await settle(f);
+  });
+
+  it('shows a support user the refusal of the accounts list', async () => {
+    const api = {
+      me: vi.fn().mockResolvedValue({ uuid: 'u', email: 's@b.c', role: 'support', reverified: false }),
+      admins: vi.fn().mockRejectedValue(new ApiError(403, 'forbidden')),
+    };
+    const { f, el } = setup(AdminsComponent, api, {}, true, 'support');
+    await settle(f);
+    expect(el.textContent).toContain('⟦error.platformGodOnly⟧');
+    expect(el.querySelector('.new-admin')).toBeNull();
+  });
+
+  it('empties passwords and codes after a refusal', async () => {
+    const refused = () => vi.fn().mockRejectedValue(new ApiError(400, 'weak_password'));
+    const login = setup(PlatformLoginComponent, { login: refused() }, {}, false);
+    await settle(login.f);
+    type(login.el, '#pf-password', 'secret');
+    submit(login.el, 'form');
+    await settle(login.f);
+    expect(q<HTMLInputElement>(login.el, '#pf-password').value).toBe('');
+
+    TestBed.resetTestingModule();
+    const code = setup(PlatformLoginComponent, {
+      login: vi.fn().mockResolvedValue({ mfa: { status: 'required', token: 't' } }), verifyCode: refused(),
+    }, {}, false);
+    await settle(code.f);
+    submit(code.el, 'form');
+    await settle(code.f);
+    type(code.el, '#pf-code', '123456');
+    submit(code.el, 'form');
+    await settle(code.f);
+    expect(q<HTMLInputElement>(code.el, '#pf-code').value).toBe('');
+
+    TestBed.resetTestingModule();
+    const admins = setup(AdminsComponent, {
+      me: vi.fn().mockResolvedValue({ uuid: 'u', email: 'g@b.c', role: 'god', reverified: false }),
+      admins: vi.fn().mockResolvedValue({ items: [] }), createAdmin: refused(),
+    });
+    await settle(admins.f);
+    type(admins.el, '#ad-email', 'new@b.c');
+    type(admins.el, '#ad-password', 'short');
+    submit(admins.el, '.new-admin');
+    await settle(admins.f);
+    expect(q<HTMLInputElement>(admins.el, '#ad-password').value).toBe('');
+    expect(q<HTMLInputElement>(admins.el, '#ad-email').value).toBe('new@b.c');
+
+    TestBed.resetTestingModule();
+    const tenants = setup(TenantsComponent, { tenants: vi.fn().mockResolvedValue({ items: [] }), onboard: refused() });
+    await settle(tenants.f);
+    for (const field of ['name', 'domain', 'owner_email', 'owner_password']) type(tenants.el, '#on-' + field, 'x');
+    submit(tenants.el, '.onboard');
+    await settle(tenants.f);
+    expect(q<HTMLInputElement>(tenants.el, '#on-owner_password').value).toBe('');
+    expect(q<HTMLInputElement>(tenants.el, '#on-name').value).toBe('x');
+
+    TestBed.resetTestingModule();
+    const providers = setup(
+      TenantProvidersComponent, { providerConfigs: vi.fn().mockResolvedValue([]), setProviderConfig: refused() }, { tenant: 't1' },
+    );
+    await settle(providers.f);
+    type(providers.el, '#pv-key_id', 'k');
+    type(providers.el, '#pv-secret', 's');
+    submit(providers.el, 'form');
+    await settle(providers.f);
+    expect(q<HTMLInputElement>(providers.el, '#pv-secret').value).toBe('');
+    expect(q<HTMLInputElement>(providers.el, '#pv-key_id').value).toBe('k');
   });
 });

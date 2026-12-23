@@ -1,5 +1,4 @@
-import { DatePipe } from '@angular/common';
-import { Component, inject, input, OnInit, signal } from '@angular/core';
+import { Component, effect, inject, input, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '../i18n/translate.pipe';
 import { ErrorBannerComponent } from '../sections/customer/error-banner.component';
@@ -14,7 +13,7 @@ import { Plan, TenantRecord, TenantStatus } from './types';
 /** One tenant: status, plan, messaging default and impersonation of its owner. */
 @Component({
   selector: 'app-platform-tenant',
-  imports: [DatePipe, RouterLink, TranslatePipe, ErrorBannerComponent, PlatformNavComponent, ReverifyComponent, ShownOnceComponent],
+  imports: [RouterLink, TranslatePipe, ErrorBannerComponent, PlatformNavComponent, ReverifyComponent, ShownOnceComponent],
   template: `
     <main class="cs">
       <app-platform-nav />
@@ -66,18 +65,14 @@ import { Plan, TenantRecord, TenantStatus } from './types';
           {{ (r.platform_default ? 'platform.tenant.unsetDefault' : 'platform.tenant.setDefault') | t }}
         </button>
 
+        @if (auth.role() === 'god') {
         <h2>{{ 'platform.impersonate.title' | t }}</h2>
         <p>{{ 'platform.impersonate.help' | t }}</p>
         <app-reverify />
         @if (auth.grant(); as g) {
-          <div class="grant">
-            <p>{{ (g.tenant === r.uuid ? 'platform.impersonate.running' : 'platform.impersonate.runningOther') | t }}
-              <time>{{ g.access_expires_at | date: 'HH:mm' : '+0530' }}</time></p>
-            @if (!hidden()) {
-              <app-shown-once titleKey="platform.impersonate.token" [value]="g.access_token" (stored)="hidden.set(true)" />
-            }
-            <button type="button" class="end" [disabled]="page.busy()" (click)="end()">{{ 'platform.impersonate.end' | t }}</button>
-          </div>
+          @if (g.tenant === r.uuid && !hidden()) {
+            <app-shown-once titleKey="platform.impersonate.token" [value]="g.access_token" (stored)="hidden.set(true)" />
+          }
         } @else {
           <form class="impersonate" (submit)="$event.preventDefault(); start()" novalidate>
             <label for="tn-reason">{{ 'platform.impersonate.reason' | t }}</label>
@@ -85,11 +80,12 @@ import { Plan, TenantRecord, TenantStatus } from './types';
             <button type="submit" [disabled]="page.busy()">{{ 'platform.impersonate.start' | t }}</button>
           </form>
         }
+        }
       }
     </main>
   `,
 })
-export class TenantComponent implements OnInit {
+export class TenantComponent {
   /** From the route. */
   readonly tenant = input.required<string>();
   readonly statuses: TenantStatus[] = ['active', 'suspended', 'lapsed'];
@@ -105,8 +101,24 @@ export class TenantComponent implements OnInit {
   readonly auth = inject(PlatformAuthService);
   private readonly api = inject(PlatformApi);
 
-  ngOnInit(): void {
-    if (this.page.open()) void this.page.attempt(async () => this.show(await this.api.tenant(this.tenant())));
+  constructor() {
+    // The router keeps this component when only the tenant in the address changes.
+    effect(() => {
+      const tenant = this.tenant();
+      untracked(() => void this.open(tenant));
+    });
+  }
+
+  private async open(tenant: string): Promise<void> {
+    this.record.set(null);
+    this.reason.set('');
+    this.saved.set(false);
+    this.hidden.set(false);
+    if (!this.page.open()) return;
+    await this.page.attempt(async () => {
+      const r = await this.api.tenant(tenant);
+      if (tenant === this.tenant()) this.show(r);
+    });
   }
 
   async saveStatus(): Promise<void> {
@@ -125,27 +137,22 @@ export class TenantComponent implements OnInit {
   async start(): Promise<void> {
     const reason = this.reason().trim();
     if (!reason) return this.page.error.set('error.requiredFields');
+    const tenant = this.tenant();
     await this.page.change(async () => {
-      const g = await this.api.impersonate(this.tenant(), reason);
+      const g = await this.api.impersonate(tenant, reason);
       this.hidden.set(false);
-      this.auth.grant.set({ ...g, tenant: this.tenant() });
+      this.auth.setGrant({ ...g, tenant });
       this.reason.set('');
-    });
-  }
-
-  async end(): Promise<void> {
-    const g = this.auth.grant();
-    if (!g) return;
-    await this.page.change(async () => {
-      await this.api.endImpersonation(g.uuid);
-      this.auth.grant.set(null);
     });
   }
 
   private async apply(fn: () => Promise<TenantRecord>): Promise<void> {
     this.saved.set(false);
+    const tenant = this.tenant();
     await this.page.change(async () => {
-      this.show(await fn());
+      const r = await fn();
+      if (tenant !== this.tenant()) return;
+      this.show(r);
       this.saved.set(true);
     });
   }

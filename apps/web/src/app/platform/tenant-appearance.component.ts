@@ -76,6 +76,7 @@ export class TenantAppearanceComponent implements OnInit {
   readonly saved = signal(false);
   readonly page = platformPage();
   private readonly api = inject(PlatformApi);
+  private asked = 0;
 
   ngOnInit(): void {
     if (this.page.open()) void this.page.attempt(() => this.load());
@@ -117,8 +118,11 @@ export class TenantAppearanceComponent implements OnInit {
   }
 
   async view(version: number): Promise<void> {
+    const mine = ++this.asked;
     await this.page.attempt(async () => {
       const v = await this.api.pageVersion(this.tenant(), version);
+      // Only the version chosen last is shown.
+      if (mine !== this.asked) return;
       this.viewed.set({ version, text: pretty(v.config) });
     });
   }

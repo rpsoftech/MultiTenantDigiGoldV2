@@ -88,8 +88,7 @@ export class PlatformLoginComponent {
 
   async signIn(): Promise<void> {
     await this.run(async () => {
-      const { mfa } = await this.api.login(this.email().trim(), this.password());
-      this.password.set('');
+      const { mfa } = await this.api.login(this.email().trim(), this.password()).finally(() => this.password.set(''));
       this.mfaToken = mfa.token;
       this.code.set('');
       if (mfa.status === 'required') return this.step.set('code');
@@ -103,14 +102,15 @@ export class PlatformLoginComponent {
 
   async verify(): Promise<void> {
     await this.run(async () => {
-      await this.api.verifyCode(this.mfaToken, this.code().trim(), this.recovery());
+      await this.api.verifyCode(this.mfaToken, this.code().trim(), this.recovery()).finally(() => this.code.set(''));
       await this.done();
     });
   }
 
   async confirm(): Promise<void> {
     await this.run(async () => {
-      this.recoveryCodes.set(await this.api.confirmSecondStep(this.mfaToken, this.code().trim()));
+      const codes = await this.api.confirmSecondStep(this.mfaToken, this.code().trim()).finally(() => this.code.set(''));
+      this.recoveryCodes.set(codes);
       this.enrollment.set(null);
       this.appLink.set('');
       this.step.set('recovery');

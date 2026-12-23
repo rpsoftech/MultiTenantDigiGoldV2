@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, inject, input, OnInit, signal } from '@angular/core';
+import { Component, effect, inject, input, signal, untracked } from '@angular/core';
 import { newKey } from '../core/shared';
 import { TranslatePipe } from '../i18n/translate.pipe';
 import { ErrorBannerComponent } from '../sections/customer/error-banner.component';
@@ -77,7 +77,7 @@ const KEYS = {
   `,
   styles: `main.cs { max-width: 48rem; } textarea { display: block; width: 100%; font: inherit; }`,
 })
-export class TicketsComponent implements OnInit {
+export class TicketsComponent {
   /** Optional `?tenant=` from the tenant screen. */
   readonly tenant = input<string | undefined>('');
   readonly statuses: TicketStatus[] = ['open', 'pending', 'resolved', 'closed'];
@@ -90,9 +90,19 @@ export class TicketsComponent implements OnInit {
   private readonly api = inject(PlatformApi);
   private key = newKey();
   private listed = 0;
+  private viewed = 0;
 
-  ngOnInit(): void {
-    if (this.page.open()) void this.load();
+  constructor() {
+    // The router keeps this component when only `?tenant=` changes.
+    effect(() => {
+      this.tenant();
+      untracked(() => {
+        this.viewed++;
+        this.ticket.set(null);
+        this.edit('');
+        if (this.page.open()) void this.load();
+      });
+    });
   }
 
   async load(): Promise<void> {
@@ -112,8 +122,11 @@ export class TicketsComponent implements OnInit {
   }
 
   async view(uuid: string): Promise<void> {
+    const mine = ++this.viewed;
     await this.page.attempt(async () => {
       const t = await this.api.ticket(uuid);
+      // Only the ticket chosen last is shown.
+      if (mine !== this.viewed) return;
       if (this.ticket()?.uuid !== t.uuid) this.edit('');
       this.ticket.set(t);
     }, KEYS);
@@ -130,9 +143,13 @@ export class TicketsComponent implements OnInit {
     const body = this.body().trim();
     if (!ticket) return;
     if (!body) return this.page.error.set('error.requiredFields');
+    const mine = this.viewed;
     await this.page.change(async () => {
-      this.ticket.set(await this.api.replyTicket(ticket.uuid, body, this.key));
-      this.edit('');
+      const t = await this.api.replyTicket(ticket.uuid, body, this.key);
+      if (mine === this.viewed) {
+        this.ticket.set(t);
+        this.edit('');
+      }
       await this.refresh();
     }, KEYS);
   }
@@ -140,8 +157,10 @@ export class TicketsComponent implements OnInit {
   async move(status: TicketStatus): Promise<void> {
     const ticket = this.ticket();
     if (!ticket) return;
+    const mine = this.viewed;
     await this.page.change(async () => {
-      this.ticket.set(await this.api.moveTicket(ticket.uuid, status));
+      const t = await this.api.moveTicket(ticket.uuid, status);
+      if (mine === this.viewed) this.ticket.set(t);
       await this.refresh();
     }, KEYS);
   }

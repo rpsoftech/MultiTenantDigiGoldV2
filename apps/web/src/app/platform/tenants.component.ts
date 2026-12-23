@@ -103,7 +103,7 @@ export class TenantsComponent {
     const body = { ...f, name: f.name.trim(), domain: f.domain.trim(), owner_email: f.owner_email.trim() };
     if (this.fields.some((k) => !body[k])) return this.page.error.set('error.requiredFields');
     await this.page.change(async () => {
-      await this.api.onboard(body);
+      await this.api.onboard(body).finally(() => this.set('owner_password', ''));
       this.form.set(EMPTY);
       this.saved.set(true);
       await this.load();

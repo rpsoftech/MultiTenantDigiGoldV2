@@ -4,14 +4,19 @@ import { ImpersonationGrant, PlatformSession } from './types';
 
 const KEY = 'dg.platform.session';
 
+type Grant = ImpersonationGrant & { tenant: string };
+
 /** The platform user's session for this tab, kept apart from staff and customer sign in. It is never refreshed. */
 @Injectable({ providedIn: 'root' })
 export class PlatformAuthService {
   private readonly storage = inject(DOCUMENT).defaultView?.sessionStorage ?? null;
   private readonly state = signal<PlatformSession | null>(this.read());
 
-  /** The running impersonation. Its token is held in memory only, so a reload forgets it. */
-  readonly grant = signal<(ImpersonationGrant & { tenant: string }) | null>(null);
+  private readonly running = signal<Grant | null>(null);
+  private expiry?: ReturnType<typeof setTimeout>;
+
+  /** The running impersonation. Its token is held in memory only, so a reload or its expiry forgets it. */
+  readonly grant = this.running.asReadonly();
 
   readonly signedIn = () => this.state() !== null;
   readonly role = () => this.state()?.role ?? null;
@@ -31,9 +36,16 @@ export class PlatformAuthService {
     }
   }
 
+  setGrant(g: Grant | null): void {
+    clearTimeout(this.expiry);
+    const left = g ? Date.parse(g.access_expires_at) - Date.now() : 0;
+    this.running.set(left > 0 ? g : null);
+    if (left > 0) this.expiry = setTimeout(() => this.running.set(null), left);
+  }
+
   clear(): void {
     this.state.set(null);
-    this.grant.set(null);
+    this.setGrant(null);
     try {
       this.storage?.removeItem(KEY);
     } catch {

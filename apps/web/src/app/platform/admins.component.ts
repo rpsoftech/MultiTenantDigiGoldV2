@@ -101,9 +101,8 @@ export class AdminsComponent {
     const password = this.password();
     if (!email || !password) return this.page.error.set('error.requiredFields');
     await this.page.change(async () => {
-      await this.api.createAdmin(email, this.role(), password);
+      await this.api.createAdmin(email, this.role(), password).finally(() => this.password.set(''));
       this.email.set('');
-      this.password.set('');
       await this.load();
     }, KEYS);
   }
