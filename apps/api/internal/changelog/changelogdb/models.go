@@ -895,6 +895,20 @@ type FraudSetting struct {
 	CreatedAt time.Time
 }
 
+type ImpersonationSession struct {
+	ID                int64
+	Uuid              string
+	TenantID          int64
+	StaffID           int64
+	PlatformSessionID int64
+	Reason            string
+	AccessHash        string
+	CreatedAt         time.Time
+	ExpiresAt         time.Time
+	EndedAt           *time.Time
+	EndReason         *string
+}
+
 type Invoice struct {
 	ID                int64
 	Uuid              string
@@ -1027,6 +1041,57 @@ type Payment struct {
 	AmountPaise       int64
 	CreatedAt         time.Time
 	Provider          string
+}
+
+type PlatformMfaChallenge struct {
+	ID         int64
+	StaffID    int64
+	TokenHash  string
+	Purpose    string
+	ExpiresAt  time.Time
+	Attempts   int16
+	ConsumedAt *time.Time
+	Ip         *netip.Addr
+	CreatedAt  time.Time
+}
+
+type PlatformRateEvent struct {
+	ID        int64
+	Bucket    string
+	Key       string
+	CreatedAt time.Time
+}
+
+type PlatformRecoveryCode struct {
+	ID        int64
+	StaffID   int64
+	CodeHash  string
+	CreatedAt time.Time
+	UsedAt    *time.Time
+}
+
+type PlatformSession struct {
+	ID           int64
+	Uuid         string
+	StaffID      int64
+	AccessHash   string
+	ExpiresAt    time.Time
+	ReverifiedAt *time.Time
+	Ip           *netip.Addr
+	UserAgent    *string
+	CreatedAt    time.Time
+	RevokedAt    *time.Time
+	RevokeReason *string
+}
+
+type PlatformTotp struct {
+	StaffID     int64
+	KeyID       string
+	WrappedDek  []byte
+	Ciphertext  []byte
+	CreatedAt   time.Time
+	ConfirmedAt *time.Time
+	LastStep    int64
 }
 
 type PricingSetting struct {

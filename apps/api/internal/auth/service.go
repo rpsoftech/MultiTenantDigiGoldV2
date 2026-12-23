@@ -91,6 +91,10 @@ type Config struct {
 	MFAMaxAttempts   int16         // wrong codes one challenge allows
 	TOTPFailPerStaff int           // failed codes per staff member in the window
 	TOTPFailPerIP    int
+
+	PlatformSessionTTL time.Duration // lifetime of a platform session, which cannot be refreshed
+	ReverifyTTL        time.Duration // how long a code entered again counts for impersonation and account creation
+	ImpersonationTTL   time.Duration // lifetime of one impersonation
 }
 
 // DefaultConfig returns the production defaults.
@@ -115,6 +119,9 @@ func DefaultConfig() Config {
 		MFAMaxAttempts:     5,
 		TOTPFailPerStaff:   5,
 		TOTPFailPerIP:      20,
+		PlatformSessionTTL: time.Hour,
+		ReverifyTTL:        5 * time.Minute,
+		ImpersonationTTL:   15 * time.Minute,
 	}
 }
 
@@ -148,6 +155,9 @@ func (c Config) withDefaults() Config {
 	c.OTPVerifyPerIP = pickN(c.OTPVerifyPerIP, d.OTPVerifyPerIP)
 	c.StaffFailPerEmail = pickN(c.StaffFailPerEmail, d.StaffFailPerEmail)
 	c.StaffFailPerIP = pickN(c.StaffFailPerIP, d.StaffFailPerIP)
+	c.PlatformSessionTTL = pick(c.PlatformSessionTTL, d.PlatformSessionTTL)
+	c.ReverifyTTL = pick(c.ReverifyTTL, d.ReverifyTTL)
+	c.ImpersonationTTL = pick(c.ImpersonationTTL, d.ImpersonationTTL)
 	c.MFAChallengeTTL = pick(c.MFAChallengeTTL, d.MFAChallengeTTL)
 	if c.MFAMaxAttempts <= 0 {
 		c.MFAMaxAttempts = d.MFAMaxAttempts
@@ -219,6 +229,8 @@ type Principal struct {
 	// Internal ids stay on the server.
 	StaffID    int64
 	CustomerID int64
+	// Impersonation is set when a platform user acts as the shop owner.
+	Impersonation *Impersonation
 }
 
 // ---------------------------------------------------------------- staff login
@@ -655,6 +667,9 @@ func (s *Service) Authenticate(ctx context.Context, accessToken string) (Princip
 	if !ok {
 		return Principal{}, db.ErrNoTenant
 	}
+	if strings.HasPrefix(accessToken, impersonationPrefix) {
+		return s.authenticateImpersonation(ctx, tenantID, accessToken)
+	}
 	if !strings.HasPrefix(accessToken, accessPrefix) {
 		return Principal{}, ErrUnauthorized
 	}
@@ -698,8 +713,11 @@ func (s *Service) Authenticate(ctx context.Context, accessToken string) (Princip
 	return p, nil
 }
 
-// Logout revokes the caller's own session.
+// Logout revokes the caller's own session. An impersonation is ended instead.
 func (s *Service) Logout(ctx context.Context, p Principal, m Meta) error {
+	if p.Impersonation != nil {
+		return s.endOwnImpersonation(ctx, p, m)
+	}
 	return s.revoke(ctx, p, m, "logout", func(q *authdb.Queries, tenantID int64, now time.Time) (int64, error) {
 		return q.RevokeSessionByUUID(ctx, authdb.RevokeSessionByUUIDParams{TenantID: tenantID, SessionUuid: p.SessionUUID, Now: now, Reason: "logout"})
 	})
@@ -707,6 +725,9 @@ func (s *Service) Logout(ctx context.Context, p Principal, m Meta) error {
 
 // LogoutAll revokes every session of the caller, on every device.
 func (s *Service) LogoutAll(ctx context.Context, p Principal, m Meta) error {
+	if p.Impersonation != nil {
+		return s.endOwnImpersonation(ctx, p, m)
+	}
 	return s.revoke(ctx, p, m, "logout_all", func(q *authdb.Queries, tenantID int64, now time.Time) (int64, error) {
 		if p.Type == SubjectStaff {
 			return q.RevokeStaffSessions(ctx, authdb.RevokeStaffSessionsParams{TenantID: tenantID, StaffID: p.StaffID, Now: now, Reason: "logout_all"})
@@ -728,6 +749,12 @@ func (s *Service) revoke(ctx context.Context, p Principal, m Meta, reason string
 			return fmt.Errorf("auth: revoke: %w", err)
 		}
 		return s.audit(ctx, tx, now, tenantID, p.Type, p.actorID(), reason, nil, m.IP, map[string]any{"sessions": n})
+	})
+}
+
+func (s *Service) endOwnImpersonation(ctx context.Context, p Principal, m Meta) error {
+	return s.platformTx(ctx, func(ctx context.Context, tx pgx.Tx, q *authdb.Queries) error {
+		return s.endImpersonations(ctx, q, s.Now(), endFilter{sessionUUID: p.Impersonation.UUID, reason: "ended", ip: m.IP})
 	})
 }
 
