@@ -149,6 +149,9 @@ func (c *Core) APIDeps() (server.Deps, error) {
 	if err := wirePurchase(&deps, c.Pool, deps.Pricing, tc, ev, log); err != nil {
 		return deps, err
 	}
+	if err := c.wireVault(&deps, ev); err != nil {
+		return deps, err
+	}
 	deps.Recon = newReconReader(c.Pool, log)
 	if deps.Backup, err = newBackup(cfg, c.Pool, log); err != nil {
 		return deps, err
@@ -180,6 +183,9 @@ type Worker struct {
 	Backup *backup.Service
 	// Exports builds the nightly and on demand tenant exports (job export.run). Nil unless BACKUP_STORE is set.
 	Exports *backup.Service
+	// Heartbeat tells an outside check that the worker is well (job worker.heartbeat). Nil unless
+	// HEARTBEAT_WORKER_URL is set.
+	Heartbeat func(context.Context)
 }
 
 // Jobs names the periodic jobs this worker runs. docs/architecture.md lists the same names.
@@ -208,6 +214,9 @@ func (w *Worker) Jobs() []string {
 	}
 	if w.Exports != nil {
 		jobs = append(jobs, "export.run")
+	}
+	if w.Heartbeat != nil {
+		jobs = append(jobs, "worker.heartbeat")
 	}
 	return jobs
 }
@@ -248,6 +257,7 @@ func (c *Core) NewWorker() (*Worker, error) {
 	wh.Register(consumer)
 	w := &Worker{Consumer: consumer, Bus: &events.OutboxBus{
 		Bus: &events.Bus{Queue: queueFor(c.Redis, cfg.EventsPrefix), Log: log}, Consumer: consumer}}
+	w.Heartbeat = newHeartbeat(cfg.Heartbeat.WorkerURL, "worker", log)
 	if w.SIP, err = c.newSIP(np); err != nil {
 		return nil, err
 	}

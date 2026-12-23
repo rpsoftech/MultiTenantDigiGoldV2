@@ -60,6 +60,9 @@ type Service struct {
 	// KeepHourly and KeepMonthly are how many of each tier are kept; the defaults apply when zero. Yearly is never pruned.
 	KeepHourly, KeepMonthly int
 	Now                     func() time.Time
+
+	// AfterBackup and AfterExports, when set, are called by the run loops after a pass in which nothing failed.
+	AfterBackup, AfterExports func(context.Context)
 }
 
 func (s *Service) now() time.Time {
@@ -292,7 +295,9 @@ func (s *Service) RunLoop(ctx context.Context, every time.Duration) {
 	t := time.NewTicker(every)
 	defer t.Stop()
 	for {
-		_ = s.Tick(ctx)
+		if s.Tick(ctx) == nil && s.AfterBackup != nil {
+			s.AfterBackup(ctx)
+		}
 		select {
 		case <-ctx.Done():
 			return

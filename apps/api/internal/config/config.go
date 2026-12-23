@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -31,6 +32,7 @@ type Config struct {
 	Secrets         Secrets
 	Changelog       Changelog
 	Backup          Backup
+	Heartbeat       Heartbeat
 	StaffTOTPRoles  string // staff roles that must use an authenticator code, comma separated; "none" turns it off; empty means owner when SECRETS_KEYS is set
 	AuthSecret      string // keys the OTP hash; at least 32 characters. Empty disables the auth routes
 	MigrationsDir   string
@@ -127,6 +129,29 @@ func (b BackupS3) LogValue() slog.Value { return slog.StringValue(b.String()) }
 // MarshalJSON implements json.Marshaler.
 func (b BackupS3) MarshalJSON() ([]byte, error) { return json.Marshal(b.String()) }
 
+// Heartbeat holds the addresses the worker's jobs call to show they are alive (docs/monitoring.md). An empty address
+// is off. They are secrets: whoever has one can keep a dead job looking alive.
+type Heartbeat struct {
+	WorkerURL string
+	BackupURL string
+	ExportURL string
+}
+
+// String, LogValue and MarshalJSON keep the addresses out of a log line or a response that is handed this value,
+// alone or inside Config.
+func (h Heartbeat) String() string {
+	return fmt.Sprintf("worker=%t backup=%t export=%t", h.WorkerURL != "", h.BackupURL != "", h.ExportURL != "")
+}
+
+// GoString implements fmt.GoStringer (the %#v verb).
+func (h Heartbeat) GoString() string { return h.String() }
+
+// LogValue implements slog.LogValuer.
+func (h Heartbeat) LogValue() slog.Value { return slog.StringValue(h.String()) }
+
+// MarshalJSON implements json.Marshaler.
+func (h Heartbeat) MarshalJSON() ([]byte, error) { return json.Marshal(h.String()) }
+
 // KYC picks the verification provider and holds its settings. Provider is a registry name: "setu", or "fake" (local
 // and staging only, it verifies every PAN). Empty disables the KYC routes.
 type KYC struct {
@@ -209,6 +234,11 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 				SecretAccessKey: get("BACKUP_S3_SECRET_ACCESS_KEY", ""),
 			},
 		},
+		Heartbeat: Heartbeat{
+			WorkerURL: get("HEARTBEAT_WORKER_URL", ""),
+			BackupURL: get("HEARTBEAT_BACKUP_URL", ""),
+			ExportURL: get("HEARTBEAT_EXPORT_URL", ""),
+		},
 		KYC: KYC{
 			Provider:              strings.ToLower(get("KYC_PROVIDER", "")),
 			SetuBaseURL:           get("SETU_BASE_URL", ""),
@@ -229,6 +259,20 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 
 	if cfg.Backup.LinkSecret != "" && len(cfg.Backup.LinkSecret) < 32 {
 		errs = append(errs, errors.New("BACKUP_LINK_SECRET must be at least 32 characters"))
+	}
+
+	for _, h := range []struct{ key, value string }{
+		{"HEARTBEAT_WORKER_URL", cfg.Heartbeat.WorkerURL},
+		{"HEARTBEAT_BACKUP_URL", cfg.Heartbeat.BackupURL},
+		{"HEARTBEAT_EXPORT_URL", cfg.Heartbeat.ExportURL},
+	} {
+		if h.value == "" {
+			continue
+		}
+		// The value is a secret, so the error names the setting only.
+		if u, err := url.Parse(h.value); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			errs = append(errs, fmt.Errorf("%s must be an http or https URL", h.key))
+		}
 	}
 
 	for _, p := range strings.Split(get("TRUSTED_PROXIES", ""), ",") {

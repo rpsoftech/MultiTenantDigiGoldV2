@@ -34,10 +34,20 @@ following Monday.
 ## Providers
 
 `Collector` (Charge, Refund) is the interface; `Registry` holds collectors by provider name; `Fake` is the test double.
-No gateway is wired yet. `Service.Run` is not started by `cmd/api` until a real collector is registered: starting the
-scheduler with only the fake would pretend to collect money.
+No gateway is wired yet. The scheduler runs in the worker and only with a registered collector: starting the
+scheduler with only the fake would pretend to collect money, so production refuses it.
+
+## Customer routes
+
+`/v1/sips` lets a signed in customer create, list, read, pause, resume and cancel their own plans (see the OpenAPI
+document). Create takes an `Idempotency-Key`; the other changes are safe to repeat. The api builds the service for
+these routes only: it never runs the scheduler.
+
+The server picks the payment provider from `SIP_PROVIDER`, so the api needs that setting as well as the worker. Without
+it customers can see, pause and cancel plans but a new one is refused with `sip_not_available`. The fake provider needs
+no mandate, so the server makes its reference; a real gateway needs an authorisation step before a plan is created.
 
 ## What is left for other work
 
-- HTTP endpoints for customers (create, list, pause, resume, cancel). The service methods exist and are tested.
-- Starting `Service.Run` in `cmd/api`, with the real collector (the notifier is `ev.Notifier`, already built there).
+- A real payment collector, and with it the mandate authorisation step.
+- Refusing an amount below the shop's minimum when a plan is created. Today the first debit fails instead.

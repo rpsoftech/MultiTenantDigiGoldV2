@@ -151,6 +151,13 @@ for svc in api worker; do
     printf '%s\n' "$blk" | grep -q 'NOTIFY_WHATSAPP_PROVIDER: whatsapp_cloud'; then
     ok "$svc gets the code sender settings"; else bad "$svc lacks OTP_SENDER or NOTIFY_WHATSAPP_PROVIDER"; fi
 done
+# The api takes new SIPs and the worker debits them, so both need the same payment provider.
+for svc in api worker; do
+  blk=$(SIP_PROVIDER=fake dc server config 2>/dev/null |
+    awk -v s="  $svc:" '$0==s{f=1;next} /^  [a-z]+:/{f=0} f' || true)
+  if printf '%s\n' "$blk" | grep -q 'SIP_PROVIDER: fake'; then
+    ok "$svc gets SIP_PROVIDER"; else bad "$svc lacks SIP_PROVIDER"; fi
+done
 # AUTH_SECRET length (the api refuses under 32 characters) is checked on the sample value used here.
 if [ "${#AUTH_SECRET}" -ge 32 ]; then ok "sample AUTH_SECRET is long enough"; else bad "sample AUTH_SECRET shorter than 32"; fi
 
