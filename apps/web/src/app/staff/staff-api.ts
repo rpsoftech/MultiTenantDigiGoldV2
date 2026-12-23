@@ -56,12 +56,12 @@ export class StaffApi {
   }
 
   /** A signed in call, also for the other staff screens. A 401 refreshes the tokens once and retries, then signs out. */
-  async call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  async call<T>(method: string, path: string, body?: unknown, extra: Record<string, string> = {}): Promise<T> {
     try {
-      return await this.send<T>(method, path, body, true);
+      return await this.send<T>(method, path, body, true, extra);
     } catch (e) {
       if (!(e instanceof ApiError) || e.status !== 401) throw e;
-      if (await this.refresh()) return this.send<T>(method, path, body, true);
+      if (await this.refresh()) return this.send<T>(method, path, body, true, extra);
       this.auth.clear();
       throw e;
     }
@@ -86,9 +86,9 @@ export class StaffApi {
     }
   }
 
-  private async send<T>(method: string, path: string, body: unknown, authed: boolean): Promise<T> {
+  private async send<T>(method: string, path: string, body: unknown, authed: boolean, extra: Record<string, string> = {}): Promise<T> {
     const token = this.auth.accessToken();
-    const headers = new HttpHeaders(authed && token ? { Authorization: `Bearer ${token}` } : {});
+    const headers = new HttpHeaders(authed && token ? { ...extra, Authorization: `Bearer ${token}` } : extra);
     try {
       return await firstValueFrom(this.http.request<T>(method, this.base + path, { body, headers }));
     } catch (e) {
