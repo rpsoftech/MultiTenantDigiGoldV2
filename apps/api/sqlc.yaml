@@ -198,3 +198,17 @@ sql:
         <<: *go
         package: vendorbuydb
         out: internal/vendorbuy/vendorbuydb
+  - <<: *area
+    queries: internal/ledger/reportqueries
+    gen:
+      go:
+        <<: *go
+        package: reportdb
+        out: internal/ledger/reportdb
+  - <<: *area
+    queries: internal/withdrawal/adminqueries
+    gen:
+      go:
+        <<: *go
+        package: withdrawaldb
+        out: internal/withdrawal/withdrawaldb

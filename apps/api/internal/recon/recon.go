@@ -39,6 +39,9 @@ const (
 	VendorOrderPending = "vendor_order_pending"
 	// VendorOrderMismatch: the order's metal or quantity is not the sale's, or no dynamic price sale is behind it.
 	VendorOrderMismatch = "vendor_order_mismatch"
+	// VendorOrderReversedSale: the sale was reversed in the ledger, yet its order was bought or is still to be bought.
+	// The shop holds metal no customer has.
+	VendorOrderReversedSale = "vendor_order_reversed_sale"
 )
 
 // Severity of a finding.
@@ -125,6 +128,8 @@ type Credit struct {
 	Key, ProviderPaymentID, TransactionUUID, Metal string
 	AmountPaise, QuantityMg                        int64
 	EntryCount                                     int
+	// Reversed is true when the whole credit was reversed.
+	Reversed bool
 }
 
 // Payments is the purchase module as the job sees it. The tenant is in ctx.
@@ -141,6 +146,8 @@ type Ledger interface {
 	OnlineCreditsOn(ctx context.Context, from, to time.Time) ([]Credit, error)
 	// OnlineCreditsByKeys lists online purchase credits under the given ledger idempotency keys.
 	OnlineCreditsByKeys(ctx context.Context, keys []string) ([]Credit, error)
+	// OnlineCreditsReversedIn lists online purchase credits, of any day, that were reversed in [from, to).
+	OnlineCreditsReversedIn(ctx context.Context, from, to time.Time) ([]Credit, error)
 }
 
 // Vendor compares the ledger with the vendor's orders for a day. OrderCheck is the real one. A source that cannot look

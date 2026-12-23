@@ -36,6 +36,9 @@ func isCaptured(p gateway.Payment) bool {
 //   - captured and credited: no credit while the row says credited is missing_credit; a refund at the gateway is
 //     refunded_but_credited; an amount that differs is amount_mismatch; metal that differs from the purchase is
 //     metal_mismatch; a second credit of the same payment or purchase is duplicate_credit.
+//   - a credit that was wholly reversed is no credit: missing_credit for whatever money the gateway still holds,
+//     nothing when it holds none (never captured, unknown to it, or all given back) or a refund of ours is under way.
+//     The ledger is read as it stands, like the gateway: see docs/reconciliation.md.
 func Compare(in Input) []Finding {
 	ids := map[string]struct{}{}
 	for id := range in.Gateway {
@@ -86,6 +89,17 @@ func Compare(in Input) []Finding {
 			return p.AmountPaise
 		}
 
+		if hasC && c.Reversed {
+			kept := gw.AmountPaise - gw.AmountRefundedPaise
+			refunding := hasP && (p.Status == "refund_due" || p.Status == "refunded" || p.Status == "refund_failed")
+			if captured && kept > 0 && !refunding {
+				add(MissingCredit, SevHigh, func(x *Finding) {
+					x.ExpectedPaise, x.ActualPaise = ptr(kept), ptr(0)
+					x.ExpectedMg, x.ActualMg = ptr(c.QuantityMg), ptr(0)
+				})
+			}
+			continue
+		}
 		if !captured {
 			if credited {
 				add(CreditWithoutCapture, SevCritical, func(x *Finding) {
@@ -159,6 +173,10 @@ func Summarise(listed []gateway.Payment, ours []Payment, credits []Credit, findi
 		}
 	}
 	for _, c := range credits {
+		if c.Reversed {
+			s.LedgerCredits--
+			continue
+		}
 		s.LedgerCreditedPaise += c.AmountPaise
 		switch c.Metal {
 		case "gold":

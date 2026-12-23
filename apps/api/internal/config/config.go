@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -76,7 +77,8 @@ type Secrets struct {
 }
 
 // Changelog turns on shipping the change log to its encrypted archive (worker job changelog.ship). Archive is
-// "local" (files under ArchiveDir) or empty for off; "r2" comes with the R2 adapter. MasterKeys seal each tenant's
+// "local" (files under ArchiveDir), "s3" (a bucket, the S3 settings) or empty for off. HotMonths is how many months
+// before the current one stay in the database once shipped; 0 keeps everything. MasterKeys seal each tenant's
 // archive key, in the same "id:base64,id2:base64" form as SECRETS_KEYS but kept apart from them; ActiveKey names the
 // key that seals new tenant keys. See docs/changelog.md.
 type Changelog struct {
@@ -84,6 +86,8 @@ type Changelog struct {
 	ArchiveDir string
 	MasterKeys string
 	ActiveKey  string
+	HotMonths  int
+	S3         BackupS3 // the bucket settings have the same shape and redaction as the backup ones
 }
 
 // Backup turns on encrypted database backups and tenant exports. Store is "local" (files under Dir, which may be a
@@ -105,7 +109,7 @@ type Backup struct {
 	S3          BackupS3
 }
 
-// BackupS3 names the bucket of BACKUP_STORE=s3. Endpoint is empty for AWS. Never log it: it holds the secret key.
+// BackupS3 names the bucket of BACKUP_STORE=s3 (and of CHANGELOG_ARCHIVE=s3). Endpoint is empty for AWS. Never log it: it holds the secret key.
 type BackupS3 struct {
 	Endpoint        string
 	Region          string
@@ -215,6 +219,13 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 			ArchiveDir: get("CHANGELOG_ARCHIVE_DIR", ""),
 			MasterKeys: get("CHANGELOG_MASTER_KEYS", ""),
 			ActiveKey:  get("CHANGELOG_ACTIVE_KEY", ""),
+			S3: BackupS3{
+				Endpoint:        get("CHANGELOG_S3_ENDPOINT", ""),
+				Region:          get("CHANGELOG_S3_REGION", ""),
+				Bucket:          get("CHANGELOG_S3_BUCKET", ""),
+				AccessKeyID:     get("CHANGELOG_S3_ACCESS_KEY_ID", ""),
+				SecretAccessKey: get("CHANGELOG_S3_SECRET_ACCESS_KEY", ""),
+			},
 		},
 		Backup: Backup{
 			Store:       strings.ToLower(get("BACKUP_STORE", "")),
@@ -299,6 +310,11 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 	}
 	if cfg.TenantCacheTTL, err = duration(get("TENANT_CACHE_TTL", "60s")); err != nil {
 		errs = append(errs, fmt.Errorf("TENANT_CACHE_TTL: %w", err))
+	}
+	if v := get("CHANGELOG_HOT_MONTHS", ""); v != "" {
+		if cfg.Changelog.HotMonths, err = strconv.Atoi(v); err != nil || cfg.Changelog.HotMonths < 0 || cfg.Changelog.HotMonths > 120 {
+			errs = append(errs, errors.New("CHANGELOG_HOT_MONTHS must be a whole number from 0 to 120"))
+		}
 	}
 	return cfg, errors.Join(errs...)
 }

@@ -48,6 +48,8 @@ tags:
     description: Routes for a tenant's own systems, called with an API key (not a login token). The tenant comes from the key, not from the host.
   - name: Webhooks (tenant)
     description: Signed webhooks to the tenant's own systems. The owner registers endpoints, sees every delivery try and can send one again.
+  - name: Tenant admin
+    description: The shop's own dashboard numbers, SIP monitor, withdrawal queue, export and staff accounts.
   - name: Support
     description: Support tickets. A customer writes to the shop, shop staff write to the platform. Replies are append-only and every status change is recorded.
   - name: Support (platform)
@@ -4845,6 +4847,291 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /v1/admin/metrics:
+    get:
+      tags: [Tenant admin]
+      operationId: getAdminMetrics
+      summary: Money movements today, this week, month and year (owner, accountant)
+      description: "Days are IST; a week starts on Monday and a year on 1 January. Reversed movements are counted apart and add nothing to the sums. `purchases` is online, counter and SIP buys."
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The numbers.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminMetrics"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/admin/transactions/export:
+    get:
+      tags: [Tenant admin]
+      operationId: exportTransactions
+      summary: Movements of a date range as CSV (owner, accountant)
+      description: Both dates are IST days and included, at most 366 days and 50000 rows. The export is audited.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: from
+          in: query
+          required: true
+          description: First day.
+          schema: { type: string, format: date, example: "2026-04-01" }
+        - name: to
+          in: query
+          required: true
+          description: Last day.
+          schema: { type: string, format: date, example: "2026-04-30" }
+      responses:
+        "200":
+          description: A CSV file with a header row. Text that a spreadsheet would run as a formula starts with a quote mark.
+          content:
+            text/csv:
+              schema: { type: string }
+        "400":
+          description: A date is missing or wrong, the range is too long (`bad_request`) or holds too many rows (`too_many_rows`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/admin/sips:
+    get:
+      tags: [Tenant admin]
+      operationId: listShopSips
+      summary: SIP monitor, newest first (owner, accountant)
+      description: Every plan of the shop with its customer. A `before` that is no plan of the shop is refused.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: Only this status.
+          schema: { type: string, enum: [active, paused, cancelled] }
+        - name: failing
+          in: query
+          required: false
+          description: Only plans with failed debits.
+          schema: { type: boolean }
+        - name: limit
+          in: query
+          required: false
+          description: Page size.
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+        - name: before
+          in: query
+          required: false
+          description: "`next_before` of the page above."
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: One page.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminSipList"
+        "400":
+          description: A filter is wrong (`bad_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/admin/sips/summary:
+    get:
+      tags: [Tenant admin]
+      operationId: getShopSipSummary
+      summary: Today's and tomorrow's SIP debits (owner, accountant)
+      description: Runs already planned for the day with their outcome, plus active plans whose schedule still falls on it (`upcoming`). IST days. A holiday announced later is not known here.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The two days.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminSipSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/admin/withdrawals:
+    get:
+      tags: [Tenant admin]
+      operationId: getWithdrawalQueue
+      summary: Withdrawals waiting at the counter, oldest first (any staff)
+      description: Requested and accepted requests that have not expired, at most 200. Codes are never returned.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The queue.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminWithdrawalQueue"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/admin/staff:
+    get:
+      tags: [Tenant admin]
+      operationId: listStaff
+      summary: Staff accounts of the shop (owner)
+      description: Never returns a password or a secret.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Every account.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags: [Tenant admin]
+      operationId: addStaff
+      summary: Add a staff account (owner)
+      description: The change is audited. An owner sets up two step sign in at the first login.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, role, password]
+              properties:
+                email: { type: string, format: email }
+                role: { type: string, enum: [owner, counter_staff, accountant] }
+                password: { type: string, format: password, minLength: 10 }
+            example: { email: counter@shop.example, role: counter_staff, password: change-me-please }
+      responses:
+        "201":
+          description: The new account.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffMember"
+        "400":
+          description: "`bad_request`, `invalid_email`, `invalid_role` or `weak_password` (under 10 characters)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The email is used (`email_taken`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/admin/staff/{uuid}:
+    patch:
+      tags: [Tenant admin]
+      operationId: changeStaff
+      summary: Change another account's role, active flag or password (owner)
+      description: Send only what changes. A real change signs the account out everywhere and is audited. Nobody can change their own account here, so an active owner always remains.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: uuid
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                role: { type: string, enum: [owner, counter_staff, accountant] }
+                active: { type: boolean }
+                password: { type: string, format: password, minLength: 10 }
+            example: { active: false }
+      responses:
+        "200":
+          description: The account.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffMember"
+        "400":
+          description: "`bad_request`, `invalid_role` or `weak_password`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: No such account in this shop (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The caller's own account (`cannot_change_self`), or no authenticator to reset (`not_enrolled`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/admin/staff/{uuid}/reset-totp:
+    post:
+      tags: [Tenant admin]
+      operationId: resetStaffTotp
+      summary: Remove another account's lost authenticator (owner)
+      description: Deletes the authenticator and recovery codes and signs the account out. Audited.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: uuid
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204":
+          description: Removed.
+        "404":
+          description: No such account in this shop (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The caller's own account (`cannot_change_self`), or no authenticator to reset (`not_enrolled`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
 components:
   securitySchemes:
     bearerAuth:
@@ -5040,6 +5327,123 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
   schemas:
+    AdminSum:
+      type: object
+      required: [count, amount_paise, gold_mg, silver_mg]
+      properties:
+        count: { type: integer, format: int64 }
+        amount_paise: { type: integer, format: int64 }
+        gold_mg: { type: integer, format: int64 }
+        silver_mg: { type: integer, format: int64 }
+    AdminTotal:
+      type: object
+      required: [type, metal, count, amount_paise, quantity_mg, reversed_count]
+      properties:
+        type: { type: string, enum: [buy_online, buy_counter, sip_buy, withdrawal, adjustment] }
+        metal: { type: string, enum: [gold, silver] }
+        count: { type: integer, format: int64 }
+        amount_paise: { type: integer, format: int64 }
+        quantity_mg: { type: integer, format: int64 }
+        reversed_count: { type: integer, format: int64 }
+    AdminPeriod:
+      type: object
+      required: [from, to, purchases, by_type]
+      properties:
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+        purchases: { $ref: "#/components/schemas/AdminSum" }
+        by_type: { type: array, items: { $ref: "#/components/schemas/AdminTotal" } }
+    AdminMetrics:
+      type: object
+      required: [today, week, month, year]
+      properties:
+        today: { $ref: "#/components/schemas/AdminPeriod" }
+        week: { $ref: "#/components/schemas/AdminPeriod" }
+        month: { $ref: "#/components/schemas/AdminPeriod" }
+        year: { $ref: "#/components/schemas/AdminPeriod" }
+    AdminSip:
+      type: object
+      required: [uuid, customer_uuid, customer_name, customer_phone, metal, amount_paise, frequency, run_time, status, failure_count, created_at]
+      properties:
+        uuid: { type: string, format: uuid }
+        customer_uuid: { type: string, format: uuid }
+        customer_name: { type: string }
+        customer_phone: { type: string }
+        metal: { type: string, enum: [gold, silver] }
+        amount_paise: { type: integer, format: int64 }
+        frequency: { type: string, enum: [daily, weekly, monthly] }
+        run_time: { type: string }
+        day_of_week: { type: integer }
+        day_of_month: { type: integer }
+        status: { type: string, enum: [active, paused, cancelled] }
+        failure_count: { type: integer }
+        next_run_at: { type: string, format: date-time }
+        last_outcome: { type: string }
+        created_at: { type: string, format: date-time }
+    AdminSipList:
+      type: object
+      required: [items, next_before]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/AdminSip" } }
+        next_before: { type: string, description: Empty on the last page. }
+    AdminSipOutcome:
+      type: object
+      required: [outcome, count, amount_paise]
+      properties:
+        outcome: { type: string }
+        count: { type: integer, format: int64 }
+        amount_paise: { type: integer, format: int64 }
+    AdminSipDay:
+      type: object
+      required: [date, count, amount_paise, by_outcome]
+      properties:
+        date: { type: string, format: date }
+        count: { type: integer, format: int64 }
+        amount_paise: { type: integer, format: int64 }
+        by_outcome: { type: array, items: { $ref: "#/components/schemas/AdminSipOutcome" } }
+    AdminSipSummary:
+      type: object
+      required: [today, tomorrow]
+      properties:
+        today: { $ref: "#/components/schemas/AdminSipDay" }
+        tomorrow: { $ref: "#/components/schemas/AdminSipDay" }
+    AdminWithdrawal:
+      type: object
+      required: [uuid, status, metal, quantity_mg, payout_type, customer_uuid, customer_name, customer_phone, created_at, expires_at, on_hold]
+      properties:
+        uuid: { type: string, format: uuid }
+        status: { type: string, enum: [requested, accepted] }
+        metal: { type: string, enum: [gold, silver] }
+        quantity_mg: { type: integer, format: int64 }
+        payout_type: { type: string, enum: [cash, coin, ornament_rebate] }
+        customer_uuid: { type: string, format: uuid }
+        customer_name: { type: string }
+        customer_phone: { type: string }
+        created_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time }
+        accepted_at: { type: string, format: date-time }
+        on_hold: { type: boolean }
+    AdminWithdrawalQueue:
+      type: object
+      required: [items, more]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/AdminWithdrawal" } }
+        more: { type: boolean }
+    StaffMember:
+      type: object
+      required: [uuid, email, role, active, two_factor, created_at]
+      properties:
+        uuid: { type: string, format: uuid }
+        email: { type: string }
+        role: { type: string, enum: [owner, counter_staff, accountant] }
+        active: { type: boolean }
+        two_factor: { type: boolean }
+        created_at: { type: string, format: date-time }
+    StaffList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/StaffMember" } }
     PricingValues:
       type: object
       required: [mode, fixed_rate_paise_g, margin_type, margin_value, gst_enabled, gst_bps, weekend_trading]
@@ -5416,7 +5820,7 @@ components:
           format: uuid
         type:
           type: string
-          enum: [missing_credit, credit_without_captured_payment, amount_mismatch, metal_mismatch, duplicate_credit, refunded_but_credited, captured_unrecorded, vendor_order_missing, vendor_order_failed, vendor_order_pending, vendor_order_mismatch]
+          enum: [missing_credit, credit_without_captured_payment, amount_mismatch, metal_mismatch, duplicate_credit, refunded_but_credited, captured_unrecorded, vendor_order_missing, vendor_order_failed, vendor_order_pending, vendor_order_mismatch, vendor_order_reversed_sale]
         severity:
           type: string
           enum: [critical, high, medium]

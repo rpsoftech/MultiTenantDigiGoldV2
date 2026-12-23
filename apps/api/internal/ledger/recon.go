@@ -17,12 +17,19 @@ type OnlineCredit struct {
 	Metal           string
 	AmountPaise     int64
 	QuantityMg      int64
-	// EntryCount is how many credit entries (positive, not reversing) the transaction has. More than one is a double credit.
+	// EntryCount is how many credit entries (positive, not reversing, not reversed) the transaction has. More than one
+	// is a double credit.
 	EntryCount int
+	// Reversed is true when reversing entries took back every credit entry: the metal is no longer credited.
+	Reversed bool
 }
 
 // Reader reads the ledger for reports. It writes nothing.
-type Reader struct{ DB *db.Pool }
+type Reader struct {
+	DB *db.Pool
+	// Now is the clock of the report routes. Nil means time.Now.
+	Now func() time.Time
+}
 
 // OnlineCreditsOn lists the tenant's online purchase credits created in [from, to). The tenant comes from ctx.
 func (r Reader) OnlineCreditsOn(ctx context.Context, from, to time.Time) ([]OnlineCredit, error) {
@@ -35,7 +42,7 @@ func (r Reader) OnlineCreditsOn(ctx context.Context, from, to time.Time) ([]Onli
 		rows, err := ledgerdb.New(tx).ListOnlineCredits(ctx, ledgerdb.ListOnlineCreditsParams{TenantID: tenantID, FromTime: from, ToTime: to})
 		for _, x := range rows {
 			out = append(out, OnlineCredit{Key: x.Key, TransactionUUID: x.TransactionUuid, Metal: x.Metal, AmountPaise: x.AmountPaise,
-				QuantityMg: x.QuantityMg, EntryCount: int(x.EntryCount)})
+				QuantityMg: x.QuantityMg, EntryCount: int(x.EntryCount), Reversed: x.HasReversal && x.EntryCount == 0})
 		}
 		return err
 	})
@@ -56,7 +63,26 @@ func (r Reader) OnlineCreditsByKeys(ctx context.Context, keys []string) ([]Onlin
 		rows, err := ledgerdb.New(tx).ListOnlineCreditsByKeys(ctx, ledgerdb.ListOnlineCreditsByKeysParams{TenantID: tenantID, Keys: keys})
 		for _, x := range rows {
 			out = append(out, OnlineCredit{Key: x.Key, TransactionUUID: x.TransactionUuid, Metal: x.Metal, AmountPaise: x.AmountPaise,
-				QuantityMg: x.QuantityMg, EntryCount: int(x.EntryCount)})
+				QuantityMg: x.QuantityMg, EntryCount: int(x.EntryCount), Reversed: x.HasReversal && x.EntryCount == 0})
+		}
+		return err
+	})
+	return out, err
+}
+
+// OnlineCreditsReversedIn lists the tenant's online purchase credits, of any day, that got a reversing entry in
+// [from, to). The tenant comes from ctx.
+func (r Reader) OnlineCreditsReversedIn(ctx context.Context, from, to time.Time) ([]OnlineCredit, error) {
+	tenantID, ok := db.TenantID(ctx)
+	if !ok {
+		return nil, db.ErrNoTenant
+	}
+	var out []OnlineCredit
+	err := r.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		rows, err := ledgerdb.New(tx).ListOnlineCreditsReversedIn(ctx, ledgerdb.ListOnlineCreditsReversedInParams{TenantID: tenantID, FromTime: from, ToTime: to})
+		for _, x := range rows {
+			out = append(out, OnlineCredit{Key: x.Key, TransactionUUID: x.TransactionUuid, Metal: x.Metal, AmountPaise: x.AmountPaise,
+				QuantityMg: x.QuantityMg, EntryCount: int(x.EntryCount), Reversed: x.HasReversal && x.EntryCount == 0})
 		}
 		return err
 	})
@@ -70,6 +96,8 @@ type Sale struct {
 	QuoteID    int64
 	Metal      string
 	QuantityMg int64
+	// ReversedMg is how much of it reversing entries have taken back, counted up to the end of the window asked for.
+	ReversedMg int64
 }
 
 // SalesOn lists the tenant's completed sales with a quote created in [from, to). The tenant comes from ctx.
@@ -82,7 +110,25 @@ func (r Reader) SalesOn(ctx context.Context, from, to time.Time) ([]Sale, error)
 	err := r.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		rows, err := ledgerdb.New(tx).ListSales(ctx, ledgerdb.ListSalesParams{TenantID: tenantID, FromTime: from, ToTime: to})
 		for _, x := range rows {
-			out = append(out, Sale{TransactionUUID: x.TransactionUuid, QuoteID: x.QuoteID, Metal: x.Metal, QuantityMg: x.QuantityMg})
+			out = append(out, Sale{TransactionUUID: x.TransactionUuid, QuoteID: x.QuoteID, Metal: x.Metal, QuantityMg: x.QuantityMg, ReversedMg: x.ReversedMg})
+		}
+		return err
+	})
+	return out, err
+}
+
+// SalesReversedIn lists the tenant's sales with a quote created before from that got a reversing entry in [from, to).
+// The tenant comes from ctx.
+func (r Reader) SalesReversedIn(ctx context.Context, from, to time.Time) ([]Sale, error) {
+	tenantID, ok := db.TenantID(ctx)
+	if !ok {
+		return nil, db.ErrNoTenant
+	}
+	var out []Sale
+	err := r.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		rows, err := ledgerdb.New(tx).ListSalesReversedIn(ctx, ledgerdb.ListSalesReversedInParams{TenantID: tenantID, FromTime: from, ToTime: to})
+		for _, x := range rows {
+			out = append(out, Sale{TransactionUUID: x.TransactionUuid, QuoteID: x.QuoteID, Metal: x.Metal, QuantityMg: x.QuantityMg, ReversedMg: x.ReversedMg})
 		}
 		return err
 	})

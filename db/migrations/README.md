@@ -60,6 +60,8 @@ are untouched. The ids stay opaque to clients; do not rely on their order or tim
 - 0018 adds shipping: `watermark`, `shipments` and `tenant_keys`, reached only through `changelog.ship_batch`,
   `changelog.record_shipments`, `changelog.tenant_key` and `changelog.put_tenant_key` (security definer). The API role
   has no grants on the tables themselves.
+- 0035 adds retention and export: `changelog.drop_month` (the only way a partition is dropped, after its archive files
+  are checked), `changelog.droppable_months`, `changelog.month_shipments` and `changelog.tenant_id`.
 
 ## Page config (0027)
 

@@ -3,8 +3,9 @@ import { Screen } from './bootstrap';
 import { t } from './i18n';
 
 /**
- * Draws a screen. The shell draws the header, hero and footer of the home page; the customer screens, and with them
- * the links that lead to them, come later. Text is only ever set as text, never as markup.
+ * Draws a screen as a page of its own. The app uses it while there is no shop to show; once there is one, app.ts puts
+ * the customer screens between the header, hero and footer made by `home`. Text is only ever set as text, never as
+ * markup.
  */
 export function render(root: HTMLElement, screen: Screen | { kind: 'not_configured' }): void {
   const doc = root.ownerDocument;
@@ -30,7 +31,7 @@ const MESSAGES = {
   suspended: 'app.suspended',
 } as const;
 
-function home(doc: Document, config: TenantConfig): HTMLElement[] {
+export function home(doc: Document, config: TenantConfig): HTMLElement[] {
   const style = doc.documentElement.style;
   style.setProperty('--primary', config.theme.primaryColor);
   style.setProperty('--bg', config.theme.backgroundColor);
