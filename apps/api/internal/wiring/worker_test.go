@@ -374,7 +374,7 @@ func TestWorkerWithoutOTPSenderStillBuilds(t *testing.T) {
 
 func TestWorkerRefusesUnsafeOTPSender(t *testing.T) {
 	e := newEnv(t)
-	e.cfg.Env = "production"
+	e.cfg.Env, e.cfg.OTPSender = "production", ""
 	e.cfg.OTPSender = "log"
 	c := e.open(t)
 	if _, err := c.NewWorker(); err == nil {
@@ -475,7 +475,11 @@ func TestChangelogArchiveSettingsAreCheckedAtStartup(t *testing.T) {
 		{config.Changelog{Archive: "local", ArchiveDir: "relative/dir", MasterKeys: changelogKeys}, "absolute"},
 		{config.Changelog{Archive: "local", ArchiveDir: dir}, "CHANGELOG_MASTER_KEYS"},
 		{config.Changelog{Archive: "local", ArchiveDir: dir, MasterKeys: "m1:short"}, "CHANGELOG_MASTER_KEYS"},
-		{config.Changelog{Archive: "s3", ArchiveDir: dir, MasterKeys: changelogKeys}, "not supported"},
+		{config.Changelog{Archive: "r2", ArchiveDir: dir, MasterKeys: changelogKeys}, "not supported"},
+		{config.Changelog{Archive: "s3", MasterKeys: changelogKeys}, "CHANGELOG_S3_"},
+		{config.Changelog{Archive: "s3", S3: config.BackupS3{Region: "ap-south-1", Bucket: "b", AccessKeyID: "id",
+			SecretAccessKey: "secret"}}, "CHANGELOG_MASTER_KEYS"},
+		{config.Changelog{HotMonths: 2}, "CHANGELOG_HOT_MONTHS"},
 	} {
 		e.cfg.Changelog = tc.cc
 		_, err := e.open(t).NewWorker()
@@ -485,6 +489,17 @@ func TestChangelogArchiveSettingsAreCheckedAtStartup(t *testing.T) {
 		if err != nil && strings.Contains(err.Error(), "AwMD") {
 			t.Errorf("the error shows key material: %v", err)
 		}
+	}
+}
+
+// In production the bucket must be in India.
+func TestChangelogBucketMustBeInIndiaInProduction(t *testing.T) {
+	e := newEnv(t)
+	e.cfg.Env, e.cfg.OTPSender = "production", ""
+	e.cfg.Changelog = config.Changelog{Archive: "s3", MasterKeys: changelogKeys, S3: config.BackupS3{Region: "us-east-1",
+		Bucket: "b", AccessKeyID: "id", SecretAccessKey: "secret"}}
+	if _, err := e.open(t).NewWorker(); err == nil || !strings.Contains(err.Error(), "not in India") {
+		t.Fatal(err)
 	}
 }
 

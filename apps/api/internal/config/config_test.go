@@ -99,3 +99,31 @@ func TestBackupKeysNeverPrint(t *testing.T) {
 		t.Fatalf("keys printed or bucket lost: %s", s)
 	}
 }
+
+func TestChangelogArchiveSettings(t *testing.T) {
+	const id, secret = "AKIDCHANGELOGID", "changelog-secret-access-key"
+	env := map[string]string{"DATABASE_URL": "postgres://x", "CHANGELOG_ARCHIVE": "S3", "CHANGELOG_S3_BUCKET": "the-log",
+		"CHANGELOG_S3_REGION": "ap-south-1", "CHANGELOG_S3_ENDPOINT": "https://s3.example.test",
+		"CHANGELOG_S3_ACCESS_KEY_ID": id, "CHANGELOG_S3_SECRET_ACCESS_KEY": secret}
+	cfg, err := LoadFrom(lookup(env))
+	want := BackupS3{Endpoint: "https://s3.example.test", Region: "ap-south-1", Bucket: "the-log", AccessKeyID: id, SecretAccessKey: secret}
+	if err != nil || cfg.Changelog.Archive != "s3" || cfg.Changelog.S3 != want || cfg.Changelog.HotMonths != 0 {
+		t.Fatalf("not loaded: %v", err)
+	}
+	var out bytes.Buffer
+	slog.New(slog.NewJSONHandler(&out, nil)).Info("x", "changelog", cfg.Changelog, "cfg", cfg)
+	fmt.Fprintf(&out, "%+v %#v", cfg.Changelog, cfg.Changelog)
+	if s := out.String(); strings.Contains(s, id) || strings.Contains(s, secret) {
+		t.Fatalf("keys printed: %s", s)
+	}
+	env["CHANGELOG_HOT_MONTHS"] = "3"
+	if cfg, err = LoadFrom(lookup(env)); err != nil || cfg.Changelog.HotMonths != 3 {
+		t.Fatal(cfg.Changelog.HotMonths, err)
+	}
+	for _, bad := range []string{"-1", "121", "two", "1.5"} {
+		env["CHANGELOG_HOT_MONTHS"] = bad
+		if _, err := LoadFrom(lookup(env)); err == nil || !strings.Contains(err.Error(), "CHANGELOG_HOT_MONTHS") {
+			t.Errorf("%q: %v", bad, err)
+		}
+	}
+}
