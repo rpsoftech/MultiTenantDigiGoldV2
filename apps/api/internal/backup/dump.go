@@ -80,6 +80,10 @@ func (p PgRestore) Check(ctx context.Context, dump []byte) (RestoreReport, error
 	if p.ScratchURL == "" {
 		return RestoreReport{}, errors.New("backup: no scratch database url for the restore check")
 	}
+	// Without a name the connection would go to the default database, which is then emptied.
+	if databaseName(p.ScratchURL) == "" {
+		return RestoreReport{}, errors.New("backup: the scratch database url must end in /<database name>")
+	}
 	var list, stderr bytes.Buffer
 	ls := exec.CommandContext(ctx, bin, "--list")
 	ls.Stdin, ls.Stdout, ls.Stderr = bytes.NewReader(dump), &list, &stderr

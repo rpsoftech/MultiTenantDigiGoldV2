@@ -40,6 +40,8 @@ func TestS3CheckIndia(t *testing.T) {
 		"plain http":            {Region: "ap-south-1", Endpoint: "http://objects.example.com"},
 		"endpoint with a path":  {Region: "ap-south-1", Endpoint: "https://objects.example.com/bucket"},
 		"credentials in a url ": {Region: "ap-south-1", Endpoint: "https://key:secret@objects.example.com"},
+		"a fragment":            {Region: "ap-south-1", Endpoint: "https://objects.example.com#x"},
+		"an empty fragment":     {Region: "ap-south-1", Endpoint: "https://objects.example.com#"},
 	} {
 		if err := o.CheckIndia(); err == nil {
 			t.Errorf("%s accepted", name)
@@ -65,6 +67,38 @@ func TestS3NeedsEverySetting(t *testing.T) {
 		if _, err := archive.NewS3(o); err == nil {
 			t.Errorf("built without the %s", name)
 		}
+	}
+}
+
+// Stores differ in how they say that an object is not there. A missing bucket must still be an error.
+func TestS3ReadsEveryMissingObjectAsNotFound(t *testing.T) {
+	for _, c := range []struct {
+		code    string
+		missing bool
+	}{{"NoSuchKey", true}, {"NotFound", true}, {"", true}, {"NoSuchBucket", false}} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/xml")
+			// A HEAD answer has no body, this header is how the client library learns the code there.
+			if r.Method == http.MethodHead && c.code != "" {
+				w.Header().Set("x-minio-error-code", c.code)
+			}
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte("<Error><Code>" + c.code + "</Code></Error>"))
+		}))
+		s, err := archive.NewS3(archive.S3Options{Endpoint: srv.URL, Region: "ap-south-1", Bucket: "bucket", AccessKeyID: "k", SecretAccessKey: "s"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx := context.Background()
+		_, getErr := s.Get(ctx, "a/b")
+		if errors.Is(getErr, archive.ErrNotFound) != c.missing || getErr == nil {
+			t.Errorf("get, code %q: %v", c.code, getErr)
+		}
+		ok, existsErr := s.Exists(ctx, "a/b")
+		if ok || (existsErr == nil) != c.missing {
+			t.Errorf("exists, code %q: %v %v", c.code, ok, existsErr)
+		}
+		srv.Close()
 	}
 }
 

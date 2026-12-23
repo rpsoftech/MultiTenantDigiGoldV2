@@ -2,6 +2,7 @@
 package config
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -109,6 +110,21 @@ type BackupS3 struct {
 	AccessKeyID     string
 	SecretAccessKey string
 }
+
+// String, LogValue and MarshalJSON keep the key out of a log line or a response that is handed this value, alone or
+// inside Config.
+func (b BackupS3) String() string {
+	return fmt.Sprintf("endpoint=%q region=%q bucket=%q keys=[redacted]", b.Endpoint, b.Region, b.Bucket)
+}
+
+// GoString implements fmt.GoStringer (the %#v verb).
+func (b BackupS3) GoString() string { return b.String() }
+
+// LogValue implements slog.LogValuer.
+func (b BackupS3) LogValue() slog.Value { return slog.StringValue(b.String()) }
+
+// MarshalJSON implements json.Marshaler.
+func (b BackupS3) MarshalJSON() ([]byte, error) { return json.Marshal(b.String()) }
 
 // KYC picks the verification provider and holds its settings. Provider is a registry name: "setu", or "fake" (local
 // and staging only, it verifies every PAN). Empty disables the KYC routes.

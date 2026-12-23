@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"net/url"
 	"sort"
 	"strings"
@@ -75,7 +76,7 @@ func (o S3Options) endpoint() (*url.URL, error) {
 	u, err := url.Parse(raw)
 	// The value is not echoed: a URL can carry a password.
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil ||
-		(u.Path != "" && u.Path != "/") || u.RawQuery != "" {
+		(u.Path != "" && u.Path != "/") || u.RawQuery != "" || strings.Contains(raw, "#") {
 		return nil, errors.New("the endpoint must be https://host[:port], without path or credentials")
 	}
 	return u, nil
@@ -123,7 +124,12 @@ func (s *S3) fail(op string, err error) error {
 	return redactedError{msg: msg, err: err}
 }
 
-func missing(err error) bool { return minio.ToErrorResponse(err).Code == "NoSuchKey" }
+// missing reports that the object is not there. Some stores answer 404 with another code or with none. A missing
+// bucket is a setup mistake, not a missing object.
+func missing(err error) bool {
+	r := minio.ToErrorResponse(err)
+	return r.Code == "NoSuchKey" || (r.StatusCode == http.StatusNotFound && r.Code != "NoSuchBucket")
+}
 
 // Put uploads body in one request, so an object is either whole or absent. The checksum lets the server refuse bytes
 // that were damaged on the way.
@@ -147,6 +153,9 @@ func (s *S3) Get(ctx context.Context, key string) ([]byte, error) {
 		return nil, err
 	}
 	obj, err := s.client.GetObject(ctx, s.bucket, key, minio.GetObjectOptions{})
+	if missing(err) {
+		return nil, ErrNotFound
+	}
 	if err != nil {
 		return nil, s.fail("get "+key, err)
 	}
