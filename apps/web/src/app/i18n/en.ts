@@ -1,3 +1,5 @@
+import { EN_PAGECONFIG } from './en.pageconfig';
+
 /** English strings. Every user-facing string lives here and is shown through the `t` pipe. */
 export const EN: Record<string, string> = {
   'nav.home': 'Home',
@@ -26,6 +28,7 @@ export const EN: Record<string, string> = {
   'admin.published': 'Published.',
   'admin.rolledBack': 'Rolled back.',
   'admin.error': 'Something went wrong.',
+  ...EN_PAGECONFIG,
 };
 
 Object.assign(EN, {
