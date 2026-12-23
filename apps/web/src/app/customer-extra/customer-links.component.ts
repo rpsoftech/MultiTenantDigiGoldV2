@@ -1,8 +1,9 @@
-import { Component } from '@angular/core';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { Component, inject } from '@angular/core';
+import { Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { ApiClient } from '../api/api-client';
 import { TranslatePipe } from '../i18n/translate.pipe';
 
-/** Links between these customer screens and the vault. */
+/** Links between the customer's screens, and signing out. */
 @Component({
   selector: 'app-customer-links',
   imports: [RouterLink, RouterLinkActive, TranslatePipe],
@@ -11,15 +12,30 @@ import { TranslatePipe } from '../i18n/translate.pipe';
       @for (l of links; track l.path) {
         <a [routerLink]="l.path" routerLinkActive="current" ariaCurrentWhenActive="page">{{ l.key | t }}</a>
       }
+      <button type="button" class="signout" (click)="signOut()">{{ 'nav.signOut' | t }}</button>
     </nav>
   `,
-  styles: `nav { display: flex; flex-wrap: wrap; gap: 1rem; } .current { font-weight: 700; }`,
+  styles: `
+    nav { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
+    .current { font-weight: 700; }
+    button { margin: 0 0 0 auto; }
+  `,
 })
 export class CustomerLinksComponent {
   readonly links = [
     { path: '/vault', key: 'nav.vault' },
+    { path: '/buy', key: 'nav.buy' },
+    { path: '/sip', key: 'nav.sip' },
+    { path: '/withdraw', key: 'nav.withdraw' },
     { path: '/kyc', key: 'kyc.title' },
     { path: '/invoices', key: 'invoices.title' },
     { path: '/support', key: 'support.title' },
   ];
+  private readonly api = inject(ApiClient);
+  private readonly router = inject(Router);
+
+  async signOut(): Promise<void> {
+    await this.api.logout();
+    await this.router.navigateByUrl('/login');
+  }
 }
