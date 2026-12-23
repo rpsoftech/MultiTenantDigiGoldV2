@@ -198,6 +198,7 @@ func TestSIPMonitorAndDaySummary(t *testing.T) {
 	if r := e.Call(t, cust, "POST", "/v1/sips/"+paused+"/pause", "", nil); r.Status != 200 {
 		t.Fatalf("pause: %d %v", r.Status, r.Body)
 	}
+	plan(700_00, map[string]any{"frequency": "weekly", "day_of_week": 3, "run_time": "15:00"}) // Wednesday: today only
 	// A debit already planned and done this morning, and one planned ahead for tomorrow.
 	done := plan(6_000_00, map[string]any{"frequency": "weekly", "day_of_week": 5})
 	for when, outcome := range map[time.Time]string{
@@ -211,7 +212,7 @@ func TestSIPMonitorAndDaySummary(t *testing.T) {
 
 	sum := e.Call(t, owner, "GET", "/v1/admin/sips/summary", "", nil)
 	today, tomorrow := obj(sum.Body, "today"), obj(sum.Body, "tomorrow")
-	if today["date"] != "2026-05-13" || n(today, "count") != 2 || n(today, "amount_paise") != 7_000_00 {
+	if today["date"] != "2026-05-13" || n(today, "count") != 3 || n(today, "amount_paise") != 7_700_00 {
 		t.Errorf("today %v", today)
 	}
 	if tomorrow["date"] != "2026-05-14" || n(tomorrow, "count") != 4 || n(tomorrow, "amount_paise") != 12_000_00 {
@@ -220,12 +221,12 @@ func TestSIPMonitorAndDaySummary(t *testing.T) {
 
 	all := e.Call(t, owner, "GET", "/v1/admin/sips", "", nil)
 	items := list(t, all, "items")
-	if len(items) != 6 || items[0]["uuid"] != done || items[0]["last_outcome"] != "skipped_holiday" || items[0]["customer_phone"] != "9876520003" || all.Str("next_before") != "" {
+	if len(items) != 7 || items[0]["uuid"] != done || items[0]["last_outcome"] != "skipped_holiday" || items[0]["customer_phone"] != "9876520003" || all.Str("next_before") != "" {
 		t.Fatalf("monitor %v", all.Body)
 	}
 	seen := map[any]bool{}
 	before := ""
-	for range 4 {
+	for range 5 {
 		r := e.Call(t, owner, "GET", "/v1/admin/sips?limit=2&before="+before, "", nil)
 		for _, it := range list(t, r, "items") {
 			seen[it["uuid"]] = true
@@ -234,10 +235,10 @@ func TestSIPMonitorAndDaySummary(t *testing.T) {
 			break
 		}
 	}
-	if len(seen) != 6 {
+	if len(seen) != 7 {
 		t.Errorf("pages gave %d plans", len(seen))
 	}
-	for q, want := range map[string]int{"status=paused": 1, "status=active": 5, "failing=true": 1} {
+	for q, want := range map[string]int{"status=paused": 1, "status=active": 6, "failing=true": 1} {
 		if got := list(t, e.Call(t, owner, "GET", "/v1/admin/sips?"+q, "", nil), "items"); len(got) != want {
 			t.Errorf("%s: %d plans, want %d", q, len(got), want)
 		}
