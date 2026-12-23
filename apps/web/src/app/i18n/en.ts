@@ -1,3 +1,4 @@
+import { EN_INVOICES } from './en.invoices';
 import { CUSTOMER_EXTRA_EN } from './en.customer-extra';
 
 /** English strings. Every user-facing string lives here and is shown through the `t` pipe. */
@@ -409,6 +410,19 @@ Object.assign(EN, {
   'error.invalidWebhook': 'This address was not accepted. Use a public https address without a question mark or #. A shop can have 20.',
   'error.secretsUnavailable': 'This is not set up on the server yet. Contact support.',
   'error.notResendable': 'This cannot be sent again while it is still being tried, or while its address is off.',
+
+  'password.title': 'Change password',
+  'password.intro': 'Your other devices are signed out when the password changes. This one stays signed in.',
+  'password.current': 'Current password',
+  'password.new': 'New password (at least 10 characters)',
+  'password.again': 'New password again',
+  'password.save': 'Change password',
+  'password.saved': 'Password changed.',
+  'error.wrongPassword': 'The current password is wrong.',
+  'error.weakPassword': 'Use a new password of at least 10 characters.',
+  'error.samePassword': 'The new password must be different from the current one.',
+  'error.passwordMismatch': 'The two new passwords do not match.',
 });
 
+Object.assign(EN, EN_INVOICES);
 Object.assign(EN, { ...CUSTOMER_EXTRA_EN });

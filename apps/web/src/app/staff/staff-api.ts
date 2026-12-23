@@ -46,6 +46,11 @@ export class StaffApi {
     }
   }
 
+  /** The server signs every other session of this account out and keeps this one. */
+  changePassword(current: string, next: string): Promise<void> {
+    return this.call<void>('POST', '/v1/auth/staff/password', { current_password: current, new_password: next });
+  }
+
   pricing(): Promise<PricingSettings[]> {
     return this.call<{ items: PricingSettings[] }>('GET', '/v1/admin/pricing').then((r) => r.items);
   }

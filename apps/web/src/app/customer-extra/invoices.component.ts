@@ -26,37 +26,37 @@ const KEYS = {
   template: `
     <main class="cs">
       <app-customer-links />
-      <h1>{{ 'invoices.title' | t }}</h1>
+      <h1>{{ 'myInvoices.title' | t }}</h1>
       <app-error-banner [messageKey]="page.error()" />
 
       <form class="issue-invoice" (submit)="$event.preventDefault(); issueInvoice(transaction())" novalidate>
-        <label for="inv-tx">{{ 'invoices.transaction' | t }}</label>
+        <label for="inv-tx">{{ 'myInvoices.transaction' | t }}</label>
         <input id="inv-tx" autocomplete="off" [value]="transaction()" (input)="transaction.set($any($event.target).value)" />
-        <button type="submit" [disabled]="page.busy()">{{ 'invoices.issue' | t }}</button>
+        <button type="submit" [disabled]="page.busy()">{{ 'myInvoices.issue' | t }}</button>
       </form>
 
       @if (invoices(); as list) {
         @if (!list.length) {
-          <p>{{ 'invoices.empty' | t }}</p>
+          <p>{{ 'myInvoices.empty' | t }}</p>
         }
         @for (i of list; track i.uuid) {
           <section [attr.data-invoice]="i.uuid">
             <h2><span data-value>{{ i.number }}</span></h2>
-            <p>{{ 'invoices.kind.' + i.kind | t }} · <time>{{ i.issued_at | date: 'd MMM y' : '+0530' }}</time> ·
+            <p>{{ 'myInvoices.kind.' + i.kind | t }} · <time>{{ i.issued_at | date: 'd MMM y' : '+0530' }}</time> ·
               {{ money(i.total_paise) }} · {{ mg(i.quantity_mg) }} · {{ 'metal.' + i.metal | t }}</p>
-            <button type="button" class="details" [disabled]="page.busy()" (click)="show(i.uuid)">{{ 'invoices.details' | t }}</button>
-            <button type="button" class="pdf secondary" (click)="download('invoices', i.uuid)">{{ 'invoices.pdf' | t }}</button>
+            <button type="button" class="details" [disabled]="page.busy()" (click)="show(i.uuid)">{{ 'myInvoices.details' | t }}</button>
+            <button type="button" class="pdf secondary" (click)="download('invoices', i.uuid)">{{ 'myInvoices.pdf' | t }}</button>
             @if (links()[i.uuid]; as url) {
-              <a [href]="url" download>{{ 'invoices.open' | t }}</a>
+              <a [href]="url" download>{{ 'myInvoices.open' | t }}</a>
             }
             @if (detail()?.uuid === i.uuid) {
               <dl class="cs-rows">
-                <div><dt>{{ 'invoices.seller' | t }}</dt><dd data-value>{{ detail()!.seller['name'] }} {{ detail()!.seller['gstin'] }}</dd></div>
-                <div><dt>{{ 'invoices.buyer' | t }}</dt><dd data-value>{{ detail()!.buyer['name'] }}</dd></div>
-                <div><dt>{{ 'invoices.taxable' | t }}</dt><dd>{{ money(detail()!.tax.taxable_paise) }}</dd></div>
-                <div><dt>{{ 'invoices.cgst' | t }}</dt><dd>{{ money(detail()!.tax.cgst_paise) }}</dd></div>
-                <div><dt>{{ 'invoices.sgst' | t }}</dt><dd>{{ money(detail()!.tax.sgst_paise) }}</dd></div>
-                <div><dt>{{ 'invoices.igst' | t }}</dt><dd>{{ money(detail()!.tax.igst_paise) }}</dd></div>
+                <div><dt>{{ 'myInvoices.seller' | t }}</dt><dd data-value>{{ detail()!.seller['name'] }} {{ detail()!.seller['gstin'] }}</dd></div>
+                <div><dt>{{ 'myInvoices.buyer' | t }}</dt><dd data-value>{{ detail()!.buyer['name'] }}</dd></div>
+                <div><dt>{{ 'myInvoices.taxable' | t }}</dt><dd>{{ money(detail()!.tax.taxable_paise) }}</dd></div>
+                <div><dt>{{ 'myInvoices.cgst' | t }}</dt><dd>{{ money(detail()!.tax.cgst_paise) }}</dd></div>
+                <div><dt>{{ 'myInvoices.sgst' | t }}</dt><dd>{{ money(detail()!.tax.sgst_paise) }}</dd></div>
+                <div><dt>{{ 'myInvoices.igst' | t }}</dt><dd>{{ money(detail()!.tax.igst_paise) }}</dd></div>
               </dl>
             }
           </section>
@@ -82,9 +82,9 @@ const KEYS = {
             <p>{{ 'metal.gold' | t }}: {{ mg(s.gold.opening_mg) }} → {{ mg(s.gold.closing_mg) }}</p>
             <p>{{ 'metal.silver' | t }}: {{ mg(s.silver.opening_mg) }} → {{ mg(s.silver.closing_mg) }}</p>
             <button type="button" class="details" [disabled]="page.busy()" (click)="lines(s.uuid)">{{ 'statements.lines' | t }}</button>
-            <button type="button" class="pdf secondary" (click)="download('statements', s.uuid)">{{ 'invoices.pdf' | t }}</button>
+            <button type="button" class="pdf secondary" (click)="download('statements', s.uuid)">{{ 'myInvoices.pdf' | t }}</button>
             @if (links()[s.uuid]; as url) {
-              <a [href]="url" download>{{ 'invoices.open' | t }}</a>
+              <a [href]="url" download>{{ 'myInvoices.open' | t }}</a>
             }
             @if (opened()?.uuid === s.uuid) {
               <ul>
@@ -95,7 +95,7 @@ const KEYS = {
                     {{ money(l.amount_paise) }} · <code data-value>{{ l.transaction_uuid }}</code>
                     @if (l.quantity_mg > 0 && l.type !== 'adjustment') {
                       <button type="button" class="line-invoice" [disabled]="page.busy()" (click)="issueInvoice(l.transaction_uuid)">
-                        {{ 'invoices.issue' | t }}
+                        {{ 'myInvoices.issue' | t }}
                       </button>
                     }
                   </li>

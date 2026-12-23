@@ -899,6 +899,67 @@ paths:
                   error:
                     code: rate_limited
                     message: too many attempts, try again later
+  /v1/auth/staff/password:
+    post:
+        tags: [Auth]
+        operationId: staffChangePassword
+        summary: Change the own password
+        description: |
+          A signed in staff member replaces their password by giving the current one. The session that makes the call
+          stays signed in; every other session of the account ends, and so does any sign in waiting at the second step.
+          A platform admin acting for the shop cannot use this (`403`).
+        security:
+          - bearerAuth: []
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffPasswordChange"
+              example: {current_password: "the current passphrase", new_password: "a much better passphrase"}
+        responses:
+          "204":
+            description: The password is changed.
+          "400":
+            description: The body is invalid (`bad_request`), the current password is wrong (`wrong_password`), the new one is shorter than 10 characters (`weak_password`) or is the current one (`same_password`). A wrong current password counts against the limits below.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: wrong_password
+                    message: the current password is wrong
+          "401":
+            description: No valid session (`unauthorized`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: unauthorized
+                    message: sign in required
+          "403":
+            description: Not a staff session (`forbidden`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: forbidden
+                    message: not allowed
+          "429":
+            description: Too many wrong current passwords (`rate_limited`). The `Retry-After` header says how many seconds to wait. The limits are 5 per staff member and 20 per client address in 15 minutes.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: rate_limited
+                    message: too many attempts, try again later
   /v1/auth/customer/otp/request:
     post:
         tags: [Auth]
@@ -6834,6 +6895,15 @@ components:
       properties:
         code:
           type: string
+    StaffPasswordChange:
+      type: object
+      required: [current_password, new_password]
+      properties:
+        current_password:
+          type: string
+        new_password:
+          type: string
+          minLength: 10
     TotpEnrollment:
       type: object
       required: [secret, otpauth_uri]
