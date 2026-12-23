@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fetchPageConfig, FetchError } from './page-config';
+import { fetchPageConfig, FetchError, parseLive } from './page-config';
 import { body, OTHER_TENANT, reply, TENANT } from './testing';
 
 const run = (response: Response | Error, timeoutMs?: number) => {
@@ -51,9 +51,32 @@ describe('fetchPageConfig', () => {
     await expect(run(new TypeError('offline')).answer).rejects.toEqual(new FetchError('offline', true));
   });
 
-  it('gives up on a request that never answers', async () => {
-    const fetch = () => new Promise<Response>(() => {});
+  it('gives up on a request that never answers, and aborts it', async () => {
+    let signal: AbortSignal | null | undefined;
+    const fetch = (_: unknown, init?: RequestInit) => {
+      signal = init?.signal;
+      return new Promise<Response>(() => {});
+    };
     const answer = fetchPageConfig({ apiOrigin: 'https://api.test', tenantId: TENANT, fetch, timeoutMs: 5 });
     await expect(answer).rejects.toThrow('timed out');
+    expect(signal?.aborted).toBe(true);
+  });
+
+  it('leaves an answered request alone', async () => {
+    const { fetch, answer } = run(reply(200, body()), 5);
+    await answer;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(init.signal!.aborted).toBe(false);
+  });
+});
+
+describe('parseLive', () => {
+  it('compares tenant ids without regard to case', () => {
+    expect(parseLive(body(TENANT), TENANT.toUpperCase())).not.toBeNull();
+  });
+
+  it.each([NaN, Infinity, -1, 1.5])('refuses version %s', (version) => {
+    expect(parseLive(body(TENANT, version), TENANT)).toBeNull();
   });
 });

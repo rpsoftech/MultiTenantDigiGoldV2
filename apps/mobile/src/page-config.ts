@@ -27,12 +27,14 @@ export class FetchError extends Error {
 export function parseLive(data: unknown, tenantId: string): LivePageConfig | null {
   if (typeof data !== 'object' || data === null) return null;
   const d = data as Record<string, unknown>;
-  if (typeof d['tenant_id'] !== 'string' || d['tenant_id'].toLowerCase() !== tenantId) return null;
-  if (typeof d['version'] !== 'number' || typeof d['config'] !== 'object' || d['config'] === null) return null;
+  if (typeof d['tenant_id'] !== 'string' || d['tenant_id'].toLowerCase() !== tenantId.toLowerCase()) return null;
+  const version = d['version'];
+  if (typeof version !== 'number' || !Number.isInteger(version) || version < 0) return null;
+  if (typeof d['config'] !== 'object' || d['config'] === null) return null;
   try {
     const config = migrateConfig(d['config'] as Record<string, unknown>);
     if (!validateConfig(config).valid) return null;
-    return { tenantId, version: d['version'], config };
+    return { tenantId, version, config };
   } catch {
     return null;
   }
@@ -53,12 +55,16 @@ export async function fetchPageConfig(options: FetchOptions): Promise<Answer> {
   let status: number;
   let body: unknown;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  // The native request layer does not promise to honour an abort signal, so the wait is bounded here.
+  const abort = new AbortController();
+  // Aborting frees the connection. The native request layer may ignore the signal, so the wait is bounded here too.
   const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error('timed out')), timeoutMs);
+    timer = setTimeout(() => {
+      reject(new Error('timed out'));
+      abort.abort();
+    }, timeoutMs);
   });
   try {
-    const response = await Promise.race([options.fetch(url, { headers: { accept: 'application/json' } }), timeout]);
+    const response = await Promise.race([options.fetch(url, { headers: { accept: 'application/json' }, signal: abort.signal }), timeout]);
     status = response.status;
     body = await Promise.race([response.json().catch(() => null), timeout]);
   } catch (error) {
