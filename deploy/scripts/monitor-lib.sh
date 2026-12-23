@@ -11,9 +11,12 @@
 #   ALERT_REPEAT_CRITICAL       seconds between repeats while it stays critical (default 3600).
 #   ALERT_REPEAT_WARNING        the same for warnings (default 86400).
 #   STATE_DIR                   where alert state is kept (default /var/tmp/digigold-monitor-<script>).
+#   MONITOR_HEARTBEAT_URL       optional. Called after each run that could deliver its messages, so that a service
+#                               elsewhere notices a monitor that stopped. It is a secret and is never printed.
 
 # The exit code of the script that sources this file.
 MONITOR_FAILED=0
+MONITOR_UNSENT=0
 
 monitor_die() {
   echo "monitor: $*" >&2
@@ -50,6 +53,13 @@ monitor_init() { # args: script-name [env-file]
   fi
 }
 
+# One "url" line for curl --config, which reads backslashes and quotes inside the value as escapes.
+monitor_curl_url() { # args: url
+  local url="${1//\\/\\\\}"
+  url="${url//\"/\\\"}"
+  printf 'url = "%s"\n' "$url"
+}
+
 # Posts one message. The webhook address is read by curl from stdin, so it is not in the process list.
 monitor_send() { # args: severity text
   local url="$ALERT_WEBHOOK_URL" text="$2"
@@ -57,12 +67,13 @@ monitor_send() { # args: severity text
   text="${text//\\/\\\\}"
   text="${text//\"/\\\"}"
   text="$(printf '%s' "$text" | tr '[:cntrl:]' ' ')"
-  if printf 'url = "%s"\n' "$url" | curl -sS --fail -o /dev/null --max-time 10 --retry 2 \
+  if monitor_curl_url "$url" | curl -sS --fail -o /dev/null --max-time 10 --retry 2 \
     -H 'Content-Type: application/json' --data "{\"$ALERT_WEBHOOK_FIELD\":\"$text\"}" --config - 2> /dev/null; then
     return 0
   fi
   echo "monitor: the chat webhook did not accept the message" >&2
   MONITOR_FAILED=1
+  MONITOR_UNSENT=1
   return 1
 }
 
@@ -107,6 +118,16 @@ monitor_fail() { # args: key alert-id critical|warning message
     fi
   fi
   printf '%s %s %s\n' "$fails" "$last" "$sent" > "$file"
+}
+
+# The end of a run. No heartbeat when a message was refused: the silence then reports what the chat cannot.
+monitor_finish() {
+  if [[ -n "${MONITOR_HEARTBEAT_URL:-}" ]] && ((MONITOR_UNSENT == 0)); then
+    monitor_curl_url "$MONITOR_HEARTBEAT_URL" \
+      | curl -sS --fail -o /dev/null --max-time 10 --retry 2 --config - 2> /dev/null \
+      || echo "monitor: heartbeat not sent" >&2
+  fi
+  exit "$MONITOR_FAILED"
 }
 
 monitor_test_alert() {

@@ -94,4 +94,4 @@ for entry in ${hosts[@]+"${hosts[@]}"}; do
   fi
 done
 
-exit "$MONITOR_FAILED"
+monitor_finish

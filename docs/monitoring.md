@@ -1,11 +1,11 @@
 # Monitoring and alerts
 
-Issue #134, part of #70. Two small shell scripts run by cron and post to a chat channel. Nothing else to install.
+Issues #70 and #134. Two small shell scripts run by cron and post to a chat channel. Nothing else to install.
 
 | Where | Script | Checks | Alerts |
 |---|---|---|---|
 | A second server | `deploy/scripts/monitor-external.sh` | each URL answers 2xx; certificates are not about to end | `uptime`, `certificate` |
-| The app server | `deploy/scripts/monitor-host.sh` | disk, memory, containers | `disk`, `memory`, `container`, `docker` |
+| The app server | `deploy/scripts/monitor-host.sh` | disk space and inodes, memory, containers | `disk`, `memory`, `container`, `docker` |
 
 The second server must not be the app server, and should be at another provider or at least on another machine: a dead
 server cannot report itself.
@@ -25,6 +25,20 @@ server cannot report itself.
 
 The webhook is any incoming webhook that takes a JSON body with one text field: Slack, Mattermost and Google Chat
 (`ALERT_WEBHOOK_FIELD=text`), Discord (`content`). Its address is a secret: it stays in the env file on the server.
+
+What raises each alert. The rules above apply to the scripts; the severity of a silent dead man check is set in the
+service that holds it.
+
+| Alert | Raised by | `WARNING` | `CRITICAL` |
+|---|---|---|---|
+| [uptime](#alert-uptime) | external script | never | no 2xx answer |
+| [certificate](#alert-certificate) | external script | ends within 21 days | ends within 7 days, expired or none presented |
+| [disk](#alert-disk) | host script | space or inodes 80% used | 90% used, or space cannot be read |
+| [memory](#alert-memory) | host script | 85% used, or cannot be read | 95% used |
+| [container](#alert-container) | host script | never | missing, not running, unhealthy or restarted |
+| [docker](#alert-docker) | host script | never | the daemon does not answer |
+| [heartbeat](#alert-heartbeat) | dead man service | export silent | worker or backup silent |
+| [monitor](#alert-monitor) | dead man service | app server monitor silent | second server monitor silent |
 
 ## Set up
 
@@ -89,12 +103,24 @@ again (`docker start digigold-rates-1`) and wait for `RECOVERED`.
 
 ## Known limits
 
-- Nothing alerts when a monitor script itself stops (cron off, second server down): the heartbeats come from the worker
-  and the backup jobs only. Send a test message once a week.
+- A stopped monitor (cron off, second server down) is only noticed with `MONITOR_HEARTBEAT_URL` set.
+- The heartbeat of a monitor does not prove that the chat webhook works while there is nothing to send. Send a test
+  message once a week.
+- A single restart between two runs raises no alert: a check must fail `ALERT_AFTER` times in a row.
 - A heartbeat shows that a job passes, not what each run did. Look for `ALERT` lines in the worker log
   ([backups.md](backups.md#operations)).
 
 ## Heartbeats
+
+### Of the monitor scripts
+
+Set `MONITOR_HEARTBEAT_URL` in `host.env` and in `external.env`, each to its own check of a dead man service (see
+below). The script calls it at the end of every run, also when a check failed, but not when the chat webhook refused a
+message. Set the check to expect a call as often as the cron entry runs and to alert after 15 minutes (app server, every
+5 minutes) or 10 minutes (second server, every 2 minutes). The service must be on neither server. A run with broken
+settings sends nothing, so it is reported too.
+
+### Of the worker and backups
 
 A server check cannot see a job that stopped doing its work, and nothing on a dead server can say so. The worker
 therefore calls an address while it works, and a service outside the app server alerts when the calls stop. Any dead
@@ -142,7 +168,8 @@ An address does not answer, or answers with an error. Critical.
 4. `400` on a tenant domain: the api does not know the domain, or the tenant was removed.
 5. Began right after a deploy: `deploy/scripts/rollback.sh <staging|production>`
    ([deployment.md](deployment.md#rollback)).
-6. Database or redis down: `curl http://127.0.0.1:8080/readyz` on the app server says which. Check the provider.
+6. Database or redis down: `curl http://127.0.0.1:8080/readyz` on the app server says which (use `API_PORT` of
+   `.env` when it is set). Check the provider.
 
 ## Alert: certificate
 
@@ -168,6 +195,8 @@ A filesystem is filling up (warning 80%, critical 90%). A full disk stops the da
 4. Backup folder or change log archive: do not delete files by hand. Retention removes old backups; the archive is
    needed for audit. Move to a bigger disk.
 5. System logs: `journalctl --vacuum-size=500M`.
+6. Inodes used up (`df -i`) with space left: something writes many small files.
+   `du --inodes -x --max-depth=2 / | sort -n | tail` finds it.
 
 ## Alert: memory
 
@@ -180,7 +209,9 @@ Memory is nearly used up (warning 85%, critical 95%). Next the kernel kills a pr
 
 ## Alert: container
 
-A service has no container, is not running, is restarting or is unhealthy. Critical.
+A service has no container, is not running, is restarting, is unhealthy or was restarted by docker since the last check.
+Critical. After restarts the container may look healthy: `docker inspect --format '{{.RestartCount}}' <container>` and
+`compose logs` show the crashes.
 
 1. `compose ps` and `compose logs --tail 200 <service>`. A missing setting or a database that cannot be reached is
    usually in the last lines.
@@ -205,6 +236,17 @@ A check stopped being called. Critical for the worker (one time codes and SIP ru
    access from the server and the check service itself.
 5. No log line at all and everything runs: the address in the container is empty or old. Restart the worker after a
    change to `.env`.
+
+## Alert: monitor
+
+A monitor script stopped calling its dead man check. While it lasts, nothing watches that part.
+
+1. Log in to the server of that monitor. A server that cannot be reached is the reason: check the provider console.
+2. `journalctl -t digigold-monitor --since -1h`. Nothing there: cron is off or `/etc/cron.d/digigold-monitor` is gone.
+3. `monitor: set ...` or `... is not installed`: fix the env file or install the tool, then run the script by hand.
+4. `the chat webhook did not accept the message`: the webhook was removed or changed. Put the new one in the env file
+   and send `--test-alert`. Alerts that are waiting go out on the next run.
+5. `monitor: heartbeat not sent`: check the address in the env file, outbound access and the check service.
 
 ## Alert: docker
 
