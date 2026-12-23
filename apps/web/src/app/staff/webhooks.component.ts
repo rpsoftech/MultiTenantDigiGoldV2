@@ -154,7 +154,7 @@ export class WebhooksComponent {
     if (this.page.busy() || (!f.uuid && this.secret() !== null)) return;
     this.notice.set(null);
     const body = { url: f.url.trim(), description: f.description.trim(), event_types: f.types };
-    if (!body.url.startsWith('https://')) return this.page.error.set('error.invalidWebhook');
+    if (!/^https:\/\//i.test(body.url)) return this.page.error.set('error.invalidWebhook');
     await this.page.change(async () => {
       if (f.uuid) {
         await this.api.updateWebhook(f.uuid, body);

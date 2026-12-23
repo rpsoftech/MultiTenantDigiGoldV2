@@ -444,3 +444,112 @@ describe('WebhooksComponent', () => {
     expect(el.textContent).toContain('⟦error.notResendable⟧');
   });
 });
+
+const never = () => new Promise<never>(() => undefined);
+
+describe('late answers and second clicks', () => {
+  const second: WebhookDelivery = { ...delivery, uuid: 'd2' };
+  const detail = (d: WebhookDelivery) => ({ ...d, attempt_log: [] });
+
+  it('a slow refetch after sending again does not replace a filter chosen since', async () => {
+    let release!: (items: WebhookDelivery[]) => void;
+    const api = hooks({ resendDelivery: vi.fn().mockResolvedValue(undefined) });
+    const { f, el } = setup(WebhooksComponent, api);
+    await settle(f);
+    await settle(f);
+    api.deliveries.mockReturnValueOnce(new Promise((r) => (release = r))).mockResolvedValue([]);
+    q(el, '.resend').click();
+    await settle(f);
+    choose(el, '#dl-status', 'pending');
+    await settle(f);
+    release([delivery]);
+    await settle(f);
+    expect(el.querySelector('[data-delivery]')).toBeNull();
+  });
+
+  it('the tries asked for last are the ones shown, and closing them stays closed', async () => {
+    const releases: (() => void)[] = [];
+    const api = hooks({
+      delivery: vi.fn((uuid: string) =>
+        new Promise((r) => releases.push(() => r(detail(uuid === 'd1' ? delivery : second))))),
+    });
+    api.deliveries.mockResolvedValue([delivery, second]);
+    const { f, el } = setup(WebhooksComponent, api);
+    await settle(f);
+    await settle(f);
+    const tries = (d: string) => q(el, `[data-delivery=${d}] .details`);
+    tries('d1').click();
+    tries('d2').click();
+    releases[1]();
+    await settle(f);
+    releases[0]();
+    await settle(f);
+    expect(el.querySelector('[data-delivery=d2] ol')).not.toBeNull();
+    expect(el.querySelector('[data-delivery=d1] ol')).toBeNull();
+
+    tries('d1').click();
+    tries('d2').click(); // closes what is open
+    releases[2]();
+    await settle(f);
+    expect(el.querySelector('ol')).toBeNull();
+  });
+
+  it('a second change while one is on its way does nothing', async () => {
+    const api = {
+      providerConfigs: vi.fn().mockResolvedValue([razorpay]),
+      setProviderConfig: vi.fn(never),
+      revokeProviderConfig: vi.fn(never),
+    };
+    const { f } = setup(ProviderConfigsComponent, api);
+    await settle(f);
+    const c = f.componentInstance;
+    c.type('payment', 'key_id', 'i');
+    c.type('payment', 'key_secret', 's');
+    void c.save('payment');
+    c.problem.set({ kind: 'erp', key: 'error.requiredFields' });
+    void c.save('payment');
+    void c.revoke('payment');
+    expect(api.setProviderConfig).toHaveBeenCalledTimes(1);
+    expect(api.revokeProviderConfig).not.toHaveBeenCalled();
+    // The ignored clicks leave the messages on screen as they were.
+    expect(c.problem()).toEqual({ kind: 'erp', key: 'error.requiredFields' });
+  });
+
+  it('sends one request for a double click on keys and addresses', async () => {
+    const keys = {
+      apiKeys: vi.fn().mockResolvedValue({ items: [key], scopes: ['webhooks:read'] }),
+      createApiKey: vi.fn(never),
+    };
+    const k = setup(ApiKeysComponent, keys);
+    await settle(k.f);
+    k.f.componentInstance.name.set('n');
+    k.f.componentInstance.toggle('webhooks:read');
+    void k.f.componentInstance.create();
+    void k.f.componentInstance.create();
+    expect(keys.createApiKey).toHaveBeenCalledTimes(1);
+
+    TestBed.resetTestingModule();
+    const api = hooks({ createWebhook: vi.fn(never) });
+    const w = setup(WebhooksComponent, api);
+    await settle(w.f);
+    w.f.componentInstance.edit({ url: 'HTTPS://shop.example/in' });
+    void w.f.componentInstance.save();
+    void w.f.componentInstance.save();
+    expect(api.createWebhook).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells a non owner why keys and addresses are not shown', async () => {
+    const refused = () => vi.fn().mockRejectedValue(new ApiError(403, 'forbidden'));
+    const screens: [Type<unknown>, object][] = [
+      [ApiKeysComponent, { apiKeys: refused() }],
+      [WebhooksComponent, { webhooks: refused(), deliveries: refused() }],
+    ];
+    for (const [component, api] of screens) {
+      TestBed.resetTestingModule();
+      const { f, el } = setup(component, api);
+      await settle(f);
+      expect(el.textContent).toContain('⟦error.ownerOnly⟧');
+      expect(el.querySelector('form')).toBeNull();
+    }
+  });
+});

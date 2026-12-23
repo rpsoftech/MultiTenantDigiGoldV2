@@ -151,6 +151,7 @@ export class ProviderConfigsComponent {
   }
 
   async revoke(kind: ProviderKind): Promise<void> {
+    if (this.page.busy()) return;
     this.saved.set(null);
     this.problem.set(null);
     await this.page.change(async () => {

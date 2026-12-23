@@ -91,6 +91,7 @@ export class WebhookDeliveriesComponent {
   private readonly api = inject(IntegrationsApi);
   readonly page = staffPage('/admin/webhooks');
   private latest = 0;
+  private opened = 0;
 
   constructor() {
     if (this.page.open()) void this.load();
@@ -112,15 +113,21 @@ export class WebhookDeliveriesComponent {
   }
 
   async toggle(d: WebhookDelivery): Promise<void> {
+    // Every click counts, closing too: an answer asked for before it is no longer wanted.
+    const asked = ++this.opened;
     if (this.detail()?.uuid === d.uuid) return this.detail.set(null);
-    await this.page.attempt(async () => this.detail.set(await this.api.delivery(d.uuid)), KEYS);
+    await this.page.attempt(async () => {
+      const detail = await this.api.delivery(d.uuid);
+      if (asked === this.opened) this.detail.set(detail);
+    }, KEYS);
   }
 
   async resend(d: WebhookDelivery): Promise<void> {
     await this.page.change(async () => {
       await this.api.resendDelivery(d.uuid);
+      this.opened++;
       this.detail.set(null);
-      this.items.set(await this.api.deliveries(this.endpoint(), this.status()));
+      await this.load();
     }, KEYS);
   }
 }
