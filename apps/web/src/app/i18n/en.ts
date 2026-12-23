@@ -1,5 +1,6 @@
 import { EN_INVOICES } from './en.invoices';
 import { CUSTOMER_EXTRA_EN } from './en.customer-extra';
+import { EN_SHOP } from './en.shop';
 
 /** English strings. Every user-facing string lives here and is shown through the `t` pipe. */
 export const EN: Record<string, string> = {
@@ -426,3 +427,4 @@ Object.assign(EN, {
 
 Object.assign(EN, EN_INVOICES);
 Object.assign(EN, { ...CUSTOMER_EXTRA_EN });
+Object.assign(EN, EN_SHOP);
