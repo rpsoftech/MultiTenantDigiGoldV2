@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { ApiClient } from './api-client';
+import { ApiError } from './api-error';
 import { Balance, PassbookEntry, PaymentProof, Purchase, PurchaseRequest, Sip, SipRequest } from './types';
 import type { VaultApi } from './vault-api';
 
@@ -17,8 +18,14 @@ export class HttpVaultApi implements VaultApi {
     return this.api.call<{ entries: PassbookEntry[] }>('GET', `/v1/wallet/passbook${query}`).then((r) => r.entries);
   }
 
+  /**
+   * A server that holds no shop credentials at all leaves the purchase routes out, so a 404 here means the same as a
+   * shop without a gateway.
+   */
   createPurchase(req: PurchaseRequest, idempotencyKey: string): Promise<Purchase> {
-    return this.api.call<Purchase>('POST', '/v1/purchases', req, true, { 'Idempotency-Key': idempotencyKey });
+    return this.api.call<Purchase>('POST', '/v1/purchases', req, true, { 'Idempotency-Key': idempotencyKey }).catch((e) => {
+      throw e instanceof ApiError && e.status === 404 ? new ApiError(404, 'payment_not_configured') : e;
+    });
   }
 
   getPurchase(uuid: string): Promise<Purchase> {
