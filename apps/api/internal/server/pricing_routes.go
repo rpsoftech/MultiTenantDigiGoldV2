@@ -7,6 +7,10 @@ import (
 
 // registerPricing mounts the pricing endpoints under /v1. It does nothing when pricing is not configured.
 func registerPricing(v1 fiber.Router, d Deps) {
+	// Settings do not need the rate cache, so they are served even when prices are not.
+	if d.PricingAdmin != nil && d.Auth != nil {
+		pricing.AdminRoutes(v1, d.PricingAdmin, d.Auth, d.Logger)
+	}
 	if d.Pricing == nil {
 		return
 	}

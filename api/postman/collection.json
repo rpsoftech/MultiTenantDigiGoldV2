@@ -3269,6 +3269,400 @@
               "_postman_previewlanguage": "json"
             }
           ]
+        },
+        {
+          "name": "Pricing settings of the shop (owner)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/pricing",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "pricing"
+              ]
+            },
+            "description": "Pricing settings of the shop (owner)\n\nOne item per metal that has settings. A new shop has none and shows no prices."
+          },
+          "response": [
+            {
+              "name": "200 The settings.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/pricing",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "pricing"
+                  ]
+                },
+                "description": "Pricing settings of the shop (owner)\n\nOne item per metal that has settings. A new shop has none and shows no prices."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/pricing",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "pricing"
+                  ]
+                },
+                "description": "Pricing settings of the shop (owner)\n\nOne item per metal that has settings. A new shop has none and shows no prices."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/pricing",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "pricing"
+                  ]
+                },
+                "description": "Pricing settings of the shop (owner)\n\nOne item per metal that has settings. A new shop has none and shows no prices."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "Save one metal's pricing settings (owner)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/pricing/:metal",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "pricing",
+                ":metal"
+              ],
+              "variable": [
+                {
+                  "key": "metal",
+                  "value": "gold",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Save one metal's pricing settings (owner)\n\nEvery field is required. `base_updated_at` is `updated_at` of the settings the change was made from, or null when\nthe metal has none, so two editors never overwrite each other. Saving what is already stored changes nothing,\nso a retry succeeds. The change is audited with the old and new values. The minimum purchase and the KYC limits\nare not set here and keep their values."
+          },
+          "response": [
+            {
+              "name": "200 The stored settings.",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/pricing/:metal",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "pricing",
+                    ":metal"
+                  ],
+                  "variable": [
+                    {
+                      "key": "metal",
+                      "value": "gold",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Save one metal's pricing settings (owner)\n\nEvery field is required. `base_updated_at` is `updated_at` of the settings the change was made from, or null when\nthe metal has none, so two editors never overwrite each other. Saving what is already stored changes nothing,\nso a retry succeeds. The change is audited with the old and new values. The minimum purchase and the KYC limits\nare not set here and keep their values."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 The values break a rule (`invalid_settings`) or the body cannot be read, a field is missing or a number is not whole (`bad_body`).",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/pricing/:metal",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "pricing",
+                    ":metal"
+                  ],
+                  "variable": [
+                    {
+                      "key": "metal",
+                      "value": "gold",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Save one metal's pricing settings (owner)\n\nEvery field is required. `base_updated_at` is `updated_at` of the settings the change was made from, or null when\nthe metal has none, so two editors never overwrite each other. Saving what is already stored changes nothing,\nso a retry succeeds. The change is audited with the old and new values. The minimum purchase and the KYC limits\nare not set here and keep their values."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"invalid_settings\",\n    \"message\": \"pricing: invalid pricing settings: a fixed price takes no margin\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/pricing/:metal",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "pricing",
+                    ":metal"
+                  ],
+                  "variable": [
+                    {
+                      "key": "metal",
+                      "value": "gold",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Save one metal's pricing settings (owner)\n\nEvery field is required. `base_updated_at` is `updated_at` of the settings the change was made from, or null when\nthe metal has none, so two editors never overwrite each other. Saving what is already stored changes nothing,\nso a retry succeeds. The change is audited with the old and new values. The minimum purchase and the KYC limits\nare not set here and keep their values."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/pricing/:metal",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "pricing",
+                    ":metal"
+                  ],
+                  "variable": [
+                    {
+                      "key": "metal",
+                      "value": "gold",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Save one metal's pricing settings (owner)\n\nEvery field is required. `base_updated_at` is `updated_at` of the settings the change was made from, or null when\nthe metal has none, so two editors never overwrite each other. Saving what is already stored changes nothing,\nso a retry succeeds. The change is audited with the old and new values. The minimum purchase and the KYC limits\nare not set here and keep their values."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 Unknown metal (`not_found`).",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/pricing/:metal",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "pricing",
+                    ":metal"
+                  ],
+                  "variable": [
+                    {
+                      "key": "metal",
+                      "value": "gold",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Save one metal's pricing settings (owner)\n\nEvery field is required. `base_updated_at` is `updated_at` of the settings the change was made from, or null when\nthe metal has none, so two editors never overwrite each other. Saving what is already stored changes nothing,\nso a retry succeeds. The change is audited with the old and new values. The minimum purchase and the KYC limits\nare not set here and keep their values."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "409 The stored settings are not those of `base_updated_at` (`settings_changed`). Reload and try again.",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/pricing/:metal",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "pricing",
+                    ":metal"
+                  ],
+                  "variable": [
+                    {
+                      "key": "metal",
+                      "value": "gold",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Save one metal's pricing settings (owner)\n\nEvery field is required. `base_updated_at` is `updated_at` of the settings the change was made from, or null when\nthe metal has none, so two editors never overwrite each other. Saving what is already stored changes nothing,\nso a retry succeeds. The change is audited with the old and new values. The minimum purchase and the KYC limits\nare not set here and keep their values."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"settings_changed\",\n    \"message\": \"the settings have changed, reload and try again\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
         }
       ]
     },

@@ -128,6 +128,7 @@ func (c *Core) APIDeps() (server.Deps, error) {
 		return deps, err
 	}
 	deps.Auth = svc
+	wirePricingAdmin(&deps, c.Pool)
 	deps.APIKeys = &apikeys.Service{Pool: c.Pool, Tenants: tenancy.PGStore{Pool: c.Pool}, Log: log}
 	if deps.Webhooks, err = newWebhooks(cfg, c.Pool, c.Redis, log); err != nil {
 		return deps, err

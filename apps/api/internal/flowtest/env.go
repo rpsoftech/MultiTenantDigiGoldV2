@@ -249,6 +249,7 @@ func New(t *testing.T) *Env {
 		ProviderConfigs: e.ProviderConfigs, APIKeys: e.APIKeys, Webhooks: e.Webhooks, Fraud: e.Fraud, Purchase: e.Purchase, Recon: e.Recon, Backup: e.Backup, Support: e.Support, Invoice: e.Invoice,
 		SupportPlatformAuth: testPlatformAuth,
 		PageConfig:          &pageconfig.Service{Pool: d.App, Now: e.Clock.Now},
+		PricingAdmin:        &pricing.Admin{Pool: d.App, Now: e.Clock.Now},
 		Resolver:            &tenancy.Resolver{Store: tenancy.PGStore{Pool: d.App}},
 	})
 	if err != nil {
