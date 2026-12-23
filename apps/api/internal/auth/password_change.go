@@ -31,14 +31,9 @@ func (s *Service) ChangeOwnPassword(ctx context.Context, p Principal, current, n
 	if !ok {
 		return db.ErrNoTenant
 	}
-	// Hashed before the transaction: it is slow on purpose and needs no lock.
-	hash, err := HashPassword(next)
-	if err != nil {
-		return err
-	}
 	account := strconv.FormatInt(p.StaffID, 10)
 	var result error
-	err = s.db.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+	err := s.db.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		now := s.Now()
 		record := func(action string, detail map[string]any) error {
 			return s.audit(ctx, tx, now, tenantID, SubjectStaff, &p.StaffID, action, nil, m.IP, detail)
@@ -83,6 +78,12 @@ func (s *Service) ChangeOwnPassword(ctx context.Context, p Principal, current, n
 			return nil
 		}
 
+		// Hashed only now: it is slow on purpose, so a limited or refused call does not pay for it. A weak password
+		// rolls the transaction back.
+		hash, err := HashPassword(next)
+		if err != nil {
+			return err
+		}
 		if err := q.SetStaffPassword(ctx, authdb.SetStaffPasswordParams{TenantID: tenantID, ID: p.StaffID, PasswordHash: hash}); err != nil {
 			return fmt.Errorf("auth: set password: %w", err)
 		}
