@@ -4805,7 +4805,7 @@ paths:
       tags: [Tenant admin]
       operationId: listShopSips
       summary: SIP monitor, newest first (owner, accountant)
-      description: Every plan of the shop with its customer.
+      description: Every plan of the shop with its customer. A `before` that is no plan of the shop is refused.
       security:
         - bearerAuth: []
       parameters:

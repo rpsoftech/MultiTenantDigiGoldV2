@@ -12,11 +12,13 @@ import (
 
 const exportTransactions = `-- name: ExportTransactions :many
 SELECT t.uuid::text AS uuid, t.customer_id, t.type::text AS type,
-       (EXISTS (SELECT 1 FROM ledger_entries e WHERE e.transaction_id = t.id AND e.reverses_entry_id IS NOT NULL))::boolean AS reversed,
+       (r.transaction_id IS NOT NULL)::boolean AS reversed,
        COALESCE(t.payment_mode::text, '')::text AS payment_mode, w.metal::text AS metal, t.quantity_mg, t.amount_paise,
        t.discount_paise, t.rate_paise_g, COALESCE(t.note, '')::text AS note, t.created_at
 FROM transactions t
 JOIN wallets w ON w.id = t.wallet_id
+LEFT JOIN (SELECT DISTINCT transaction_id FROM ledger_entries WHERE reverses_entry_id IS NOT NULL) r
+       ON r.transaction_id = t.id
 WHERE t.status IN ('completed', 'reversed')
   AND t.created_at >= $1::timestamptz AND t.created_at < $2::timestamptz
 ORDER BY t.created_at, t.id
@@ -44,6 +46,7 @@ type ExportTransactionsRow struct {
 	CreatedAt     time.Time
 }
 
+// Joined once, as in PeriodTotals: no index leads from a transaction to its entries, so EXISTS per row is far slower.
 func (q *Queries) ExportTransactions(ctx context.Context, arg ExportTransactionsParams) ([]ExportTransactionsRow, error) {
 	rows, err := q.db.Query(ctx, exportTransactions, arg.Since, arg.Until, arg.MaxRows)
 	if err != nil {

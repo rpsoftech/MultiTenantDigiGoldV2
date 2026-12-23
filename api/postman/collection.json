@@ -13071,7 +13071,7 @@
                 }
               ]
             },
-            "description": "SIP monitor, newest first (owner, accountant)\n\nEvery plan of the shop with its customer."
+            "description": "SIP monitor, newest first (owner, accountant)\n\nEvery plan of the shop with its customer. A `before` that is no plan of the shop is refused."
           },
           "response": [
             {
@@ -13121,7 +13121,7 @@
                     }
                   ]
                 },
-                "description": "SIP monitor, newest first (owner, accountant)\n\nEvery plan of the shop with its customer."
+                "description": "SIP monitor, newest first (owner, accountant)\n\nEvery plan of the shop with its customer. A `before` that is no plan of the shop is refused."
               },
               "status": "OK",
               "code": 200,
@@ -13181,7 +13181,7 @@
                     }
                   ]
                 },
-                "description": "SIP monitor, newest first (owner, accountant)\n\nEvery plan of the shop with its customer."
+                "description": "SIP monitor, newest first (owner, accountant)\n\nEvery plan of the shop with its customer. A `before` that is no plan of the shop is refused."
               },
               "status": "Bad Request",
               "code": 400,
@@ -13241,7 +13241,7 @@
                     }
                   ]
                 },
-                "description": "SIP monitor, newest first (owner, accountant)\n\nEvery plan of the shop with its customer."
+                "description": "SIP monitor, newest first (owner, accountant)\n\nEvery plan of the shop with its customer. A `before` that is no plan of the shop is refused."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -13296,7 +13296,7 @@
                     }
                   ]
                 },
-                "description": "SIP monitor, newest first (owner, accountant)\n\nEvery plan of the shop with its customer."
+                "description": "SIP monitor, newest first (owner, accountant)\n\nEvery plan of the shop with its customer. A `before` that is no plan of the shop is refused."
               },
               "status": "Forbidden",
               "code": 403,

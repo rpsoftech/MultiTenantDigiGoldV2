@@ -45,12 +45,21 @@ func (s *Service) Queue(ctx context.Context) (out []Queued, more bool, err error
 			q := Queued{UUID: r.Uuid, Status: r.Status, Metal: r.Metal, QuantityMg: r.QuantityMg, PayoutType: r.PayoutType,
 				CustomerUUID: r.CustomerUuid, CustomerName: r.CustomerName, CustomerPhone: r.CustomerPhone,
 				CreatedAt: r.CreatedAt, ExpiresAt: r.OtpExpiresAt, AcceptedAt: r.AcceptedAt}
-			if s.Risk != nil {
-				if q.OnHold, err = s.Risk.OnHold(ctx, tx, r.Uuid); err != nil {
-					return err
-				}
-			}
 			out = append(out, q)
+		}
+		if s.Risk == nil || len(out) == 0 {
+			return nil
+		}
+		ids := make([]string, len(out))
+		for i, q := range out {
+			ids[i] = q.UUID
+		}
+		held, err := s.Risk.HeldAmong(ctx, tx, ids)
+		if err != nil {
+			return err
+		}
+		for i := range out {
+			out[i].OnHold = held[out[i].UUID]
 		}
 		return nil
 	})

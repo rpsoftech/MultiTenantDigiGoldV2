@@ -11,7 +11,9 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/jackc/pgx/v5"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/withdrawal"
 )
 
 // wednesday is noon in India on Wednesday 13 May 2026.
@@ -243,12 +245,19 @@ func TestSIPMonitorAndDaySummary(t *testing.T) {
 			t.Errorf("%s: %d plans, want %d", q, len(got), want)
 		}
 	}
-	for _, q := range []string{"status=gone", "limit=0", "limit=201", "before=x"} {
+	for _, q := range []string{"status=gone", "limit=0", "limit=201", "before=x", "failing=yes", "before=00000000-0000-0000-0000-000000000000"} {
 		if r := e.Call(t, owner, "GET", "/v1/admin/sips?"+q, "", nil); r.Status != 400 {
 			t.Errorf("%s: %d", q, r.Status)
 		}
 	}
 
+	if got := list(t, e.Call(t, owner, "GET", "/v1/admin/sips?failing=false", "", nil), "items"); len(got) != 7 {
+		t.Errorf("failing=false: %d plans", len(got))
+	}
+	// Another shop's plan is not a cursor here.
+	if r := e.Call(t, other, "GET", "/v1/admin/sips?before="+later, "", nil); r.Status != 400 {
+		t.Errorf("tenant B cursor: %d %v", r.Status, r.Body)
+	}
 	if got := list(t, e.Call(t, other, "GET", "/v1/admin/sips", "", nil), "items"); len(got) != 0 {
 		t.Errorf("tenant B sees %v", got)
 	}
@@ -438,5 +447,57 @@ func TestTwoOwnersCannotDemoteEachOther(t *testing.T) {
 		if got := e.Count(t, `SELECT count(*) FROM staff_users WHERE tenant_id = $1 AND role = 'owner' AND active`, e.A.ID); got != 1 {
 			t.Fatalf("round %d: %d owners left (%v)", round, got, errs)
 		}
+	}
+}
+
+// countingRisk counts how the queue asks about holds.
+type countingRisk struct {
+	withdrawal.Risk
+	one, many int
+}
+
+func (r *countingRisk) OnHold(ctx context.Context, tx pgx.Tx, id string) (bool, error) {
+	r.one++
+	return r.Risk.OnHold(ctx, tx, id)
+}
+
+func (r *countingRisk) HeldAmong(ctx context.Context, tx pgx.Tx, ids []string) (map[string]bool, error) {
+	r.many++
+	return r.Risk.HeldAmong(ctx, tx, ids)
+}
+
+func TestWithdrawalQueueMarksHeldRequestsInOneRead(t *testing.T) {
+	e := New(t)
+	owner := e.Staff(t, e.A, "owner@a.test", auth.RoleOwner)
+	cust := e.Customer(t, e.A, "9876520005")
+	e.Fund(t, owner, cust, "gold", 2*RatePaiseG)
+	var ids []string
+	for range 4 {
+		r := e.Call(t, cust, "POST", "/v1/withdrawals", Key("w"), wd("gold", 100, "cash"))
+		if r.Status != 201 {
+			t.Fatalf("withdrawal: %d %v", r.Status, r.Body)
+		}
+		ids = append(ids, r.Str("uuid"))
+		e.Clock.Advance(time.Second)
+	}
+	// The first is held, the second blocked, the third cleared by a review, the fourth never flagged.
+	for i, hold := range []string{"held", "blocked", "none"} {
+		e.exec(t, `INSERT INTO fraud_flags (tenant_id, rule, severity, reason_code, rule_version, settings_version, subject_uuid, dedup_key, hold)
+			VALUES ($1, 'velocity', 'high', 'test', 1, 0, $2::uuid, $3, $4)`, e.A.ID, ids[i], "test-"+ids[i], hold)
+	}
+	risk := &countingRisk{Risk: e.Fraud}
+	e.Withdrawal.Risk = risk
+
+	q := list(t, e.Call(t, owner, "GET", "/v1/admin/withdrawals", "", nil), "items")
+	if len(q) != 4 {
+		t.Fatalf("queue %v", q)
+	}
+	for i, want := range []bool{true, true, false, false} {
+		if q[i]["uuid"] != ids[i] || q[i]["on_hold"] != want {
+			t.Errorf("request %d: %v, want on_hold %v", i, q[i], want)
+		}
+	}
+	if risk.many != 1 || risk.one != 0 {
+		t.Errorf("hold reads: %d batch and %d single, want 1 and 0", risk.many, risk.one)
 	}
 }

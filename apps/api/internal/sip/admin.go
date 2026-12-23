@@ -2,6 +2,7 @@ package sip
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 	"time"
@@ -21,6 +22,9 @@ const (
 
 // outcomeUpcoming counts the debits of a day that are not planned yet. It is not a stored outcome.
 const outcomeUpcoming = "upcoming"
+
+// ErrBadCursor means before names no plan of the shop.
+var ErrBadCursor = errors.New("sip: unknown cursor")
 
 // Monitored is one plan as the shop sees it.
 type Monitored struct {
@@ -71,6 +75,16 @@ func (s *Service) Monitor(ctx context.Context, status string, failing bool, befo
 	limit = min(limit, MaxMonitorPage)
 	out = []Monitored{}
 	err = s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		// A cursor that is no plan of this shop would read as the end of the list.
+		if before != "" {
+			found, err := sipdb.New(tx).SIPExists(ctx, before)
+			if err != nil {
+				return fmt.Errorf("sip: monitor cursor: %w", err)
+			}
+			if !found {
+				return ErrBadCursor
+			}
+		}
 		rows, err := sipdb.New(tx).AdminListSIPs(ctx, sipdb.AdminListSIPsParams{
 			Status: status, Failing: failing, BeforeUuid: before, MaxRows: int32(limit + 1)})
 		if err != nil {
@@ -157,6 +171,10 @@ func (h handlers) monitor(c fiber.Ctx) error {
 	default:
 		return bad("status must be active, paused or cancelled")
 	}
+	failing := c.Query("failing")
+	if failing != "" && failing != "true" && failing != "false" {
+		return bad("failing must be true or false")
+	}
 	limit := 0
 	if v := c.Query("limit"); v != "" {
 		n, err := strconv.Atoi(v)
@@ -169,7 +187,10 @@ func (h handlers) monitor(c fiber.Ctx) error {
 	if before != "" && !txhttp.ValidUUID(before) {
 		return bad("before must be a plan uuid")
 	}
-	list, more, err := h.svc.Monitor(c.Context(), status, c.Query("failing") == "true", before, limit)
+	list, more, err := h.svc.Monitor(c.Context(), status, failing == "true", before, limit)
+	if errors.Is(err, ErrBadCursor) {
+		return bad("before must be a plan uuid of this shop")
+	}
 	if err != nil {
 		return h.fail(c, err)
 	}
