@@ -7,14 +7,15 @@ import { ErrorBannerComponent } from '../sections/customer/error-banner.componen
 import { CounterApi } from './counter-api';
 import { CLOSED_CODES, COUNTER_ERRORS } from './counter-errors';
 import { CounterNavComponent } from './counter-nav.component';
-import { CounterCredit } from './counter-types';
+import { CounterCredit, CustomerMatch } from './counter-types';
+import { CustomerSearchComponent } from './customer-search.component';
 import { staffPage } from './staff-page';
 import { Metal } from './staff-types';
 
 /** Staff credit metal to a customer who paid at the counter. The server prices it; this screen only shows the answer. */
 @Component({
   selector: 'app-counter-credit',
-  imports: [DatePipe, TranslatePipe, ErrorBannerComponent, CounterNavComponent],
+  imports: [DatePipe, TranslatePipe, ErrorBannerComponent, CounterNavComponent, CustomerSearchComponent],
   template: `
     <main class="cs">
       <app-counter-nav />
@@ -25,6 +26,11 @@ import { Metal } from './staff-types';
           <div><dt>{{ 'counter.id' | t }}</dt><dd data-value>{{ c.uuid }}</dd></div>
           <div><dt>{{ 'counter.status' | t }}</dt><dd class="status">{{ 'counter.status.' + c.status | t }}</dd></div>
           <div><dt>{{ 'counter.customer' | t }}</dt><dd data-value>{{ c.customer_uuid }}</dd></div>
+          @if (customer(); as m) {
+            @if (m.uuid === c.customer_uuid) {
+              <div class="searched"><dt>{{ 'counter.phone' | t }}</dt><dd data-value>{{ m.name_masked }} {{ m.phone_masked }}</dd></div>
+            }
+          }
           <div><dt>{{ 'counter.metal' | t }}</dt><dd>{{ 'metal.' + c.metal | t }}</dd></div>
           <div><dt>{{ 'counter.value' | t }}</dt><dd>{{ paise(c.amount_paise) }}</dd></div>
           <div><dt>{{ 'counter.discountRow' | t }}</dt><dd>{{ paise(c.discount_paise) }}</dd></div>
@@ -52,9 +58,8 @@ import { Metal } from './staff-types';
         <button type="button" class="refresh" [disabled]="page.busy()" (click)="load(c.uuid)">{{ 'counter.refresh' | t }}</button>
         <button type="button" class="secondary new" [disabled]="page.busy()" (click)="clear()">{{ 'counter.new' | t }}</button>
       } @else {
+        <app-customer-search [locked]="page.busy()" (picked)="pick($event)" />
         <form class="create" (submit)="$event.preventDefault(); create()" novalidate>
-          <label for="cc-customer">{{ 'counter.customer' | t }}</label>
-          <input id="cc-customer" autocomplete="off" [value]="customer()" (input)="customer.set($any($event.target).value)" />
           <label for="cc-metal">{{ 'counter.metal' | t }}</label>
           <select id="cc-metal" (change)="metal.set($any($event.target).value)">
             @for (m of metals; track m) {
@@ -81,7 +86,7 @@ export class CounterCreditComponent {
   readonly metals = ['gold', 'silver'] as const;
   readonly paise = formatPaise;
   readonly mg = formatMg;
-  readonly customer = signal('');
+  readonly customer = signal<CustomerMatch | null>(null);
   readonly metal = signal<Metal>('gold');
   readonly amount = signal('');
   readonly discount = signal('');
@@ -95,8 +100,13 @@ export class CounterCreditComponent {
     this.page.open();
   }
 
+  pick(match: CustomerMatch | null): void {
+    this.customer.set(match);
+    if (match) this.page.error.set(null);
+  }
+
   async create(): Promise<void> {
-    const customer_uuid = this.customer().trim();
+    const customer_uuid = this.customer()?.uuid;
     if (!customer_uuid) return this.page.error.set('counter.error.customer');
     const amount_paise = rupeesToPaise(this.amount());
     if (amount_paise === null) return this.page.error.set('counter.error.amount');
@@ -133,7 +143,7 @@ export class CounterCreditComponent {
     if (this.page.busy()) return;
     this.credit.set(null);
     this.page.error.set(null);
-    this.customer.set('');
+    this.customer.set(null);
     this.amount.set('');
     this.discount.set('');
     this.wanted.set('');

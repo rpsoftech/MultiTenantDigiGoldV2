@@ -78,6 +78,8 @@ type Config struct {
 	OTPVerifyPerIP     int
 	StaffFailPerEmail  int // failed staff logins
 	StaffFailPerIP     int
+	// CustomerSearchPerStaff is how many customer lookups one staff member may make in the window.
+	CustomerSearchPerStaff int
 
 	// Keys seals TOTP secrets at rest (the same master keys as the provider credentials). Without it no one can
 	// enrol, and a role in TOTPRequiredRoles cannot sign in at all: it fails closed.
@@ -114,6 +116,7 @@ func DefaultConfig() Config {
 		OTPVerifyPerIP:     30,
 		StaffFailPerEmail:  5,
 		StaffFailPerIP:     20,
+		CustomerSearchPerStaff: 30,
 		TOTPIssuer:         "DigiGold",
 		MFAChallengeTTL:    5 * time.Minute,
 		MFAMaxAttempts:     5,
@@ -155,6 +158,7 @@ func (c Config) withDefaults() Config {
 	c.OTPVerifyPerIP = pickN(c.OTPVerifyPerIP, d.OTPVerifyPerIP)
 	c.StaffFailPerEmail = pickN(c.StaffFailPerEmail, d.StaffFailPerEmail)
 	c.StaffFailPerIP = pickN(c.StaffFailPerIP, d.StaffFailPerIP)
+	c.CustomerSearchPerStaff = pickN(c.CustomerSearchPerStaff, d.CustomerSearchPerStaff)
 	c.PlatformSessionTTL = pick(c.PlatformSessionTTL, d.PlatformSessionTTL)
 	c.ReverifyTTL = pick(c.ReverifyTTL, d.ReverifyTTL)
 	c.ImpersonationTTL = pick(c.ImpersonationTTL, d.ImpersonationTTL)

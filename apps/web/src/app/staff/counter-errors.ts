@@ -19,5 +19,13 @@ export const COUNTER_ERRORS: Record<string, string> = {
   forbidden: 'counter.error.forbidden',
 };
 
+/** Codes of the customer search. */
+export const SEARCH_ERRORS: Record<string, string> = {
+  customer_not_found: 'counter.error.phoneNotFound',
+  invalid_phone: 'counter.error.phone',
+  rate_limited: 'counter.error.searchLimit',
+  forbidden: 'counter.error.forbidden',
+};
+
 /** After these the request is no longer what is on screen: read it again. */
 export const CLOSED_CODES = ['not_found', 'not_pending', 'not_open', 'not_accepted', 'on_hold', 'quote_expired', 'otp_locked'];
