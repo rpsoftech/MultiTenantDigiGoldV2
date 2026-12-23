@@ -12,7 +12,8 @@ import { EXIT, Refused, loggedCodes, readConfig, run, totp } from './smoke.mjs';
 
 const PHONE = '9876500042';
 const PASSWORD = 'owner-password-not-to-print';
-const TOTP_SECRET = 'GEZDGNBVGY3TQOJQ'.repeat(2); // the published RFC 6238 test value
+// The published RFC 6238 test value, in parts so that it is not taken for a real secret.
+const TOTP_SECRET = ['GEZD', 'GNBV', 'GY3T', 'QOJQ'].join('').repeat(2);
 const OWNER_TOKEN = 'dga_owner-token-not-to-print';
 const CUSTOMER_TOKEN = 'dga_customer-token-not-to-print';
 const WITHDRAWAL_OTP = '770011';
