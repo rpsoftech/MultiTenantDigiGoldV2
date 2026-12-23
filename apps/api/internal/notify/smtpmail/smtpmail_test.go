@@ -119,3 +119,20 @@ func TestNewChecksTheConfig(t *testing.T) {
 	}
 	var _ notify.Provider = (*Provider)(nil)
 }
+
+func TestSendUsesTheShopAsSenderName(t *testing.T) {
+	var got sent
+	p := newProvider(t, func(addr string, _ smtp.Auth, from string, to []string, msg []byte) error {
+		got = sent{addr, from, to, string(msg)}
+		return nil
+	})
+	m := notify.Message{ID: "x", FromName: "Ram \"Gold\"\r\nBcc: x@y.com", To: notify.Recipient{Email: "a@example.com"},
+		Content: notify.Content{Subject: "s", Text: "t"}}
+	if _, err := p.Send(context.Background(), m); err != nil {
+		t.Fatal(err)
+	}
+	if got.from != "receipts@shop.example" || !strings.Contains(got.msg, "From: \"Ram \\\"Gold\\\" Bcc: x@y.com\" <receipts@shop.example>\r\n") ||
+		strings.Contains(got.msg, "\r\nBcc:") {
+		t.Fatalf("%s", got.msg)
+	}
+}

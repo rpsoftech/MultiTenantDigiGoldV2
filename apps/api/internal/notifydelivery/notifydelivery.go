@@ -23,6 +23,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/events"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify/sendlimit"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notifydelivery/notifydeliverydb"
 )
 
@@ -90,6 +91,8 @@ type Handler struct {
 	// The row keeps the name of the provider that really carried the message.
 	Providers []notify.Provider
 	Log       *slog.Logger
+	// Limits caps what each tenant sends. Nil means no cap.
+	Limits *sendlimit.Limiter
 	// Now is the clock. Nil means time.Now.
 	Now func() time.Time
 }
@@ -111,6 +114,7 @@ type job struct {
 	providers []notify.Provider // primary first
 	channel   notify.Channel
 	to        notify.Recipient
+	shop      string
 }
 
 func payloadOf(ev events.Event) (Payload, error) {
@@ -146,7 +150,14 @@ func (h *Handler) run(ctx context.Context, ev events.Event) error {
 
 	var retry error
 	for _, j := range jobs {
-		msg := notify.Message{ID: j.rowUUID, Kind: p.Kind, To: j.to, Content: content[j.channel], Receipt: receipt}
+		msg := notify.Message{ID: j.rowUUID, Kind: p.Kind, To: j.to, Content: content[j.channel], Receipt: receipt, FromName: j.shop}
+		send, err := h.allow(ctx, ev, p.Kind, j)
+		if err != nil {
+			return err
+		}
+		if !send {
+			continue
+		}
 		used, id, sendErr := notify.SendWithFailover(ctx, j.providers, msg)
 		if used != nil && used.Name() != j.providers[0].Name() {
 			h.Log.WarnContext(ctx, "notification sent through a fallback provider", "event", ev.UUID, "channel", string(j.channel),
@@ -186,6 +197,42 @@ func (h *Handler) run(ctx context.Context, ev events.Event) error {
 		}
 	}
 	return retry
+}
+
+// allow counts the message against the tenant's limit. A message over it is failed on its row, where the tenant's
+// data shows it, and is not tried again. The first one in an hour also writes an audit row and an ALERT line.
+func (h *Handler) allow(ctx context.Context, ev events.Event, kind string, j job) (bool, error) {
+	d, err := h.Limits.Take(ctx, ev.TenantID, kind, j.channel, ev.UUID)
+	if err != nil {
+		h.Log.WarnContext(ctx, "send limit not checked, the message is sent", "event", ev.UUID, "error", err)
+	}
+	if d.Alert {
+		h.Log.ErrorContext(ctx, "ALERT notification send limit reached", "tenant", ev.TenantID, "kind", kind,
+			"channel", string(j.channel), "limit", d.Max, "sent_anyway", d.Send)
+	}
+	if d.Send && !d.Alert {
+		return true, nil
+	}
+	err = h.record(ctx, ev.TenantID, func(q *notifydeliverydb.Queries) error {
+		if d.Alert {
+			detail, _ := json.Marshal(map[string]any{"event": ev.UUID, "kind": kind, "channel": string(j.channel),
+				"limit": d.Max, "sent_anyway": d.Send})
+			entity := "event"
+			if err := q.InsertNotificationAudit(ctx, notifydeliverydb.InsertNotificationAuditParams{
+				TenantID: &ev.TenantID, Action: "notification_limit_reached", Entity: &entity, Detail: detail}); err != nil {
+				return err
+			}
+		}
+		if d.Send {
+			return nil
+		}
+		return q.MarkNotificationFailed(ctx, notifydeliverydb.MarkNotificationFailedParams{TenantID: ev.TenantID,
+			Uuid: j.rowUUID, Provider: j.providers[0].Name(), LastError: sendlimit.ErrLimited.Error(), Now: h.now()})
+	})
+	if err != nil {
+		return false, fmt.Errorf("notifydelivery: record limit: %w", err)
+	}
+	return d.Send, nil
 }
 
 // prepare reads the customer, writes one row per channel and returns the sends still to do, with the rendered
@@ -257,7 +304,7 @@ func (h *Handler) prepare(ctx context.Context, ev events.Event, p Payload) ([]jo
 				continue // sent by an earlier try of this event
 			}
 			content[ch] = rendered
-			jobs = append(jobs, job{rowUUID: row.Uuid, providers: provs, channel: ch, to: to})
+			jobs = append(jobs, job{rowUUID: row.Uuid, providers: provs, channel: ch, to: to, shop: c.Shop})
 		}
 		return nil
 	})

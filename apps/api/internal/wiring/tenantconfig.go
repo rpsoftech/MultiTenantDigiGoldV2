@@ -46,7 +46,7 @@ func (s notifyConfigSource) TenantConfig(ctx context.Context, ch notify.Channel)
 	r, err := s.svc.Resolve(ctx, kind)
 	switch {
 	case err == nil:
-		return notify.TenantConfig{Provider: r.Provider, Fields: r.Creds,
+		return notify.TenantConfig{Provider: r.Provider, Fields: r.Creds, Shared: r.Fallback,
 			Key: fmt.Sprintf("%d/%s/%d", r.SourceTenantID, r.Kind, r.Version)}, true, nil
 	case errors.Is(err, tenantconfig.ErrNotConfigured), errors.Is(err, db.ErrNoTenant):
 		return notify.TenantConfig{}, false, nil

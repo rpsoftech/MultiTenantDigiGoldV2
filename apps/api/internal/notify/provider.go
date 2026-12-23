@@ -32,6 +32,9 @@ type Message struct {
 	Kind string
 	To   Recipient
 	Content
+	// FromName is the shop the message is from. A provider that can set a sender name (email) uses it when the message
+	// leaves through an account that is not the shop's own.
+	FromName string
 	// Receipt is the structured receipt for receipt kinds. Providers do not need it; fakes and audits do.
 	Receipt *Receipt
 }
