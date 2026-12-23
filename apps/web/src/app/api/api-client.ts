@@ -102,7 +102,7 @@ export class ApiClient {
   }
 }
 
-function toApiError(e: unknown): ApiError {
+export function toApiError(e: unknown): ApiError {
   if (!(e instanceof HttpErrorResponse)) return new ApiError(0, 'network');
   if (e.status === 0) return new ApiError(0, 'network');
   const retry = Number(e.headers?.get('Retry-After'));

@@ -5,6 +5,7 @@ Angular web app with SSR and the JSON render engine.
 - Tenant comes from the request host (`x-forwarded-host`, then `host`). Pages render per request, never prerendered.
 - Pages are built from the versioned tenant config in `@digigold/config-schema`. Sections: header, hero, footer, each with design variants.
 - `/admin/preview` (only in builds with demo data) shows the draft live. Visitors only see a draft after publish. Publish and rollback create new versions.
+- `/admin/login` is the staff sign in (password, then an authenticator or recovery code; a first sign in sets the second step up) and `/admin/pricing` holds the owner's pricing settings (`src/app/staff`). Both render in the browser only, because the staff session lives there. The second step is set up with a link to an authenticator app or a typed key; there is no QR code yet.
 - Config comes from a `ConfigSource` (`src/app/tenant`). A production build reads the api's `GET /v1/page-config`: the server calls `API_ORIGIN` with the request host, the browser calls its own domain (the reverse proxy sends `/v1/*` to the api). A tenant that saved nothing gets a default. When the api cannot answer the page says so and answers 503.
 - Demo data: see below.
 - All user-facing text goes through the `t` pipe (`src/app/i18n/en.ts`).
