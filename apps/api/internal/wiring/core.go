@@ -149,6 +149,9 @@ func (c *Core) APIDeps() (server.Deps, error) {
 	if err := wirePurchase(&deps, c.Pool, deps.Pricing, tc, ev, log); err != nil {
 		return deps, err
 	}
+	if err := c.wireVault(&deps, ev); err != nil {
+		return deps, err
+	}
 	deps.Recon = newReconReader(c.Pool, log)
 	if deps.Backup, err = newBackup(cfg, c.Pool, log); err != nil {
 		return deps, err

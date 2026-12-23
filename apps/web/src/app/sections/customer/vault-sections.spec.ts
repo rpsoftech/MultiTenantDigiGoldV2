@@ -158,3 +158,53 @@ describe('sip review fixes', () => {
     await first;
   });
 });
+
+describe('sip changes', () => {
+  const plan = { uuid: 's1', metal: 'gold', amount_paise: 50000, status: 'active' };
+  const press = async (el: HTMLElement, f: Parameters<typeof settle>[0], label: string) => {
+    [...el.querySelectorAll<HTMLButtonElement>('.cs-list button')].find((b) => b.textContent?.includes(label))!.click();
+    await settle(f);
+  };
+
+  it('pauses, resumes, and cancels only after a second press', async () => {
+    const pauseSip = vi.fn().mockResolvedValue({ ...plan, status: 'paused' });
+    const resumeSip = vi.fn().mockResolvedValue(plan);
+    const cancelSip = vi.fn().mockResolvedValue({ ...plan, status: 'cancelled' });
+    const { f, seen } = make(SipSectionComponent, sipSec, { sips: async () => [plan], pauseSip, resumeSip, cancelSip });
+    const el = await settle(f);
+    await press(el, f, 'sip.pause');
+    expect(el.textContent).toContain('⟦sip.status.paused⟧');
+    await press(el, f, 'sip.resume');
+    expect(el.textContent).toContain('⟦sip.status.active⟧');
+    await press(el, f, 'sip.cancel');
+    expect(cancelSip).not.toHaveBeenCalled();
+    expectAllTranslated(el, seen);
+    await press(el, f, 'sip.confirmCancel');
+    expect(cancelSip).toHaveBeenCalledWith('s1');
+    expect(el.querySelectorAll('.cs-list button').length).toBe(0);
+  });
+
+  it('says so when a change fails', async () => {
+    const pauseSip = vi.fn().mockRejectedValue(new ApiError(0, 'network'));
+    const { f } = make(SipSectionComponent, sipSec, { sips: async () => [plan], pauseSip });
+    const el = await settle(f);
+    await press(el, f, 'sip.pause');
+    expect(el.textContent).toContain('⟦error.network⟧');
+    expect(el.textContent).toContain('⟦sip.status.active⟧');
+  });
+});
+
+describe('passbook pages', () => {
+  const row = (i: number) => ({ uuid: `e${i}`, kind: 'sip_buy', metal: 'gold', quantity_mg: 1, amount_paise: 1, created_at: '2026-01-02T05:00:00Z' });
+
+  it('asks for older entries after a full page', async () => {
+    const passbook = vi.fn().mockResolvedValueOnce(Array.from({ length: 50 }, (_, i) => row(i))).mockResolvedValue([row(50)]);
+    const { f } = make(PassbookSectionComponent, passSec, { passbook });
+    const el = await settle(f);
+    el.querySelector('button')!.click();
+    await settle(f);
+    expect(passbook).toHaveBeenLastCalledWith('e49');
+    expect(el.querySelectorAll('tbody tr').length).toBe(51);
+    expect(el.querySelector('button')).toBeNull();
+  });
+});

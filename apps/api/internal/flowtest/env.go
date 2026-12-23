@@ -36,6 +36,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/recon"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/secretbox"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/server"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/sip"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/support"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenancy"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenantconfig"
@@ -119,6 +120,8 @@ type Env struct {
 	Withdrawal *withdrawal.Service
 	KYC        *kyc.Service
 	KYCFake    *kyc.Fake
+	// SIP serves /v1/sips on the fake payment provider.
+	SIP *sip.Service
 	// Purchase is the online purchase service. Gateway is the fake payment gateway it talks to, registered as "razorpay".
 	Purchase *purchase.Service
 	Gateway  *gateway.Fake
@@ -204,6 +207,14 @@ func New(t *testing.T) *Env {
 		t.Fatal(err)
 	}
 	e.KYC.Now = e.Clock.Now
+	sipReg := sip.NewRegistry()
+	if err := sipReg.Register(&sip.Fake{}); err != nil {
+		t.Fatal(err)
+	}
+	if e.SIP, err = sip.New(d.App, e.Pricing, sipReg, sip.FixedCalendar{}, e.Events.Notifier, Quiet); err != nil {
+		t.Fatal(err)
+	}
+	e.SIP.Now = e.Clock.Now
 	ring, err := secretbox.NewKeyring(map[string][]byte{"k1": MasterKey}, "k1")
 	if err != nil {
 		t.Fatal(err)
@@ -248,6 +259,8 @@ func New(t *testing.T) *Env {
 		Logger: cfgLog, DB: d.App, Auth: e.Auth, Pricing: e.Pricing, Counter: e.Counter, Withdrawal: e.Withdrawal, KYC: e.KYC,
 		ProviderConfigs: e.ProviderConfigs, APIKeys: e.APIKeys, Webhooks: e.Webhooks, Fraud: e.Fraud, Purchase: e.Purchase, Recon: e.Recon, Backup: e.Backup, Support: e.Support, Invoice: e.Invoice,
 		SupportPlatformAuth: testPlatformAuth,
+		Wallet:              &ledger.Reader{DB: d.App},
+		Plans:               func(v1 fiber.Router, a *auth.Service) { sip.Routes(v1, e.SIP, "fake", a) },
 		PageConfig:          &pageconfig.Service{Pool: d.App, Now: e.Clock.Now},
 		Resolver:            &tenancy.Resolver{Store: tenancy.PGStore{Pool: d.App}},
 	})

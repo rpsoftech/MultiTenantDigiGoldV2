@@ -22,6 +22,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/httpx"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/invoice"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/kyc"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/ledger"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notifydelivery"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pageconfig"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pricing"
@@ -52,6 +53,11 @@ type Deps struct {
 	DB       Pinger
 	Redis    Pinger // optional
 	Resolver *tenancy.Resolver
+	// Wallet serves the customer's balance and passbook under /v1/wallet. It needs Auth and is optional.
+	Wallet *ledger.Reader
+	// Plans mounts the customer's own savings plan routes under /v1. It needs Auth and is optional. It is a function
+	// so that this package, which runs no jobs, does not depend on the package that also holds the debit scheduler.
+	Plans func(v1 fiber.Router, a *auth.Service)
 	// Pricing serves prices and quotes under /v1 when set.
 	Pricing *pricing.Service
 	// Customer returns the signed in customer's public uuid. Quote routes exist only when it is set.
@@ -166,6 +172,7 @@ func New(d Deps) (*fiber.App, error) {
 
 	registerPricing(v1, d)
 	registerLedgerFlows(v1, d)
+	registerVault(v1, d)
 	if d.ProviderConfigs != nil && d.Auth != nil {
 		tenantconfig.Routes(v1, d.ProviderConfigs, d.Auth, d.Logger)
 	}
