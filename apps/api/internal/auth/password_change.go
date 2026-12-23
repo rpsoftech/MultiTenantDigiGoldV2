@@ -87,7 +87,7 @@ func (s *Service) ChangeOwnPassword(ctx context.Context, p Principal, current, n
 			return fmt.Errorf("auth: set password: %w", err)
 		}
 		// Sign ins first: one that is finishing right now then shows up in the sessions revoked next.
-		if err := q.EndStaffSignIns(ctx, authdb.EndStaffSignInsParams{TenantID: tenantID, StaffID: p.StaffID, Now: now}); err != nil {
+		if err := q.ConsumeStaffMFAChallenges(ctx, authdb.ConsumeStaffMFAChallengesParams{TenantID: tenantID, StaffID: p.StaffID, Now: now}); err != nil {
 			return fmt.Errorf("auth: end sign ins: %w", err)
 		}
 		n, err := q.RevokeOtherStaffSessions(ctx, authdb.RevokeOtherStaffSessionsParams{
