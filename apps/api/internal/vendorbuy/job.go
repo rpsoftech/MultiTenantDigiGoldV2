@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -42,6 +43,11 @@ type Service struct {
 	Now  func() time.Time // nil means time.Now
 	// Timeout bounds one vendor call. Zero means 15 seconds.
 	Timeout time.Duration
+	// Workers is how many orders one Tick sends at once. Zero means 8.
+	Workers int
+	// Budget is how long one Tick keeps starting orders. The rest wait for the next Tick, so one Tick ends about
+	// Budget plus Timeout after it began, however slow the vendor is. Zero means 20 seconds.
+	Budget time.Duration
 	// Backoff is the wait after try n. Nil means 10s doubling to 15 minutes.
 	Backoff func(attempt int) time.Duration
 }
@@ -53,6 +59,9 @@ const alertAfter = 5
 const (
 	lease     = 2 * time.Minute
 	batchSize = 100
+
+	defaultWorkers = 8
+	defaultBudget  = 20 * time.Second
 )
 
 var defaultBackoff = events.ExpBackoff(10*time.Second, 15*time.Minute)
@@ -97,7 +106,8 @@ func (s *Service) Run(ctx context.Context, interval time.Duration) {
 	}
 }
 
-// Tick sends every order that is due now, up to one batch. One order's trouble does not stop the others.
+// Tick sends the orders that are due now: up to one batch, Workers at a time, taking the shops in turn. One order's
+// trouble, or one slow call, does not hold up the others.
 func (s *Service) Tick(ctx context.Context) (TickResult, error) {
 	var res TickResult
 	ctx = db.WithActor(ctx, db.Actor{Kind: db.ActorSystem, Ref: "vendor.orders"})
@@ -114,15 +124,46 @@ func (s *Service) Tick(ctx context.Context) (TickResult, error) {
 	if err != nil {
 		return res, fmt.Errorf("vendorbuy: find due orders: %w", err)
 	}
-	var errs []error
+	workers, budget := s.Workers, s.Budget
+	if workers <= 0 {
+		workers = defaultWorkers
+	}
+	if budget <= 0 {
+		budget = defaultBudget
+	}
+	// Ends the starting of orders only. An order already started is sent and recorded.
+	starting, stop := context.WithTimeout(ctx, budget)
+	defer stop()
+	var (
+		wg   sync.WaitGroup
+		mu   sync.Mutex
+		errs []error
+	)
+	slots := make(chan struct{}, workers)
 	for _, d := range due {
-		if ctx.Err() != nil {
+		select {
+		case slots <- struct{}{}:
+		case <-starting.Done():
+		}
+		if starting.Err() != nil {
 			break
 		}
-		if err := s.send(ctx, d.TenantID, d.Uuid, &res); err != nil {
-			errs = append(errs, fmt.Errorf("vendorbuy: order %s: %w", d.Uuid, err))
-		}
+		wg.Add(1)
+		go func() {
+			defer func() { <-slots; wg.Done() }()
+			var one TickResult
+			err := s.send(ctx, d.TenantID, d.Uuid, &one)
+			mu.Lock()
+			defer mu.Unlock()
+			res.Confirmed += one.Confirmed
+			res.Waiting += one.Waiting
+			res.Failed += one.Failed
+			if err != nil {
+				errs = append(errs, fmt.Errorf("vendorbuy: order %s: %w", d.Uuid, err))
+			}
+		}()
 	}
+	wg.Wait()
 	return res, errors.Join(errs...)
 }
 
@@ -151,6 +192,8 @@ func (s *Service) send(ctx context.Context, tenantID int64, uuid string, res *Ti
 	detail := map[string]any{"order": o.Uuid, "transaction": o.TransactionUuid, "metal": string(o.Metal),
 		"quantity_mg": o.QuantityMg, "attempts": o.Attempts}
 	action := ""
+	// The delay is audited once. The mark is written with the audit row, so a lost write is made up on a later try.
+	auditDelay := o.Attempts >= alertAfter && !o.DelayAudited
 	err = s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		q := vendorbuydb.New(tx)
 		var n int64
@@ -166,12 +209,12 @@ func (s *Service) send(ctx context.Context, tenantID int64, uuid string, res *Ti
 			detail["error"] = clip(callErr.Error())
 			n, err = q.MarkFailed(ctx, vendorbuydb.MarkFailedParams{LastError: clip(callErr.Error()), Now: now, ID: o.ID, TenantID: tenantID})
 		default:
-			if o.Attempts == alertAfter {
+			if auditDelay {
 				action = "vendor_order_delayed"
 				detail["error"] = clip(callErr.Error())
 			}
 			n, err = q.MarkRetry(ctx, vendorbuydb.MarkRetryParams{NextAttemptAt: now.Add(s.backoff(int(o.Attempts))),
-				LastError: clip(callErr.Error()), Now: now, ID: o.ID, TenantID: tenantID})
+				LastError: clip(callErr.Error()), AuditDelay: auditDelay, Now: now, ID: o.ID, TenantID: tenantID})
 		}
 		if err != nil || n == 0 || action == "" {
 			if n == 0 {

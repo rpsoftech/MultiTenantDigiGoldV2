@@ -35,6 +35,8 @@ type fakeVendor struct {
 	status int
 	lose   bool
 	onCall func()
+	// stall runs before the call is handled, outside the lock, so that one call can be slow while others go on.
+	stall func(keyID string)
 }
 
 func newFakeVendor(t *testing.T) *fakeVendor {
@@ -45,6 +47,12 @@ func newFakeVendor(t *testing.T) *fakeVendor {
 }
 
 func (v *fakeVendor) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
+	v.mu.Lock()
+	stall := v.stall
+	v.mu.Unlock()
+	if stall != nil {
+		stall(r.Header.Get("X-Vendor-Key"))
+	}
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	v.calls++
@@ -297,8 +305,11 @@ func TestVendorBuyConcurrentWorkersAndNoOpenTransaction(t *testing.T) {
 	idle := -1
 	w.v.set(func() {
 		w.v.onCall = func() {
-			_ = w.e.DB.Admin.QueryRow(context.Background(), `SELECT count(*) FROM pg_stat_activity
-				WHERE datname = current_database() AND state LIKE 'idle in transaction%'`).Scan(&idle)
+			// The other workers' own short transactions end; one held around this call would not.
+			for end := time.Now().Add(2 * time.Second); idle != 0 && time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+				_ = w.e.DB.Admin.QueryRow(context.Background(), `SELECT count(*) FROM pg_stat_activity
+					WHERE datname = current_database() AND state LIKE 'idle in transaction%'`).Scan(&idle)
+			}
 		}
 	})
 	var wg sync.WaitGroup
@@ -327,5 +338,120 @@ func TestVendorBuyConcurrentWorkersAndNoOpenTransaction(t *testing.T) {
 	})
 	if err == nil {
 		t.Fatal("a confirmed order was changed")
+	}
+}
+
+// sellAtB sells at the second shop.
+func (w *vendorWorld) sellAtB(t *testing.T) {
+	t.Helper()
+	staff := w.e.Staff(t, w.e.B, "v@b.test", "counter_staff")
+	w.e.Fund(t, staff, w.e.Customer(t, w.e.B, "9876530002"), "gold", 600_000)
+}
+
+func TestVendorBuyStalledCallDoesNotBlockOtherShops(t *testing.T) {
+	w := newVendorWorld(t)
+	w.configure(t, w.e.A, "key-a", w.secret)
+	w.configure(t, w.e.B, "key-b", "vendor-secret-b")
+	w.sell(t)
+	w.sellAtB(t)
+	release := make(chan struct{})
+	w.v.set(func() {
+		w.v.stall = func(key string) {
+			if key == "key-a" {
+				<-release
+			}
+		}
+	})
+	done := make(chan vendorbuy.TickResult, 1)
+	go func() {
+		r, err := w.svc.Tick(context.Background())
+		if err != nil {
+			t.Error(err)
+		}
+		done <- r
+	}()
+	bought := func() int {
+		return w.e.Count(t, `SELECT count(*) FROM vendor_orders WHERE status = 'confirmed' AND tenant_id = $1`, w.e.B.ID)
+	}
+	for end := time.Now().Add(5 * time.Second); bought() == 0 && time.Now().Before(end); {
+		time.Sleep(20 * time.Millisecond)
+	}
+	n := bought()
+	close(release)
+	r := <-done
+	if n != 1 || r.Confirmed != 2 {
+		t.Fatalf("%d bought for the other shop while one call stalled, tick %+v", n, r)
+	}
+}
+
+func TestVendorBuyTickStopsStartingOrdersAfterItsBudget(t *testing.T) {
+	w := newVendorWorld(t)
+	w.configure(t, w.e.A, "key-a", w.secret)
+	for i := 0; i < 3; i++ {
+		w.sell(t)
+	}
+	w.svc.Workers, w.svc.Budget = 1, 100*time.Millisecond
+	w.v.set(func() { w.v.stall = func(string) { time.Sleep(300 * time.Millisecond) } })
+	if r := w.tick(t); r.Confirmed != 1 {
+		t.Fatalf("tick: %+v", r)
+	}
+	// The others were not claimed, so the next tick takes them at once.
+	w.want(t, "pending", 2)
+	w.svc.Budget = 0
+	if r := w.tick(t); r.Confirmed != 2 {
+		t.Fatalf("next tick: %+v", r)
+	}
+}
+
+func TestVendorBuyShopsTakeTurns(t *testing.T) {
+	w := newVendorWorld(t)
+	w.configure(t, w.e.A, "key-a", w.secret)
+	w.configure(t, w.e.B, "key-b", "vendor-secret-b")
+	for i := 0; i < 3; i++ {
+		w.sell(t)
+	}
+	w.e.Clock.Advance(time.Second)
+	w.sellAtB(t)
+	var mu sync.Mutex
+	var order []string
+	w.svc.Workers = 1
+	w.v.set(func() {
+		w.v.stall = func(key string) {
+			mu.Lock()
+			defer mu.Unlock()
+			order = append(order, key)
+		}
+	})
+	w.tick(t)
+	if got := strings.Join(order, " "); got != "key-a key-b key-a key-a" {
+		t.Fatalf("order of calls: %s", got)
+	}
+}
+
+func TestVendorBuyLostDelayAuditIsWrittenLater(t *testing.T) {
+	w := newVendorWorld(t)
+	w.sell(t)
+	admin := func(sql string) {
+		t.Helper()
+		if _, err := w.e.DB.Admin.Exec(context.Background(), sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := 1; i <= 4; i++ {
+		w.tick(t)
+		w.e.Clock.Advance(time.Minute)
+	}
+	// The fifth try cannot write its audit row.
+	admin(`ALTER TABLE audit_logs ADD CONSTRAINT test_refuse CHECK (action <> 'vendor_order_delayed') NOT VALID`)
+	if _, err := w.svc.Tick(context.Background()); err == nil {
+		t.Fatal("the failed write was not reported")
+	}
+	admin(`ALTER TABLE audit_logs DROP CONSTRAINT test_refuse`)
+	for i := 6; i <= 7; i++ {
+		w.e.Clock.Advance(3 * time.Minute) // past the lease the failed try left
+		w.tick(t)
+	}
+	if n := w.audits(t, "vendor_order_delayed"); n != 1 {
+		t.Fatalf("%d delay audit rows, want 1", n)
 	}
 }

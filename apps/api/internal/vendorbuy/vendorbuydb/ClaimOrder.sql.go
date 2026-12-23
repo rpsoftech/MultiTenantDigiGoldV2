@@ -14,7 +14,8 @@ const claimOrder = `-- name: ClaimOrder :one
 UPDATE vendor_orders SET attempts = attempts + 1, lease_until = $1::timestamptz, updated_at = $2::timestamptz
 WHERE uuid = $3::uuid AND tenant_id = $4 AND status = 'pending'
   AND next_attempt_at <= $2::timestamptz AND (lease_until IS NULL OR lease_until <= $2::timestamptz)
-RETURNING id, uuid::text AS uuid, transaction_uuid::text AS transaction_uuid, metal, quantity_mg, attempts, created_at
+RETURNING id, uuid::text AS uuid, transaction_uuid::text AS transaction_uuid, metal, quantity_mg, attempts, created_at,
+    (delay_audited_at IS NOT NULL)::boolean AS delay_audited
 `
 
 type ClaimOrderParams struct {
@@ -32,6 +33,7 @@ type ClaimOrderRow struct {
 	QuantityMg      int64
 	Attempts        int32
 	CreatedAt       time.Time
+	DelayAudited    bool
 }
 
 // Takes a due order for one try. Only one worker can win.
@@ -51,6 +53,7 @@ func (q *Queries) ClaimOrder(ctx context.Context, arg ClaimOrderParams) (ClaimOr
 		&i.QuantityMg,
 		&i.Attempts,
 		&i.CreatedAt,
+		&i.DelayAudited,
 	)
 	return i, err
 }

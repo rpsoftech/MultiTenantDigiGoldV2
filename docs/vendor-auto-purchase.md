@@ -17,6 +17,9 @@ The worker job `vendor.orders` looks every 2 seconds. It claims a due row, calls
 platform **outside any transaction**, then records the answer. The idempotency key is `sale:<transaction uuid>` and the
 request never changes, so a lost answer, a crash after the call or a second worker give the same vendor order.
 
+One round sends up to 8 orders at a time, takes the shops in turn and starts no new order after 20 seconds. A slow
+vendor call holds up neither the other orders nor the next round for longer than that and one call (15 seconds).
+
 | Vendor answer | Result |
 | --- | --- |
 | 201, or 200 for a repeat | `confirmed`, with the vendor's order id, rate and amount. Audit `vendor_order_confirmed` |
@@ -27,7 +30,7 @@ request never changes, so a lost answer, a crash after the call or a second work
 
 A sale is never refused or undone because the vendor cannot be reached. It waits, and the shop carries the rate risk
 until the vendor confirms. From the fifth try the worker logs `ALERT vendor purchase delayed` on every try and writes
-one `vendor_order_delayed` audit row. A missing address or credential behaves the same way. The waiting orders:
+one `vendor_order_delayed` audit row. If that write fails, the next try writes it. A missing address or credential behaves the same way. The waiting orders:
 
 ```sql
 SELECT tenant_id, transaction_uuid, metal, quantity_mg, status, attempts, last_error, created_at

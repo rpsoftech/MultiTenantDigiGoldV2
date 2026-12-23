@@ -18,6 +18,7 @@ ALTER TABLE vendor_orders
     ADD COLUMN next_attempt_at     timestamptz NOT NULL,
     ADD COLUMN lease_until         timestamptz,
     ADD COLUMN last_error          text,
+    ADD COLUMN delay_audited_at    timestamptz,          -- when the delay was put in the audit log
     ADD COLUMN confirmed_at        timestamptz,
     ADD COLUMN updated_at          timestamptz NOT NULL DEFAULT now(),
     ADD CONSTRAINT vendor_orders_quantity CHECK (quantity_mg > 0),

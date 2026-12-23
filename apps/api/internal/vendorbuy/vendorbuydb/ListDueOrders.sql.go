@@ -11,10 +11,15 @@ import (
 )
 
 const listDueOrders = `-- name: ListDueOrders :many
-SELECT tenant_id, uuid::text AS uuid FROM vendor_orders
-WHERE status = 'pending' AND next_attempt_at <= $1::timestamptz
-  AND (lease_until IS NULL OR lease_until <= $1::timestamptz)
-ORDER BY next_attempt_at, id
+SELECT tenant_id, uuid::text AS uuid
+FROM (
+    SELECT tenant_id, uuid, next_attempt_at, id,
+           row_number() OVER (PARTITION BY tenant_id ORDER BY next_attempt_at, id) AS turn
+    FROM vendor_orders
+    WHERE status = 'pending' AND next_attempt_at <= $1::timestamptz
+      AND (lease_until IS NULL OR lease_until <= $1::timestamptz)
+) due
+ORDER BY turn, next_attempt_at, id
 LIMIT $2::int
 `
 
@@ -28,7 +33,8 @@ type ListDueOrdersRow struct {
 	Uuid     string
 }
 
-// Orders to send now, oldest first (needs SetVendorOrderScan).
+// Orders to send now (needs SetVendorOrderScan). The shops take turns, each oldest first, so a shop with many waiting
+// orders does not hold the others back.
 func (q *Queries) ListDueOrders(ctx context.Context, arg ListDueOrdersParams) ([]ListDueOrdersRow, error) {
 	rows, err := q.db.Query(ctx, listDueOrders, arg.Now, arg.MaxRows)
 	if err != nil {

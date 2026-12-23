@@ -1475,6 +1475,7 @@ type VendorOrder struct {
 	NextAttemptAt     time.Time
 	LeaseUntil        *time.Time
 	LastError         *string
+	DelayAuditedAt    *time.Time
 	ConfirmedAt       *time.Time
 	UpdatedAt         time.Time
 }
