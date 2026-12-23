@@ -37,10 +37,12 @@ func Register(r fiber.Router, s *Service) {
 	authed.Post("/logout", s.logout)
 	authed.Post("/logout-all", s.logoutAll)
 	anyStaff := s.RequireRole(RoleOwner, RoleCounterStaff, RoleAccountant)
-	authed.Post("/staff/totp/setup", anyStaff, s.totpSetup)
-	authed.Post("/staff/totp/confirm", anyStaff, s.totpConfirm)
-	authed.Post("/staff/totp/recovery-codes", anyStaff, s.totpRecoveryCodes)
+	// A platform user acting for a shop must not set up a factor inside it.
+	authed.Post("/staff/totp/setup", anyStaff, ownAccountOnly, s.totpSetup)
+	authed.Post("/staff/totp/confirm", anyStaff, ownAccountOnly, s.totpConfirm)
+	authed.Post("/staff/totp/recovery-codes", anyStaff, ownAccountOnly, s.totpRecoveryCodes)
 	authed.Post("/sessions/:uuid/revoke", s.RequireRole(RoleOwner), s.revokeSession)
+	authed.Post("/staff/password", anyStaff, ownAccountOnly, s.changePassword)
 }
 
 // RequireAuth is middleware that requires a valid bearer access token.
@@ -61,6 +63,12 @@ func (s *Service) RequireAuth() fiber.Handler {
 		ctx := context.WithValue(c.Context(), principalKey{}, p)
 		// The change log records the caller of every write made for this request.
 		ctx = db.WithActor(ctx, db.Actor{Kind: p.Type, Ref: p.SubjectUUID})
+		if p.Impersonation != nil {
+			ctx = db.WithOperator(ctx, db.Operator{Kind: db.OperatorImpersonation, ID: p.Impersonation.AdminID})
+			if err := s.recordImpersonatedRequest(ctx, p, c.Method(), c.Path(), meta(c)); err != nil {
+				return s.fail(c, err)
+			}
+		}
 		c.SetContext(ctx)
 		return c.Next()
 	}
@@ -82,6 +90,13 @@ func (s *Service) RequireRole(roles ...string) fiber.Handler {
 		}
 		return httpx.Error(c, fiber.StatusForbidden, "forbidden", "not allowed")
 	}
+}
+
+func ownAccountOnly(c fiber.Ctx) error {
+	if p, ok := PrincipalFrom(c.Context()); !ok || p.Impersonation != nil {
+		return httpx.Error(c, fiber.StatusForbidden, "forbidden", "not allowed")
+	}
+	return c.Next()
 }
 
 // RequireCustomer allows only customer sessions. Use it after RequireAuth.
@@ -216,6 +231,9 @@ func (s *Service) me(c fiber.Ctx) error {
 	sub := fiber.Map{"type": p.Type, "uuid": p.SubjectUUID}
 	if p.Type == SubjectStaff {
 		sub["role"] = p.Role
+	}
+	if p.Impersonation != nil {
+		sub["impersonated"] = true
 	}
 	return c.JSON(fiber.Map{"session": p.SessionUUID, "subject": sub})
 }
