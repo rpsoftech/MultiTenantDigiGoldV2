@@ -192,3 +192,41 @@ func TestSummarise(t *testing.T) {
 		t.Fatalf("%+v", s)
 	}
 }
+
+func TestCompareReversedCredit(t *testing.T) {
+	gone := credit("p1", 5000)
+	gone.Reversed, gone.EntryCount = true, 0
+	refunded := gwCaptured("p1", 5000)
+	refunded.State, refunded.AmountRefundedPaise = gateway.PaymentPending, 5000
+	partly := gwCaptured("p1", 5000)
+	partly.AmountRefundedPaise = 2000
+	failed := gateway.Payment{ID: "p1", State: gateway.PaymentFailed, AmountPaise: 5000}
+	for _, c := range []struct {
+		name string
+		gw   gateway.Payment
+		row  string
+		kept int64 // 0 means no finding
+	}{
+		{"money kept", gwCaptured("p1", 5000), "credited", 5000},
+		{"partly refunded", partly, "credited", 3000},
+		{"wholly refunded", refunded, "credited", 0},
+		{"never captured", failed, "credited", 0},
+		{"refund of ours under way", gwCaptured("p1", 5000), "refund_due", 0},
+	} {
+		got := Compare(Input{Provider: "razorpay", Gateway: map[string]gateway.Payment{"p1": c.gw},
+			Ours: map[string]Payment{"p1": ourRow("p1", c.row, 5000)}, Credits: map[string]Credit{"p1": gone}})
+		if c.kept == 0 {
+			if len(got) != 0 {
+				t.Errorf("%s: %+v", c.name, got)
+			}
+			continue
+		}
+		if len(got) != 1 || got[0].Type != MissingCredit || got[0].Severity != SevHigh || *got[0].ExpectedPaise != c.kept ||
+			*got[0].ActualPaise != 0 || *got[0].ExpectedMg != 1000 || *got[0].ActualMg != 0 || got[0].TransactionUUID == "" {
+			t.Errorf("%s: %+v", c.name, got)
+		}
+	}
+	if s := Summarise(nil, nil, []Credit{gone, credit("p2", 700)}, nil); s.LedgerCredits != 1 || s.LedgerCreditedPaise != 700 {
+		t.Errorf("a reversed credit is counted: %+v", s)
+	}
+}

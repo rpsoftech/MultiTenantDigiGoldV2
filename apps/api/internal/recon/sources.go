@@ -43,7 +43,7 @@ func toCredits(in []ledger.OnlineCredit) []Credit {
 	out := make([]Credit, 0, len(in))
 	for _, c := range in {
 		out = append(out, Credit{Key: c.Key, TransactionUUID: c.TransactionUUID, Metal: c.Metal, AmountPaise: c.AmountPaise,
-			QuantityMg: c.QuantityMg, EntryCount: c.EntryCount})
+			QuantityMg: c.QuantityMg, EntryCount: c.EntryCount, Reversed: c.Reversed})
 	}
 	return out
 }
@@ -57,5 +57,11 @@ func (s LedgerSource) OnlineCreditsOn(ctx context.Context, from, to time.Time) (
 // OnlineCreditsByKeys implements Ledger.
 func (s LedgerSource) OnlineCreditsByKeys(ctx context.Context, keys []string) ([]Credit, error) {
 	rows, err := s.R.OnlineCreditsByKeys(ctx, keys)
+	return toCredits(rows), err
+}
+
+// OnlineCreditsReversedIn implements Ledger.
+func (s LedgerSource) OnlineCreditsReversedIn(ctx context.Context, from, to time.Time) ([]Credit, error) {
+	rows, err := s.R.OnlineCreditsReversedIn(ctx, from, to)
 	return toCredits(rows), err
 }

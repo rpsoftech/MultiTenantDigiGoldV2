@@ -5315,7 +5315,7 @@ components:
           format: uuid
         type:
           type: string
-          enum: [missing_credit, credit_without_captured_payment, amount_mismatch, metal_mismatch, duplicate_credit, refunded_but_credited, captured_unrecorded, vendor_order_missing, vendor_order_failed, vendor_order_pending, vendor_order_mismatch]
+          enum: [missing_credit, credit_without_captured_payment, amount_mismatch, metal_mismatch, duplicate_credit, refunded_but_credited, captured_unrecorded, vendor_order_missing, vendor_order_failed, vendor_order_pending, vendor_order_mismatch, vendor_order_reversed_sale]
         severity:
           type: string
           enum: [critical, high, medium]

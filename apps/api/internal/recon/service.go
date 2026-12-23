@@ -212,6 +212,11 @@ func (s *Service) compareGateway(ctx context.Context, from, to time.Time) (outco
 		return outcome{}, fmt.Errorf("recon: read ledger: %w", err)
 	}
 	credits = creditsOf(credits, provider)
+	// A credit of an earlier day that was reversed on this one is compared again: nothing else would look at it.
+	reversed, err := s.Ledger.OnlineCreditsReversedIn(ctx, from, to)
+	if err != nil {
+		return outcome{}, fmt.Errorf("recon: read reversals: %w", err)
+	}
 
 	in := Input{Provider: provider, Gateway: map[string]gateway.Payment{}, Ours: map[string]Payment{}, Credits: map[string]Credit{}}
 	for _, p := range listed {
@@ -234,6 +239,9 @@ func (s *Service) compareGateway(ctx context.Context, from, to time.Time) (outco
 	}
 	for id := range in.Credits {
 		idSet[id] = struct{}{}
+	}
+	for _, c := range creditsOf(reversed, provider) {
+		idSet[c.ProviderPaymentID] = struct{}{}
 	}
 	ids := make([]string, 0, len(idSet))
 	for id := range idSet {

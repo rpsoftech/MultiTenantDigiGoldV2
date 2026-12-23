@@ -3,7 +3,7 @@
 A worker job (`recon.daily`) compares, for each active tenant and each closed business day, the tenant's payment gateway
 with our purchase rows and our ledger, and the dynamic price sales with the vendor orders, and stores a report of what
 does not match. Code: `apps/api/internal/recon` (rules, job, storage, read routes). Tables: `recon_reports` and
-`recon_findings` (migrations `0024_reconciliation.sql` and `0031_recon_vendor_orders.sql`).
+`recon_findings` (migrations `0024_reconciliation.sql`, `0031_recon_vendor_orders.sql` and `0032_recon_reversals.sql`).
 Routes are in `api/openapi.yaml`, tag Reconciliation.
 
 **The job only reads.** A finding never changes the ledger, never refunds and never retries a payment. Fixing a mismatch is a
@@ -32,6 +32,11 @@ purchases. There is no platform account. Per gateway payment id the rules are:
 A payment we decided to refund (`refund_due`, `refunded`, `refund_failed`: amount mismatch, late payment, duplicate payment;
 see `docs/purchases.md`) is expected and is not a finding. A failed attempt that the gateway also shows as failed is not one.
 
+**Reversed credits.** A credit whose every entry was reversed ([ledger](architecture.md)) is no credit: it is left out of the
+report's ledger totals, and if the gateway still holds money for it (captured, not fully refunded, no refund of ours under
+way) it is `missing_credit` for the amount kept. A reversal that goes with a full refund, or that corrects a credit the
+gateway never captured, is clean. A credit of an earlier day that is reversed on the day being checked is compared again.
+
 How the sources are read: the gateway's list for the day (`ListPayments` on the gateway interface, paged inside the adapter,
 a list that cannot be read in full is an error and never a short answer); our payments and ledger credits of the day, and
 for every payment id seen anywhere also its row and its credit by id, so a record written after midnight is still matched. A
@@ -50,10 +55,17 @@ need none. The order carries the time of its sale, so both belong to the same da
 | `vendor_order_failed` | The vendor refused the order. It is not sent again until staff set it back | high |
 | `vendor_order_pending` | The order was still not bought when the day was reconciled | high |
 | `vendor_order_mismatch` | The order's metal or quantity is not the sale's, or an order has no dynamic price sale behind it | high |
+| `vendor_order_reversed_sale` | The sale was reversed, yet its order was bought or is still to be bought | high |
+
+**Reversed sales.** What was sold is the sale less its reversing entries. A wholly reversed sale is never missing, failed or
+pending; if its order was not refused it is `vendor_order_reversed_sale` (`expected_mg` what is still sold, `actual_mg`
+what the order asks for). The day of the sale counts only reversals written before that day ended. A later reversal is
+reported on the day it was written, so each is reported by the normal schedule, once, and an earlier day's report does not
+change. Reconciliation does not cancel or change the order: the worker still buys a pending one until staff act.
 
 A vendor finding has `provider = vendor_platform`, the order's idempotency key `sale:<transaction uuid>` as
 `provider_payment_id`, the sale in `transaction_uuid`, and milligrams: `expected_mg` is what was sold, `actual_mg` what
-the order asks for (`vendor_order_mismatch`) or what was bought (0 for the other three). It has no paise.
+the order asks for (`vendor_order_mismatch`) or what was bought (0 for missing, failed and pending). It has no paise.
 
 The check reads only our own database: `ledger.Reader`, `pricing.Reader` and `vendorbuy.Reader`, each in the tenant's
 own transaction. It never calls the vendor, needs no vendor credential, writes nothing to `vendor_orders` and never
@@ -124,8 +136,10 @@ findings detail, once it lands.
 
 ## Not done
 
-- A sale whose ledger entries were reversed is still compared as sold: the vendor order stays, and nothing reports the
-  metal bought for it.
+- A refund made at the gateway after a day was reported is not looked at again by the schedule (only a reversal or a
+  failed run brings an older payment back).
+- After a duplicate credit of one purchase under a second payment is reversed, the payment that stays is still reported as
+  `duplicate_credit` if that day is run again: the purchase's payment rows are not changed by a reversal.
 - The vendor's own records (rate, amount, settlement) are not compared: only whether what was sold was ordered and bought.
 - Platform-level summary (above).
 - Partial refunds of a credited payment are reported as `refunded_but_credited`; the job does not tell a partial from a full one beyond
