@@ -2,6 +2,8 @@ package sendlimit_test
 
 import (
 	"context"
+	"strconv"
+	"sync"
 	"testing"
 	"time"
 
@@ -119,5 +121,68 @@ func TestMessagesAreSentWhenTheCountCannotBeRead(t *testing.T) {
 	var none *sendlimit.Limiter
 	if d, err := none.Take(context.Background(), 1, notify.KindOTPLogin, notify.ChannelWhatsApp, "a"); err != nil || !d.Send {
 		t.Fatalf("nil limiter: %+v %v", d, err)
+	}
+}
+
+func TestMessagesWithoutAnIDAreEachCounted(t *testing.T) {
+	l, _ := newLimiter(t, 2)
+	for i, want := range []bool{true, true, false} {
+		if d := take(t, l, 1, notify.KindSIPReminder, notify.ChannelWhatsApp, ""); d.Send != want {
+			t.Fatalf("message %d: %+v", i+1, d)
+		}
+	}
+}
+
+func TestTheLimitHoldsForMessagesAtTheSameTime(t *testing.T) {
+	const max, total = 20, 100
+	l, _ := newLimiter(t, max)
+	var (
+		wg            sync.WaitGroup
+		mu            sync.Mutex
+		sent, alerted int
+		start         = make(chan struct{})
+	)
+	for i := range total {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			d, err := l.Take(context.Background(), 1, notify.KindSIPReminder, notify.ChannelWhatsApp, strconv.Itoa(i))
+			mu.Lock()
+			defer mu.Unlock()
+			if err != nil {
+				t.Error(err)
+			}
+			if d.Send {
+				sent++
+			}
+			if d.Alert {
+				alerted++
+			}
+		}()
+	}
+	close(start)
+	wg.Wait()
+	if sent != max || alerted != 1 {
+		t.Fatalf("%d sent and %d alerts for a limit of %d", sent, alerted, max)
+	}
+}
+
+func TestAGivenBackAlertIsRaisedByTheRetry(t *testing.T) {
+	// A refused message and an essential one that was sent over the limit.
+	for _, kind := range []string{notify.KindSIPReminder, notify.KindSIPExecuted} {
+		l, _ := newLimiter(t, 1)
+		wa := notify.ChannelWhatsApp
+		take(t, l, 1, kind, wa, "a")
+		first := take(t, l, 1, kind, wa, "b")
+		if !first.Alert {
+			t.Fatalf("%s: %+v", kind, first)
+		}
+		if err := l.Rearm(context.Background(), 1, kind, wa); err != nil {
+			t.Fatal(err)
+		}
+		if d := take(t, l, 1, kind, wa, "b"); d != first {
+			t.Fatalf("%s retry: %+v, first %+v", kind, d, first)
+		}
 	}
 }

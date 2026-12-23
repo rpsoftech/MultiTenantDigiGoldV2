@@ -230,6 +230,11 @@ func (h *Handler) allow(ctx context.Context, ev events.Event, kind string, j job
 			Uuid: j.rowUUID, Provider: j.providers[0].Name(), LastError: sendlimit.ErrLimited.Error(), Now: h.now()})
 	})
 	if err != nil {
+		if d.Alert {
+			if rerr := h.Limits.Rearm(context.WithoutCancel(ctx), ev.TenantID, kind, j.channel); rerr != nil {
+				h.Log.WarnContext(ctx, "send limit alert not recorded", "event", ev.UUID, "error", rerr)
+			}
+		}
 		return false, fmt.Errorf("notifydelivery: record limit: %w", err)
 	}
 	return d.Send, nil

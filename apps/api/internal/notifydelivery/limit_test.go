@@ -72,3 +72,33 @@ func TestMessagesCarryTheShopAsSender(t *testing.T) {
 		t.Fatalf("calls %+v", r.wa.calls)
 	}
 }
+
+func TestTheAlertIsRecordedByTheRetryWhenTheAuditWriteFails(t *testing.T) {
+	r := newRig(t)
+	var log bytes.Buffer
+	r.handleLimited(1, &log, r.wa)
+	// The first write of the limit audit row fails: the sequence counts it even though the insert is rolled back.
+	if _, err := r.d.Admin.Exec(context.Background(), `
+		CREATE SEQUENCE limit_audit_tries;
+		GRANT USAGE ON SEQUENCE limit_audit_tries TO PUBLIC;
+		CREATE FUNCTION fail_first_limit_audit() RETURNS trigger LANGUAGE plpgsql AS $$
+		BEGIN
+			IF NEW.action = 'notification_limit_reached' AND nextval('limit_audit_tries') = 1 THEN
+				RAISE EXCEPTION 'audit is down';
+			END IF;
+			RETURN NEW;
+		END $$;
+		CREATE TRIGGER fail_first_limit_audit BEFORE INSERT ON audit_logs FOR EACH ROW EXECUTE FUNCTION fail_first_limit_audit();`); err != nil {
+		t.Fatal(err)
+	}
+	r.send(t, r.a, sipFailed(r.custA))
+	r.w.Settle(t)
+	over := r.send(t, r.a, sipFailed(r.custA))
+	r.w.Settle(t)
+	if p, f := r.eventState(t, over); !p || f {
+		t.Fatalf("event processed=%v failed=%v", p, f)
+	}
+	if n := r.audits(t, r.a.ID, "notification_limit_reached"); n != 1 {
+		t.Fatalf("audit rows %d after a failed write", n)
+	}
+}

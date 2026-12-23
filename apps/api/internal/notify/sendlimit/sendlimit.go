@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
 )
@@ -65,14 +66,17 @@ type Limiter struct {
 
 // take counts one message. KEYS: the window set, the alert marker. ARGV: now (ms), window (ms), limit, message id,
 // essential (0 or 1), alert interval (ms). It returns {send, alert}. A message id that is already counted is a
-// repeated try of the same message: it is allowed and not counted again.
+// repeated try of the same message: it is allowed and not counted again. Over the limit it can still raise the
+// alert, so an alert that was given back (see Rearm) is raised by the retry.
 var take = redis.NewScript(`
 local now, window = tonumber(ARGV[1]), tonumber(ARGV[2])
 redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', now - window)
-if redis.call('ZSCORE', KEYS[1], ARGV[4]) then return {1, 0} end
-local over = redis.call('ZCARD', KEYS[1]) >= tonumber(ARGV[3])
-local send = (not over) or ARGV[5] == '1'
-if send then
+local counted = redis.call('ZSCORE', KEYS[1], ARGV[4])
+local used, limit = redis.call('ZCARD', KEYS[1]), tonumber(ARGV[3])
+local over = used >= limit
+if counted then over = used > limit end
+local send = counted or (not over) or ARGV[5] == '1'
+if send and not counted then
   redis.call('ZADD', KEYS[1], now, ARGV[4])
   redis.call('PEXPIRE', KEYS[1], window)
 end
@@ -94,7 +98,27 @@ func (l *Limiter) max(kind string) int {
 	return DefaultMax
 }
 
-// Take counts one message of the tenant. id identifies the message across retries (the event uuid). When the count
+// key is the counter of one tenant, kind and channel. The braces keep it and its alert marker in the same cluster
+// slot.
+func (l *Limiter) key(tenantID int64, kind string, ch notify.Channel) string {
+	return fmt.Sprintf("%snotify:limit:{%d:%s:%s}", l.Prefix, tenantID, kind, ch)
+}
+
+var rearm = redis.NewScript(`return redis.call('DEL', KEYS[1])`)
+
+// Rearm gives back an alert that could not be recorded, so that the next try raises it again.
+func (l *Limiter) Rearm(ctx context.Context, tenantID int64, kind string, ch notify.Channel) error {
+	if l == nil || l.Client == nil {
+		return nil
+	}
+	if err := rearm.Run(ctx, l.Client, []string{l.key(tenantID, kind, ch) + ":alerted"}).Err(); err != nil {
+		return fmt.Errorf("sendlimit: %w", err)
+	}
+	return nil
+}
+
+// Take counts one message of the tenant. id identifies the message across retries (the event uuid); a message with
+// an empty id is counted as a new one every time. When the count
 // cannot be read the message is allowed and the error returned: a Redis fault must not stop messages.
 func (l *Limiter) Take(ctx context.Context, tenantID int64, kind string, ch notify.Channel, id string) (Decision, error) {
 	if l == nil || l.Client == nil {
@@ -107,13 +131,15 @@ func (l *Limiter) Take(ctx context.Context, tenantID int64, kind string, ch noti
 	if l.Now != nil {
 		now = l.Now
 	}
+	if id == "" {
+		id = uuid.NewString()
+	}
 	max := l.max(kind)
 	essential := 0
 	if Essential(kind) {
 		essential = 1
 	}
-	// The braces keep both keys of one counter in the same cluster slot.
-	key := fmt.Sprintf("%snotify:limit:{%d:%s:%s}", l.Prefix, tenantID, kind, ch)
+	key := l.key(tenantID, kind, ch)
 	out, err := take.Run(ctx, l.Client, []string{key, key + ":alerted"}, now().UnixMilli(), window.Milliseconds(), max, id,
 		essential, alertEvery.Milliseconds()).Int64Slice()
 	if err == nil && len(out) != 2 {

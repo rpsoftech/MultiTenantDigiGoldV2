@@ -240,6 +240,9 @@ func (h *handler) allow(ctx context.Context, ev events.Event) (bool, error) {
 			TenantID: &ev.TenantID, Action: "notification_limit_reached", Entity: &entity, Detail: detail})
 	})
 	if err != nil {
+		if rerr := h.limits.Rearm(context.WithoutCancel(ctx), ev.TenantID, kind, notify.ChannelWhatsApp); rerr != nil {
+			h.log.WarnContext(ctx, "send limit alert not recorded", "event", ev.UUID, "error", rerr)
+		}
 		return false, fmt.Errorf("otpdelivery: record limit: %w", err)
 	}
 	return d.Send, nil
