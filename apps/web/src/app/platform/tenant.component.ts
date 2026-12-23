@@ -66,20 +66,20 @@ import { Plan, TenantRecord, TenantStatus } from './types';
         </button>
 
         @if (auth.role() === 'god') {
-        <h2>{{ 'platform.impersonate.title' | t }}</h2>
-        <p>{{ 'platform.impersonate.help' | t }}</p>
-        <app-reverify />
-        @if (auth.grant(); as g) {
-          @if (g.tenant === r.uuid && !hidden()) {
-            <app-shown-once titleKey="platform.impersonate.token" [value]="g.access_token" (stored)="hidden.set(true)" />
+          <h2>{{ 'platform.impersonate.title' | t }}</h2>
+          <p>{{ 'platform.impersonate.help' | t }}</p>
+          <app-reverify />
+          @if (auth.grant(); as g) {
+            @if (g.tenant === r.uuid && !hidden()) {
+              <app-shown-once titleKey="platform.impersonate.token" [value]="g.access_token" (stored)="hidden.set(true)" />
+            }
+          } @else {
+            <form class="impersonate" (submit)="$event.preventDefault(); start()" novalidate>
+              <label for="tn-reason">{{ 'platform.impersonate.reason' | t }}</label>
+              <input id="tn-reason" maxlength="500" autocomplete="off" [value]="reason()" (input)="reason.set($any($event.target).value)" />
+              <button type="submit" [disabled]="page.busy()">{{ 'platform.impersonate.start' | t }}</button>
+            </form>
           }
-        } @else {
-          <form class="impersonate" (submit)="$event.preventDefault(); start()" novalidate>
-            <label for="tn-reason">{{ 'platform.impersonate.reason' | t }}</label>
-            <input id="tn-reason" maxlength="500" autocomplete="off" [value]="reason()" (input)="reason.set($any($event.target).value)" />
-            <button type="submit" [disabled]="page.busy()">{{ 'platform.impersonate.start' | t }}</button>
-          </form>
-        }
         }
       }
     </main>

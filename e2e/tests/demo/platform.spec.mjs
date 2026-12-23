@@ -58,6 +58,7 @@ test.describe('signed in', () => {
     await page.getByLabel('Reason').fill('price setup');
     await page.getByRole('button', { name: 'Start impersonation' }).click();
     await expect(page.getByRole('button', { name: 'End impersonation' })).toBeVisible();
+    await expect(page.getByText('demo-impersonation-token')).toBeVisible();
     await checkScreen(page, 'demo platform impersonation');
   });
 

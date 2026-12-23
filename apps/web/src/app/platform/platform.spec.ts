@@ -414,6 +414,23 @@ describe('impersonation', () => {
     expect(el.querySelector('.grant')).toBeNull();
   });
 
+  it('keeps a grant that ends further off than one timer can wait', () => {
+    vi.useFakeTimers();
+    try {
+      sessionStorage.clear();
+      TestBed.configureTestingModule({});
+      const auth = TestBed.inject(PlatformAuthService);
+      const wait = 0x7fffffff + 1000;
+      auth.setGrant({ ...GRANT, access_expires_at: new Date(Date.now() + wait).toISOString(), tenant: 't1' });
+      vi.advanceTimersByTime(wait - 1);
+      expect(auth.grant()).not.toBeNull();
+      vi.advanceTimersByTime(1);
+      expect(auth.grant()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('forgets the token once it expires', () => {
     vi.useFakeTimers();
     try {

@@ -6,6 +6,9 @@ const KEY = 'dg.platform.session';
 
 type Grant = ImpersonationGrant & { tenant: string };
 
+/** The longest wait a timer takes. A longer one overflows and fires at once. */
+const MAX_DELAY = 0x7fffffff;
+
 /** The platform user's session for this tab, kept apart from staff and customer sign in. It is never refreshed. */
 @Injectable({ providedIn: 'root' })
 export class PlatformAuthService {
@@ -40,7 +43,14 @@ export class PlatformAuthService {
     clearTimeout(this.expiry);
     const left = g ? Date.parse(g.access_expires_at) - Date.now() : 0;
     this.running.set(left > 0 ? g : null);
-    if (left > 0) this.expiry = setTimeout(() => this.running.set(null), left);
+    if (g && left > 0) this.expireAt(Date.parse(g.access_expires_at));
+  }
+
+  /** Waits in steps until `end`, then forgets the grant. */
+  private expireAt(end: number): void {
+    const left = end - Date.now();
+    if (left <= 0) return this.running.set(null);
+    this.expiry = setTimeout(() => this.expireAt(end), Math.min(left, MAX_DELAY));
   }
 
   clear(): void {
