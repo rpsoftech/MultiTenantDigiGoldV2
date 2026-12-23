@@ -18,6 +18,8 @@ function writeEnv() {
     REDIS_URL: 'redis://redis:6379',
     AUTH_SECRET: randomBytes(32).toString('hex'),
     OTP_SENDER: 'log',
+    // Lets a customer start a savings plan. No money moves.
+    SIP_PROVIDER: 'fake',
     PLATFORM_DOMAIN: 'localhost',
     TRUSTED_PROXIES: '10.0.0.0/8,172.16.0.0/12,192.168.0.0/16',
     // Not started here, but the compose files refuse to load without them.

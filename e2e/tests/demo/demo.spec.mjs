@@ -1,4 +1,4 @@
-// The screens that need routes the api does not have yet, on the demo build.
+// Screens with demo data, on the demo build.
 import { checkScreen } from '../../lib/a11y.mjs';
 import { expect, test } from '../../lib/fixtures.mjs';
 

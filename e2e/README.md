@@ -29,7 +29,7 @@ The tests stop and start the api and clear the sign in rate limits. Never point 
 | Folder | Against |
 | --- | --- |
 | `tests/stack` | the production images behind the proxy, real api and database |
-| `tests/demo` | a `demo` build of the web app: balance, passbook entries, SIP list and draft preview, which have no api routes yet |
+| `tests/demo` | a `demo` build of the web app: balance, passbook, SIP and draft preview screens with demo data |
 | `tests/a11y.spec.mjs` | the accessibility check itself, on small pages of its own |
 | `tests/outage.spec.mjs` | the stack with the api stopped, run last |
 

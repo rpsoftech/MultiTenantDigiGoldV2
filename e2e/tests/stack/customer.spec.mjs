@@ -1,26 +1,58 @@
 import { checkScreen } from '../../lib/a11y.mjs';
 import { expect, test } from '../../lib/fixtures.mjs';
 
-// The api has no balance, passbook, SIP or purchase route yet, and the production build says so.
+// The api has no online purchase route yet, and the production build says so.
 const NOT_AVAILABLE = 'This is not available yet.';
 
 test('vault', async ({ signedIn: page }) => {
   await page.goto('/vault');
   await expect(page.getByRole('heading', { name: 'Your gold and silver' })).toBeVisible();
+  // Rs 40,000 paid at the counter at 7,416.00 a gram with GST. Redemption codes asked for by other tests take nothing.
+  await expect(page.getByRole('definition')).toHaveText(['5.393 g', '0.000 g']);
   await expect(page.getByRole('heading', { name: 'Passbook' })).toBeVisible();
-  await expect(page.getByRole('alert')).toHaveText([NOT_AVAILABLE, NOT_AVAILABLE]);
+  const entry = page.getByRole('row').filter({ hasText: 'Bought at the counter' });
+  await expect(entry).toHaveCount(1);
+  await expect(entry).toContainText('5.393 g');
+  await expect(page.getByRole('alert')).toHaveCount(0);
   await checkScreen(page, 'vault');
 });
 
-test('savings plan', async ({ signedIn: page }) => {
+test('savings plan: start, pause, resume and cancel', async ({ signedIn: page }) => {
   await page.goto('/sip');
   await expect(page.getByRole('heading', { name: 'Savings plan' })).toBeVisible();
-  await expect(page.getByRole('alert')).toHaveText(NOT_AVAILABLE);
+  const amount = page.getByLabel('Amount in rupees per day');
+  const start = page.getByRole('button', { name: 'Start SIP' });
+  const plans = page.getByRole('listitem').filter({ hasText: '₹100.00' });
+  await expect(start).toBeEnabled();
+  await expect(plans).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
   await checkScreen(page, 'sip');
-  await page.getByLabel('Amount in rupees per day').fill('abc');
-  await page.getByRole('button', { name: 'Start SIP' }).click();
-  await expect(page.getByRole('alert').last()).toHaveText('Enter an amount in rupees, for example 5000.');
+
+  await amount.fill('abc');
+  await start.click();
+  await expect(page.getByRole('alert')).toHaveText('Enter an amount in rupees, for example 5000.');
   await checkScreen(page, 'sip: bad amount');
+
+  await amount.fill('100');
+  await start.click();
+  await expect(plans).toContainText('Active');
+  await checkScreen(page, 'sip: active');
+
+  await plans.getByRole('button', { name: 'Pause' }).click();
+  await expect(plans).toContainText('Paused');
+  await checkScreen(page, 'sip: paused');
+  await plans.getByRole('button', { name: 'Resume' }).click();
+  await expect(plans).toContainText('Active');
+
+  await plans.getByRole('button', { name: 'Cancel plan' }).click();
+  await checkScreen(page, 'sip: confirm cancel');
+  await plans.getByRole('button', { name: 'Yes, cancel this plan' }).click();
+  await expect(plans).toContainText('Cancelled');
+  // The server kept it, and a cancelled plan offers nothing more.
+  await page.reload();
+  await expect(plans).toContainText('Cancelled');
+  await expect(plans.getByRole('button')).toHaveCount(0);
+  await checkScreen(page, 'sip: cancelled');
 });
 
 test('buy: a locked price from the server, which expires', async ({ signedIn: page }) => {
