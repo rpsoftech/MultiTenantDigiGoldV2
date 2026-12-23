@@ -173,6 +173,7 @@ Object.assign(EN, {
   'fraud.title': 'Fraud review',
   'fraud.back': 'Back to the list',
   'fraud.more': 'Show more',
+  'fraud.loading': 'Loading…',
   'fraud.empty': 'No flags to show.',
   'fraud.col.rule': 'Rule',
   'fraud.col.severity': 'Severity',

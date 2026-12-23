@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { RenderMode } from '@angular/ssr';
 import { ApiError } from '../api/api-error';
 import { routes } from '../app.routes';
 import { serverRoutes } from '../app.routes.server';
@@ -198,6 +199,139 @@ describe('FraudReviewComponent', () => {
     expect(el.querySelector('form')).toBeNull();
   });
 
+  /** A promise the test settles when it wants to. */
+  const later = <T>() => {
+    let resolve!: (v: T) => void;
+    let reject!: (e: unknown) => void;
+    const promise = new Promise<T>((ok, no) => ([resolve, reject] = [ok, no]));
+    return { promise, resolve, reject };
+  };
+
+  it.each([
+    ['succeeds', (d: ReturnType<typeof later<FraudFlag>>) => d.resolve(closed)],
+    ['fails', (d: ReturnType<typeof later<FraudFlag>>) => d.reject(new ApiError(0, 'network'))],
+    ['was already done', (d: ReturnType<typeof later<FraudFlag>>) => d.reject(new ApiError(409, 'already_resolved'))],
+  ])('leaves a closed flag closed when a resolve %s afterwards', async (_, finish) => {
+    const api = fakeApi();
+    const answer = later<FraudFlag>();
+    api.resolve.mockReturnValue(answer.promise);
+    const { f, el } = setup(api);
+    await openFirst(f, el);
+    type(el, '#fr-note', '555');
+    click(el, '.dismiss');
+    click(el, '.back');
+    finish(answer);
+    await settle(f);
+    expect(el.querySelector('.detail')).toBeNull();
+    expect(el.querySelector('[role=alert]')).toBeNull();
+  });
+
+  it('keeps the error of a resolve off another flag opened meanwhile', async () => {
+    const api = fakeApi();
+    const answer = later<FraudFlag>();
+    api.resolve.mockReturnValue(answer.promise);
+    const { f, el } = setup(api);
+    await openFirst(f, el);
+    type(el, '#fr-note', '555');
+    click(el, '.dismiss');
+    click(el, '.back');
+    await openFirst(f, el);
+    answer.reject(new ApiError(0, 'network'));
+    await settle(f);
+    expect(el.querySelector('.detail')).not.toBeNull();
+    expect(el.querySelector('.detail [role=alert]')).toBeNull();
+  });
+
+  it('says so when the flag cannot be read again after resolving', async () => {
+    const api = fakeApi();
+    api.flag.mockResolvedValueOnce(flag).mockRejectedValue(new ApiError(0, 'network'));
+    const { f, el } = setup(api);
+    await openFirst(f, el);
+    type(el, '#fr-note', '555');
+    click(el, '.dismiss');
+    await settle(f);
+    expect(el.querySelector('.resolution')!.textContent).toContain('555');
+    expect(el.textContent).toContain('⟦error.network⟧');
+  });
+
+  it('shows a value it cannot format as it came', async () => {
+    const api = fakeApi();
+    api.flag.mockResolvedValue({ ...flag, inputs: { bought_paise: 1.5, quantity_mg: null as unknown as number, limit_mg: 2000 } });
+    const { f, el } = setup(api);
+    await openFirst(f, el);
+    const values = Array.from(el.querySelectorAll('.fact dd'), (d) => d.textContent);
+    expect(values).toEqual(['1.5', 'null', '2.000 g']);
+  });
+
+  it('still says the limits are saved when only the earlier changes cannot be read', async () => {
+    const api = fakeApi();
+    api.history.mockResolvedValueOnce([]).mockRejectedValue(new ApiError(0, 'network'));
+    const { f, el, seen } = setup(api);
+    await settle(f);
+    saveLimits(el);
+    await settle(f);
+    const limits = el.querySelector('.limits')!;
+    expect(limits.textContent).toContain('⟦fraud.limits.saved⟧');
+    expect(limits.querySelector('.history-error')!.textContent).toContain('⟦error.network⟧');
+    expect(limits.querySelectorAll('[role=alert]').length).toBe(1);
+    expectAllTranslated(el, seen);
+  });
+
+  it('shows that the flags and the limits are loading', async () => {
+    const api = fakeApi();
+    api.flags.mockReturnValue(new Promise(() => {}));
+    api.settings.mockReturnValue(new Promise(() => {}));
+    const { f, el, seen } = setup(api);
+    f.detectChanges();
+    expect(el.querySelectorAll('.loading').length).toBe(2);
+    expectAllTranslated(el, seen);
+  });
+
+  it('shows why the list or the limits could not be read, and stops loading', async () => {
+    const api = fakeApi();
+    api.flags.mockRejectedValue(new ApiError(0, 'network'));
+    api.settings.mockRejectedValue(new ApiError(0, 'network'));
+    const { f, el } = setup(api);
+    await settle(f);
+    expect(el.querySelectorAll('[role=alert]').length).toBe(2);
+    expect(el.querySelector('.loading')).toBeNull();
+    expect(el.querySelector('.limits form')).toBeNull();
+  });
+
+  it('says a flag that is gone was not found, and stays on the list', async () => {
+    const api = fakeApi();
+    api.flag.mockRejectedValue(new ApiError(404, 'not_found'));
+    const { f, el } = setup(api);
+    await openFirst(f, el);
+    expect(el.textContent).toContain('⟦fraud.error.notFound⟧');
+    expect(el.querySelector('.detail')).toBeNull();
+    expect(el.querySelector('[data-flag="11"]')).not.toBeNull();
+  });
+
+  it('says when the server refuses the limits', async () => {
+    const api = fakeApi();
+    api.saveSettings.mockRejectedValue(new ApiError(400, 'bad_request'));
+    const { f, el } = setup(api);
+    await settle(f);
+    saveLimits(el);
+    await settle(f);
+    expect(el.querySelector('.limits form [role=alert]')!.textContent).toContain('⟦fraud.error.refused⟧');
+    expect(el.textContent).not.toContain('⟦fraud.limits.saved⟧');
+  });
+
+  it('drops a late answer to an earlier filter', async () => {
+    const api = fakeApi();
+    const first = later<{ items: FraudFlag[] }>();
+    api.flags.mockReturnValueOnce(first.promise).mockResolvedValue({ items: [{ ...flag, uuid: '44' }] });
+    const { f, el } = setup(api);
+    f.detectChanges();
+    choose(el, '#fr-status', 'confirmed');
+    await settle(f);
+    first.resolve({ items: [flag] });
+    await settle(f);
+    expect(Array.from(el.querySelectorAll('[data-flag]'), (li) => li.getAttribute('data-flag'))).toEqual(['44']);
+  });
+
   it('sends a signed out visitor to the staff sign in, and back here afterwards', async () => {
     const api = fakeApi();
     const { f, nav } = setup(api, false);
@@ -220,7 +354,7 @@ describe('FraudReviewComponent', () => {
 
   it('is reached at admin/fraud and rendered in the browser only', () => {
     expect(routes.some((r) => r.path === 'admin/fraud')).toBe(true);
-    expect(serverRoutes.find((r) => r.path === 'admin/fraud')?.renderMode).toBeDefined();
+    expect(serverRoutes.find((r) => r.path === 'admin/fraud')?.renderMode).toBe(RenderMode.Client);
   });
 });
 

@@ -50,7 +50,10 @@ import { FraudSettingsVersion } from './fraud-types';
           }
           <button type="submit" [disabled]="busy()">{{ 'fraud.limits.save' | t }}</button>
         </form>
+      } @else if (!error()) {
+        <p class="loading" role="status">{{ 'fraud.loading' | t }}</p>
       }
+      <app-error-banner class="history-error" [messageKey]="historyError()" />
       @if (history().length) {
         <h3>{{ 'fraud.history.title' | t }}</h3>
         <ul class="history">
@@ -79,6 +82,8 @@ export class FraudLimitsComponent {
   readonly note = signal('');
   readonly error = signal<string | null>(null);
   readonly saveError = signal<string | null>(null);
+  /** Apart from the others: a save stands even when the list of earlier ones cannot be read. */
+  readonly historyError = signal<string | null>(null);
   readonly invalid = signal<string | null>(null);
   readonly saved = signal(false);
   readonly busy = signal(false);
@@ -128,10 +133,11 @@ export class FraudLimitsComponent {
   }
 
   private async loadHistory(): Promise<void> {
+    this.historyError.set(null);
     try {
       this.history.set(await this.api.history());
     } catch (e) {
-      this.fail(e, this.error);
+      this.fail(e, this.historyError);
     }
   }
 

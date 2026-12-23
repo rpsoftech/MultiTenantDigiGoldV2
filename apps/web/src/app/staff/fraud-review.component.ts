@@ -24,9 +24,19 @@ interface Fact {
 function facts(inputs: FraudFlag['inputs']): Fact[] {
   return Object.entries(inputs).map(([key, v]) => {
     if (key === 'metal') return { key, value: `metal.${v}`, translate: true };
-    const value = key.endsWith('_paise') ? formatPaise(v) : key.endsWith('_mg') ? formatMg(v) : String(v);
-    return { key, value, translate: false };
+    return { key, value: amount(key, v), translate: false };
   });
+}
+
+/** Money and metal by the key's unit. A value that is not a whole number is shown as it came. */
+function amount(key: string, v: string | number): string {
+  try {
+    if (key.endsWith('_paise')) return formatPaise(v);
+    if (key.endsWith('_mg')) return formatMg(v);
+  } catch {
+    /* not an integer */
+  }
+  return String(v);
 }
 
 /** The shop owner reviews fraud flags and sets the limits. The server checks and audits every change. */
@@ -130,6 +140,8 @@ function facts(inputs: FraudFlag['inputs']): Fact[] {
             @if (cursor()) {
               <button type="button" class="more" [disabled]="busy()" (click)="more()">{{ 'fraud.more' | t }}</button>
             }
+          } @else if (!error()) {
+            <p class="loading" role="status">{{ 'fraud.loading' | t }}</p>
           }
         }
         <app-fraud-limits (signedOut)="toLogin()" />
@@ -211,13 +223,15 @@ export class FraudReviewComponent {
     if (!note) return this.resolveError.set('fraud.error.noteRequired');
     this.busy.set(true);
     this.resolveError.set(null);
+    // The owner may close this flag or open another before the answer is here.
+    const seq = this.openSeq;
     try {
       const done = await this.api.resolve(f.uuid, resolution, note);
-      await this.refresh(done);
+      await this.refresh(done, seq);
     } catch (e) {
       // Someone else closed it first: show what they decided.
-      if (e instanceof ApiError && e.code === 'already_resolved') await this.refresh(f);
-      await this.fail(e, this.resolveError);
+      if (e instanceof ApiError && e.code === 'already_resolved') await this.refresh(f, seq);
+      if (seq === this.openSeq || (e instanceof ApiError && e.status === 401)) await this.fail(e, this.resolveError);
     } finally {
       this.busy.set(false);
     }
@@ -232,18 +246,19 @@ export class FraudReviewComponent {
     await this.router.navigate(['/admin/login'], { queryParams: { return: '/admin/fraud' } });
   }
 
-  /** Read the flag again, for its full decision record, and the list it may have left. */
-  private async refresh(flag: FraudFlag): Promise<void> {
-    const seq = this.openSeq;
+  /** Read the list the flag may have left, and the flag again for its full decision record if it is still shown. */
+  private async refresh(flag: FraudFlag, seq: number): Promise<void> {
+    await this.load();
+    if (seq !== this.openSeq) return;
     try {
       const f = await this.api.flag(flag.uuid);
       if (seq === this.openSeq) this.selected.set(f);
     } catch (e) {
+      if (seq !== this.openSeq) return;
       // The decision is saved: show the answer to it even when reading it again fails.
-      if (seq === this.openSeq) this.selected.set(flag);
+      this.selected.set(flag);
       await this.fail(e, this.error);
     }
-    await this.load();
   }
 
   /** Without a cursor the list starts over, with one the next page is added. */
