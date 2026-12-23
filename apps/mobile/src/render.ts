@@ -30,7 +30,7 @@ const MESSAGES = {
   suspended: 'app.suspended',
 } as const;
 
-function home(doc: Document, config: TenantConfig): HTMLElement[] {
+export function home(doc: Document, config: TenantConfig): HTMLElement[] {
   const style = doc.documentElement.style;
   style.setProperty('--primary', config.theme.primaryColor);
   style.setProperty('--bg', config.theme.backgroundColor);
