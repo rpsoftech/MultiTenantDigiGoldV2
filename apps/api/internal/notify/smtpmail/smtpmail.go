@@ -82,7 +82,11 @@ func (p *Provider) Send(ctx context.Context, m notify.Message) (string, error) {
 	}
 	var b strings.Builder
 	h := func(k, v string) { b.WriteString(k + ": " + v + "\r\n") }
-	h("From", p.from.String())
+	from := *p.from
+	if name := oneLine(m.FromName); name != "" {
+		from.Name = name
+	}
+	h("From", from.String())
 	h("To", to.String())
 	h("Subject", mime.QEncoding.Encode("utf-8", oneLine(m.Subject)))
 	h("Date", now.Format(time.RFC1123Z))

@@ -137,3 +137,26 @@ func strconvI(i int) string {
 	}
 	return s
 }
+
+// The sender name of the shop is used on an account that is not the shop's own.
+func TestTenantProviderKeepsTheSenderNameOnSharedAccountsOnly(t *testing.T) {
+	for _, shared := range []bool{false, true} {
+		var built []*recorder
+		tp := newTP("wa", nil, &fakeSource{found: true, cfg: TenantConfig{Provider: "wa", Key: "k", Shared: shared}}, &built)
+		if _, err := tp.Send(context.Background(), Message{ID: "m", FromName: "Shop A"}); err != nil {
+			t.Fatal(err)
+		}
+		want := ""
+		if shared {
+			want = "Shop A"
+		}
+		if got := built[0].sent[0].FromName; got != want {
+			t.Errorf("shared=%v: from name %q, want %q", shared, got, want)
+		}
+	}
+	base := &recorder{name: "wa"} // the platform's account from the environment is shared too
+	var built []*recorder
+	if _, err := newTP("wa", base, &fakeSource{}, &built).Send(context.Background(), Message{FromName: "Shop A"}); err != nil || base.sent[0].FromName != "Shop A" {
+		t.Fatalf("environment account: %+v %v", base.sent, err)
+	}
+}

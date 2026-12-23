@@ -99,6 +99,46 @@ Codes still travel as before: held in Redis, the event carries only the challeng
 calls the WhatsApp provider. Codes get no `notifications` row, because the row would be the place to keep the code; they
 have their own failure handling (see `docs/events.md`).
 
+## Send limits
+
+Each tenant may send a limited number of messages of each kind, so one tenant cannot use up an account that tenants
+share. Code: `apps/api/internal/notify/sendlimit`. The count is a rolling 24 hours in Redis, per tenant, kind and
+channel. A repeated try of the same event is not counted again. A tenant on its own provider account is counted too.
+
+| Kinds | Limit in 24 hours | Over the limit |
+| --- | --- | --- |
+| `otp.login` | 1,000 | not sent |
+| `sip.reminder`, `sip.failed`, `sip.cancelled`, `kyc.*`, `support.*` | 5,000 | not sent |
+| `otp.counter_credit`, `otp.withdrawal` | 5,000 | **sent**, alert only |
+| `receipt.*`, `purchase.*`, `sip.executed` | 5,000 | **sent**, alert only |
+
+The last two rows are the essential kinds: a code that a transaction needs, or the record of money or metal that
+moved. Holding one back would stop a counter purchase or a withdrawal, or leave the customer without a receipt.
+
+The limits are constants in the code (`DefaultLoginMax`, `DefaultMax`, `DefaultWindow`); there is no setting for them.
+
+When a tenant goes over a limit:
+
+- A message that is not sent is marked `failed` on its `notifications` row with `last_error` `send limit reached`. It is
+  not retried, not even after the window moves on.
+- A login code that is not sent is dropped like a code that could not be delivered: the challenge is deleted and the
+  audit row `customer_otp_send_failed` is written. The request itself already answered, so the customer sees no error
+  and no code.
+- At most once an hour per tenant, kind and channel: an `ALERT notification send limit reached` log line (error level,
+  with `tenant`, `kind`, `channel`, `limit` and `sent_anyway`) and the audit row `notification_limit_reached`.
+
+To respond to the alert, check the tenant's recent traffic for abuse (many login codes for numbers that never sign in).
+If the traffic is real, raise the constant. If Redis cannot answer, the message is sent and a warning is logged.
+
+## Sender name
+
+A tenant with its own provider configuration sends as itself: its own WhatsApp number or gateway session, and the
+`from` address and name it configured. On a shared account (the platform default tenant's, or the environment's):
+
+- Email keeps the shared address and takes the shop's name as the sender name. One time codes are not sent by email.
+- WhatsApp cannot show a per tenant sender: the number or session is the account's. The message text names the shop,
+  except in the one time code templates, which carry the code alone.
+
 ## Delivery status
 
 `POST /webhooks/notifications/{provider}` receives the provider's callback. It is not tenant scoped (the provider knows
@@ -112,5 +152,4 @@ repeated callbacks change nothing. A callback for an unknown message is ignored 
 beats the write of the message id (a few milliseconds) is lost, and the row stays `sent`.
 
 Not done: the verification handshake some providers use when the callback URL is first registered (WhatsApp's
-`hub.challenge` GET); per tenant provider settings (one provider per channel for the whole platform); a staff screen for
-delivery status.
+`hub.challenge` GET); a staff screen for delivery status.

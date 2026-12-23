@@ -15,6 +15,8 @@ type TenantConfig struct {
 	// Key identifies this exact configuration (tenant, kind, version), so a built provider is reused until the
 	// credentials change.
 	Key string
+	// Shared is true when the configuration is not the tenant's own but the platform default one.
+	Shared bool
 }
 
 // ConfigSource finds the configuration a tenant uses on a channel: its own, or the platform default's. It reads the
@@ -72,6 +74,9 @@ func (p *TenantProvider) Send(ctx context.Context, m Message) (string, error) {
 	if err != nil {
 		// The settings were validated when stored, so a build failure is a broken configuration, not a transient one.
 		return "", Permanent(fmt.Errorf("notify: the %s configuration cannot be used", p.ProviderName))
+	}
+	if !cfg.Shared {
+		m.FromName = "" // the shop's own account keeps the sender name the shop configured
 	}
 	return prov.Send(ctx, m)
 }

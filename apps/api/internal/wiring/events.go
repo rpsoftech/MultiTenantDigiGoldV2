@@ -7,6 +7,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/events"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify/sendlimit"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notifydelivery"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/otpdelivery"
 )
@@ -35,9 +36,10 @@ func newEventParts(pool *db.Pool, rc *redis.Client, prefix string, np notifyPart
 // leaves the one time code handler out.
 func newConsumer(pool *db.Pool, rc *redis.Client, prefix string, sender notify.Sender, np notifyParts, log *slog.Logger) *events.Consumer {
 	consumer := &events.Consumer{DB: pool, Queue: queueFor(rc, prefix), Log: log}
+	limits := &sendlimit.Limiter{Client: rc, Prefix: prefix}
 	if sender != nil {
-		otpdelivery.Register(consumer, sender, otpdelivery.Store{Client: rc, Prefix: prefix}, pool, log)
+		otpdelivery.Register(consumer, sender, otpdelivery.Store{Client: rc, Prefix: prefix}, pool, log, otpdelivery.WithLimits(limits))
 	}
-	notifydelivery.Register(consumer, &notifydelivery.Handler{DB: pool, Providers: np.InUse, Log: log})
+	notifydelivery.Register(consumer, &notifydelivery.Handler{DB: pool, Providers: np.InUse, Log: log, Limits: limits})
 	return consumer
 }

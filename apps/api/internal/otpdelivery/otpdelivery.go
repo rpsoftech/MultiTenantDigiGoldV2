@@ -20,6 +20,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/events"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify/sendlimit"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/otpdelivery/otpdeliverydb"
 )
 
@@ -147,11 +148,20 @@ func (d *Dispatcher) Drop(ctx context.Context, challengeID string) {
 	_ = d.Store.Delete(context.WithoutCancel(ctx), challengeID) // it expires on its own if this fails
 }
 
+// Option changes how codes are delivered.
+type Option func(*handler)
+
+// WithLimits caps the codes each tenant sends.
+func WithLimits(l *sendlimit.Limiter) Option { return func(h *handler) { h.limits = l } }
+
 // Register adds the delivery handlers to the consumer.
-func Register(c *events.Consumer, sender notify.Sender, store Store, pool *db.Pool, log *slog.Logger) {
+func Register(c *events.Consumer, sender notify.Sender, store Store, pool *db.Pool, log *slog.Logger, opts ...Option) {
 	for _, p := range []notify.Purpose{notify.PurposeLogin, notify.PurposeCounterCredit, notify.PurposeWithdrawal} {
 		t, _ := EventType(p)
 		h := &handler{purpose: p, sender: sender, store: store, pool: pool, log: log}
+		for _, o := range opts {
+			o(h)
+		}
 		c.Handle(t, events.Handler{Run: h.run, Failed: h.failed, Policy: events.PolicyShort}) // platform only: a late code is worthless
 	}
 }
@@ -162,6 +172,7 @@ type handler struct {
 	store   Store
 	pool    *db.Pool
 	log     *slog.Logger
+	limits  *sendlimit.Limiter
 }
 
 func payloadOf(ev events.Event) (Payload, error) {
@@ -191,6 +202,14 @@ func (h *handler) run(ctx context.Context, ev events.Event) error {
 		h.log.InfoContext(ctx, "otp already delivered or expired, nothing to send", "event", ev.UUID, "challenge", p.ChallengeID)
 		return nil
 	}
+	send, err := h.allow(ctx, ev)
+	if err != nil {
+		return err
+	}
+	if !send {
+		// Over the limit: undo what waited for the code now. Not an event failure, which would alert for every code.
+		return h.failed(ctx, ev, sendlimit.ErrLimited)
+	}
 	if err := h.sender.SendOTP(ctx, c.Phone, h.purpose, c.Code); err != nil {
 		return fmt.Errorf("otpdelivery: send: %w", err)
 	}
@@ -201,7 +220,35 @@ func (h *handler) run(ctx context.Context, ev events.Event) error {
 	return nil
 }
 
-// failed runs after the last try. The code never reached the customer, so what waited for it is undone.
+// allow counts the code against the tenant's limit. The first code over it in an hour writes an audit row and an
+// ALERT line; the codes that a transaction needs are still sent.
+func (h *handler) allow(ctx context.Context, ev events.Event) (bool, error) {
+	kind := ev.Type // the event types of codes are the message kinds
+	d, err := h.limits.Take(ctx, ev.TenantID, kind, notify.ChannelWhatsApp, ev.UUID)
+	if err != nil {
+		h.log.WarnContext(ctx, "send limit not checked, the code is sent", "event", ev.UUID, "error", err)
+	}
+	if !d.Alert {
+		return d.Send, nil
+	}
+	h.log.ErrorContext(ctx, "ALERT notification send limit reached", "tenant", ev.TenantID, "kind", kind,
+		"channel", string(notify.ChannelWhatsApp), "limit", d.Max, "sent_anyway", d.Send)
+	err = h.pool.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		detail, _ := json.Marshal(map[string]any{"event": ev.UUID, "kind": kind, "limit": d.Max, "sent_anyway": d.Send})
+		entity := "event"
+		return otpdeliverydb.New(tx).InsertDeliveryAudit(ctx, otpdeliverydb.InsertDeliveryAuditParams{
+			TenantID: &ev.TenantID, Action: "notification_limit_reached", Entity: &entity, Detail: detail})
+	})
+	if err != nil {
+		if rerr := h.limits.Rearm(context.WithoutCancel(ctx), ev.TenantID, kind, notify.ChannelWhatsApp); rerr != nil {
+			h.log.WarnContext(ctx, "send limit alert not recorded", "event", ev.UUID, "error", rerr)
+		}
+		return false, fmt.Errorf("otpdelivery: record limit: %w", err)
+	}
+	return d.Send, nil
+}
+
+// failed runs after the last try, or at once for a code over the limit. The code never reached the customer, so what waited for it is undone.
 func (h *handler) failed(ctx context.Context, ev events.Event, _ error) error {
 	p, err := payloadOf(ev)
 	if err != nil {
