@@ -73,8 +73,9 @@ package (`<module>db`) is private to it.
 | --- | --- | --- |
 | `tenancy` | `tenants`, `tenant_domains` | none |
 | `pageconfig` | `config_versions` | `audit`, `auth` (roles), `tenancy` (tenant name and uuid) |
-| `auth` | `customers`, `staff_users`, `auth_sessions`, `auth_rate_events`, `otp_challenges` | `otpdelivery`, `events` |
+| `auth` | `customers`, `staff_users`, `auth_sessions`, `auth_rate_events`, `otp_challenges`, `platform_sessions`, `platform_totp`, `platform_recovery_codes`, `platform_mfa_challenges`, `platform_rate_events`, `impersonation_sessions` | `otpdelivery`, `events` |
 | `audit` | `audit_logs` | none |
+| `platform` | none | `auth`, `audit`, `tenancy`, `pageconfig`, `tenantconfig`, `support` ([platform-admin.md](platform-admin.md)) |
 | `tenantconfig` | `provider_configs` | `audit`, `auth` (roles), `tenancy` (platform default tenant), `secretbox` (shared) |
 | `apikeys` | `api_keys`, `api_key_usage` | `audit`, `auth` (roles), `tenancy` (tenant status) |
 | `webhooks` | `webhook_endpoints`, `webhook_deliveries`, `webhook_delivery_attempts` | `audit`, `auth` (roles), `apikeys` (scopes), `tenancy` (tenant status), `tenantconfig` (address rule), `events`, `secretbox` (shared) |
