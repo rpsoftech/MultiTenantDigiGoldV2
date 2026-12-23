@@ -41,6 +41,15 @@ jobs:
       - name: Compose, Caddy, scripts, secrets guard
         run: deploy/tests/validate.sh
 
+  data-stack:
+    # The staging database and redis, with real containers.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Postgres and redis for staging
+        run: deploy/tests/data-live.sh
+
   go-version:
     runs-on: ubuntu-latest
     timeout-minutes: 5
