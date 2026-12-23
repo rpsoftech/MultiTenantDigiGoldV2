@@ -1,5 +1,6 @@
 import { RenderMode, ServerRoute } from '@angular/ssr';
 import { platformServerRoutes } from './platform/platform.routes';
+import { invoiceServerRoutes } from './staff/invoices.routes';
 import { integrationServerRoutes } from './staff/integrations.routes';
 
 // Tenant comes from the request host, so pages are rendered per request, never prerendered.
@@ -10,6 +11,7 @@ export const serverRoutes: ServerRoute[] = [
   { path: 'admin/fraud', renderMode: RenderMode.Client },
   ...integrationServerRoutes,
   ...platformServerRoutes,
+  ...invoiceServerRoutes,
   { path: 'admin/password', renderMode: RenderMode.Client },
   { path: '**', renderMode: RenderMode.Server },
 ];

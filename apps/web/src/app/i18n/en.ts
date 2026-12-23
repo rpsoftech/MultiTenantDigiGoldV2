@@ -1,4 +1,5 @@
 import { EN_PLATFORM } from './en.platform';
+import { EN_INVOICES } from './en.invoices';
 
 /** English strings. Every user-facing string lives here and is shown through the `t` pipe. */
 export const EN: Record<string, string> = {
@@ -423,3 +424,5 @@ Object.assign(EN, {
   'error.samePassword': 'The new password must be different from the current one.',
   'error.passwordMismatch': 'The two new passwords do not match.',
 });
+
+Object.assign(EN, EN_INVOICES);
