@@ -18,7 +18,7 @@ import { TranslatePipe } from '../i18n/translate.pipe';
   styles: `
     nav { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
     .current { font-weight: 700; }
-    button { margin: 0 0 0 auto; }
+    button { margin: 0 0 0 auto; padding: 0.4rem 0.8rem; font: inherit; cursor: pointer; }
   `,
 })
 export class CustomerLinksComponent {

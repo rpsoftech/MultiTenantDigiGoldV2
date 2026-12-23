@@ -22,7 +22,7 @@ import { isBrowser } from '../../core/shared';
       <p class="missing">{{ (unavailable() ? 'app.unavailable' : 'app.notFound') | t }}</p>
     }
   `,
-  styles: `.missing { padding: 2rem; text-align: center; }`,
+  styles: `.missing { padding: 2rem; text-align: center; } app-customer-links { display: block; padding: 0.75rem 1rem; }`,
 })
 export class CustomerPageComponent {
   readonly page = input.required<string>();

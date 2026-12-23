@@ -1,3 +1,5 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -7,9 +9,6 @@ import { routes } from './app.routes';
 import { CustomerAuthService } from './auth/customer-auth.service';
 import { CustomerLinksComponent } from './customer-extra/customer-links.component';
 import { CustomerPageComponent } from './sections/customer/customer-page.component';
-import { CounterApi } from './staff/counter-api';
-import { CounterCreditComponent } from './staff/counter-credit.component';
-import { CounterQueueComponent } from './staff/counter-queue.component';
 import { StaffApi } from './staff/staff-api';
 import { StaffNavComponent } from './staff/staff-nav.component';
 import { TenantService } from './tenant/tenant.service';
@@ -52,12 +51,22 @@ describe('navigation', () => {
     expect([...inCustomer].sort(), 'customer menu').toEqual(paths.filter((p) => !p.startsWith('/admin/')).sort());
   });
 
-  it('shows the owner menu on the counter screens', async () => {
-    for (const screen of [CounterCreditComponent, CounterQueueComponent] as Type<unknown>[]) {
+  it('shows its menu on every screen a menu links to', async () => {
+    const ctx = { tenantId: 't', version: 1, config: { theme: {}, pages: {} } };
+    for (const route of routes.filter((r) => !UNLINKED.includes(r.path!))) {
       TestBed.resetTestingModule();
-      const { f } = setup(screen, [{ provide: CounterApi, useValue: {} }, { provide: StaffApi, useValue: {} }]);
-      const el = await settle(f);
-      expect(el.querySelector('app-staff-nav a[href="/admin/dashboard"]'), screen.name).not.toBeNull();
+      const screen = (await route.loadComponent!()) as Type<unknown>;
+      // The customer session is there and the staff one is not: owner screens ask for nothing, but still draw.
+      const { f, el } = setup(screen, [
+        provideHttpClient(), provideHttpClientTesting(),
+        { provide: TenantService, useValue: { load: async () => ctx } },
+      ]);
+      if (route.data) f.componentRef.setInput('page', route.data['page']);
+      f.detectChanges();
+      for (let i = 0; i < 20; i++) await Promise.resolve();
+      f.detectChanges();
+      const menu = route.path!.startsWith('admin/') ? 'app-staff-nav' : 'app-customer-links';
+      expect(el.querySelector(`${menu} a`), route.path).not.toBeNull();
     }
   });
 
