@@ -1,4 +1,4 @@
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE_URL, toApiError } from '../api/api-client';
@@ -46,6 +46,11 @@ export class StaffApi {
     }
   }
 
+  /** The server signs every other session of this account out and keeps this one. */
+  changePassword(current: string, next: string): Promise<void> {
+    return this.call<void>('POST', '/v1/auth/staff/password', { current_password: current, new_password: next });
+  }
+
   pricing(): Promise<PricingSettings[]> {
     return this.call<{ items: PricingSettings[] }>('GET', '/v1/admin/pricing').then((r) => r.items);
   }
@@ -56,12 +61,21 @@ export class StaffApi {
   }
 
   /** A signed in call, also for the other staff screens. A 401 refreshes the tokens once and retries, then signs out. */
-  async call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  async call<T>(method: string, path: string, body?: unknown, extra?: Record<string, string>): Promise<T> {
+    return this.retrying(() => this.send<T>(method, path, body, true, extra));
+  }
+
+  /** Like `call` for a GET that answers with a text file, not JSON. */
+  text(path: string): Promise<string> {
+    return this.retrying(() => this.sendText(path));
+  }
+
+  private async retrying<T>(request: () => Promise<T>): Promise<T> {
     try {
-      return await this.send<T>(method, path, body, true);
+      return await request();
     } catch (e) {
       if (!(e instanceof ApiError) || e.status !== 401) throw e;
-      if (await this.refresh()) return this.send<T>(method, path, body, true);
+      if (await this.refresh()) return request();
       this.auth.clear();
       throw e;
     }
@@ -86,13 +100,37 @@ export class StaffApi {
     }
   }
 
-  private async send<T>(method: string, path: string, body: unknown, authed: boolean): Promise<T> {
+  private headers(authed: boolean, extra: Record<string, string> = {}): HttpHeaders {
     const token = this.auth.accessToken();
-    const headers = new HttpHeaders(authed && token ? { Authorization: `Bearer ${token}` } : {});
+    return new HttpHeaders(authed && token ? { ...extra, Authorization: `Bearer ${token}` } : extra);
+  }
+
+  private async sendText(path: string): Promise<string> {
+    try {
+      return await firstValueFrom(this.http.get(this.base + path, { responseType: 'text', headers: this.headers(true) }));
+    } catch (e) {
+      // The error body of a text request is text too: read it, so the screen still learns the code.
+      if (e instanceof HttpErrorResponse && typeof e.error === 'string') {
+        throw toApiError(new HttpErrorResponse({ status: e.status, headers: e.headers, error: parsed(e.error) }));
+      }
+      throw toApiError(e);
+    }
+  }
+
+  private async send<T>(method: string, path: string, body: unknown, authed: boolean, extra?: Record<string, string>): Promise<T> {
+    const headers = this.headers(authed, extra);
     try {
       return await firstValueFrom(this.http.request<T>(method, this.base + path, { body, headers }));
     } catch (e) {
       throw toApiError(e);
     }
+  }
+}
+
+function parsed(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
   }
 }

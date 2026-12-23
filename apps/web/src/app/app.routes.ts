@@ -1,6 +1,11 @@
 import { Routes } from '@angular/router';
+import { invoiceRoutes } from './staff/invoices.routes';
+import { customerExtraRoutes } from './customer-extra/customer-extra.routes';
+import { counterRoutes } from './staff/counter.routes';
 import { integrationRoutes } from './staff/integrations.routes';
 import { pageConfigRoutes } from './staff/page-config.routes';
+import { staffSupportRoutes } from './staff/support.routes';
+import { shopRoutes } from './staff/shop.routes';
 import { sourceRoutes } from './tenant/providers';
 
 export const routes: Routes = [
@@ -11,6 +16,12 @@ export const routes: Routes = [
   { path: 'admin/fraud', loadComponent: () => import('./staff/fraud-review.component').then((m) => m.FraudReviewComponent) },
   ...integrationRoutes,
   ...pageConfigRoutes,
+  ...invoiceRoutes,
+  { path: 'admin/password', loadComponent: () => import('./staff/change-password.component').then((m) => m.ChangePasswordComponent) },
+  ...staffSupportRoutes,
+  ...customerExtraRoutes,
+  ...shopRoutes,
+  ...counterRoutes,
   { path: 'login', loadComponent: () => import('./auth/login.component').then((m) => m.LoginComponent) },
   ...['vault', 'buy', 'sip', 'withdraw'].map((page) => ({
     path: page,

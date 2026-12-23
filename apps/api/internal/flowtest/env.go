@@ -42,6 +42,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenantconfig"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/testutil"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/webhooks"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/wiring"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/withdrawal"
 )
 
@@ -151,8 +152,10 @@ type Env struct {
 	BackupStore *archive.Memory
 	BackupLog   *bytes.Buffer
 	App         *fiber.App
-	Events      *eventstest.World
-	tokens      []string
+	// Deps is what App was built from. The platform API is wired into it (wiring.WirePlatform).
+	Deps   server.Deps
+	Events *eventstest.World
+	tokens []string
 }
 
 // New builds the world. The test is skipped without TEST_DATABASE_URL.
@@ -184,8 +187,12 @@ func New(t *testing.T) *Env {
 		eventstest.AssertNoSecrets(t, d.Admin, secrets...)
 	})
 
-	var err error
-	if e.Auth, err = auth.NewService(d.App, e.Events.Dispatcher, auth.Config{Secret: Secret, AccessTTL: 24 * time.Hour}, Quiet); err != nil {
+	ring, err := secretbox.NewKeyring(map[string][]byte{"k1": MasterKey}, "k1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Keys let platform users set up their mandatory second factor. No staff role requires one here.
+	if e.Auth, err = auth.NewService(d.App, e.Events.Dispatcher, auth.Config{Secret: Secret, AccessTTL: 24 * time.Hour, Keys: ring}, Quiet); err != nil {
 		t.Fatal(err)
 	}
 	e.Auth.Now = e.Clock.Now
@@ -215,10 +222,6 @@ func New(t *testing.T) *Env {
 		t.Fatal(err)
 	}
 	e.SIP.Now = e.Clock.Now
-	ring, err := secretbox.NewKeyring(map[string][]byte{"k1": MasterKey}, "k1")
-	if err != nil {
-		t.Fatal(err)
-	}
 	// Everything the credential service and the HTTP layer log lands here, so tests can check it holds no secret.
 	e.ConfigLog = &bytes.Buffer{}
 	cfgLog := slog.New(slog.NewTextHandler(e.ConfigLog, &slog.HandlerOptions{Level: slog.LevelDebug}))
@@ -255,7 +258,7 @@ func New(t *testing.T) *Env {
 		t.Fatal(err)
 	}
 	e.Support.Now = e.Clock.Now
-	e.App, err = server.New(server.Deps{
+	e.Deps = server.Deps{
 		Logger: cfgLog, DB: d.App, Auth: e.Auth, Pricing: e.Pricing, Counter: e.Counter, Withdrawal: e.Withdrawal, KYC: e.KYC,
 		ProviderConfigs: e.ProviderConfigs, APIKeys: e.APIKeys, Webhooks: e.Webhooks, Fraud: e.Fraud, Purchase: e.Purchase, Recon: e.Recon, Backup: e.Backup, Support: e.Support, Invoice: e.Invoice,
 		SupportPlatformAuth: testPlatformAuth,
@@ -264,7 +267,9 @@ func New(t *testing.T) *Env {
 		PageConfig:          &pageconfig.Service{Pool: d.App, Now: e.Clock.Now},
 		PricingAdmin:        &pricing.Admin{Pool: d.App, Now: e.Clock.Now},
 		Resolver:            &tenancy.Resolver{Store: tenancy.PGStore{Pool: d.App}},
-	})
+	}
+	wiring.WirePlatform(&e.Deps, d.App, cfgLog)
+	e.App, err = server.New(e.Deps)
 	if err != nil {
 		t.Fatal(err)
 	}

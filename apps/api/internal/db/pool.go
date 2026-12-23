@@ -99,6 +99,11 @@ func (p *Pool) run(ctx context.Context, tenantID int64, fn func(ctx context.Cont
 			return fmt.Errorf("db: set change context: %w", err)
 		}
 	}
+	if op, ok := OperatorFrom(ctx); ok {
+		if err = dbgen.New(tx).SetOperator(ctx, dbgen.SetOperatorParams{Kind: op.Kind, OperatorID: strconv.FormatInt(op.ID, 10)}); err != nil {
+			return fmt.Errorf("db: set operator: %w", err)
+		}
+	}
 	if err = fn(ctx, tx); err != nil {
 		return err
 	}

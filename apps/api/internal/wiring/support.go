@@ -9,7 +9,7 @@ import (
 
 // wireSupport adds the support ticket routes for customers and tenant staff. Updates reach the customer through the
 // same notification events as receipts, so it needs the event parts and sign in. The platform support routes
-// (/platform/v1/support) stay off until the platform sign in provides deps.SupportPlatformAuth.
+// (/platform/v1/support) are switched on by WirePlatform, which provides the platform sign in.
 func wireSupport(deps *server.Deps, pool *db.Pool, ev eventParts, log *slog.Logger) error {
 	if deps.Auth == nil {
 		return nil
