@@ -1,5 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { ApiError, errorKey } from '../api/api-error';
 import { isBrowser } from '../core/shared';
 import { TranslatePipe } from '../i18n/translate.pipe';
@@ -28,7 +28,7 @@ const card = (metal: Metal, s: PricingSettings | undefined): Card => ({
 /** The shop owner's pricing, one form per metal. The server checks and audits every save. */
 @Component({
   selector: 'app-pricing-settings',
-  imports: [TranslatePipe, ErrorBannerComponent, StaffNavComponent],
+  imports: [RouterLink, TranslatePipe, ErrorBannerComponent, StaffNavComponent],
   template: `
     <main class="cs">
       <app-staff-nav />
@@ -90,6 +90,7 @@ const card = (metal: Metal, s: PricingSettings | undefined): Card => ({
         </section>
       }
       @if (signedIn()) {
+        <p><a routerLink="/admin/password">{{ 'password.title' | t }}</a></p>
         <p><button type="button" class="signout" (click)="signOut()">{{ 'staff.signOut' | t }}</button></p>
       }
     </main>
