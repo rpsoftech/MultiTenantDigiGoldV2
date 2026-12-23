@@ -13,6 +13,13 @@ x-service: &service
       max-size: "10m"
       max-file: "5"
 
+# Traces and metrics of the api and the worker, off while the endpoint is empty (docs/monitoring.md).
+x-telemetry: &telemetry
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+  OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
+  OTEL_TRACES_SAMPLER: ${OTEL_TRACES_SAMPLER:-parentbased_always_on}
+  OTEL_TRACES_SAMPLER_ARG: ${OTEL_TRACES_SAMPLER_ARG:-1}
+
 # Code and message delivery. The worker sends; the api refuses to start on settings the worker would refuse.
 x-messaging: &messaging
   OTP_SENDER: ${OTP_SENDER:-}
@@ -43,7 +50,7 @@ services:
       DATABASE_ROLE: ${DATABASE_ROLE:-digigold_app}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
       LOG_LEVEL: ${LOG_LEVEL:-info}
-      <<: *messaging
+      <<: [*messaging, *telemetry]
       KYC_PROVIDER: ${KYC_PROVIDER:-}
       SETU_BASE_URL: ${SETU_BASE_URL:-}
       SETU_CLIENT_ID: ${SETU_CLIENT_ID:-}
@@ -127,7 +134,7 @@ services:
       BACKUP_S3_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET_ACCESS_KEY:-}
       BACKUP_DATABASE_URL: ${BACKUP_DATABASE_URL:-}
       BACKUP_SCRATCH_DATABASE_URL: ${BACKUP_SCRATCH_DATABASE_URL:-}
-      <<: *messaging
+      <<: [*messaging, *telemetry]
       SIP_PROVIDER: ${SIP_PROVIDER:-}
       VENDOR_API_URL: ${VENDOR_API_URL:-http://vendor:8082}
       HEARTBEAT_WORKER_URL: ${HEARTBEAT_WORKER_URL:-}

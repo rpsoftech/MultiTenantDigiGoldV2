@@ -14,6 +14,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notifydelivery"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/purchase/gateway"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/purchase/purchasedb"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/telemetry"
 )
 
 // EventRefundRequested asks the worker to return a captured payment in full. Version 1 of its payload is
@@ -85,7 +86,8 @@ func (s *Service) refundGaveUp(ctx context.Context, ev events.Event, cause error
 	}
 	ctx = db.WithTenantID(ctx, ev.TenantID)
 	now := s.now()
-	return s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+	marked := false
+	err := s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		qs := purchasedb.New(tx)
 		pay, err := qs.GetPaymentByUUID(ctx, purchasedb.GetPaymentByUUIDParams{TenantID: ev.TenantID, Uuid: in.PaymentUUID})
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -102,10 +104,15 @@ func (s *Service) refundGaveUp(ctx context.Context, ev events.Event, cause error
 		} else if err != nil {
 			return err
 		}
+		marked = true
 		return audit.Append(ctx, tx, ev.TenantID, now, audit.Entry{
 			ActorType: "system", Action: "purchase_refund_failed", Entity: "purchase", EntityID: pay.PurchaseID, IP: "127.0.0.1",
 			Detail: map[string]any{"payment": pay.Uuid, "provider": pay.Provider, "error": short(cause)}})
 	})
+	if err == nil && marked {
+		telemetry.PaymentRefund(ctx, telemetry.RefundFailed)
+	}
+	return err
 }
 
 func short(err error) string {
@@ -135,6 +142,7 @@ func (s *Service) paymentByUUID(ctx context.Context, tenantID int64, id string) 
 func (s *Service) finishRefund(ctx context.Context, tenantID int64, pay purchasedb.PurchasePayment, refundID, via string) error {
 	now := s.now()
 	var refs []events.Ref
+	recorded := false
 	err := s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		qs := purchasedb.New(tx)
 		pur, err := qs.GetPurchaseByIDForUpdate(ctx, purchasedb.GetPurchaseByIDForUpdateParams{TenantID: tenantID, ID: pay.PurchaseID})
@@ -149,6 +157,7 @@ func (s *Service) finishRefund(ctx context.Context, tenantID int64, pay purchase
 		if err != nil {
 			return fmt.Errorf("purchase: mark refunded: %w", err)
 		}
+		recorded = true
 		reason := ""
 		if done.SettleReason != nil {
 			reason = *done.SettleReason
@@ -172,6 +181,9 @@ func (s *Service) finishRefund(ctx context.Context, tenantID int64, pay purchase
 	if err != nil {
 		return err
 	}
+	if recorded {
+		telemetry.PaymentRefund(ctx, telemetry.RefundDone)
+	}
 	s.publish(ctx, refs)
 	return nil
 }
@@ -179,7 +191,8 @@ func (s *Service) finishRefund(ctx context.Context, tenantID int64, pay purchase
 // refundFailedByGateway marks a refund the gateway reported as failed after accepting it.
 func (s *Service) refundFailedByGateway(ctx context.Context, tenantID int64, pay purchasedb.PurchasePayment, refundID string) error {
 	now := s.now()
-	return s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+	marked := false
+	err := s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		qs := purchasedb.New(tx)
 		if _, err := qs.GetPurchaseByIDForUpdate(ctx, purchasedb.GetPurchaseByIDForUpdateParams{TenantID: tenantID, ID: pay.PurchaseID}); err != nil {
 			return err
@@ -189,8 +202,13 @@ func (s *Service) refundFailedByGateway(ctx context.Context, tenantID int64, pay
 		} else if err != nil {
 			return err
 		}
+		marked = true
 		return audit.Append(ctx, tx, tenantID, now, audit.Entry{
 			ActorType: "system", Action: "purchase_refund_failed", Entity: "purchase", EntityID: pay.PurchaseID, IP: "127.0.0.1",
 			Detail: map[string]any{"payment": pay.Uuid, "provider": pay.Provider, "refund": refundID, "via": "webhook"}})
 	})
+	if err == nil && marked {
+		telemetry.PaymentRefund(ctx, telemetry.RefundFailed)
+	}
+	return err
 }

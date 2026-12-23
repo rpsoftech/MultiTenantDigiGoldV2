@@ -145,6 +145,80 @@ After setting the addresses run `deploy/scripts/deploy.sh` or restart the worker
 check turn green, then prove the worker one: `docker stop digigold-worker-1`, wait for the message, `docker start
 digigold-worker-1`.
 
+## Traces and metrics
+
+Optional, and off by default. The api and the worker send OpenTelemetry traces and metrics when
+`OTEL_EXPORTER_OTLP_ENDPOINT` is set in `.env`, and nothing at all when it is empty: no connection and no extra work.
+
+| Setting | Meaning |
+|---|---|
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | Base address of a collector that takes OTLP over HTTP, for example `http://collector:4318`. gRPC is not supported. |
+| `OTEL_EXPORTER_OTLP_HEADERS` | Headers the collector asks for. A secret. |
+| `OTEL_TRACES_SAMPLER`, `OTEL_TRACES_SAMPLER_ARG` | Share of requests to trace. Empty traces all. |
+
+The collector is not part of this repository: run one (the OpenTelemetry Collector, then Prometheus, Grafana or what
+you prefer) or use a hosted one, in India. A collector that is down costs only the data it misses; requests and jobs
+are not slowed. The log shows `telemetry export failed`. The services are named `digigold-api` and `digigold-worker`.
+
+### What is recorded
+
+- One trace per request (not for `/healthz` and `/readyz`): method, route template such as `/v1/purchases/:uuid`,
+  status, request id and the tenant's public uuid (`tenant.id`).
+- One trace per event the worker handles: the event type and the attempt.
+- Database and redis spans inside those: the query or command name and, on a failure, the database's error code.
+  Background polling outside a request or event is not traced, so neither are the scheduled jobs.
+
+Never recorded: paths, query strings, headers, bodies, addresses of callers, SQL text and values, redis keys and
+values, event payloads and error messages. Look those up in the log with the request id. A caller's trace headers are
+ignored.
+
+### Metrics and alert examples
+
+Sent every 60 seconds. The names below are as a Prometheus setup usually shows them; yours may differ in the suffix.
+
+| Metric | Prometheus name | Meaning |
+|---|---|---|
+| `digigold.errors.critical` | `digigold_errors_critical_total` | Log lines that start with `ALERT`, and request panics |
+| `digigold.payment.refunds` | `digigold_payment_refunds_total` | Refunds recorded, `outcome` is `refunded` or `failed` |
+| `digigold.outbox.backlog` | `digigold_outbox_backlog` | Events neither processed nor failed (from the worker) |
+| `digigold.outbox.oldest_age` | `digigold_outbox_oldest_age_seconds` | Age of the oldest of them |
+
+```yaml
+groups:
+  - name: digigold
+    rules:
+      - alert: CriticalError
+        expr: sum by (service_name) (increase(digigold_errors_critical_total[10m])) > 0
+        labels: {severity: critical}
+        annotations: {summary: "Search the {{ $labels.service_name }} log for ALERT and panic lines"}
+      - alert: RefundFailed
+        expr: sum(increase(digigold_payment_refunds_total{outcome="failed"}[15m])) > 0
+        labels: {severity: critical}
+        annotations: {summary: "A refund failed: the money is still with the gateway, staff must return it"}
+      - alert: RefundSpike
+        expr: sum(increase(digigold_payment_refunds_total{outcome="refunded"}[1h])) > 10
+        labels: {severity: warning}
+        annotations: {summary: "Many refunds: check prices, the rate feed and the payment gateway"}
+      - alert: OutboxStuck
+        expr: max(digigold_outbox_oldest_age_seconds) > 600
+        for: 5m
+        labels: {severity: critical}
+        annotations: {summary: "Events are not being handled: one time codes and messages are waiting"}
+      - alert: OutboxBacklog
+        expr: max(digigold_outbox_backlog) > 500
+        for: 10m
+        labels: {severity: warning}
+        annotations: {summary: "The worker is falling behind"}
+      - alert: OutboxNotReported
+        expr: absent(digigold_outbox_backlog)
+        for: 10m
+        labels: {severity: warning}
+        annotations: {summary: "No worker is sending metrics"}
+```
+
+The thresholds are a starting point; set them after watching real traffic. These alerts add to the ones above and do
+not replace them: they depend on a collector, which may be down when the platform is.
+
 ## Runbooks
 
 Commands below run on the app server in the checkout (`/opt/digigold`). `compose` stands for:

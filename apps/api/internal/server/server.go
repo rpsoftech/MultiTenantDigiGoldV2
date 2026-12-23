@@ -34,6 +34,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenantconfig"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/webhooks"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/withdrawal"
+	"go.opentelemetry.io/otel/trace"
 )
 
 // Build information, set at link time.
@@ -111,6 +112,8 @@ type Deps struct {
 	// TrustedProxies lists the IPs or CIDRs of reverse proxies. Only requests from them may set the client
 	// address through X-Forwarded-For. Empty trusts loopback and private ranges (the container network).
 	TrustedProxies []string
+	// Tracer makes a span per request. Nil when telemetry is off.
+	Tracer trace.Tracer
 }
 
 // ErrBadDeps is returned by New when a required collaborator is missing.
@@ -146,6 +149,9 @@ func New(d Deps) (*fiber.App, error) {
 		IdleTimeout:      60 * time.Second,
 	})
 	app.Use(requestID())
+	if d.Tracer != nil {
+		app.Use(traceRequests(d.Tracer))
+	}
 	app.Use(recoverer(d.Logger))
 	app.Use(accessLog(d.Logger))
 

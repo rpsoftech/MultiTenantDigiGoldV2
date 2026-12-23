@@ -42,6 +42,9 @@ type Config struct {
 	ShutdownTimeout time.Duration
 	TenantCacheTTL  time.Duration
 	Version         string
+	// OTLPEndpoint is OTEL_EXPORTER_OTLP_ENDPOINT, the collector for traces and metrics. Empty turns telemetry off.
+	// It can carry credentials: never log it.
+	OTLPEndpoint string
 }
 
 // Notify picks the providers for customer messages and holds their settings. A provider name is a registry key:
@@ -258,7 +261,9 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 			SetuProductInstanceID: get("SETU_PRODUCT_INSTANCE_ID", ""),
 		},
 		LogJSON: get("LOG_FORMAT", "json") != "text",
-		Version: get("APP_VERSION", ""),
+
+		OTLPEndpoint: get("OTEL_EXPORTER_OTLP_ENDPOINT", ""),
+		Version:      get("APP_VERSION", ""),
 	}
 	if cfg.DatabaseURL == "" {
 		errs = append(errs, errors.New("DATABASE_URL is required"))
@@ -283,6 +288,13 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 		// The value is a secret, so the error names the setting only.
 		if u, err := url.Parse(h.value); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 			errs = append(errs, fmt.Errorf("%s must be an http or https URL", h.key))
+		}
+	}
+
+	if cfg.OTLPEndpoint != "" {
+		// The exporter would silently fall back to localhost on a bad address. The value is not echoed.
+		if u, err := url.Parse(cfg.OTLPEndpoint); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			errs = append(errs, errors.New("OTEL_EXPORTER_OTLP_ENDPOINT must be an http or https URL"))
 		}
 	}
 

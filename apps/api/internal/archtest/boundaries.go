@@ -5,7 +5,7 @@ package archtest
 
 // Modules are the packages under internal/ that own code and data. A subpackage belongs to its parent module
 // (internal/notify/smtpmail is part of notify). Everything else under internal/ is shared infrastructure that any
-// module may use: config, db, httpx, txhttp, sqlq, server, wiring and the test helpers.
+// module may use: config, db, httpx, txhttp, sqlq, server, telemetry, wiring and the test helpers.
 var Modules = []string{
 	"apikeys", "audit", "auth", "backup", "changelog", "counter", "events", "fraud", "invoice", "kyc", "ledger", "notify", "notifydelivery",
 	"otpdelivery", "otpgate", "pageconfig", "platform", "pricing", "purchase", "recon", "sip", "support", "tenancy", "tenantconfig", "vendorbuy", "webhooks",

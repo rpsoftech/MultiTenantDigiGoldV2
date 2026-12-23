@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/redis/go-redis/v9"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/apikeys"
@@ -28,6 +29,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/secretbox"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/server"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/sip"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/telemetry"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenancy"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/vendorbuy"
 )
@@ -38,22 +40,34 @@ type Core struct {
 	Log   *slog.Logger
 	Pool  *db.Pool
 	Redis *redis.Client // nil when REDIS_URL is empty
+	// Telemetry is nil when OTEL_EXPORTER_OTLP_ENDPOINT is empty.
+	Telemetry *telemetry.Telemetry
 }
 
-// Open connects the database and Redis.
-func Open(ctx context.Context, cfg config.Config, log *slog.Logger) (*Core, error) {
-	pool, err := db.Connect(ctx, cfg.DatabaseURL, cfg.DatabaseRole)
+// Open connects the database and Redis and, when an endpoint is configured, starts telemetry. service names this
+// process in traces and metrics.
+func Open(ctx context.Context, cfg config.Config, log *slog.Logger, service ...string) (*Core, error) {
+	tel, err := telemetry.Setup(ctx, telemetry.Options{Endpoint: cfg.OTLPEndpoint, Service: strings.Join(service, ""), Version: cfg.Version, Env: cfg.Env}, log)
 	if err != nil {
 		return nil, err
 	}
-	c := &Core{Cfg: cfg, Log: log, Pool: pool}
+	log = tel.Logger(log)
+	pool, err := db.Connect(ctx, cfg.DatabaseURL, cfg.DatabaseRole, db.WithTracer(tel.DBTracer()))
+	if err != nil {
+		tel.Shutdown()
+		return nil, err
+	}
+	c := &Core{Cfg: cfg, Log: log, Pool: pool, Telemetry: tel}
 	if cfg.RedisURL != "" {
 		opts, err := redis.ParseURL(cfg.RedisURL)
 		if err != nil {
-			pool.Close()
+			c.Close()
 			return nil, fmt.Errorf("REDIS_URL: %w", err)
 		}
 		c.Redis = redis.NewClient(opts)
+		if hook := tel.RedisHook(); hook != nil {
+			c.Redis.AddHook(hook)
+		}
 		if err := assertSharedPrefix(ctx, c.Redis, cfg.EventsPrefix); err != nil {
 			c.Close()
 			return nil, err
@@ -62,12 +76,13 @@ func Open(ctx context.Context, cfg config.Config, log *slog.Logger) (*Core, erro
 	return c, nil
 }
 
-// Close releases the connections.
+// Close releases the connections and sends what telemetry still holds.
 func (c *Core) Close() {
 	if c.Redis != nil {
 		_ = c.Redis.Close()
 	}
 	c.Pool.Close()
+	c.Telemetry.Shutdown()
 }
 
 // RedisPinger reports whether Redis answers. Nil when there is no Redis.
@@ -85,7 +100,7 @@ func (p redisPinger) Ping(ctx context.Context) error { return p.c.Ping(ctx).Err(
 // APIDeps builds what the HTTP layer needs. The API only saves and publishes events: it never consumes them.
 func (c *Core) APIDeps() (server.Deps, error) {
 	cfg, log := c.Cfg, c.Log
-	deps := server.Deps{Logger: log, DB: c.Pool}
+	deps := server.Deps{Logger: log, DB: c.Pool, Tracer: c.Telemetry.Tracer()}
 	resolver := &tenancy.Resolver{Store: tenancy.PGStore{Pool: c.Pool}, TTL: cfg.TenantCacheTTL, Logger: log}
 	if c.Redis != nil {
 		resolver.Cache = tenancy.RedisCache{Client: c.Redis}
@@ -248,6 +263,9 @@ func (c *Core) NewWorker() (*Worker, error) {
 		log.Info("OTP_SENDER is not set: one time code delivery is off")
 	}
 	consumer := newConsumer(c.Pool, c.Redis, cfg.EventsPrefix, sender, np, log)
+	if err := c.Telemetry.ObserveOutbox(consumer.Backlog); err != nil {
+		return nil, err
+	}
 	notifier := newEventParts(c.Pool, c.Redis, cfg.EventsPrefix, np, log).Notifier
 	if err := registerPurchaseRefunds(consumer, c.Pool, tc, notifier, log); err != nil {
 		return nil, err

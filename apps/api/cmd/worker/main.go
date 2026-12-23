@@ -31,7 +31,7 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	core, err := wiring.Open(ctx, cfg, log)
+	core, err := wiring.Open(ctx, cfg, log, "digigold-worker")
 	if err != nil {
 		return err
 	}
