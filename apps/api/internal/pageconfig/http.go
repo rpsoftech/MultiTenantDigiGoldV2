@@ -71,7 +71,7 @@ func (h handlers) live(c fiber.Ctx) error {
 	out := toJSON(v)
 	out.TenantID = t.UUID
 	// A save must show on the next page load.
-	c.Set(fiber.HeaderCacheControl, "no-cache")
+	c.Set(fiber.HeaderCacheControl, "no-store")
 	return c.JSON(out)
 }
 
@@ -116,7 +116,7 @@ func actor(c fiber.Ctx) Actor {
 
 func (h handlers) save(c fiber.Ctx) error {
 	var in changeBody
-	if c.Bind().JSON(&in) != nil || in.BaseVersion == nil || len(in.Config) == 0 {
+	if c.Bind().JSON(&in) != nil || in.BaseVersion == nil || *in.BaseVersion < 0 || len(in.Config) == 0 {
 		return txhttp.BadBody(c)
 	}
 	v, err := h.svc.Save(c.Context(), actor(c), *in.BaseVersion, in.Config)
@@ -132,7 +132,7 @@ func (h handlers) restore(c fiber.Ctx) error {
 		return txhttp.NotFound(c)
 	}
 	var in changeBody
-	if c.Bind().JSON(&in) != nil || in.BaseVersion == nil {
+	if c.Bind().JSON(&in) != nil || in.BaseVersion == nil || *in.BaseVersion < 0 {
 		return txhttp.BadBody(c)
 	}
 	v, err := h.svc.Restore(c.Context(), actor(c), *in.BaseVersion, n)

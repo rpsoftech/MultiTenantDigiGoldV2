@@ -325,6 +325,7 @@ func (e *Env) session(t *testing.T, tn testutil.Tenant, tok auth.Tokens) Session
 // Resp is an HTTP answer.
 type Resp struct {
 	Status int
+	Header http.Header
 	Body   map[string]any
 }
 
@@ -388,7 +389,7 @@ func (e *Env) TryCallTenant(tn testutil.Tenant, token, method, path, key string,
 	raw, _ := io.ReadAll(resp.Body)
 	var m map[string]any
 	_ = json.Unmarshal(raw, &m)
-	return Resp{Status: resp.StatusCode, Body: m}, nil
+	return Resp{Status: resp.StatusCode, Header: resp.Header, Body: m}, nil
 }
 
 // Count runs a count query as the owner, bypassing row-level security.

@@ -160,6 +160,12 @@ func (c *checker) required(props map[string]any, key, path string) {
 	}
 }
 
+// leavesSite is true for a value a browser could read as naming another host from what looks like a site path: "//" or
+// "/\\". Tabs and line breaks are refused too, because URL parsing removes them ("/\t/" becomes "//").
+func leavesSite(v string) bool {
+	return strings.HasPrefix(v, "//") || strings.HasPrefix(v, `/\`) || strings.ContainsAny(v, "\t\n\r")
+}
+
 func (c *checker) media(props map[string]any, key, path string) {
 	v, present := props[key]
 	if !present {
@@ -167,7 +173,7 @@ func (c *checker) media(props map[string]any, key, path string) {
 	}
 	s, ok := v.(string)
 	s = strings.TrimSpace(s)
-	if !ok || strings.HasPrefix(s, "//") || !(strings.HasPrefix(s, "/") || safeMedia.MatchString(s)) {
+	if !ok || leavesSite(s) || !(strings.HasPrefix(s, "/") || safeMedia.MatchString(s)) {
 		c.fail("%s.%s must be a site path or http(s) url", path, key)
 	}
 }
@@ -187,7 +193,7 @@ func (c *checker) links(v any, path string) {
 			continue
 		}
 		h := strings.TrimSpace(href)
-		if strings.HasPrefix(h, "//") || !(strings.HasPrefix(h, "/") || strings.HasPrefix(h, "#") || safeHref.MatchString(h)) {
+		if leavesSite(h) || !(strings.HasPrefix(h, "/") || strings.HasPrefix(h, "#") || safeHref.MatchString(h)) {
 			c.fail("%s[%d].href is not allowed", path, i)
 		}
 	}

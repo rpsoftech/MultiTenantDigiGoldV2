@@ -83,6 +83,16 @@ func TestPageConfigVersions(t *testing.T) {
 			t.Fatalf("base %d: %d %v", base, r.Status, r.Body)
 		}
 	}
+	// A negative base is a malformed request, not a lost race.
+	if r := e.Call(t, owner, http.MethodPut, pageAdmin, "", save("Third", -1)); r.Status != 400 || r.ErrCode() != "bad_body" {
+		t.Fatalf("negative base: %d %v", r.Status, r.Body)
+	}
+	if r := e.Call(t, owner, http.MethodPost, pageAdmin+"/versions/1/restore", "", map[string]any{"base_version": -1}); r.Status != 400 || r.ErrCode() != "bad_body" {
+		t.Fatalf("negative base on restore: %d %v", r.Status, r.Body)
+	}
+	if got := public().Header.Get("Cache-Control"); got != "no-store" {
+		t.Fatalf("cache control = %q", got)
+	}
 	bad := map[string]any{"base_version": 2, "config": map[string]any{"schemaVersion": 1}}
 	if r := e.Call(t, owner, http.MethodPut, pageAdmin, "", bad); r.Status != 400 || r.ErrCode() != "invalid_config" {
 		t.Fatalf("invalid: %d %v", r.Status, r.Body)
