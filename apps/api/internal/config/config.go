@@ -2,6 +2,7 @@
 package config
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -83,7 +84,7 @@ type Changelog struct {
 }
 
 // Backup turns on encrypted database backups and tenant exports. Store is "local" (files under Dir, which may be a
-// mount of the separate backup server) or empty for off; an object store adapter comes later. MasterKeys seal every
+// mount of the separate backup server), "s3" (a bucket, the S3 settings) or empty for off. MasterKeys seal every
 // backup and export, in the same "id:base64,id2:base64" form as SECRETS_KEYS but kept apart from them. LinkSecret
 // signs export download links (at least 32 characters). DatabaseURL is a role that sees every row, used by the backup
 // job's pg_dump; ScratchURL is the empty database the restore test restores into. Without DatabaseURL only the tenant
@@ -98,7 +99,32 @@ type Backup struct {
 	ScratchURL  string
 	PgDump      string
 	PgRestore   string
+	S3          BackupS3
 }
+
+// BackupS3 names the bucket of BACKUP_STORE=s3. Endpoint is empty for AWS. Never log it: it holds the secret key.
+type BackupS3 struct {
+	Endpoint        string
+	Region          string
+	Bucket          string
+	AccessKeyID     string
+	SecretAccessKey string
+}
+
+// String, LogValue and MarshalJSON keep the key out of a log line or a response that is handed this value, alone or
+// inside Config.
+func (b BackupS3) String() string {
+	return fmt.Sprintf("endpoint=%q region=%q bucket=%q keys=[redacted]", b.Endpoint, b.Region, b.Bucket)
+}
+
+// GoString implements fmt.GoStringer (the %#v verb).
+func (b BackupS3) GoString() string { return b.String() }
+
+// LogValue implements slog.LogValuer.
+func (b BackupS3) LogValue() slog.Value { return slog.StringValue(b.String()) }
+
+// MarshalJSON implements json.Marshaler.
+func (b BackupS3) MarshalJSON() ([]byte, error) { return json.Marshal(b.String()) }
 
 // KYC picks the verification provider and holds its settings. Provider is a registry name: "setu", or "fake" (local
 // and staging only, it verifies every PAN). Empty disables the KYC routes.
@@ -173,6 +199,13 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 			ScratchURL:  get("BACKUP_SCRATCH_DATABASE_URL", ""),
 			PgDump:      get("BACKUP_PG_DUMP", ""),
 			PgRestore:   get("BACKUP_PG_RESTORE", ""),
+			S3: BackupS3{
+				Endpoint:        get("BACKUP_S3_ENDPOINT", ""),
+				Region:          get("BACKUP_S3_REGION", ""),
+				Bucket:          get("BACKUP_S3_BUCKET", ""),
+				AccessKeyID:     get("BACKUP_S3_ACCESS_KEY_ID", ""),
+				SecretAccessKey: get("BACKUP_S3_SECRET_ACCESS_KEY", ""),
+			},
 		},
 		KYC: KYC{
 			Provider:              strings.ToLower(get("KYC_PROVIDER", "")),

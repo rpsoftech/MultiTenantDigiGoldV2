@@ -9,6 +9,8 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // Dumper writes a consistent dump of the whole database. It must run as a role that sees every row (the owner, or a
@@ -64,7 +66,7 @@ func (p PgDump) Dump(ctx context.Context) ([]byte, error) {
 }
 
 // PgRestore restores a custom format dump into a scratch database with pg_restore. ScratchURL must name a database
-// that exists only for this check and is emptied before each run (--clean --if-exists); it must never be the live one.
+// that exists only for this check and is emptied before each run (every schema is dropped); it must never be the live one.
 type PgRestore struct {
 	Bin        string // pg_restore executable; "pg_restore" when empty
 	ScratchURL string
@@ -77,6 +79,10 @@ func (p PgRestore) Check(ctx context.Context, dump []byte) (RestoreReport, error
 	}
 	if p.ScratchURL == "" {
 		return RestoreReport{}, errors.New("backup: no scratch database url for the restore check")
+	}
+	// Without a name the connection would go to the default database, which is then emptied.
+	if databaseName(p.ScratchURL) == "" {
+		return RestoreReport{}, errors.New("backup: the scratch database url must end in /<database name>")
 	}
 	var list, stderr bytes.Buffer
 	ls := exec.CommandContext(ctx, bin, "--list")
@@ -95,12 +101,55 @@ func (p PgRestore) Check(ctx context.Context, dump []byte) (RestoreReport, error
 	if err != nil {
 		return RestoreReport{}, err
 	}
-	rs := exec.CommandContext(ctx, bin, "--clean", "--if-exists", "--no-owner", "--no-privileges", "--exit-on-error")
+	if err := emptyDatabase(ctx, p.ScratchURL); err != nil {
+		return RestoreReport{}, err
+	}
+	// pg_restore connects to a database only when it is named; PGDATABASE alone would write the script to stdout.
+	rs := exec.CommandContext(ctx, bin, "--dbname="+databaseName(p.ScratchURL), "--no-owner", "--no-privileges", "--exit-on-error")
 	rs.Env, rs.Stdin, rs.Stderr = env, bytes.NewReader(dump), &stderr
 	if err := rs.Run(); err != nil {
 		return RestoreReport{}, fmt.Errorf("backup: pg_restore failed: %w: %s", err, redact(lastLine(stderr.String()), p.ScratchURL))
 	}
 	return RestoreReport{Entries: entries, Detail: "restored into the scratch database"}, nil
+}
+
+// emptyDatabase drops every schema the connected role owns and leaves an empty public schema. "pg_restore --clean"
+// cannot do this: it fails on the partitioned tables of a database that already holds a restored copy.
+func emptyDatabase(ctx context.Context, dbURL string) error {
+	fail := func(err error) error {
+		return fmt.Errorf("backup: empty the scratch database: %s", redact(err.Error(), dbURL))
+	}
+	conn, err := pgx.Connect(ctx, dbURL)
+	if err != nil {
+		return fail(err)
+	}
+	defer conn.Close(context.WithoutCancel(ctx))
+	rows, err := conn.Query(ctx, `SELECT nspname FROM pg_namespace
+		WHERE nspname !~ '^pg_' AND nspname <> 'information_schema' AND pg_has_role(nspowner, 'USAGE')`)
+	if err != nil {
+		return fail(err)
+	}
+	schemas, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return fail(err)
+	}
+	for _, s := range schemas {
+		if _, err := conn.Exec(ctx, "DROP SCHEMA "+pgx.Identifier{s}.Sanitize()+" CASCADE"); err != nil {
+			return fail(err)
+		}
+	}
+	if _, err := conn.Exec(ctx, "CREATE SCHEMA IF NOT EXISTS public"); err != nil {
+		return fail(err)
+	}
+	return nil
+}
+
+func databaseName(rawURL string) string {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimPrefix(u.Path, "/")
 }
 
 // pgEnv turns a postgres:// URL into the libpq environment variables, added to the current environment.
@@ -121,6 +170,10 @@ func pgEnv(rawURL string) ([]string, error) {
 	}
 	if m := u.Query().Get("sslmode"); m != "" {
 		env = append(env, "PGSSLMODE="+m)
+	}
+	// verify-ca and verify-full need it for a server signed by its provider's own CA.
+	if c := u.Query().Get("sslrootcert"); c != "" {
+		env = append(env, "PGSSLROOTCERT="+c)
 	}
 	return env, nil
 }
