@@ -1,9 +1,11 @@
 # Sample for the reverse proxy that runs on a staging or production server itself (not part of compose).
 # Copy it into the server's Caddy configuration and set TLS_ASK_TOKEN and PLATFORM_DOMAIN in Caddy's environment;
-# TLS_ASK_TOKEN is the same value as in the .env file. Change the ports if API_PORT or WEB_PORT are changed.
-# Certificates: automatic for PLATFORM_DOMAIN, on demand for tenant custom domains. Caddy asks the api before
-# issuing, so only domains of known tenants get a certificate. The api answers 200 for a known domain and 404 for
-# others (see docs/deployment.md).
+# TLS_ASK_TOKEN is the same value as in the .env file. If API_PORT or WEB_PORT are changed, change all three
+# addresses below to match: the certificate check, the api and the web.
+# A server that already hosts other sites keeps one global options block: merge the one below into it.
+# Certificates: automatic for PLATFORM_DOMAIN, on demand for every other tenant domain, its subdomains included.
+# Caddy asks the api before issuing, so only domains of known tenants get a certificate. The api answers 200 for a
+# known domain and 404 for others (see docs/deployment.md).
 {
 	email you@example.com
 	# While testing, use the Let's Encrypt staging CA so real rate limits are not used up:
@@ -40,12 +42,13 @@
 	}
 }
 
-# Platform own domain and its subdomains: normal certificates.
-{$PLATFORM_DOMAIN}, *.{$PLATFORM_DOMAIN} {
+# Platform own domain: normal certificate. No wildcard and no DNS provider module is needed.
+# With a wildcard certificate (needs a DNS challenge) use "{$PLATFORM_DOMAIN}, *.{$PLATFORM_DOMAIN}" instead.
+{$PLATFORM_DOMAIN} {
 	import app
 }
 
-# Any other host is a tenant custom domain: on-demand certificate.
+# Any other host is a tenant domain (custom, or a subdomain of the platform domain): on-demand certificate.
 https:// {
 	tls {
 		on_demand
