@@ -200,13 +200,13 @@ func (s *Service) fail(c fiber.Ctx, err error) error {
 		return httpx.Error(c, fiber.StatusBadRequest, "bad_request", "invalid email address")
 	case errors.Is(err, auth.ErrWeakPassword):
 		return httpx.Error(c, fiber.StatusBadRequest, "weak_password", "the password needs at least "+strconv.Itoa(auth.MinPasswordLength)+" characters")
-	case errors.Is(err, auth.ErrInvalidRole):
+	case errors.Is(err, auth.ErrPlatformRole):
 		return httpx.Error(c, fiber.StatusBadRequest, "bad_request", "role must be support or god")
 	case errors.Is(err, auth.ErrReason):
 		return httpx.Error(c, fiber.StatusBadRequest, "bad_request", "a reason of 1 to 500 characters is required")
 	case errors.Is(err, auth.ErrSelf):
 		return httpx.Error(c, fiber.StatusConflict, "own_account", "you cannot change your own account")
-	case errors.Is(err, auth.ErrEmailTaken):
+	case errors.Is(err, auth.ErrPlatformTaken):
 		return httpx.Error(c, fiber.StatusConflict, "email_taken", "a platform account already uses this email")
 	case errors.Is(err, auth.ErrShopAccount):
 		return httpx.Error(c, fiber.StatusConflict, "shop_account", "this email belongs to a shop account")

@@ -22,6 +22,7 @@ func PrincipalFrom(ctx context.Context) (Principal, bool) {
 
 // Register mounts the auth routes on a tenant scoped router (the /v1 group).
 func Register(r fiber.Router, s *Service) {
+	registerStaffAdmin(r, s)
 	g := r.Group("/auth")
 	g.Post("/staff/login", s.staffLogin)
 	g.Post("/staff/login/totp", s.staffLoginTOTP)

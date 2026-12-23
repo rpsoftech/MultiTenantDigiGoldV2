@@ -4,9 +4,9 @@ Every write to a logged table is recorded in the change log, in the same transac
 log is the history of money, metal, KYC, pricing, margin, staff and tenant configuration: who changed what, when, and
 what the row looked like afterwards. It is not the audit log (`audit_logs`), which records business actions in words.
 
-This page covers the capture, the shipping to the encrypted archive and the [replay](#replay) into a scratch database,
-which are built. The R2 adapter, dropping shipped months, and per-tenant export and deletion come next; the plan is in
-the build plan doc linked from #58.
+This page covers the capture, the shipping to the encrypted archive, [dropping shipped months](#dropping-shipped-months)
+from the database, the [export of one tenant](#exporting-one-tenant) and the [replay](#replay) into a scratch database.
+[Deleting a tenant's history](#deleting-a-tenants-history) is not built: its rules are still open on #58.
 
 ## How it works
 
@@ -68,8 +68,8 @@ partition.
 
 ## Archive
 
-`changelog.ship` copies the log to an archive outside the database. It is off until `CHANGELOG_ARCHIVE` is set, and
-it never deletes entries: the database keeps every row until dropping shipped months lands.
+`changelog.ship` copies the log to an archive outside the database. It is off until `CHANGELOG_ARCHIVE` is set. The
+database keeps every entry unless `CHANGELOG_HOT_MONTHS` is set too.
 
 Every minute the job:
 
@@ -113,13 +113,26 @@ can be listed, exported or deleted on its own.
 
 | Setting | Value |
 | --- | --- |
-| `CHANGELOG_ARCHIVE` | `local` for files under a folder; empty for off. `r2` comes with the R2 adapter |
+| `CHANGELOG_ARCHIVE` | `local` for files under a folder, `s3` for a bucket; empty for off |
+| `CHANGELOG_HOT_MONTHS` | months before the current one that stay in the database, 1 to 120; empty or `0` keeps everything |
+| `CHANGELOG_S3_ENDPOINT`, `CHANGELOG_S3_REGION`, `CHANGELOG_S3_BUCKET`, `CHANGELOG_S3_ACCESS_KEY_ID`, `CHANGELOG_S3_SECRET_ACCESS_KEY` | for `s3`; see [A bucket](#a-bucket) |
 | `CHANGELOG_ARCHIVE_DIR` | absolute folder **inside** the worker container for `local`, for example `/var/lib/digigold/changelog` |
 | `CHANGELOG_ARCHIVE_HOST_DIR` | folder **on the server** mounted there. Default `/opt/digigold/changelog` |
 | `CHANGELOG_MASTER_KEYS` | required when the archive is on |
 | `CHANGELOG_ACTIVE_KEY` | optional when there is one master key |
 
 A setting that is half there stops the worker at startup.
+
+### A bucket
+
+With `CHANGELOG_ARCHIVE=s3` the files go to a bucket of an S3 compatible store, under the same names. The settings work
+as the `BACKUP_S3_*` ones do ([backups.md](backups.md)): an empty endpoint means AWS, the job never creates the bucket,
+and with `APP_ENV=production` the region must be in India and the endpoint https. The key needs `GetObject`,
+`PutObject` and `DeleteObject` on the objects and `ListBucket` on the bucket. Use a bucket and a key of its own, and
+turn on object versioning or a lock there if the archive must survive a stolen key.
+
+**Servers:** set these in the server's env file; `deploy/compose/compose.yml` passes them to the worker. A bucket needs
+no folder mount.
 
 ### The archive folder
 
@@ -142,6 +155,50 @@ it has no mount.
 The API role cannot read or change `changelog.watermark`, `changelog.shipments` or `changelog.tenant_keys`. It can only
 call the job's functions (`changelog.ship_batch`, `changelog.record_shipments` and the key functions), which run as the
 owner. Tenant keys come back sealed; opening them needs the master keys, which only the worker has.
+
+## Dropping shipped months
+
+With `CHANGELOG_HOT_MONTHS=N`, the shipping job looks once an hour for monthly partitions older than the current month
+and the `N` before it, and drops each one whose entries are all in the archive. It is off by default.
+
+A month is dropped only when all of these hold:
+
+1. Every archive file recorded for it is read back, has the recorded size and checksum, and opens with the tenant's key
+   to the recorded number of entries.
+2. None of its entries waits to be shipped.
+3. No file was recorded for it that step 1 did not check.
+4. For each tenant, the files hold as many entries as the partition.
+
+The database checks 2 to 4 itself (`changelog.drop_month`), in the transaction that drops the partition. A month that
+fails stays, the job logs `ALERT change log month not dropped` with the reason, and tries again an hour later. Entries
+in the default partition are never dropped, and a month that has some does not match its files, so it stays too.
+
+Nothing is removed from the archive. After a month is dropped the archive is the only copy of its history, so protect it
+and its keys accordingly. `changelog.row_versions` stays, so a replay still finds a missing version.
+
+## Exporting one tenant
+
+The replay command writes one tenant's whole history to a file instead of rebuilding a database:
+
+```sh
+cd apps/api
+REPLAY_EXPORT_TENANT=<tenant uuid> REPLAY_EXPORT_FILE=/secure/shop.jsonl go run ./cmd/replay
+```
+
+It takes the same source, archive and key settings as a [replay](#replay), needs no target database, and changes
+nothing. The file has one entry per line as JSON: first what the archive holds, then what still waits to be shipped.
+A missing or changed archive file fails the export. The file is new (an existing one is never overwritten), readable by
+its owner only, and removed when the export fails.
+
+The file is **not encrypted** and holds customer records as the log keeps them, internal numeric ids included. It is an
+operator tool, not something a shop owner can ask for in the app. Delete the file once it is handed over.
+
+## Deleting a tenant's history
+
+Not built, and waiting for a decision on #58: how long a closed shop's history must be kept against the ten year
+retention and personal data deletion duties. The design leaves a way to do it: destroying the tenant's row in
+`changelog.tenant_keys` makes its archive files unreadable. Do not do that by hand: a month of that tenant could then no
+longer be dropped, and replay stops on its files.
 
 ## Replay
 
@@ -166,15 +223,15 @@ It takes the worker's `DATABASE_URL`, `CHANGELOG_ARCHIVE`, `CHANGELOG_ARCHIVE_DI
 | `REPLAY_TARGET_DATABASE_URL` | required. An empty database, with a superuser login |
 | `REPLAY_SOURCE_DATABASE_URL` | where `changelog.shipments` is read. Default `DATABASE_URL`; set it to a restored copy to leave the live database alone |
 | `REPLAY_SKIP_LIVE_CHECK` | `true` when the live database is gone. See below |
-| `REPLAY_S3_BUCKET` | read the archive from this S3 bucket instead of the local folder |
+| `REPLAY_S3_BUCKET` | read the archive from this S3 bucket instead of the worker's archive |
 | `REPLAY_S3_ENDPOINT`, `REPLAY_S3_REGION`, `REPLAY_S3_ACCESS_KEY_ID`, `REPLAY_S3_SECRET_ACCESS_KEY` | how to reach that bucket. An empty endpoint means AWS; with `APP_ENV=production` the region must be in India |
 
 **When the live database is lost.** Restore a backup, set `REPLAY_SOURCE_DATABASE_URL` to the restored copy and
 `REPLAY_SKIP_LIVE_CHECK=true`. `DATABASE_URL` must still be set (the settings need it) but is not dialled. The target
 must still be empty.
 
-**A bucket.** The shipping job writes to the local folder only. `REPLAY_S3_BUCKET` is for a copy of that folder kept in
-a bucket, under the same names (`changelog/...` at the top of the bucket).
+**A bucket.** With `CHANGELOG_ARCHIVE=s3` the command reads the worker's bucket (`CHANGELOG_S3_*`). `REPLAY_S3_BUCKET`
+is for a copy of the archive kept elsewhere, under the same names (`changelog/...` at the top of the bucket).
 
 What it does:
 

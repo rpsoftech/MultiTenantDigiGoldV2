@@ -33,11 +33,56 @@ Keep the old volume until production has run on the new version for a full day. 
 
 [`deploy/caddy/Caddyfile.server.example`](../deploy/caddy/Caddyfile.server.example) is a working sample for Caddy installed on the server. It sends the [api paths](#public-paths) to `127.0.0.1:8080` and everything else to `127.0.0.1:4000`, passes `Host` unchanged, sets the security headers, and issues certificates:
 
-- `PLATFORM_DOMAIN` and `*.PLATFORM_DOMAIN`: normal automatic certificates. Wildcard needs a DNS challenge, so subdomains are served per name until a DNS provider module is chosen.
-- Tenant custom domains: on demand. Before issuing, the proxy calls the api at `/internal/tls/ask?token=...&domain=<host>`. The api returns `200` for a domain that belongs to an active tenant and `404` otherwise. Without this check on-demand TLS must stay off, or anyone could force issuance. The api registers the route only when `TLS_ASK_TOKEN` is set in `.env`; give the proxy the same value in its own environment. Do not route `/internal/*` from outside (the sample does not).
+- `PLATFORM_DOMAIN`: a normal automatic certificate.
+- Every other tenant domain (custom domains and subdomains of `PLATFORM_DOMAIN`): on demand. Before issuing, the proxy calls the api at `/internal/tls/ask?token=...&domain=<host>`. The api returns `200` for a domain that belongs to an active tenant and `404` otherwise. Without this check on-demand TLS must stay off, or anyone could force issuance. The api registers the route only when `TLS_ASK_TOKEN` is set in `.env`; give the proxy the same value in its own environment. Do not route `/internal/*` from outside (the sample does not).
 - On staging use the Let's Encrypt staging CA (commented line in the sample), so tests do not hit production rate limits.
 
 Another proxy works when it does the same: route by path, keep `Host`, and **replace** `X-Forwarded-For` with the client address (nginx: `proxy_set_header X-Forwarded-For $remote_addr;` and `proxy_set_header Host $host;`). A forwarded value supplied by the client must not survive, because rate limits and audit entries use it.
+
+### One domain, no wildcard certificate
+
+The platform and the first shop can share one domain. Nothing else is needed for it:
+
+- One DNS record for that domain, pointing at the server.
+- `PLATFORM_DOMAIN=shop.example.com` in `.env` and in the proxy's environment, and the same name in
+  `create-tenant --domain`.
+- The sample as it is: a normal certificate for `PLATFORM_DOMAIN`, no `*.` site and no DNS provider module.
+
+A second shop needs its own DNS record and is added with `create-tenant`. Its certificate is issued on demand (that
+needs `TLS_ASK_TOKEN`), whether it is a subdomain of the platform domain or a domain of its own. A wildcard certificate
+is only worth it with many subdomains: it needs a DNS challenge, so a Caddy build with your DNS provider's module.
+
+### A Caddy that already serves other sites
+
+- Add the `(app)` snippet and the two site blocks to the existing Caddyfile. Caddy allows one global options block, so
+  merge `on_demand_tls` (and `email`) into the one already there.
+- The `https://` block answers every host that no other site names. Caddy allows only one such block.
+- Caddy installed as a service does not read `.env`. Set the two values with `sudo systemctl edit caddy`:
+
+  ```ini
+  [Service]
+  Environment=PLATFORM_DOMAIN=shop.example.com
+  Environment=TLS_ASK_TOKEN=the-value-from-.env
+  ```
+
+  Then `sudo systemctl restart caddy` (a reload keeps the old environment). Check the file first with
+  `caddy validate --config /etc/caddy/Caddyfile`; the other sites restart too.
+
+### Port 8080 or 4000 already taken
+
+Check before the first run; a taken port makes `deploy.sh` fail when it starts the containers.
+
+```sh
+sudo ss -ltnp | grep -E ':(8080|4000)\b'
+```
+
+1. Pick free ports and set them in `.env`, for example `API_PORT=8090` and `WEB_PORT=4090`. Only the published ports
+   change: inside the compose network the services still use 8080 and 4000.
+2. In the proxy, use the same ports in all three places: the certificate check (`ask`, api port), the `@api` handle
+   (api port) and the other handle (web port). Reload the proxy.
+3. Run `update.sh` again, so the containers are recreated on the new ports.
+4. Wherever this repository's documents say `127.0.0.1:8080` on the server (health checks, the smoke test's
+   `SMOKE_URL`), use your `API_PORT`.
 
 ### Public paths
 
@@ -147,7 +192,7 @@ Staging could poll with a systemd timer or cron entry that runs `update.sh stagi
 
 ## First deploy runbook (staging or production)
 
-1. **Server.** A plain VPS in India with Docker and the compose plugin, `git`, `flock` (util-linux), a reverse proxy, and a deploy user in the `docker` group who owns a full (not shallow) checkout of the repository, here `/opt/digigold`. Open ports 80, 443 (tcp and udp). Point `PLATFORM_DOMAIN` and `*.PLATFORM_DOMAIN` DNS at the server. As the deploy user, run `docker login ghcr.io` once with a token that can only read packages (`read:packages`); the password is typed at the prompt, never put on the command line.
+1. **Server.** A plain VPS in India with Docker and the compose plugin, `git`, `flock` (util-linux) and a reverse proxy. Open ports 80, 443 (tcp and udp). Point `PLATFORM_DOMAIN` DNS at the server (and `*.PLATFORM_DOMAIN` only if shops will use subdomains). [Create the deploy user](#deploy-user) before anything else: it owns the checkout, here `/opt/digigold`, and runs every later step. As the deploy user, run `docker login ghcr.io` once with a token that can only read packages (`read:packages`); the password is typed at the prompt, never put on the command line.
 2. **Database and redis.** Create the Postgres database (version in `deploy/postgres-version`) with an owner user, and a redis. Put their URLs in `.env`. Nothing else to create: the first migration creates the application role.
 3. **`.env` in the checkout root.** Copy `.env.example`, fill it, `chmod 600`. Required (compose refuses to start without them): `APP_ENV`, `DATABASE_URL` (owner role), `REDIS_URL`, `AUTH_SECRET` (at least 32 characters, `openssl rand -base64 48`), `RATES_INGEST_TOKEN`, `VENDOR_SECRET_KEY` (`openssl rand -base64 32`), `IMAGE_REGISTRY`, `PLATFORM_DOMAIN`. Required too, because the api refuses to start without it: `OTP_SENDER` (`log` on staging only, it writes one time codes to the log; `provider` with `NOTIFY_WHATSAPP_PROVIDER` and its settings on production). Also set `TLS_ASK_TOKEN`, `SECRETS_KEYS` and `SECRETS_ACTIVE_KEY`. Optional keys (`DATABASE_ROLE`, `TRUSTED_PROXIES`, `KYC_*`, notification and worker settings) are in `.env.example`.
    For backups and tenant exports also create the [backup folder](#backup-folder), and for the change log archive the
@@ -173,6 +218,37 @@ Staging could poll with a systemd timer or cron entry that runs `update.sh stagi
 8. **Smoke test.** Check migrations ran (`select count(*) from schema_migrations;` equals the number of files in `db/migrations`), [create a tenant](#create-the-first-tenant), load its storefront by domain, and request an OTP login (the worker sends it, so it also proves the worker and redis).
 9. **Rollback.** See below. A failed migration needs no rollback: nothing was restarted.
 
+## Deploy user
+
+Create it before the first run, so that nothing in the checkout ends up owned by root. Members of the `docker` group can
+take over the server, so give this login only to people who may deploy.
+
+```sh
+sudo adduser --disabled-password --gecos "" deploy
+sudo usermod -aG docker deploy
+sudo install -d -o deploy -g deploy /opt/digigold
+sudo -iu deploy
+```
+
+The last command opens a shell as `deploy` (the `docker` group applies from this new login). In it, clone the whole
+repository, not a shallow copy: `git clone <repository URL> /opt/digigold`. The user needs its own access to fetch (for
+example a read only deploy key) and its own `docker login ghcr.io`.
+
+### Moving a checkout owned by root
+
+If the first run was made as root, git refuses to work there for another user ("dubious ownership") and `deploy` cannot
+write `deploy/.release`. Hand the folder over instead of adding it to `safe.directory`:
+
+1. Create the user as above, without the `install` and clone steps. Make sure no deploy is running.
+2. If the checkout is under `/root`, move it: `sudo mv /root/<checkout> /opt/digigold` (the target must not exist).
+   Compose project names are fixed, so the containers and data volumes stay the same.
+3. `sudo chown -R deploy:deploy /opt/digigold`, then give the [backup](#backup-folder) and
+   [change log archive](#change-log-archive-folder) folders, where they exist, back to the api user:
+   `sudo chown -R 10001:10001 /opt/digigold/backups /opt/digigold/changelog` (name only those that exist).
+4. Set up the deploy user's fetch access and `docker login ghcr.io`: root's are not shared.
+5. As `deploy`, run `update.sh` again. It recreates containers that mounted a folder under the old path. Change cron
+   entries and other scripts that name the old path or run as root.
+
 ## Create the first tenant
 
 Nobody can sign in on a fresh server until a tenant, its domain and an owner exist. From the root of the checkout, after
@@ -190,17 +266,17 @@ IMAGE_TAG=$(cat deploy/.release/current) docker compose --project-directory depl
   another name or owner is refused. The command does not change or delete anything that exists.
 - It connects with `DATABASE_URL` under `DATABASE_ROLE`, and records `tenant_created` in `audit_logs`.
 
-**First sign in.** With `SECRETS_KEYS` set, owners must use a second factor (`STAFF_TOTP_ROLES`), so the first sign in
-ends in setting up an authenticator app. On the server, with the api's published port:
+**First sign in.** Open `https://shop.example.com/admin/login` and sign in with the owner's email and password. With
+`SECRETS_KEYS` set, owners must use a second factor (`STAFF_TOTP_ROLES`), so the first sign in ends in setting up an
+authenticator app: add the shown key, enter the code, and keep the recovery codes, shown only this once. The setup step
+lasts 5 minutes: after that, start again.
 
-1. `POST http://127.0.0.1:8080/v1/auth/staff/login` with the header `Host: shop.example.com` and the body
-   `{"email": "...", "password": "..."}` answers `mfa.status` `enrollment_required` and `mfa.token`.
-2. `POST /v1/auth/staff/login/totp/setup` with `{"mfa_token": "..."}` answers `secret` and `otpauth_uri`. Add it to the
-   authenticator app.
-3. `POST /v1/auth/staff/login/totp/confirm` with `{"mfa_token": "...", "code": "123456"}` answers the session and the
-   recovery codes, shown only this once. The token lasts 5 minutes: after that, start again at step 1.
+**Price settings.** The command creates none, so the shop shows no prices until the owner saves them at
+`https://shop.example.com/admin/pricing`.
 
-The command creates no pricing settings, so the shop shows no prices until they are set up.
+Without a browser (before DNS and the proxy are ready), the same sign in works on the api's port, with the header
+`Host: shop.example.com`: `POST /v1/auth/staff/login`, then `/v1/auth/staff/login/totp/setup` and
+`/v1/auth/staff/login/totp/confirm` (see `api/openapi.yaml`).
 
 ## Backup folder
 

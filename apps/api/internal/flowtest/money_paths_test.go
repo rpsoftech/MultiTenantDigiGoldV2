@@ -280,6 +280,9 @@ var readOnlyWrites = map[string]string{
 	"POST /v1/support/tickets/:uuid/escalate":                                 "copies chosen messages of a customer ticket into a new ticket to the platform, no balances; idempotent on the key, covered by support_test.go",
 	"POST /platform/v1/support/tickets/:uuid/replies":                         "platform support answers a ticket raised to the platform, no balances; idempotent on the key, covered by support_test.go",
 	"POST /platform/v1/support/tickets/:uuid/status":                          "platform support moves a ticket raised to the platform, no balances; a repeat is a no-op, covered by support_test.go",
+	"POST /v1/admin/staff":                                                    "adds a staff account, a repeat is refused as taken, no balances; owner only, audited, covered by tenantadmin_test.go",
+	"PATCH /v1/admin/staff/:uuid":                                             "changes an account's role, active flag or password, a repeat of role and flag changes nothing, no balances; owner only, audited, covered by tenantadmin_test.go",
+	"POST /v1/admin/staff/:uuid/reset-totp":                                   "removes an account's authenticator, a repeat is refused, no balances; owner only, audited, covered by tenantadmin_test.go",
 }
 
 // ledgerWriters are the packages that call ledger.Post or ledger.Reverse, with the test that replays each.

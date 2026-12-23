@@ -60,7 +60,14 @@ are untouched. The ids stay opaque to clients; do not rely on their order or tim
 - 0018 adds shipping: `watermark`, `shipments` and `tenant_keys`, reached only through `changelog.ship_batch`,
   `changelog.record_shipments`, `changelog.tenant_key` and `changelog.put_tenant_key` (security definer). The API role
   has no grants on the tables themselves.
+- 0035 adds retention and export: `changelog.drop_month` (the only way a partition is dropped, after its archive files
+  are checked), `changelog.droppable_months`, `changelog.month_shipments` and `changelog.tenant_id`.
 
 ## Page config (0027)
 
 - `config_versions` (from 0001) is what the web app builds pages from. A saved version never changes: the API role can insert and move `is_live`, nothing else.
+
+## Tenant lookup by uuid (0036)
+
+- Policy `uuid_lookup` on `tenants` opens the one row whose uuid equals `app.lookup_uuid`, for the mobile app's page
+  config route, which has no domain to resolve. Like `domain_lookup`, it is set for that single query only.

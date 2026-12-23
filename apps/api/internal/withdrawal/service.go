@@ -76,6 +76,8 @@ type Risk interface {
 	AssessRequest(ctx context.Context, tx pgx.Tx, customerID int64, requestUUID, metal string, quantityMg int64, now time.Time) ([]events.Ref, error)
 	// OnHold reports whether the request is held or blocked.
 	OnHold(ctx context.Context, tx pgx.Tx, requestUUID string) (bool, error)
+	// HeldAmong is OnHold for many requests in one read; a request that is not held is absent.
+	HeldAmong(ctx context.Context, tx pgx.Tx, requestUUIDs []string) (map[string]bool, error)
 	// Publish announces the events AssessRequest returned, after the commit.
 	Publish(ctx context.Context, refs ...events.Ref)
 }

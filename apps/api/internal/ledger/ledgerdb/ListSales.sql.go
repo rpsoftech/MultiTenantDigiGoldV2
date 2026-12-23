@@ -11,19 +11,21 @@ import (
 )
 
 const listSales = `-- name: ListSales :many
-SELECT t.uuid::text AS transaction_uuid, t.quote_id::bigint AS quote_id, w.metal::text AS metal, t.quantity_mg
+SELECT t.uuid::text AS transaction_uuid, t.quote_id::bigint AS quote_id, w.metal::text AS metal, t.quantity_mg,
+       COALESCE((SELECT -sum(e.quantity_mg) FROM ledger_entries e
+                  WHERE e.transaction_id = t.id AND e.reverses_entry_id IS NOT NULL AND e.created_at < $1), 0)::bigint AS reversed_mg
 FROM transactions t
 JOIN wallets w ON w.id = t.wallet_id
-WHERE t.tenant_id = $1 AND t.type IN ('buy_online', 'buy_counter', 'sip_buy') AND t.status = 'completed'
+WHERE t.tenant_id = $2 AND t.type IN ('buy_online', 'buy_counter', 'sip_buy') AND t.status = 'completed'
   AND t.quote_id IS NOT NULL
-  AND t.created_at >= $2 AND t.created_at < $3
+  AND t.created_at >= $3 AND t.created_at < $1
 ORDER BY t.id
 `
 
 type ListSalesParams struct {
+	ToTime   time.Time
 	TenantID int64
 	FromTime time.Time
-	ToTime   time.Time
 }
 
 type ListSalesRow struct {
@@ -31,12 +33,14 @@ type ListSalesRow struct {
 	QuoteID         int64
 	Metal           string
 	QuantityMg      int64
+	ReversedMg      int64
 }
 
 // The metal sales of one tenant created in [from, to), for the daily reconciliation against vendor orders. The same
-// types and status as the trigger that queues vendor orders (migration 0028).
+// types and status as the trigger that queues vendor orders (migration 0028). reversed_mg is what reversing entries
+// written before to_time took back.
 func (q *Queries) ListSales(ctx context.Context, arg ListSalesParams) ([]ListSalesRow, error) {
-	rows, err := q.db.Query(ctx, listSales, arg.TenantID, arg.FromTime, arg.ToTime)
+	rows, err := q.db.Query(ctx, listSales, arg.ToTime, arg.TenantID, arg.FromTime)
 	if err != nil {
 		return nil, err
 	}
@@ -49,6 +53,7 @@ func (q *Queries) ListSales(ctx context.Context, arg ListSalesParams) ([]ListSal
 			&i.QuoteID,
 			&i.Metal,
 			&i.QuantityMg,
+			&i.ReversedMg,
 		); err != nil {
 			return nil, err
 		}

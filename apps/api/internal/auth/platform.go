@@ -39,14 +39,14 @@ const (
 var (
 	// ErrReverifyRequired means the action needs the authenticator code entered again.
 	ErrReverifyRequired = errors.New("auth: enter your authenticator code again")
-	// ErrEmailTaken means a platform account already has the address.
-	ErrEmailTaken = errors.New("auth: a platform account already uses this email")
+	// ErrPlatformTaken means a platform account already has the address, where another platform account was asked for.
+	ErrPlatformTaken = errors.New("auth: a platform account already uses this email")
 	// ErrShopAccount means the address belongs to a shop's staff, who never get platform accounts.
 	ErrShopAccount = errors.New("auth: this email belongs to a shop account")
 	// ErrPlatformEmail means the address belongs to a platform account, which never joins a shop's staff.
 	ErrPlatformEmail = errors.New("auth: this email belongs to a platform account")
-	// ErrInvalidRole means the value is not a platform role.
-	ErrInvalidRole = errors.New("auth: unknown platform role")
+	// ErrPlatformRole means the value is not a platform role.
+	ErrPlatformRole = errors.New("auth: unknown platform role")
 	// ErrSelf means a platform user tried to deactivate their own account.
 	ErrSelf = errors.New("auth: you cannot change your own account")
 )
@@ -681,7 +681,7 @@ func (s *Service) CreatePlatformAccount(ctx context.Context, by *PlatformAdmin, 
 		return PlatformAccount{}, err
 	}
 	if role != PlatformSupport && role != PlatformGod {
-		return PlatformAccount{}, ErrInvalidRole
+		return PlatformAccount{}, ErrPlatformRole
 	}
 	hash, err := HashPassword(password)
 	if err != nil {
@@ -695,7 +695,7 @@ func (s *Service) CreatePlatformAccount(ctx context.Context, by *PlatformAdmin, 
 			return err
 		}
 		if n.Platform > 0 {
-			return ErrEmailTaken
+			return ErrPlatformTaken
 		}
 		if n.Tenant > 0 {
 			return ErrShopAccount
@@ -703,7 +703,7 @@ func (s *Service) CreatePlatformAccount(ctx context.Context, by *PlatformAdmin, 
 		r, err := q.InsertPlatformAdmin(ctx, authdb.InsertPlatformAdminParams{Email: email, PlatformRole: role, PasswordHash: hash})
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-			return ErrEmailTaken
+			return ErrPlatformTaken
 		}
 		if err != nil {
 			return fmt.Errorf("auth: insert platform user: %w", err)

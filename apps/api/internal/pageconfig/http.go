@@ -8,7 +8,9 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/httpx"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenancy"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/txhttp"
@@ -20,6 +22,37 @@ import (
 func PublicRoutes(r fiber.Router, svc *Service, log *slog.Logger) {
 	h := handlers{svc: svc, log: log}
 	r.Get("/page-config", h.live)
+}
+
+// TenantRoutes mounts the read the mobile app loads its pages from. The tenant comes from the uuid in the path, not
+// from the domain, so r is a /v1 router without the domain middleware. Only what PublicRoutes shows is shown.
+//
+//	GET /v1/tenants/:tenant_uuid/page-config
+func TenantRoutes(r fiber.Router, tenants tenancy.UUIDStore, svc *Service, log *slog.Logger) {
+	h := handlers{svc: svc, log: log}
+	r.Get("/tenants/:tenant_uuid/page-config", func(c fiber.Ctx) error {
+		id, err := uuid.Parse(c.Params("tenant_uuid"))
+		if err != nil {
+			return unknownShop(c)
+		}
+		t, err := tenants.ByUUID(c.Context(), id.String())
+		if errors.Is(err, tenancy.ErrNotFound) {
+			return unknownShop(c)
+		}
+		if err != nil {
+			return txhttp.Internal(c, h.log, err)
+		}
+		// A read, so a lapsed shop is served and any other state than active is refused.
+		if t.Check(c.Method()) != nil {
+			return httpx.Error(c, fiber.StatusForbidden, "tenant_suspended", "this shop is suspended")
+		}
+		c.SetContext(db.WithTenantID(tenancy.NewContext(c.Context(), t), t.ID))
+		return h.live(c)
+	})
+}
+
+func unknownShop(c fiber.Ctx) error {
+	return httpx.Error(c, fiber.StatusNotFound, "tenant_not_found", "unknown shop")
 }
 
 // AdminRoutes mounts version management for the shop owner.

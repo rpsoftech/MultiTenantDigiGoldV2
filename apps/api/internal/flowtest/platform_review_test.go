@@ -146,3 +146,29 @@ func TestEndingAnImpersonationThatIsNotYoursIsNotFound(t *testing.T) {
 		}
 	}
 }
+
+// The owner's staff screen is a second way to make shop staff; it must keep the same rule.
+func TestOwnerCannotAddAPlatformAccountAsStaff(t *testing.T) {
+	e := flowtest.New(t)
+	signUp(t, e, "boss@platform.test", auth.PlatformGod)
+	owner := e.Staff(t, e.A, "owner@a.test", auth.RoleOwner)
+	r := e.Call(t, owner, http.MethodPost, "/v1/admin/staff", "", map[string]any{"email": "Boss@Platform.Test", "role": "accountant", "password": flowtest.Password})
+	if r.Status != 409 || r.ErrCode() != "email_taken" {
+		t.Fatalf("add: %d %v", r.Status, r.Body)
+	}
+	if n := e.Count(t, `SELECT count(*) FROM staff_users WHERE email = 'boss@platform.test' AND tenant_id IS NOT NULL`); n != 0 {
+		t.Fatalf("%d shop accounts", n)
+	}
+}
+
+// Staff accounts are changed by an owner of the shop in person, not by someone acting as one.
+func TestImpersonationCannotChangeStaffAccounts(t *testing.T) {
+	e := flowtest.New(t)
+	god := signUp(t, e, "boss@platform.test", auth.PlatformGod)
+	e.Staff(t, e.A, "owner@a.test", auth.RoleOwner)
+	token, _ := impersonate(t, e, god, e.A)
+	r := e.CallTenant(t, e.A, token, http.MethodPost, "/v1/admin/staff", "", map[string]any{"email": "new@a.test", "role": "owner", "password": flowtest.Password})
+	if r.Status != 403 {
+		t.Fatalf("add: %d %v", r.Status, r.Body)
+	}
+}

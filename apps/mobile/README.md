@@ -7,7 +7,7 @@ The Capacitor app, white-labelled per tenant. One build belongs to one tenant: i
 | Variable      | Meaning                                              |
 | ------------- | ---------------------------------------------------- |
 | `TENANT_UUID` | The tenant's public id                               |
-| `API_ORIGIN`  | The api, for example `https://api.example.com`       |
+| `API_ORIGIN`  | The shop's own domain, for example `https://shop.in` |
 | `APP_ID`      | Store identifier, for example `com.example.shopname` |
 | `APP_NAME`    | Name under the icon                                  |
 
@@ -22,6 +22,9 @@ npx cap open android
 The native projects are generated and not committed. `cap add` writes `APP_ID` and `APP_NAME` into them, so delete the
 folder and add it again when switching tenant. The Capacitor tools need Node 22 or newer.
 
+The api finds the shop from the host it is called on, so `API_ORIGIN` must be a domain of this tenant. Before a sign in
+or any customer call the app asks that host which shop it is (`GET /v1/tenant`) and sends nothing more to another one.
+
 `npm run build` works without the variables, for checks. Such a build only says that it is not set up.
 
 ## How the pages load
@@ -30,11 +33,28 @@ folder and add it again when switching tenant. The Capacitor tools need Node 22 
 2. With nothing cached, the app asks the server and retries after 1, 2, 4 and 8 seconds, then offers a button.
 3. When the api says the shop is unknown or suspended, the cached copy is removed.
 
-The shell draws the header, hero and footer of the home page. The customer screens are not built yet.
+## Customer screens
 
-## What the api must serve
+The home page's header and footer stay on every screen; the hero shows on the home screen.
 
-The app knows its tenant by UUID, not by domain, so it needs a route the api does not have yet:
+| Screen   | Sign in | What it does                                                            |
+| -------- | ------- | ----------------------------------------------------------------------- |
+| Balance  | yes     | Gold and silver held                                                    |
+| History  | yes     | The passbook, newest first                                              |
+| SIP      | yes     | Lists, starts, pauses, resumes and cancels savings plans                |
+| Buy      | no      | How to buy at the counter, with the current prices. No online buying    |
+| Withdraw | yes     | Asks for a withdrawal, shows the code for the counter, lists requests   |
+
+Sign in is the mobile number and a one time code. Both tokens are kept with Capacitor Preferences, which is private to
+the app but not encrypted; moving them to the device's secure storage is still to do. Starting a plan and asking to
+withdraw carry an idempotency key that is reused until the server gives a definite answer. The key is held in memory, so
+it does not survive closing the app.
+
+The Android back button is not handled: the screens are changed with the buttons at the top.
+
+## Page config route
+
+The app knows its tenant by UUID, and loads its pages from:
 
 `GET /v1/tenants/{tenant_uuid}/page-config`, public, no sign in.
 

@@ -262,7 +262,7 @@ func New(t *testing.T) *Env {
 		Logger: cfgLog, DB: d.App, Auth: e.Auth, Pricing: e.Pricing, Counter: e.Counter, Withdrawal: e.Withdrawal, KYC: e.KYC,
 		ProviderConfigs: e.ProviderConfigs, APIKeys: e.APIKeys, Webhooks: e.Webhooks, Fraud: e.Fraud, Purchase: e.Purchase, Recon: e.Recon, Backup: e.Backup, Support: e.Support, Invoice: e.Invoice,
 		SupportPlatformAuth: testPlatformAuth,
-		Wallet:              &ledger.Reader{DB: d.App},
+		Wallet:              &ledger.Reader{DB: d.App, Now: e.Clock.Now},
 		Plans:               func(v1 fiber.Router, a *auth.Service) { sip.Routes(v1, e.SIP, "fake", a) },
 		PageConfig:          &pageconfig.Service{Pool: d.App, Now: e.Clock.Now},
 		PricingAdmin:        &pricing.Admin{Pool: d.App, Now: e.Clock.Now},

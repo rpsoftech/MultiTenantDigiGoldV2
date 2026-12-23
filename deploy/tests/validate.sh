@@ -242,6 +242,18 @@ done
 if grep -q '^### Hosts the web server answers' docs/deployment.md; then ok "runbook describes the web host check"
 else bad "docs/deployment.md lacks the web host check"; fi
 
+# The web health check reads a static file: a page would ask the api for the config of 127.0.0.1, a logged 404 each time.
+for env in local server; do
+  url=$(service "$(dc "$env" config 2>/dev/null || true)" web | grep -oE 'http://127\.0\.0\.1:4000[^" ]*' | head -1 || true)
+  file=${url#http://127.0.0.1:4000/}
+  if [ -n "$url" ] && [ -n "$file" ] && [ -f "apps/web/public/$file" ]; then
+    ok "compose $env web health check reads a static file"
+  else bad "compose $env web health check must read a file in apps/web/public, not '$url'"; fi
+done
+# A wildcard certificate needs a DNS challenge, so the sample must work without one.
+if grep -vE '^[[:space:]]*#' "$sample" | grep -qF '*.'; then bad "sample proxy config needs a wildcard certificate"
+else ok "sample proxy config needs no wildcard certificate"; fi
+
 # One PostgreSQL major version everywhere: every postgres image tag equals deploy/postgres-version.
 pg_want="$(tr -d '[:space:]' < deploy/postgres-version)"
 pg_bad=$(grep -rhoE 'postgres:[0-9][0-9a-z.-]*' .github deploy/compose apps/api/README.md services/*/README.md README.md docs 2>/dev/null \
@@ -337,6 +349,24 @@ else bad "deploy.sh must add compose.changelog.yml"; fi
 if grep -q -- '-o 10001 .*/opt/digigold/changelog' docs/deployment.md; then ok "runbook creates the archive folder for uid 10001"
 else bad "docs/deployment.md lacks the archive folder step"; fi
 for var in CHANGELOG_ARCHIVE CHANGELOG_ARCHIVE_DIR CHANGELOG_ARCHIVE_HOST_DIR CHANGELOG_MASTER_KEYS CHANGELOG_ACTIVE_KEY; do
+  if grep -q "^$var=" .env.example; then ok ".env.example lists $var"; else bad ".env.example lacks $var"; fi
+done
+
+# --- change log bucket and retention (CHANGELOG_ARCHIVE=s3, CHANGELOG_HOT_MONTHS) ---
+
+# The worker gets each setting; the api ships nothing and gets none.
+s3_vars='CHANGELOG_HOT_MONTHS CHANGELOG_S3_ENDPOINT CHANGELOG_S3_REGION CHANGELOG_S3_BUCKET
+  CHANGELOG_S3_ACCESS_KEY_ID CHANGELOG_S3_SECRET_ACCESS_KEY'
+for env in local server; do
+  if [ "$env" = local ]; then files=(--project-directory deploy/compose -f deploy/compose/compose.yml -f deploy/compose/compose.local.yml)
+  else files=(--project-directory deploy/compose -f deploy/compose/compose.server.yml); fi
+  cfg=$(for var in $s3_vars; do export "$var=marker-$var"; done; docker compose "${files[@]}" config 2>/dev/null || true)
+  for var in $s3_vars; do
+    if block "$cfg" worker | grep -q "$var: marker-$var\$" && ! block "$cfg" api | grep -q "$var:"; then
+      ok "compose $env passes $var to the worker only"; else bad "compose $env must pass $var to the worker only"; fi
+  done
+done
+for var in $s3_vars; do
   if grep -q "^$var=" .env.example; then ok ".env.example lists $var"; else bad ".env.example lacks $var"; fi
 done
 

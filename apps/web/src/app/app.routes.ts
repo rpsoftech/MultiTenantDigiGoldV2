@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { integrationRoutes } from './staff/integrations.routes';
 import { sourceRoutes } from './tenant/providers';
 
 export const routes: Routes = [
@@ -6,6 +7,8 @@ export const routes: Routes = [
   ...sourceRoutes,
   { path: 'admin/login', loadComponent: () => import('./staff/staff-login.component').then((m) => m.StaffLoginComponent) },
   { path: 'admin/pricing', loadComponent: () => import('./staff/pricing-settings.component').then((m) => m.PricingSettingsComponent) },
+  { path: 'admin/fraud', loadComponent: () => import('./staff/fraud-review.component').then((m) => m.FraudReviewComponent) },
+  ...integrationRoutes,
   { path: 'login', loadComponent: () => import('./auth/login.component').then((m) => m.LoginComponent) },
   ...['vault', 'buy', 'sip', 'withdraw'].map((page) => ({
     path: page,

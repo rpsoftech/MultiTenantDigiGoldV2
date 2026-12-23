@@ -16,6 +16,11 @@ type Store interface {
 	ByDomain(ctx context.Context, domain string) (Tenant, error)
 }
 
+// UUIDStore finds a tenant by its public uuid, for a caller that has no domain: the mobile app.
+type UUIDStore interface {
+	ByUUID(ctx context.Context, uuid string) (Tenant, error)
+}
+
 // PGStore is the PostgreSQL store.
 type PGStore struct{ Pool *db.Pool }
 
@@ -43,6 +48,34 @@ func (s PGStore) ByDomain(ctx context.Context, domain string) (Tenant, error) {
 			return Tenant{}, err
 		}
 		return Tenant{}, fmt.Errorf("tenancy: lookup %s: %w", strconv.Quote(domain), err)
+	}
+	return t, nil
+}
+
+// ByUUID finds the tenant with this public uuid, which must be in canonical form. Row-level security hides every
+// other row: only the tenant named by app.lookup_uuid is visible, and only for this transaction.
+func (s PGStore) ByUUID(ctx context.Context, uuid string) (Tenant, error) {
+	var t Tenant
+	err := s.Pool.WithTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		q := tenancydb.New(tx)
+		if err := q.SetLookupUUID(ctx, uuid); err != nil {
+			return err
+		}
+		r, err := q.GetTenantByUUID(ctx, uuid)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		t.ID, t.UUID, t.Name, t.Status, t.ExportUntil = r.ID, r.Uuid, r.Name, Status(r.Status), r.ExportUntil
+		return nil
+	})
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return Tenant{}, err
+		}
+		return Tenant{}, fmt.Errorf("tenancy: lookup tenant %s: %w", strconv.Quote(uuid), err)
 	}
 	return t, nil
 }

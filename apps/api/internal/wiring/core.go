@@ -293,6 +293,9 @@ func newShipper(cfg config.Config, pool *db.Pool, log *slog.Logger) (*changelog.
 	var store archive.Store
 	switch cc.Archive {
 	case "":
+		if cc.HotMonths > 0 {
+			return nil, errors.New("CHANGELOG_HOT_MONTHS needs CHANGELOG_ARCHIVE: nothing is dropped without an archive")
+		}
 		log.Info("CHANGELOG_ARCHIVE is not set: the change log stays in the database only and is not archived")
 		return nil, nil
 	case "local":
@@ -300,6 +303,18 @@ func newShipper(cfg config.Config, pool *db.Pool, log *slog.Logger) (*changelog.
 			return nil, errors.New("CHANGELOG_ARCHIVE=local needs CHANGELOG_ARCHIVE_DIR, an absolute folder path")
 		}
 		store = archive.Local{Dir: cc.ArchiveDir}
+	case "s3":
+		o := archive.S3Options(cc.S3)
+		if cfg.Env == "production" {
+			if err := o.CheckIndia(); err != nil {
+				return nil, fmt.Errorf("CHANGELOG_ARCHIVE=s3 in production: %w", err)
+			}
+		}
+		s3, err := archive.NewS3(o)
+		if err != nil {
+			return nil, fmt.Errorf("CHANGELOG_ARCHIVE=s3 (CHANGELOG_S3_*): %w", err)
+		}
+		store = s3
 	default:
 		return nil, fmt.Errorf("CHANGELOG_ARCHIVE %q is not supported", cc.Archive)
 	}
@@ -310,7 +325,7 @@ func newShipper(cfg config.Config, pool *db.Pool, log *slog.Logger) (*changelog.
 	if err != nil {
 		return nil, fmt.Errorf("CHANGELOG_MASTER_KEYS: %w", err)
 	}
-	return &changelog.Shipper{DB: pool, Store: store, Keys: keys, Log: log}, nil
+	return &changelog.Shipper{DB: pool, Store: store, Keys: keys, Log: log, HotMonths: cc.HotMonths}, nil
 }
 
 // newSIP builds the SIP scheduler, or returns nil when no payment provider is configured. The only provider today is

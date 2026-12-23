@@ -96,6 +96,17 @@ test("every route registered by the server is in the spec", () => {
   for (const m of pricingSrc.matchAll(/\br\.(Get|Post|Put|Patch|Delete)\("([^"]+)"/g)) {
     routes.add(`${m[1].toLowerCase()} /v1${m[2].replace(/:(\w+)/g, "{$1}")}`);
   }
+  // The shop's admin routes: staff accounts on a group g, reports, the SIP monitor and the withdrawal queue on the /v1
+  // router, as r.
+  for (const [module, file, variable, prefix] of [
+    ["auth", "staffadmin_http.go", "g", "/v1/admin/staff"], ["ledger", "report_http.go", "r", "/v1"],
+    ["sip", "http.go", "r", "/v1"], ["withdrawal", "http.go", "r", "/v1"],
+  ]) {
+    const src4 = readFileSync(join(apiDir, "..", "apps", "api", "internal", module, file), "utf8");
+    for (const m of src4.matchAll(new RegExp(`\\b${variable}\\.(Get|Post|Put|Patch|Delete)\\("([^"]*)"`, "g"))) {
+      routes.add(`${m[1].toLowerCase()} ${prefix}${m[2].replace(/:(\w+)/g, "{$1}")}`);
+    }
+  }
   // Provider callbacks are mounted on the app itself, outside /v1.
   const notifySrc = readFileSync(join(apiDir, "..", "apps", "api", "internal", "notifydelivery", "status.go"), "utf8");
   for (const m of notifySrc.matchAll(/\bapp\.(Get|Post|Put|Patch|Delete)\("([^"]+)"/g)) {

@@ -6,8 +6,13 @@
 //	REPLAY_TARGET_DATABASE_URL  the empty scratch database, required
 //	REPLAY_SOURCE_DATABASE_URL  where changelog.shipments is read; DATABASE_URL when not set
 //	REPLAY_SKIP_LIVE_CHECK      "true" when the live database is gone: DATABASE_URL is then never dialled
-//	REPLAY_S3_BUCKET            read a copy of the archive from this bucket instead of the local folder, with
+//	REPLAY_S3_BUCKET            read a copy of the archive from this bucket instead of the worker's archive, with
 //	                            REPLAY_S3_ENDPOINT, _REGION, _ACCESS_KEY_ID and _SECRET_ACCESS_KEY
+//
+// With CHANGELOG_ARCHIVE=s3 the worker's CHANGELOG_S3_* settings are read.
+//
+// To export one tenant's history instead of rebuilding a database, set REPLAY_EXPORT_TENANT (its uuid) and
+// REPLAY_EXPORT_FILE (a new file, written as JSON lines). No target database is needed then.
 package main
 
 import (
@@ -37,6 +42,9 @@ func main() {
 }
 
 func run(ctx context.Context, lookup func(string) (string, bool), log *slog.Logger) error {
+	if tenant, _ := lookup("REPLAY_EXPORT_TENANT"); tenant != "" {
+		return export(ctx, lookup, tenant, log)
+	}
 	o, err := options(lookup)
 	if err != nil {
 		return err
@@ -90,30 +98,80 @@ func options(lookup func(string) (string, bool)) (replay.Options, error) {
 	}, nil
 }
 
-// openStore picks where the archive is read from: the bucket of REPLAY_S3_BUCKET, else the worker's local folder.
+// export writes one tenant's history to a new file that only its owner may read. A failed export leaves no file.
+func export(ctx context.Context, lookup func(string) (string, bool), tenant string, log *slog.Logger) (err error) {
+	cfg, err := config.LoadFrom(lookup)
+	if err != nil {
+		return err
+	}
+	path, _ := lookup("REPLAY_EXPORT_FILE")
+	if path == "" {
+		return errors.New("REPLAY_EXPORT_FILE is required with REPLAY_EXPORT_TENANT")
+	}
+	source, _ := lookup("REPLAY_SOURCE_DATABASE_URL")
+	if source == "" {
+		source = cfg.DatabaseURL
+	}
+	store, err := openStore(lookup, cfg)
+	if err != nil {
+		return err
+	}
+	keys, err := secretbox.ParseKeys(cfg.Changelog.MasterKeys, cfg.Changelog.ActiveKey)
+	if err != nil {
+		return fmt.Errorf("CHANGELOG_MASTER_KEYS: %w", err)
+	}
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return fmt.Errorf("REPLAY_EXPORT_FILE: %w", err)
+	}
+	defer func() {
+		err = errors.Join(err, f.Close())
+		if err != nil {
+			err = errors.Join(err, os.Remove(path))
+		}
+	}()
+	res, err := replay.Export(ctx, replay.ExportOptions{SourceURL: source, Store: store, Keys: keys, TenantUUID: tenant, Out: f})
+	if err != nil {
+		return err
+	}
+	if err := f.Sync(); err != nil {
+		return err
+	}
+	log.Info("export done", "files", res.Files, "entries", res.Entries, "not_yet_shipped", res.Unshipped)
+	return nil
+}
+
+// openStore picks where the archive is read from: the bucket of REPLAY_S3_BUCKET, else the worker's archive.
 func openStore(lookup func(string) (string, bool), cfg config.Config) (archive.Store, error) {
 	get := func(k string) string { v, _ := lookup(k); return v }
 	if bucket := get("REPLAY_S3_BUCKET"); bucket != "" {
-		o := archive.S3Options{
+		return openBucket(cfg, "REPLAY_S3_", archive.S3Options{
 			Endpoint: get("REPLAY_S3_ENDPOINT"), Region: get("REPLAY_S3_REGION"), Bucket: bucket,
 			AccessKeyID: get("REPLAY_S3_ACCESS_KEY_ID"), SecretAccessKey: get("REPLAY_S3_SECRET_ACCESS_KEY"),
-		}
-		if cfg.Env == "production" {
-			if err := o.CheckIndia(); err != nil {
-				return nil, fmt.Errorf("REPLAY_S3_BUCKET in production: %w", err)
-			}
-		}
-		s3, err := archive.NewS3(o)
-		if err != nil {
-			return nil, fmt.Errorf("REPLAY_S3_*: %w", err)
-		}
-		return s3, nil
+		})
+	}
+	if cfg.Changelog.Archive == "s3" {
+		return openBucket(cfg, "CHANGELOG_S3_", archive.S3Options(cfg.Changelog.S3))
 	}
 	if cfg.Changelog.Archive != "local" {
-		return nil, fmt.Errorf("CHANGELOG_ARCHIVE %q: set it to local, or set REPLAY_S3_BUCKET", cfg.Changelog.Archive)
+		return nil, fmt.Errorf("CHANGELOG_ARCHIVE %q: set it to local or s3, or set REPLAY_S3_BUCKET", cfg.Changelog.Archive)
 	}
 	if cfg.Changelog.ArchiveDir == "" {
 		return nil, errors.New("CHANGELOG_ARCHIVE_DIR is required")
 	}
 	return archive.Local{Dir: cfg.Changelog.ArchiveDir}, nil
+}
+
+// openBucket opens the archive bucket named by the settings that start with prefix.
+func openBucket(cfg config.Config, prefix string, o archive.S3Options) (archive.Store, error) {
+	if cfg.Env == "production" {
+		if err := o.CheckIndia(); err != nil {
+			return nil, fmt.Errorf("%sBUCKET in production: %w", prefix, err)
+		}
+	}
+	s3, err := archive.NewS3(o)
+	if err != nil {
+		return nil, fmt.Errorf("%s*: %w", prefix, err)
+	}
+	return s3, nil
 }

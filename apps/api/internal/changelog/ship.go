@@ -39,7 +39,7 @@ var ErrVerify = errors.New("changelog: archive file did not verify")
 
 // Shipper is the changelog.ship job: it copies finished change log entries to the archive as one encrypted file per
 // tenant and month, reads each file back to check it, and then records the files and moves the watermark in one
-// transaction. Entries stay in the database; dropping shipped months is later work.
+// transaction. With HotMonths set, the loop also drops old months that are safely in the archive (retention.go).
 type Shipper struct {
 	DB    *db.Pool
 	Store archive.Store
@@ -51,6 +51,10 @@ type Shipper struct {
 	MaxBatches int           // batches per run; DefaultMaxBatches when zero
 	LagAlert   time.Duration // DefaultLagAlert when zero
 	Now        func() time.Time
+	// HotMonths is how many months before the current one stay in the database; 0 keeps everything.
+	HotMonths int
+
+	lastDrop time.Time // only the Run goroutine touches it
 
 	mu         sync.Mutex
 	tenantKeys map[int64]*secretbox.Keyring
@@ -359,6 +363,7 @@ func (s *Shipper) Run(ctx context.Context, every time.Duration) {
 		}
 		if ctx.Err() == nil {
 			s.checkLag(ctx)
+			s.dropOld(ctx)
 		}
 		select {
 		case <-ctx.Done():
