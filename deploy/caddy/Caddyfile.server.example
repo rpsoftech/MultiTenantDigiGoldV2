@@ -4,9 +4,8 @@
 # addresses below to match: the certificate check, the api and the web.
 # A server that already hosts other sites keeps one global options block: merge the one below into it.
 # Certificates: automatic for PLATFORM_DOMAIN, on demand for every other tenant domain, its subdomains included.
-# Caddy asks the api before
-# issuing, so only domains of known tenants get a certificate. The api answers 200 for a known domain and 404 for
-# others (see docs/deployment.md).
+# Caddy asks the api before issuing, so only domains of known tenants get a certificate. The api answers 200 for a
+# known domain and 404 for others (see docs/deployment.md).
 {
 	email you@example.com
 	# While testing, use the Let's Encrypt staging CA so real rate limits are not used up:
