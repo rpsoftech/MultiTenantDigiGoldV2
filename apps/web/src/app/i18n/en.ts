@@ -1,5 +1,8 @@
+import { EN_PLATFORM } from './en.platform';
+
 /** English strings. Every user-facing string lives here and is shown through the `t` pipe. */
 export const EN: Record<string, string> = {
+  ...EN_PLATFORM,
   'nav.home': 'Home',
   'nav.buy': 'Buy gold',
   'nav.about': 'About us',
