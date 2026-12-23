@@ -3,7 +3,7 @@ import { Balance, PassbookEntry, Quote, Sip, SipRequest } from './types';
 import { VaultApi } from './vault-api';
 
 /**
- * Development stand-in for routes the API does not have yet. Only wired in when `isDevMode()` is
+ * Demo data in memory for the development build. Only wired in when `isDevMode()` is
  * true (see `app.config.ts`); a production build uses the real client, which says "not available".
  */
 @Injectable()
@@ -34,5 +34,18 @@ export class MockVaultApi implements VaultApi {
     const s: Sip = { uuid: `s${this.plans.length + 1}`, ...req, status: 'active' };
     this.plans.push(s);
     return s;
+  }
+  async pauseSip(uuid: string): Promise<Sip> {
+    return this.setStatus(uuid, 'paused');
+  }
+  async resumeSip(uuid: string): Promise<Sip> {
+    return this.setStatus(uuid, 'active');
+  }
+  async cancelSip(uuid: string): Promise<Sip> {
+    return this.setStatus(uuid, 'cancelled');
+  }
+  private setStatus(uuid: string, status: Sip['status']): Sip {
+    this.plans = this.plans.map((p) => (p.uuid === uuid ? { ...p, status } : p));
+    return this.plans.find((p) => p.uuid === uuid)!;
   }
 }

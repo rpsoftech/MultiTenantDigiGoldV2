@@ -71,7 +71,6 @@ export interface Tokens {
   is_new_customer?: boolean;
 }
 
-/** Not in the contract yet: see `vault-api.ts`. */
 export interface Balance {
   gold_mg: number;
   silver_mg: number;

@@ -35,5 +35,6 @@ const ERROR_KEYS: Record<string, string> = {
   kyc_required: 'error.kycRequired',
   unauthorized: 'error.signedOut',
   route_missing: 'error.notAvailable',
+  sip_not_available: 'error.notAvailable',
   network: 'error.network',
 };

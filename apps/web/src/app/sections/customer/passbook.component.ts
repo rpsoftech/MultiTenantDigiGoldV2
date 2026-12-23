@@ -9,6 +9,9 @@ import { EN } from '../../i18n/en';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { ErrorBannerComponent } from './error-banner.component';
 
+/** The api's page size: a full page means there may be older entries. */
+const PAGE = 50;
+
 @Component({
   selector: 'app-passbook-section',
   imports: [TranslatePipe, ErrorBannerComponent],
@@ -42,6 +45,9 @@ import { ErrorBannerComponent } from './error-banner.component';
               }
             </tbody>
           </table>
+          @if (more()) {
+            <button type="button" (click)="older()" [disabled]="busy()">{{ 'passbook.more' | t }}</button>
+          }
         }
       } @else if (!error()) {
         <p role="status">{{ 'common.loading' | t }}</p>
@@ -53,6 +59,8 @@ export class PassbookSectionComponent implements OnInit {
   readonly section = input.required<PassbookSection>();
   readonly entries = signal<PassbookEntry[] | null>(null);
   readonly error = signal<string | null>(null);
+  readonly more = signal(false);
+  readonly busy = signal(false);
   readonly mg = formatMg;
   readonly money = formatPaise;
   private readonly api = inject(VAULT_API);
@@ -61,9 +69,27 @@ export class PassbookSectionComponent implements OnInit {
   async ngOnInit(): Promise<void> {
     if (!this.browser) return;
     try {
-      this.entries.set(await this.api.passbook());
+      const page = await this.api.passbook();
+      this.entries.set(page);
+      this.more.set(page.length >= PAGE);
     } catch (e) {
       this.error.set(errorKey(e));
+    }
+  }
+
+  async older(): Promise<void> {
+    const last = this.entries()?.at(-1);
+    if (!last || this.busy()) return;
+    this.busy.set(true);
+    this.error.set(null);
+    try {
+      const page = await this.api.passbook(last.uuid);
+      this.entries.update((l) => [...(l ?? []), ...page]);
+      this.more.set(page.length >= PAGE);
+    } catch (e) {
+      this.error.set(errorKey(e));
+    } finally {
+      this.busy.set(false);
     }
   }
 

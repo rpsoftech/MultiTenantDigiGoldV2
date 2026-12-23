@@ -7028,6 +7028,1605 @@
       ]
     },
     {
+      "name": "Wallet",
+      "description": "The signed in customer's own gold and silver, summed from the append-only ledger.",
+      "item": [
+        {
+          "name": "Gold and silver held (customer)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/wallet/balance",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "wallet",
+                "balance"
+              ]
+            },
+            "description": "Gold and silver held (customer)\n\nThe sum of the signed in customer's ledger entries, in milligrams. A customer with no movements has zero of each."
+          },
+          "response": [
+            {
+              "name": "200 The balance.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/wallet/balance",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "wallet",
+                    "balance"
+                  ]
+                },
+                "description": "Gold and silver held (customer)\n\nThe sum of the signed in customer's ledger entries, in milligrams. A customer with no movements has zero of each."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/wallet/balance",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "wallet",
+                    "balance"
+                  ]
+                },
+                "description": "Gold and silver held (customer)\n\nThe sum of the signed in customer's ledger entries, in milligrams. A customer with no movements has zero of each."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/wallet/balance",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "wallet",
+                    "balance"
+                  ]
+                },
+                "description": "Gold and silver held (customer)\n\nThe sum of the signed in customer's ledger entries, in milligrams. A customer with no movements has zero of each."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "Movements behind the balance (customer)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/wallet/passbook?limit=&before=",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "wallet",
+                "passbook"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "",
+                  "description": "Entries per page, 50 when not given.",
+                  "disabled": true
+                },
+                {
+                  "key": "before",
+                  "value": "",
+                  "description": "The uuid of the last entry already read.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Movements behind the balance (customer)\n\nThe signed in customer's ledger entries, newest first. To read older ones pass `next_before` of the last answer as\n`before`. An entry that is not the customer's own gives an empty page."
+          },
+          "response": [
+            {
+              "name": "200 A page of entries.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/wallet/passbook?limit=&before=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "wallet",
+                    "passbook"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "Entries per page, 50 when not given.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "before",
+                      "value": "",
+                      "description": "The uuid of the last entry already read.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Movements behind the balance (customer)\n\nThe signed in customer's ledger entries, newest first. To read older ones pass `next_before` of the last answer as\n`before`. An entry that is not the customer's own gives an empty page."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 A `limit` or `before` that is not valid (`bad_request`).",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/wallet/passbook?limit=&before=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "wallet",
+                    "passbook"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "Entries per page, 50 when not given.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "before",
+                      "value": "",
+                      "description": "The uuid of the last entry already read.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Movements behind the balance (customer)\n\nThe signed in customer's ledger entries, newest first. To read older ones pass `next_before` of the last answer as\n`before`. An entry that is not the customer's own gives an empty page."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/wallet/passbook?limit=&before=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "wallet",
+                    "passbook"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "Entries per page, 50 when not given.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "before",
+                      "value": "",
+                      "description": "The uuid of the last entry already read.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Movements behind the balance (customer)\n\nThe signed in customer's ledger entries, newest first. To read older ones pass `next_before` of the last answer as\n`before`. An entry that is not the customer's own gives an empty page."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/wallet/passbook?limit=&before=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "wallet",
+                    "passbook"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "Entries per page, 50 when not given.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "before",
+                      "value": "",
+                      "description": "The uuid of the last entry already read.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Movements behind the balance (customer)\n\nThe signed in customer's ledger entries, newest first. To read older ones pass `next_before` of the last answer as\n`before`. An entry that is not the customer's own gives an empty page."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "SIP",
+      "description": "The signed in customer's own savings plans. The worker debits them and prices every debit again.",
+      "item": [
+        {
+          "name": "The customer's savings plans, newest first",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/sips",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "sips"
+              ]
+            },
+            "description": "The customer's savings plans, newest first"
+          },
+          "response": [
+            {
+              "name": "200 The plans.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/sips",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "sips"
+                  ]
+                },
+                "description": "The customer's savings plans, newest first"
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/sips",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "sips"
+                  ]
+                },
+                "description": "The customer's savings plans, newest first"
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/sips",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "sips"
+                  ]
+                },
+                "description": "The customer's savings plans, newest first"
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "Start a savings plan (customer)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "9a1d7c52-0b3e-4f7a-8c61-2d4e6f8a0b1c",
+                "description": "8 to 100 visible characters. A retry with the same key and body returns the first plan."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/sips",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "sips"
+              ]
+            },
+            "description": "Start a savings plan (customer)\n\nDebits `amount_paise` on each scheduled day; the metal bought is priced by the server at debit time. Without\n`frequency` the plan is `daily` (every weekday), and without `run_time` it debits at 10:00 India time. The server\nchooses the payment provider. Only the fake provider exists today, so a shop without it answers `sip_not_available`."
+          },
+          "response": [
+            {
+              "name": "200 Same Idempotency-Key as an earlier call: the first plan.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "9a1d7c52-0b3e-4f7a-8c61-2d4e6f8a0b1c",
+                    "description": "8 to 100 visible characters. A retry with the same key and body returns the first plan."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/sips",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "sips"
+                  ]
+                },
+                "description": "Start a savings plan (customer)\n\nDebits `amount_paise` on each scheduled day; the metal bought is priced by the server at debit time. Without\n`frequency` the plan is `daily` (every weekday), and without `run_time` it debits at 10:00 India time. The server\nchooses the payment provider. Only the fake provider exists today, so a shop without it answers `sip_not_available`."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "201 The plan was started.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "9a1d7c52-0b3e-4f7a-8c61-2d4e6f8a0b1c",
+                    "description": "8 to 100 visible characters. A retry with the same key and body returns the first plan."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/sips",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "sips"
+                  ]
+                },
+                "description": "Start a savings plan (customer)\n\nDebits `amount_paise` on each scheduled day; the metal bought is priced by the server at debit time. Without\n`frequency` the plan is `daily` (every weekday), and without `run_time` it debits at 10:00 India time. The server\nchooses the payment provider. Only the fake provider exists today, so a shop without it answers `sip_not_available`."
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 Invalid input or no Idempotency-Key.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "9a1d7c52-0b3e-4f7a-8c61-2d4e6f8a0b1c",
+                    "description": "8 to 100 visible characters. A retry with the same key and body returns the first plan."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/sips",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "sips"
+                  ]
+                },
+                "description": "Start a savings plan (customer)\n\nDebits `amount_paise` on each scheduled day; the metal bought is priced by the server at debit time. Without\n`frequency` the plan is `daily` (every weekday), and without `run_time` it debits at 10:00 India time. The server\nchooses the payment provider. Only the fake provider exists today, so a shop without it answers `sip_not_available`."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "9a1d7c52-0b3e-4f7a-8c61-2d4e6f8a0b1c",
+                    "description": "8 to 100 visible characters. A retry with the same key and body returns the first plan."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/sips",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "sips"
+                  ]
+                },
+                "description": "Start a savings plan (customer)\n\nDebits `amount_paise` on each scheduled day; the metal bought is priced by the server at debit time. Without\n`frequency` the plan is `daily` (every weekday), and without `run_time` it debits at 10:00 India time. The server\nchooses the payment provider. Only the fake provider exists today, so a shop without it answers `sip_not_available`."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "9a1d7c52-0b3e-4f7a-8c61-2d4e6f8a0b1c",
+                    "description": "8 to 100 visible characters. A retry with the same key and body returns the first plan."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/sips",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "sips"
+                  ]
+                },
+                "description": "Start a savings plan (customer)\n\nDebits `amount_paise` on each scheduled day; the metal bought is priced by the server at debit time. Without\n`frequency` the plan is `daily` (every weekday), and without `run_time` it debits at 10:00 India time. The server\nchooses the payment provider. Only the fake provider exists today, so a shop without it answers `sip_not_available`."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "409 `idempotency_key_reused`.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "9a1d7c52-0b3e-4f7a-8c61-2d4e6f8a0b1c",
+                    "description": "8 to 100 visible characters. A retry with the same key and body returns the first plan."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/sips",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "sips"
+                  ]
+                },
+                "description": "Start a savings plan (customer)\n\nDebits `amount_paise` on each scheduled day; the metal bought is priced by the server at debit time. Without\n`frequency` the plan is `daily` (every weekday), and without `run_time` it debits at 10:00 India time. The server\nchooses the payment provider. Only the fake provider exists today, so a shop without it answers `sip_not_available`."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "422 `sip_not_available`: no payment provider for plans.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "9a1d7c52-0b3e-4f7a-8c61-2d4e6f8a0b1c",
+                    "description": "8 to 100 visible characters. A retry with the same key and body returns the first plan."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/sips",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "sips"
+                  ]
+                },
+                "description": "Start a savings plan (customer)\n\nDebits `amount_paise` on each scheduled day; the metal bought is priced by the server at debit time. Without\n`frequency` the plan is `daily` (every weekday), and without `run_time` it debits at 10:00 India time. The server\nchooses the payment provider. Only the fake provider exists today, so a shop without it answers `sip_not_available`."
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Read one of the customer's plans",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/sips/:uuid",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "sips",
+                ":uuid"
+              ],
+              "variable": [
+                {
+                  "key": "uuid",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Read one of the customer's plans"
+          },
+          "response": [
+            {
+              "name": "200 The plan.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/sips/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "sips",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Read one of the customer's plans"
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/sips/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "sips",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Read one of the customer's plans"
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/sips/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "sips",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Read one of the customer's plans"
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 No such plan for this customer.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/sips/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "sips",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Read one of the customer's plans"
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Pause a plan",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/sips/:uuid/pause",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "sips",
+                ":uuid",
+                "pause"
+              ],
+              "variable": [
+                {
+                  "key": "uuid",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Pause a plan\n\nStops debits until the plan is resumed. Pausing a paused plan succeeds. Safe to repeat, so no Idempotency-Key is taken."
+          },
+          "response": [
+            {
+              "name": "200 The plan as it is now.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/sips/:uuid/pause",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "sips",
+                    ":uuid",
+                    "pause"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Pause a plan\n\nStops debits until the plan is resumed. Pausing a paused plan succeeds. Safe to repeat, so no Idempotency-Key is taken."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/sips/:uuid/pause",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "sips",
+                    ":uuid",
+                    "pause"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Pause a plan\n\nStops debits until the plan is resumed. Pausing a paused plan succeeds. Safe to repeat, so no Idempotency-Key is taken."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/sips/:uuid/pause",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "sips",
+                    ":uuid",
+                    "pause"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Pause a plan\n\nStops debits until the plan is resumed. Pausing a paused plan succeeds. Safe to repeat, so no Idempotency-Key is taken."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 No such plan for this customer.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/sips/:uuid/pause",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "sips",
+                    ":uuid",
+                    "pause"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Pause a plan\n\nStops debits until the plan is resumed. Pausing a paused plan succeeds. Safe to repeat, so no Idempotency-Key is taken."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "409 `bad_state`: the plan is cancelled.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/sips/:uuid/pause",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "sips",
+                    ":uuid",
+                    "pause"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Pause a plan\n\nStops debits until the plan is resumed. Pausing a paused plan succeeds. Safe to repeat, so no Idempotency-Key is taken."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Resume a paused plan",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/sips/:uuid/resume",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "sips",
+                ":uuid",
+                "resume"
+              ],
+              "variable": [
+                {
+                  "key": "uuid",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Resume a paused plan\n\nDebits start again from the next scheduled time. Resuming an active plan succeeds. Safe to repeat, so no Idempotency-Key is taken."
+          },
+          "response": [
+            {
+              "name": "200 The plan as it is now.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/sips/:uuid/resume",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "sips",
+                    ":uuid",
+                    "resume"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Resume a paused plan\n\nDebits start again from the next scheduled time. Resuming an active plan succeeds. Safe to repeat, so no Idempotency-Key is taken."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/sips/:uuid/resume",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "sips",
+                    ":uuid",
+                    "resume"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Resume a paused plan\n\nDebits start again from the next scheduled time. Resuming an active plan succeeds. Safe to repeat, so no Idempotency-Key is taken."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/sips/:uuid/resume",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "sips",
+                    ":uuid",
+                    "resume"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Resume a paused plan\n\nDebits start again from the next scheduled time. Resuming an active plan succeeds. Safe to repeat, so no Idempotency-Key is taken."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 No such plan for this customer.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/sips/:uuid/resume",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "sips",
+                    ":uuid",
+                    "resume"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Resume a paused plan\n\nDebits start again from the next scheduled time. Resuming an active plan succeeds. Safe to repeat, so no Idempotency-Key is taken."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "409 `bad_state`: a cancelled plan is not resumed.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/sips/:uuid/resume",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "sips",
+                    ":uuid",
+                    "resume"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Resume a paused plan\n\nDebits start again from the next scheduled time. Resuming an active plan succeeds. Safe to repeat, so no Idempotency-Key is taken."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Cancel a plan",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/sips/:uuid/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "sips",
+                ":uuid",
+                "cancel"
+              ],
+              "variable": [
+                {
+                  "key": "uuid",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Cancel a plan\n\nEnds the plan for good. Cancelling a cancelled plan succeeds. Safe to repeat, so no Idempotency-Key is taken."
+          },
+          "response": [
+            {
+              "name": "200 The plan as it is now.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/sips/:uuid/cancel",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "sips",
+                    ":uuid",
+                    "cancel"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Cancel a plan\n\nEnds the plan for good. Cancelling a cancelled plan succeeds. Safe to repeat, so no Idempotency-Key is taken."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/sips/:uuid/cancel",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "sips",
+                    ":uuid",
+                    "cancel"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Cancel a plan\n\nEnds the plan for good. Cancelling a cancelled plan succeeds. Safe to repeat, so no Idempotency-Key is taken."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/sips/:uuid/cancel",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "sips",
+                    ":uuid",
+                    "cancel"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Cancel a plan\n\nEnds the plan for good. Cancelling a cancelled plan succeeds. Safe to repeat, so no Idempotency-Key is taken."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 No such plan for this customer.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/sips/:uuid/cancel",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "sips",
+                    ":uuid",
+                    "cancel"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Cancel a plan\n\nEnds the plan for good. Cancelling a cancelled plan succeeds. Safe to repeat, so no Idempotency-Key is taken."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "KYC",
       "description": "Customer verification. Only masked values are stored; the full PAN is never kept.",
       "item": [
