@@ -8,8 +8,10 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/flowtest"
 )
 
+const anyUUID = "0198f000-0000-7000-8000-000000000000"
+
 // What a platform user makes while acting as a shop must not outlive the session: no keys, webhooks, provider
-// credentials or staff accounts. Reading and taking access away stay possible.
+// credentials, staff accounts or download links. Reading and taking access away stay possible.
 func TestImpersonationCannotMakeCredentials(t *testing.T) {
 	e := flowtest.New(t)
 	owner := e.Staff(t, e.A, "owner@a.test", auth.RoleOwner)
@@ -74,6 +76,9 @@ func TestImpersonationCannotMakeCredentials(t *testing.T) {
 		{http.MethodPost, "/v1/admin/staff", map[string]any{"email": "new@a.test", "role": auth.RoleOwner, "password": flowtest.Password}},
 		{http.MethodPatch, "/v1/admin/staff/" + clerk, map[string]any{"password": "a different passphrase"}},
 		{http.MethodPost, "/v1/admin/staff/" + clerk + "/reset-totp", nil},
+		// A download link needs no login and can work for a day. The guard answers before the record is looked up.
+		{http.MethodPost, "/v1/admin/exports/" + anyUUID + "/link", nil},
+		{http.MethodPost, "/v1/admin/invoices/" + anyUUID + "/download-link", map[string]any{"ttl_seconds": 86400}},
 	} {
 		if r := as(c.method, c.path, c.body); r.Status != 403 || r.ErrCode() != "forbidden" {
 			t.Errorf("%s %s while impersonating: %d %v", c.method, c.path, r.Status, r.Body)

@@ -49,9 +49,10 @@ It cannot leave behind access that outlives it. These answer 403 while impersona
 - adding or changing the shop's staff accounts
 - creating API keys
 - creating, changing, rotating and testing webhooks
+- making a download link for an export or an invoice (such a link needs no sign in and can work for a day)
 - setting provider credentials on the shop's routes (a `god` user does that on the platform routes, `/platform/v1/tenants/{tenant}/provider-configs`)
 
-The rest takes an owner of the shop in person. Reading, revoking a key or provider credentials and removing a webhook stay possible.
+Reading, revoking a key or provider credentials and removing a webhook stay possible.
 
 ## Audit
 

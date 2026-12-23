@@ -4217,6 +4217,7 @@ paths:
       tags: [Invoices]
       operationId: createShopInvoiceDownloadLink
       summary: A signed link that downloads one of the shop's documents as a PDF (owner, accountant)
+      description: A platform user acting as the shop (impersonation) is refused with 403.
       parameters:
         - $ref: "#/components/parameters/WebhookUuid"
       security:
@@ -4803,6 +4804,8 @@ paths:
       description: |
         Only for a `completed` export that has not expired. The link works for 15 minutes (never past the export's own
         expiry), on the shop's own domain only. Issuing a link and every download are written to the audit log.
+
+        A platform user acting as the shop (impersonation) is refused with 403.
       parameters:
         - $ref: "#/components/parameters/WebhookUuid"
       security:

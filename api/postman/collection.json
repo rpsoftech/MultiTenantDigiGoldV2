@@ -23072,7 +23072,7 @@
                 "link"
               ]
             },
-            "description": "A signed download link that expires (owner)\n\nOnly for a `completed` export that has not expired. The link works for 15 minutes (never past the export's own\nexpiry), on the shop's own domain only. Issuing a link and every download are written to the audit log."
+            "description": "A signed download link that expires (owner)\n\nOnly for a `completed` export that has not expired. The link works for 15 minutes (never past the export's own\nexpiry), on the shop's own domain only. Issuing a link and every download are written to the audit log.\n\nA platform user acting as the shop (impersonation) is refused with 403."
           },
           "response": [
             {
@@ -23098,7 +23098,7 @@
                     "link"
                   ]
                 },
-                "description": "A signed download link that expires (owner)\n\nOnly for a `completed` export that has not expired. The link works for 15 minutes (never past the export's own\nexpiry), on the shop's own domain only. Issuing a link and every download are written to the audit log."
+                "description": "A signed download link that expires (owner)\n\nOnly for a `completed` export that has not expired. The link works for 15 minutes (never past the export's own\nexpiry), on the shop's own domain only. Issuing a link and every download are written to the audit log.\n\nA platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "OK",
               "code": 200,
@@ -23134,7 +23134,7 @@
                     "link"
                   ]
                 },
-                "description": "A signed download link that expires (owner)\n\nOnly for a `completed` export that has not expired. The link works for 15 minutes (never past the export's own\nexpiry), on the shop's own domain only. Issuing a link and every download are written to the audit log."
+                "description": "A signed download link that expires (owner)\n\nOnly for a `completed` export that has not expired. The link works for 15 minutes (never past the export's own\nexpiry), on the shop's own domain only. Issuing a link and every download are written to the audit log.\n\nA platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -23165,7 +23165,7 @@
                     "link"
                   ]
                 },
-                "description": "A signed download link that expires (owner)\n\nOnly for a `completed` export that has not expired. The link works for 15 minutes (never past the export's own\nexpiry), on the shop's own domain only. Issuing a link and every download are written to the audit log."
+                "description": "A signed download link that expires (owner)\n\nOnly for a `completed` export that has not expired. The link works for 15 minutes (never past the export's own\nexpiry), on the shop's own domain only. Issuing a link and every download are written to the audit log.\n\nA platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Forbidden",
               "code": 403,
@@ -23196,7 +23196,7 @@
                     "link"
                   ]
                 },
-                "description": "A signed download link that expires (owner)\n\nOnly for a `completed` export that has not expired. The link works for 15 minutes (never past the export's own\nexpiry), on the shop's own domain only. Issuing a link and every download are written to the audit log."
+                "description": "A signed download link that expires (owner)\n\nOnly for a `completed` export that has not expired. The link works for 15 minutes (never past the export's own\nexpiry), on the shop's own domain only. Issuing a link and every download are written to the audit log.\n\nA platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Not Found",
               "code": 404,
@@ -23227,7 +23227,7 @@
                     "link"
                   ]
                 },
-                "description": "A signed download link that expires (owner)\n\nOnly for a `completed` export that has not expired. The link works for 15 minutes (never past the export's own\nexpiry), on the shop's own domain only. Issuing a link and every download are written to the audit log."
+                "description": "A signed download link that expires (owner)\n\nOnly for a `completed` export that has not expired. The link works for 15 minutes (never past the export's own\nexpiry), on the shop's own domain only. Issuing a link and every download are written to the audit log.\n\nA platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Conflict",
               "code": 409,
@@ -23263,7 +23263,7 @@
                     "link"
                   ]
                 },
-                "description": "A signed download link that expires (owner)\n\nOnly for a `completed` export that has not expired. The link works for 15 minutes (never past the export's own\nexpiry), on the shop's own domain only. Issuing a link and every download are written to the audit log."
+                "description": "A signed download link that expires (owner)\n\nOnly for a `completed` export that has not expired. The link works for 15 minutes (never past the export's own\nexpiry), on the shop's own domain only. Issuing a link and every download are written to the audit log.\n\nA platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Service Unavailable",
               "code": 503,
@@ -27027,7 +27027,7 @@
                 "download-link"
               ]
             },
-            "description": "A signed link that downloads one of the shop's documents as a PDF (owner, accountant)"
+            "description": "A signed link that downloads one of the shop's documents as a PDF (owner, accountant)\n\nA platform user acting as the shop (impersonation) is refused with 403."
           },
           "response": [
             {
@@ -27053,7 +27053,7 @@
                     "download-link"
                   ]
                 },
-                "description": "A signed link that downloads one of the shop's documents as a PDF (owner, accountant)"
+                "description": "A signed link that downloads one of the shop's documents as a PDF (owner, accountant)\n\nA platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "OK",
               "code": 200,
@@ -27084,7 +27084,7 @@
                     "download-link"
                   ]
                 },
-                "description": "A signed link that downloads one of the shop's documents as a PDF (owner, accountant)"
+                "description": "A signed link that downloads one of the shop's documents as a PDF (owner, accountant)\n\nA platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Bad Request",
               "code": 400,
@@ -27120,7 +27120,7 @@
                     "download-link"
                   ]
                 },
-                "description": "A signed link that downloads one of the shop's documents as a PDF (owner, accountant)"
+                "description": "A signed link that downloads one of the shop's documents as a PDF (owner, accountant)\n\nA platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -27151,7 +27151,7 @@
                     "download-link"
                   ]
                 },
-                "description": "A signed link that downloads one of the shop's documents as a PDF (owner, accountant)"
+                "description": "A signed link that downloads one of the shop's documents as a PDF (owner, accountant)\n\nA platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Forbidden",
               "code": 403,
@@ -27182,7 +27182,7 @@
                     "download-link"
                   ]
                 },
-                "description": "A signed link that downloads one of the shop's documents as a PDF (owner, accountant)"
+                "description": "A signed link that downloads one of the shop's documents as a PDF (owner, accountant)\n\nA platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Not Found",
               "code": 404,
@@ -27213,7 +27213,7 @@
                     "download-link"
                   ]
                 },
-                "description": "A signed link that downloads one of the shop's documents as a PDF (owner, accountant)"
+                "description": "A signed link that downloads one of the shop's documents as a PDF (owner, accountant)\n\nA platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Service Unavailable",
               "code": 503,
