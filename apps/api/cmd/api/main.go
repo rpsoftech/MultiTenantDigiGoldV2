@@ -1,4 +1,4 @@
-// Command api runs the HTTP API. It does not consume events or run jobs: the worker (cmd/worker) does. "api migrate" applies database migrations and exits.
+// Command api runs the HTTP API. It does not consume events or run jobs: the worker (cmd/worker) does. "api migrate" applies database migrations and exits. "api create-tenant" creates a tenant with its domain and owner and exits.
 package main
 
 import (
@@ -36,8 +36,15 @@ func run(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	if len(args) > 0 && args[0] == "migrate" {
-		return migrate(ctx, cfg, log)
+	if len(args) > 0 {
+		switch args[0] {
+		case "migrate":
+			return migrate(ctx, cfg, log)
+		case "create-tenant":
+			return createTenant(ctx, cfg, args[1:], os.Stdin, os.Stdout, os.Stderr)
+		}
+		// A mistyped command must not start a server.
+		return fmt.Errorf("unknown command %q: run without arguments, or with migrate or create-tenant", args[0])
 	}
 
 	core, err := wiring.Open(ctx, cfg, log)

@@ -149,7 +149,7 @@ Staging could poll with a systemd timer or cron entry that runs `update.sh stagi
 
 1. **Server.** A plain VPS in India with Docker and the compose plugin, `git`, `flock` (util-linux), a reverse proxy, and a deploy user in the `docker` group who owns a full (not shallow) checkout of the repository, here `/opt/digigold`. Open ports 80, 443 (tcp and udp). Point `PLATFORM_DOMAIN` and `*.PLATFORM_DOMAIN` DNS at the server. As the deploy user, run `docker login ghcr.io` once with a token that can only read packages (`read:packages`); the password is typed at the prompt, never put on the command line.
 2. **Database and redis.** Create the Postgres database (version in `deploy/postgres-version`) with an owner user, and a redis. Put their URLs in `.env`. Nothing else to create: the first migration creates the application role.
-3. **`.env` in the checkout root.** Copy `.env.example`, fill it, `chmod 600`. Required (compose refuses to start without them): `APP_ENV`, `DATABASE_URL` (owner role), `REDIS_URL`, `AUTH_SECRET` (at least 32 characters, `openssl rand -base64 48`), `RATES_INGEST_TOKEN`, `VENDOR_SECRET_KEY` (`openssl rand -base64 32`), `IMAGE_REGISTRY`, `PLATFORM_DOMAIN`. Also set `TLS_ASK_TOKEN`, `SECRETS_KEYS` and `SECRETS_ACTIVE_KEY`. Optional keys (`DATABASE_ROLE`, `TRUSTED_PROXIES`, `KYC_*`, notification and worker settings) are in `.env.example`.
+3. **`.env` in the checkout root.** Copy `.env.example`, fill it, `chmod 600`. Required (compose refuses to start without them): `APP_ENV`, `DATABASE_URL` (owner role), `REDIS_URL`, `AUTH_SECRET` (at least 32 characters, `openssl rand -base64 48`), `RATES_INGEST_TOKEN`, `VENDOR_SECRET_KEY` (`openssl rand -base64 32`), `IMAGE_REGISTRY`, `PLATFORM_DOMAIN`. Required too, because the api refuses to start without it: `OTP_SENDER` (`log` on staging only, it writes one time codes to the log; `provider` with `NOTIFY_WHATSAPP_PROVIDER` and its settings on production). Also set `TLS_ASK_TOKEN`, `SECRETS_KEYS` and `SECRETS_ACTIVE_KEY`. Optional keys (`DATABASE_ROLE`, `TRUSTED_PROXIES`, `KYC_*`, notification and worker settings) are in `.env.example`.
    For backups and tenant exports also create the [backup folder](#backup-folder), and for the change log archive the
    [change log archive folder](#change-log-archive-folder).
 4. **No payment keys in env.** Razorpay and other provider credentials are per tenant, stored encrypted in the database under `SECRETS_KEYS`, and entered through the admin. Do not add them to `.env`. Losing `SECRETS_KEYS` loses every stored credential: back it up outside the server.
@@ -170,8 +170,37 @@ Staging could poll with a systemd timer or cron entry that runs `update.sh stagi
    ```
 
    On the server `curl http://127.0.0.1:8080/healthz` checks the api (not routed by the proxy). From outside, open `https://$PLATFORM_DOMAIN/` (served by web). Worker health (port 8083) is inside the compose network only.
-8. **Smoke test.** Check migrations ran (`select count(*) from schema_migrations;` equals the number of files in `db/migrations`), create a tenant, load its storefront by domain, and request an OTP login (the worker sends it, so it also proves the worker and redis).
+8. **Smoke test.** Check migrations ran (`select count(*) from schema_migrations;` equals the number of files in `db/migrations`), [create a tenant](#create-the-first-tenant), load its storefront by domain, and request an OTP login (the worker sends it, so it also proves the worker and redis).
 9. **Rollback.** See below. A failed migration needs no rollback: nothing was restarted.
+
+## Create the first tenant
+
+Nobody can sign in on a fresh server until a tenant, its domain and an owner exist. From the root of the checkout, after
+the first deploy:
+
+```sh
+cd /opt/digigold
+IMAGE_TAG=$(cat deploy/.release/current) docker compose --project-directory deploy/compose --env-file .env -f deploy/compose/compose.server.yml run --rm api create-tenant --name "Shop name" --domain shop.example.com --owner-email owner@example.com
+```
+
+- The owner password (at least 10 characters) is asked for twice and not shown. There is no flag or setting for it. To
+  pipe it in from a password manager, add `-T` after `run --rm`: the first line of standard input is the password.
+- The domain is the host name customers type, without `https://` or a path. Its DNS must point at the server.
+- Running the same command again changes nothing, the password included. A domain that already belongs to a tenant with
+  another name or owner is refused. The command does not change or delete anything that exists.
+- It connects with `DATABASE_URL` under `DATABASE_ROLE`, and records `tenant_created` in `audit_logs`.
+
+**First sign in.** With `SECRETS_KEYS` set, owners must use a second factor (`STAFF_TOTP_ROLES`), so the first sign in
+ends in setting up an authenticator app. On the server, with the api's published port:
+
+1. `POST http://127.0.0.1:8080/v1/auth/staff/login` with the header `Host: shop.example.com` and the body
+   `{"email": "...", "password": "..."}` answers `mfa.status` `enrollment_required` and `mfa.token`.
+2. `POST /v1/auth/staff/login/totp/setup` with `{"mfa_token": "..."}` answers `secret` and `otpauth_uri`. Add it to the
+   authenticator app.
+3. `POST /v1/auth/staff/login/totp/confirm` with `{"mfa_token": "...", "code": "123456"}` answers the session and the
+   recovery codes, shown only this once. The token lasts 5 minutes: after that, start again at step 1.
+
+The command creates no pricing settings, so the shop shows no prices until they are set up.
 
 ## Backup folder
 
