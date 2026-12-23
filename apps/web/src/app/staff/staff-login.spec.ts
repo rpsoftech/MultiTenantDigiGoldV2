@@ -105,6 +105,28 @@ describe('StaffLoginComponent', () => {
     expectAllTranslated(el, seen);
   });
 
+  it('cannot leave the code step while the code is being checked', async () => {
+    const api = { login: vi.fn().mockResolvedValue(step('required')), verifyCode: vi.fn(() => new Promise(() => {})) };
+    const { f, el } = setup(api);
+    await password(f, el);
+    submit(el);
+    await settle(f);
+    expect(el.querySelector<HTMLButtonElement>('.swap')!.disabled).toBe(true);
+  });
+
+  it('cannot start again while the setup code is being confirmed', async () => {
+    const api = {
+      login: vi.fn().mockResolvedValue(step('enrollment_required')),
+      setupSecondStep: vi.fn().mockResolvedValue({ secret: 'JBSWY3DP', otpauth_uri: 'otpauth://totp/x' }),
+      confirmSecondStep: vi.fn(() => new Promise(() => {})),
+    };
+    const { f, el } = setup(api);
+    await password(f, el);
+    submit(el);
+    await settle(f);
+    expect(el.querySelector<HTMLButtonElement>('.again')!.disabled).toBe(true);
+  });
+
   it('shows the lockout and the wrong password messages', async () => {
     const login = vi.fn()
       .mockRejectedValueOnce(new ApiError(401, 'invalid_credentials'))

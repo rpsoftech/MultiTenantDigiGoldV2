@@ -155,7 +155,8 @@ export class PricingSettingsComponent {
       const items = await this.api.pricing();
       this.patch(metal, () => ({ ...card(metal, items.find((i) => i.metal === metal)), error: 'error.settingsChanged' }));
     } catch (e) {
-      this.patch(metal, (x) => ({ ...x, error: errorKey(e) }));
+      if (e instanceof ApiError && e.status === 401) await this.toLogin();
+      else this.patch(metal, (x) => ({ ...x, error: errorKey(e) }));
     }
   }
 

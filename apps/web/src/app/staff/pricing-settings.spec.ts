@@ -108,6 +108,18 @@ describe('PricingSettingsComponent', () => {
     expect(section(el, 'gold').textContent).toContain('⟦error.settingsChanged⟧');
   });
 
+  it('goes to the staff sign in when the session ends while reading after a conflict', async () => {
+    const api = {
+      pricing: vi.fn().mockResolvedValueOnce([gold]).mockRejectedValue(new ApiError(401, 'unauthorized')),
+      savePricing: vi.fn().mockRejectedValue(new ApiError(409, 'settings_changed')),
+    };
+    const { f, el, nav } = setup(api);
+    await settle(f);
+    submit(el, 'gold');
+    await settle(f);
+    expect(nav).toHaveBeenCalledWith(['/admin/login'], { queryParams: { return: '/admin/pricing' } });
+  });
+
   it('tells a signed in non owner why nothing is shown', async () => {
     const { f, el } = setup({ pricing: vi.fn().mockRejectedValue(new ApiError(403, 'forbidden')) });
     await settle(f);

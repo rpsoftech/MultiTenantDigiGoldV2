@@ -37,7 +37,7 @@ type Step = 'password' | 'code' | 'setup' | 'recovery';
               [value]="code()" (input)="code.set($any($event.target).value)" />
             <app-error-banner [messageKey]="error()" />
             <button type="submit" [disabled]="busy()">{{ 'staff.signIn' | t }}</button>
-            <button type="button" class="secondary swap" (click)="swapCode()">
+            <button type="button" class="secondary swap" [disabled]="busy()" (click)="swapCode()">
               {{ (recovery() ? 'staff.useApp' : 'staff.useRecovery') | t }}
             </button>
           </form>
@@ -55,7 +55,7 @@ type Step = 'password' | 'code' | 'setup' | 'recovery';
               (input)="code.set($any($event.target).value)" />
             <app-error-banner [messageKey]="error()" />
             <button type="submit" [disabled]="busy() || !enrollment()">{{ 'staff.signIn' | t }}</button>
-            <button type="button" class="secondary again" (click)="startAgain()">{{ 'staff.startAgain' | t }}</button>
+            <button type="button" class="secondary again" [disabled]="busy()" (click)="startAgain()">{{ 'staff.startAgain' | t }}</button>
           </form>
         }
         @case ('recovery') {
