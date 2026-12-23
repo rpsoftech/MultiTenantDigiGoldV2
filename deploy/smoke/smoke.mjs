@@ -73,6 +73,7 @@ export function readConfig(env) {
     phone: env.SMOKE_PHONE || '',
     logCommand: env.SMOKE_OTP_LOG_COMMAND || '',
     webhookUrl: env.SMOKE_WEBHOOK_URL || '',
+    paymentSecret: env.SMOKE_PAYMENT_WEBHOOK_SECRET || '',
     metal: env.SMOKE_METAL || 'gold',
     amountPaise,
     waitMs: positive('SMOKE_WAIT_SECONDS', 60) * 1000,
@@ -142,8 +143,8 @@ export async function run(env, { out = console.log, ask = askOnTerminal() } = {}
   const cfg = readConfig(env);
   let prefix = '';
 
-  async function call(method, path, { token, body, key, api = true } = {}) {
-    const headers = { Accept: 'application/json' };
+  async function call(method, path, { token, body, raw, key, extra, api = true } = {}) {
+    const headers = { Accept: 'application/json', ...extra };
     if (cfg.host) {
       headers.Host = cfg.host;
       // No proxy in front to say who is calling, and the ledger refuses an entry without an address.
@@ -151,7 +152,7 @@ export async function run(env, { out = console.log, ask = askOnTerminal() } = {}
     }
     if (token) headers.Authorization = `Bearer ${token}`;
     if (key) headers['Idempotency-Key'] = key;
-    const data = body === undefined ? undefined : JSON.stringify(body);
+    const data = raw ?? (body === undefined ? undefined : JSON.stringify(body));
     if (data) {
       headers['Content-Type'] = 'application/json';
       headers['Content-Length'] = Buffer.byteLength(data);
@@ -232,9 +233,23 @@ export async function run(env, { out = console.log, ask = askOnTerminal() } = {}
     throw failed('the code did not show in the worker log: is the worker running with OTP_SENDER=log?');
   }
 
+  // balance is the test customer's holding of the tested metal, in milligrams, as the ledger has it.
+  async function balance() {
+    const body = expect(await call('GET', '/v1/wallet/balance', { token: customer.token }), 'balance', 200);
+    const mg = body[`${cfg.metal}_mg`];
+    if (!Number.isSafeInteger(mg)) throw failed(`the balance has no ${cfg.metal}_mg`);
+    return mg;
+  }
+
+  async function expectBalance(want, when) {
+    const got = await balance();
+    if (got !== want) throw failed(`balance ${when} is ${got} mg, expected ${want} mg`);
+  }
+
   await checkTarget();
   let owner;
   let customer;
+  let order;
   let credited;
 
   await step('health', [], async () => {
@@ -306,7 +321,48 @@ export async function run(env, { out = console.log, ask = askOnTerminal() } = {}
     if (purchase.checkout_key?.startsWith('rzp_live_')) throw failed('the shop has LIVE gateway keys on staging: replace them with test keys');
     const again = expect(await call('POST', '/v1/purchases', { token: customer.token, key, body }), 'repeat of the purchase', 200);
     if (again.uuid !== purchase.uuid) throw failed('the same Idempotency-Key made a second purchase');
-    return 'gateway order opened; no payment made, so the metal credit is not covered';
+    order = purchase;
+    return 'gateway order opened';
+  });
+
+  // The gateway's own message that the order was paid, signed as the gateway signs it. No money moves: the payment id is
+  // made up, so it is only ever sent to a shop whose gateway keys are test keys.
+  await step('payment webhook', ['purchase'], async () => {
+    if (!cfg.paymentSecret) throw blocked('set SMOKE_PAYMENT_WEBHOOK_SECRET to the webhook secret of the shop\'s test gateway keys');
+    if (!order.checkout_key?.startsWith('rzp_test_')) throw failed('the shop\'s gateway key is not a test key: nothing sent');
+    const raw = JSON.stringify({
+      event: 'payment.captured',
+      payload: {
+        payment: {
+          entity: {
+            id: `pay_smoke_${randomUUID().replaceAll('-', '')}`,
+            order_id: order.order_id,
+            amount: order.amount_paise,
+            currency: 'INR',
+            status: 'captured',
+          },
+        },
+      },
+    });
+    const send = (secret) =>
+      call('POST', '/v1/webhooks/payments/razorpay', {
+        raw,
+        extra: { 'X-Razorpay-Signature': createHmac('sha256', secret).update(raw).digest('hex') },
+      });
+    const read = async () => expect(await call('GET', `/v1/purchases/${order.uuid}`, { token: customer.token }), 'purchase status', 200);
+    const before = await balance();
+    const forged = await send(randomUUID());
+    if (forged.status !== 401) throw failed(`a wrongly signed message was answered HTTP ${forged.status}, not refused`);
+    const answer = await send(cfg.paymentSecret);
+    if (answer.status === 401) throw failed('the signed message was refused: is SMOKE_PAYMENT_WEBHOOK_SECRET the shop\'s webhook_secret?');
+    expect(answer, 'signed message', 200);
+    const paid = await read();
+    if (paid.state !== 'paid' || !paid.transaction_uuid) throw failed(`the purchase is ${paid.state} after the payment message`);
+    await expectBalance(before + paid.quantity_mg, 'after the payment');
+    expect(await send(cfg.paymentSecret), 'repeat of the message', 200);
+    if ((await read()).transaction_uuid !== paid.transaction_uuid) throw failed('a repeated message credited again');
+    await expectBalance(before + paid.quantity_mg, 'after the repeated message');
+    return `${paid.quantity_mg} mg credited once; a wrong signature is refused`;
   });
 
   await step('counter credit', ['sign in (owner)', 'sign in (customer)'], async () => {
@@ -315,6 +371,7 @@ export async function run(env, { out = console.log, ask = askOnTerminal() } = {}
     const create = () => call('POST', '/v1/counter/credits', { token: owner, key, body });
     let id;
     try {
+      const before = await balance();
       const { result, otp } = await otpFrom('counter_credit', async () => {
         const made = expect(await create(), 'request', 201);
         id = made.uuid;
@@ -324,6 +381,7 @@ export async function run(env, { out = console.log, ask = askOnTerminal() } = {}
       if (confirmed.status !== 'confirmed') throw failed(`status is ${confirmed.status}`);
       const again = expect(await create(), 'repeat of the request', 200);
       if (again.uuid !== result.uuid) throw failed('the same Idempotency-Key made a second request');
+      await expectBalance(before + confirmed.quantity_mg, 'after the credit');
       credited = confirmed.quantity_mg;
       return `${credited} mg credited`;
     } catch (err) {
@@ -336,6 +394,7 @@ export async function run(env, { out = console.log, ask = askOnTerminal() } = {}
   await step('withdrawal', ['counter credit'], async () => {
     // Half of the credit: taking back 80% or more of a fresh buy is held by the fraud check.
     const quantity = Math.max(1, Math.floor(credited / 2));
+    const before = await balance();
     const made = expect(
       await call('POST', '/v1/withdrawals', {
         token: customer.token,
@@ -352,6 +411,7 @@ export async function run(env, { out = console.log, ask = askOnTerminal() } = {}
       if (first.status !== 'completed') throw failed(`status is ${first.status}`);
       const again = expect(await complete(), 'repeat of the completion', 200);
       if (again.transaction_uuid !== first.transaction_uuid) throw failed('a repeated completion debited again');
+      await expectBalance(before - quantity, 'after the withdrawal');
       return `${quantity} mg redeemed with the customer's code`;
     } catch (err) {
       await call('POST', `${path}/reject`, { token: owner, body: { reason: WEBHOOK_DESCRIPTION } }).catch(() => {});
