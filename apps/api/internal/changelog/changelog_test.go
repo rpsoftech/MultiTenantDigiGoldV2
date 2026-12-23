@@ -318,6 +318,7 @@ func TestEveryTenantTableIsDecided(t *testing.T) {
 		"staff_totp":                 "sealed second factor secrets, secret material stays out of the log",
 		"staff_recovery_codes":       "recovery code hashes, secret material stays out of the log",
 		"staff_mfa_challenges":       "short lived second step tokens",
+		"staff_password_resets":      "short lived password reset requests; the password change itself is logged",
 		"events":                     "the outbox has its own retention",
 		"notifications":              "delivery state; the business write is logged",
 		"audit_logs":                 "audit rows are themselves the record",

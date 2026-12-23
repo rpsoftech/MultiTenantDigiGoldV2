@@ -247,6 +247,7 @@ func (c *Core) NewWorker() (*Worker, error) {
 		log.Info("OTP_SENDER is not set: one time code delivery is off")
 	}
 	consumer := newConsumer(c.Pool, c.Redis, cfg.EventsPrefix, sender, np, log)
+	auth.PasswordResetMailer{DB: c.Pool, Providers: passwordResetProviders(cfg, np, log), Log: log}.Register(consumer)
 	notifier := newEventParts(c.Pool, c.Redis, cfg.EventsPrefix, np, log).Notifier
 	if err := registerPurchaseRefunds(consumer, c.Pool, tc, notifier, log); err != nil {
 		return nil, err

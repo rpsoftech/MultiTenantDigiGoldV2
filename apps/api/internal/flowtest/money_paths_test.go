@@ -234,6 +234,8 @@ var readOnlyWrites = map[string]string{
 	"POST /v1/auth/refresh":                                "session only",
 	"POST /v1/auth/logout":                                 "session only",
 	"POST /v1/auth/logout-all":                             "session only",
+	"POST /v1/auth/staff/password/forgot":                  "stores a reset request, no balances; covered by auth/password_reset_test.go",
+	"POST /v1/auth/staff/password/reset":                   "replaces a password with a single use token and ends sessions, no balances; covered by auth/password_reset_test.go",
 	"POST /v1/auth/staff/password":                         "changes the caller's own password and ends their other sessions, no balances; covered by auth/password_change_test.go",
 	"POST /v1/auth/sessions/:uuid/revoke":                  "session only",
 	"POST /v1/kyc/verifications":                           "identity checks, no balances",

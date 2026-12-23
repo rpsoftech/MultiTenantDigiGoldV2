@@ -20,6 +20,15 @@ export class StaffApi {
     return r;
   }
 
+  /** Always answers the same, whether or not the shop has such an account. */
+  requestPasswordReset(email: string): Promise<void> {
+    return this.send<void>('POST', '/v1/auth/staff/password/forgot', { email }, false);
+  }
+
+  resetPassword(token: string, next: string): Promise<void> {
+    return this.send<void>('POST', '/v1/auth/staff/password/reset', { token, new_password: next }, false);
+  }
+
   async verifyCode(mfaToken: string, code: string, recovery: boolean): Promise<void> {
     const body = { mfa_token: mfaToken, [recovery ? 'recovery_code' : 'code']: code };
     this.auth.set(await this.send<StaffTokens>('POST', '/v1/auth/staff/login/totp', body, false));
