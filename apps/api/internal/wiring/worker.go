@@ -104,7 +104,7 @@ func (c *Core) Serve(ctx context.Context, w *Worker, ln net.Listener) error {
 	}
 
 	// The heartbeat is not counted as a job: it must not make up for one that stopped.
-	if beat := newHeartbeat(c.Cfg.Heartbeat.WorkerURL, "worker", c.Log); beat != nil {
+	if beat := w.Heartbeat; beat != nil {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()

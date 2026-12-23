@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 
@@ -32,6 +33,9 @@ func TestWorkerSendsHeartbeats(t *testing.T) {
 	w, err := c.NewWorker()
 	if err != nil {
 		t.Fatal(err)
+	}
+	if jobs := strings.Join(w.Jobs(), ","); !strings.HasSuffix(jobs, "export.run,worker.heartbeat") {
+		t.Fatalf("jobs %s", jobs)
 	}
 	base, stop := serve(t, c, w)
 	waitFor(t, "heartbeats", func() bool {
