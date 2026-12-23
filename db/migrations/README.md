@@ -64,3 +64,8 @@ are untouched. The ids stay opaque to clients; do not rely on their order or tim
 ## Page config (0027)
 
 - `config_versions` (from 0001) is what the web app builds pages from. A saved version never changes: the API role can insert and move `is_live`, nothing else.
+
+## Tenant lookup by uuid (0032)
+
+- Policy `uuid_lookup` on `tenants` opens the one row whose uuid equals `app.lookup_uuid`, for the mobile app's page
+  config route, which has no domain to resolve. Like `domain_lookup`, it is set for that single query only.

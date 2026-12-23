@@ -20301,6 +20301,166 @@
           ]
         },
         {
+          "name": "The live page config of a shop, by its uuid",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/tenants/:tenant_uuid/page-config",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "tenants",
+                ":tenant_uuid",
+                "page-config"
+              ],
+              "variable": [
+                {
+                  "key": "tenant_uuid",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "The live page config of a shop, by its uuid\n\nPublic, for the mobile app, which knows its shop by uuid and not by domain. The `Host` header is not used. The\nanswer is that of `/v1/page-config`: nothing else about the shop is shown. A lapsed shop is still served."
+          },
+          "response": [
+            {
+              "name": "200 The live version. `tenant_id` is the uuid of the path.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/tenants/:tenant_uuid/page-config",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "tenants",
+                    ":tenant_uuid",
+                    "page-config"
+                  ],
+                  "variable": [
+                    {
+                      "key": "tenant_uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "The live page config of a shop, by its uuid\n\nPublic, for the mobile app, which knows its shop by uuid and not by domain. The `Host` header is not used. The\nanswer is that of `/v1/page-config`: nothing else about the shop is shown. A lapsed shop is still served."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "403 The tenant is suspended (`tenant_suspended`).",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/tenants/:tenant_uuid/page-config",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "tenants",
+                    ":tenant_uuid",
+                    "page-config"
+                  ],
+                  "variable": [
+                    {
+                      "key": "tenant_uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "The live page config of a shop, by its uuid\n\nPublic, for the mobile app, which knows its shop by uuid and not by domain. The `Host` header is not used. The\nanswer is that of `/v1/page-config`: nothing else about the shop is shown. A lapsed shop is still served."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"tenant_suspended\",\n    \"message\": \"this shop is suspended\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "404 No tenant has this uuid (`tenant_not_found`).",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/tenants/:tenant_uuid/page-config",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "tenants",
+                    ":tenant_uuid",
+                    "page-config"
+                  ],
+                  "variable": [
+                    {
+                      "key": "tenant_uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "The live page config of a shop, by its uuid\n\nPublic, for the mobile app, which knows its shop by uuid and not by domain. The `Host` header is not used. The\nanswer is that of `/v1/page-config`: nothing else about the shop is shown. A lapsed shop is still served."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"tenant_not_found\",\n    \"message\": \"unknown shop\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
           "name": "Save a new live version (owner)",
           "request": {
             "method": "PUT",
