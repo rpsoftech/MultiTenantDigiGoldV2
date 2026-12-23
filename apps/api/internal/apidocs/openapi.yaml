@@ -163,6 +163,47 @@ paths:
                 error:
                   code: tenant_not_found
                   message: unknown domain
+  /v1/tenants/{tenant_uuid}/page-config:
+    get:
+      tags: [Page config]
+      operationId: getPageConfigByTenant
+      summary: The live page config of a shop, by its uuid
+      description: |
+        Public, for the mobile app, which knows its shop by uuid and not by domain. The `Host` header is not used. The
+        answer is that of `/v1/page-config`: nothing else about the shop is shown. A lapsed shop is still served.
+      parameters:
+        - name: tenant_uuid
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+          example: 0f8b6c52-3a1e-4d9b-8a57-2c4f1e9d7b10
+      responses:
+        "200":
+          description: The live version. `tenant_id` is the uuid of the path.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LivePageConfig"
+        "403":
+          description: The tenant is suspended (`tenant_suspended`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: tenant_suspended
+                  message: this shop is suspended
+        "404":
+          description: No tenant has this uuid (`tenant_not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: tenant_not_found
+                  message: unknown shop
   /v1/admin/page-config:
     put:
       tags: [Page config]

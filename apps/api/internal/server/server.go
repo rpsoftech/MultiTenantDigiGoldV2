@@ -101,7 +101,8 @@ type Deps struct {
 	// Notifications applies delivery status callbacks of message providers at /webhooks/notifications/:provider.
 	// Optional.
 	Notifications *notifydelivery.Ingestor
-	// PageConfig serves the live page config at /v1/page-config and, with Auth, the owner's version routes under
+	// PageConfig serves the live page config at /v1/page-config, at /v1/tenants/:tenant_uuid/page-config when the
+	// resolver's store can look up a uuid, and, with Auth, the owner's version routes under
 	// /v1/admin/page-config. Optional.
 	PageConfig *pageconfig.Service
 	// TrustedProxies lists the IPs or CIDRs of reverse proxies. Only requests from them may set the client
@@ -124,7 +125,8 @@ func (d Deps) validate() error {
 	return nil
 }
 
-// New builds the app. Operational routes are served for any host. Everything under /v1 is tenant scoped.
+// New builds the app. Operational routes are served for any host. Everything under /v1 is tenant scoped, by domain
+// except where said otherwise.
 func New(d Deps) (*fiber.App, error) {
 	if err := d.validate(); err != nil {
 		return nil, err
@@ -159,6 +161,14 @@ func New(d Deps) (*fiber.App, error) {
 
 	// API documentation is served only where API_DOCS_ENABLED is "true" (staging).
 	apidocs.Mount(app, os.Getenv("API_DOCS_ENABLED") == "true")
+
+	// The one /v1 route whose tenant comes from the path. It is mounted before the group so that the domain
+	// middleware never runs for it: the mobile app calls it on a host that need not be the shop's domain.
+	if d.PageConfig != nil {
+		if tenants, ok := d.Resolver.Store.(tenancy.UUIDStore); ok {
+			pageconfig.TenantRoutes(app.Group("/v1"), tenants, d.PageConfig, d.Logger)
+		}
+	}
 
 	v1 := app.Group("/v1", tenancy.Middleware(d.Resolver, d.Logger))
 	v1.Get("/tenant", currentTenant)
