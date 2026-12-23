@@ -6,6 +6,7 @@ export const serverRoutes: ServerRoute[] = [
   // The staff session lives in the browser, so there is nothing to render for these on the server.
   { path: 'admin/login', renderMode: RenderMode.Client },
   { path: 'admin/pricing', renderMode: RenderMode.Client },
+  { path: 'admin/fraud', renderMode: RenderMode.Client },
   ...integrationServerRoutes,
   { path: '**', renderMode: RenderMode.Server },
 ];

@@ -97,3 +97,30 @@ export interface SipRequest {
   metal: Metal;
   amount_paise: number;
 }
+
+/** Give the amount in paise; `displayed_rate_paise_g` is only checked against the server's own rate. */
+export interface PurchaseRequest {
+  metal: Metal;
+  amount_paise: number;
+  displayed_rate_paise_g: number;
+}
+
+export interface Purchase {
+  uuid: string;
+  state: 'awaiting_payment' | 'paid' | 'expired' | 'refund_pending' | 'refunded' | 'refund_failed';
+  metal: Metal;
+  amount_paise: number;
+  quantity_mg: number;
+  rate_paise_g: number;
+  lock_expires_at: string;
+  created_at: string;
+  provider: string;
+  order_id?: string;
+  checkout_key?: string;
+}
+
+/** What the gateway's checkout hands back. The server checks it and asks the gateway what was really paid. */
+export interface PaymentProof {
+  payment_id: string;
+  signature: string;
+}

@@ -2,7 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { BuySection } from '@digigold/config-schema';
 import { ApiClient } from '../../api/api-client';
 import { ApiError } from '../../api/api-error';
-import { Quote } from '../../api/types';
+import { Purchase, Quote } from '../../api/types';
+import { CHECKOUTS } from '../../checkout/payment-checkout';
 import { VAULT_API } from '../../api/vault-api';
 import { NOW } from '../../core/clock';
 import { BuySectionComponent } from './buy.component';
@@ -17,24 +18,39 @@ const quote: Quote = {
   gst_bps: 300, amount_paise: 500000, quantity_mg: 1234,
   created_at: '2026-01-01T10:00:00Z', expires_at: '2026-01-01T10:02:30Z', expired: false,
 };
+/** The server's own lock: a slightly different weight than the quote, which the screen must then show. */
+const order: Purchase = {
+  uuid: 'p-1', state: 'awaiting_payment', metal: 'gold', amount_paise: 500000, quantity_mg: 1233, rate_paise_g: 733999,
+  lock_expires_at: '2026-01-01T10:02:00Z', created_at: '2026-01-01T10:00:00Z', provider: 'razorpay', order_id: 'order_1',
+  checkout_key: 'rzp_test_key',
+};
+const paidOrder: Purchase = { ...order, state: 'paid' };
 const openRates = [{ metal: 'gold', available: true, final_rate_paise_g: 733333 }];
 
 let t = 0;
-function setup(over: { api?: Partial<Record<string, any>>; vault?: Partial<Record<string, any>> } = {}) {
+function setup(over: { api?: Partial<Record<string, any>>; vault?: Partial<Record<string, any>>; open?: any } = {}) {
   const seen = new Set<string>();
   const api = { rates: vi.fn().mockResolvedValue(openRates), createQuote: vi.fn().mockResolvedValue(quote), ...over.api };
-  const vault = { purchase: vi.fn().mockResolvedValue({ balance: { gold_mg: 3734, silver_mg: 0 } }), ...over.vault };
+  const vault = {
+    createPurchase: vi.fn().mockResolvedValue(order),
+    getPurchase: vi.fn().mockResolvedValue(order),
+    confirmPurchase: vi.fn().mockResolvedValue(paidOrder),
+    balance: vi.fn().mockResolvedValue({ gold_mg: 3734, silver_mg: 0 }),
+    ...over.vault,
+  };
+  const checkout = { open: over.open ?? vi.fn().mockResolvedValue({ paid: true, paymentId: 'pay_1', signature: 'sig' }) };
   TestBed.configureTestingModule({
     providers: [
       { provide: ApiClient, useValue: api },
       { provide: VAULT_API, useValue: vault },
+      { provide: CHECKOUTS, useValue: { razorpay: checkout } },
       { provide: NOW, useValue: () => t },
       markedTranslation(seen),
     ],
   });
   const f = TestBed.createComponent(BuySectionComponent);
   f.componentRef.setInput('section', section);
-  return { f, api, vault, seen };
+  return { f, api, vault, checkout, seen };
 }
 
 async function type(f: any, id: string, value: string) {
@@ -101,8 +117,8 @@ describe('BuySectionComponent', () => {
     expect(text(f)).toContain('⟦error.quoteExpired⟧');
     expect(f.nativeElement.querySelector('[role=alert]')).not.toBeNull();
     expect(button(f, 'buy.confirm').disabled).toBe(true);
-    await f.componentInstance.confirm();
-    expect(vault.purchase).not.toHaveBeenCalled();
+    await f.componentInstance.pay();
+    expect(vault.createPurchase).not.toHaveBeenCalled();
     expect(button(f, 'buy.newPrice')).toBeTruthy();
     button(f, 'buy.newPrice').click();
     await settle(f);
@@ -110,7 +126,7 @@ describe('BuySectionComponent', () => {
   });
 
   it('expired quote reported by the server on confirm', async () => {
-    const { f } = await quoted({ vault: { purchase: vi.fn().mockRejectedValue(new ApiError(410, 'quote_expired')) } });
+    const { f } = await quoted({ vault: { createPurchase: vi.fn().mockRejectedValue(new ApiError(410, 'quote_expired')) } });
     button(f, 'buy.confirm').click();
     await settle(f);
     expect(text(f)).toContain('⟦error.quoteExpired⟧');
@@ -152,22 +168,171 @@ describe('BuySectionComponent', () => {
     expect(api.createQuote).not.toHaveBeenCalled();
   });
 
-  it('confirms the exact quote with one idempotency key, then shows the new balance', async () => {
-    const { f, vault } = await quoted();
+  it('confirms the exact quote with one idempotency key, pays the server order, then shows the new balance', async () => {
+    const { f, vault, checkout } = await quoted();
     button(f, 'buy.confirm').click();
     await settle(f);
-    expect(vault.purchase).toHaveBeenCalledTimes(1);
-    const [q, key] = vault.purchase.mock.calls[0];
-    expect(q).toBe(quote);
+    expect(vault.createPurchase).toHaveBeenCalledTimes(1);
+    const [req, key] = vault.createPurchase.mock.calls[0];
+    expect(req).toEqual({ metal: 'gold', amount_paise: 500000, displayed_rate_paise_g: 733333 });
     expect(key).toMatch(/^[0-9a-f-]{36}$/);
+    expect(checkout.open).toHaveBeenCalledWith({ key: 'rzp_test_key', orderId: 'order_1', amountPaise: 500000, timeoutSeconds: 120 });
+    expect(vault.confirmPurchase).toHaveBeenCalledWith('p-1', { payment_id: 'pay_1', signature: 'sig' });
+    expect(text(f)).toContain('1.233 g'); // what the server locked for the order
+    expect(text(f)).toContain('₹7,339.99');
+    expect(text(f)).toContain('⟦buy.paid⟧');
     expect(text(f)).toContain('3.734 g');
+    expect(button(f, 'buy.confirm')).toBeUndefined();
   });
 
   it('says the purchase is not available while the route is missing', async () => {
-    const { f } = await quoted({ vault: { purchase: vi.fn().mockRejectedValue(new ApiError(501, 'route_missing')) } });
+    const { f } = await quoted({ vault: { createPurchase: vi.fn().mockRejectedValue(new ApiError(501, 'route_missing')) } });
     button(f, 'buy.confirm').click();
     await settle(f);
     expect(text(f)).toContain('⟦error.notAvailable⟧');
+  });
+
+  const pay = async (s: Awaited<ReturnType<typeof quoted>>, key = 'buy.confirm') => {
+    button(s.f, key).click();
+    await settle(s.f);
+  };
+
+  it('a shop with no gateway says so and never opens a checkout', async () => {
+    const s = await quoted({ vault: { createPurchase: vi.fn().mockRejectedValue(new ApiError(422, 'payment_not_configured')) } });
+    await pay(s);
+    expect(text(s.f)).toContain('⟦error.paymentNotConfigured⟧');
+    expect(s.checkout.open).not.toHaveBeenCalled();
+    expect(button(s.f, 'buy.confirm').disabled).toBe(true);
+    expect(button(s.f, 'buy.newPrice')).toBeTruthy();
+  });
+
+  it('a gateway this app has no checkout for is not paid', async () => {
+    const s = await quoted({ vault: { createPurchase: vi.fn().mockResolvedValue({ ...order, provider: 'other' }) } });
+    await pay(s);
+    expect(text(s.f)).toContain('⟦error.paymentsUnavailable⟧');
+    expect(s.checkout.open).not.toHaveBeenCalled();
+  });
+
+  it('a moved price asks for a new one and refreshes the live rate', async () => {
+    const s = await quoted({ vault: { createPurchase: vi.fn().mockRejectedValue(new ApiError(409, 'price_moved')) } });
+    await pay(s);
+    expect(text(s.f)).toContain('⟦error.priceMoved⟧');
+    expect(button(s.f, 'buy.confirm').disabled).toBe(true);
+    expect(s.api.rates).toHaveBeenCalledTimes(2);
+  });
+
+  it('retries a failed order with the same idempotency key', async () => {
+    const createPurchase = vi.fn().mockRejectedValueOnce(new ApiError(502, 'gateway_unavailable')).mockResolvedValue(order);
+    const s = await quoted({ vault: { createPurchase } });
+    await pay(s);
+    expect(text(s.f)).toContain('⟦error.gatewayDown⟧');
+    t += 20_000;
+    await pay(s);
+    expect(createPurchase.mock.calls[1]![1]).toBe(createPurchase.mock.calls[0]![1]);
+    expect(s.checkout.open.mock.calls[0]![0].timeoutSeconds).toBe(100); // the lock started with the first attempt
+  });
+
+  it('a closed checkout keeps the same order for another try', async () => {
+    const open = vi.fn().mockResolvedValue({ paid: false });
+    const s = await quoted({ open });
+    await pay(s);
+    expect(text(s.f)).toContain('⟦buy.notPaid⟧');
+    expect(s.vault.confirmPurchase).not.toHaveBeenCalled();
+    t += 30_000;
+    await pay(s);
+    expect(s.vault.createPurchase).toHaveBeenCalledTimes(1);
+    expect(open.mock.calls[1]![0]).toMatchObject({ orderId: 'order_1', timeoutSeconds: 90 });
+  });
+
+  it('a payment that arrived although the checkout was closed is shown', async () => {
+    const s = await quoted({ open: vi.fn().mockResolvedValue({ paid: false }), vault: { getPurchase: vi.fn().mockResolvedValue(paidOrder) } });
+    await pay(s);
+    expect(text(s.f)).toContain('⟦buy.paid⟧');
+  });
+
+  it('a checkout that cannot open says so', async () => {
+    const s = await quoted({ open: vi.fn().mockRejectedValue(new Error('blocked')) });
+    await pay(s);
+    expect(text(s.f)).toContain('⟦error.checkoutFailed⟧');
+    expect(button(s.f, 'buy.confirm').disabled).toBe(false);
+  });
+
+  it('never offers to pay again while a made payment is unconfirmed', async () => {
+    const confirmPurchase = vi.fn().mockRejectedValueOnce(new ApiError(0, 'network')).mockResolvedValue(paidOrder);
+    const s = await quoted({ vault: { confirmPurchase } });
+    await pay(s);
+    expect(text(s.f)).toContain('⟦buy.unconfirmed⟧');
+    expect(text(s.f)).toContain('⟦error.network⟧');
+    expect(button(s.f, 'buy.confirm')).toBeUndefined();
+    t += 500_000; // the lock running out must not turn this into an expired price
+    vi.advanceTimersByTime(500_000);
+    await settle(s.f);
+    expect(text(s.f)).not.toContain('⟦error.quoteExpired⟧');
+    await s.f.componentInstance.pay();
+    expect(s.checkout.open).toHaveBeenCalledTimes(1);
+    await pay(s, 'buy.checkStatus');
+    expect(confirmPurchase.mock.calls[1]).toEqual(confirmPurchase.mock.calls[0]);
+    expect(text(s.f)).toContain('⟦buy.paid⟧');
+  });
+
+  it('a payment the gateway still calls pending can be checked again', async () => {
+    const s = await quoted({ vault: { confirmPurchase: vi.fn().mockResolvedValue(order) } });
+    await pay(s);
+    expect(text(s.f)).toContain('⟦buy.processing⟧');
+    expect(button(s.f, 'buy.checkStatus')).toBeTruthy();
+    expectAllTranslated(s.f.nativeElement, s.seen);
+  });
+
+  for (const state of ['refund_pending', 'refunded', 'refund_failed'] as const) {
+    it(`a payment the server will not credit shows ${state}`, async () => {
+      const s = await quoted({ vault: { confirmPurchase: vi.fn().mockResolvedValue({ ...order, state }) } });
+      await pay(s);
+      expect(text(s.f)).toContain(`⟦buy.state.${state}⟧`);
+      expect(text(s.f)).not.toContain('⟦buy.paid⟧');
+      expectAllTranslated(s.f.nativeElement, s.seen);
+    });
+  }
+
+  it('a purchase answered 410 lock_expired cannot be paid', async () => {
+    const s = await quoted({ vault: { createPurchase: vi.fn().mockRejectedValue(new ApiError(410, 'lock_expired')) } });
+    await pay(s);
+    expect(text(s.f)).toContain('⟦error.quoteExpired⟧');
+    expect(button(s.f, 'buy.confirm').disabled).toBe(true);
+  });
+
+  it('a retried order counts down only what is left of its lock', async () => {
+    const createPurchase = vi.fn().mockRejectedValueOnce(new ApiError(502, 'gateway_unavailable')).mockResolvedValue(order);
+    const s = await quoted({ vault: { createPurchase }, open: vi.fn().mockResolvedValue({ paid: false }) });
+    await pay(s);
+    t += 20_000;
+    await pay(s);
+    expect((s.f.nativeElement as HTMLElement).querySelector('[role=timer] strong')?.textContent).toBe('1:40');
+  });
+
+  it('a refused proof is not sent again, only the purchase is read', async () => {
+    const confirmPurchase = vi.fn().mockRejectedValue(new ApiError(422, 'bad_payment_proof'));
+    const s = await quoted({ vault: { confirmPurchase } });
+    await pay(s);
+    expect(text(s.f)).toContain('⟦error.badPaymentProof⟧');
+    expect(text(s.f)).not.toContain('⟦buy.processing⟧');
+    expect(text(s.f)).toContain('⟦buy.unconfirmed⟧');
+    await pay(s, 'buy.checkStatus');
+    expect(confirmPurchase).toHaveBeenCalledTimes(1);
+    expect(s.vault.getPurchase).toHaveBeenCalledWith('p-1');
+    expect(text(s.f)).toContain('⟦error.badPaymentProof⟧');
+    s.vault.getPurchase.mockResolvedValue(paidOrder);
+    await pay(s, 'buy.checkStatus');
+    expect(text(s.f)).toContain('⟦buy.paid⟧');
+  });
+
+  it('an order whose lock ran out cannot be paid', async () => {
+    const s = await quoted({ open: vi.fn().mockResolvedValue({ paid: false }) });
+    await pay(s);
+    t += 120_000;
+    vi.advanceTimersByTime(120_000);
+    await settle(s.f);
+    expect(text(s.f)).toContain('⟦error.quoteExpired⟧');
+    expect(button(s.f, 'buy.confirm').disabled).toBe(true);
   });
 
   it('every word on screen goes through the translate pipe, in every state', async () => {

@@ -21,6 +21,11 @@ export function errorKey(e: unknown): string {
 
 const ERROR_KEYS: Record<string, string> = {
   quote_expired: 'error.quoteExpired',
+  payment_not_configured: 'error.paymentNotConfigured',
+  payment_provider_unavailable: 'error.paymentsUnavailable',
+  gateway_unavailable: 'error.gatewayDown',
+  price_moved: 'error.priceMoved',
+  bad_payment_proof: 'error.badPaymentProof',
   market_closed: 'error.marketClosed',
   stale_rate: 'error.ratesPaused',
   rates_unavailable: 'error.ratesPaused',
