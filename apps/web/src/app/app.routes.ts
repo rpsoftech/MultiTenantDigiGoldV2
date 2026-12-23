@@ -4,6 +4,8 @@ import { sourceRoutes } from './tenant/providers';
 export const routes: Routes = [
   { path: '', pathMatch: 'full', loadComponent: () => import('./home.component').then((m) => m.HomeComponent) },
   ...sourceRoutes,
+  { path: 'admin/login', loadComponent: () => import('./staff/staff-login.component').then((m) => m.StaffLoginComponent) },
+  { path: 'admin/pricing', loadComponent: () => import('./staff/pricing-settings.component').then((m) => m.PricingSettingsComponent) },
   { path: 'login', loadComponent: () => import('./auth/login.component').then((m) => m.LoginComponent) },
   ...['vault', 'buy', 'sip', 'withdraw'].map((page) => ({
     path: page,

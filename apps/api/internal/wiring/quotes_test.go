@@ -65,7 +65,16 @@ type shop struct {
 // newShop builds the real wiring. change may replace a collaborator before the server is built.
 func newQuoteShop(t *testing.T, change func(*server.Deps)) *shop {
 	t.Helper()
+	return newQuoteShopWith(t, nil, change)
+}
+
+// newQuoteShopWith is newQuoteShop with a change to the configuration first.
+func newQuoteShopWith(t *testing.T, configure func(*env), change func(*server.Deps)) *shop {
+	t.Helper()
 	s := &shop{env: newEnv(t), logs: &logBuffer{}}
+	if configure != nil {
+		configure(&s.env)
+	}
 	s.env.cfg.Secrets = config.Secrets{Keys: "k1:" + base64.StdEncoding.EncodeToString([]byte(strings.Repeat("k", 32)))}
 	s.a = s.env.db.SeedTenant(t, "A", "a.test", "active")
 	s.b = s.env.db.SeedTenant(t, "B", "b.test", "active")

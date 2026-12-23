@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/httpx"
 )
 
@@ -26,6 +27,17 @@ func Routes(r fiber.Router, svc *Service, customer CustomerFunc, log *slog.Logge
 		r.Post("/quotes", h.createQuote)
 		r.Get("/quotes/:uuid", h.getQuote)
 	}
+}
+
+// AdminRoutes mounts the pricing settings for the shop owner, on the same tenant scoped router.
+//
+//	GET /admin/pricing          the settings of every configured metal
+//	PUT /admin/pricing/:metal   save one metal's settings
+func AdminRoutes(r fiber.Router, a *Admin, authSvc *auth.Service, log *slog.Logger) {
+	h := adminHandlers{admin: a, log: log}
+	signedIn, owner := authSvc.RequireAuth(), authSvc.RequireRole(auth.RoleOwner)
+	r.Get("/admin/pricing", signedIn, owner, h.list)
+	r.Put("/admin/pricing/:metal", signedIn, owner, h.save)
 }
 
 type handlers struct {

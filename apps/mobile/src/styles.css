@@ -1,0 +1,41 @@
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  background: var(--bg, #ffffff);
+  color: var(--text, #222222);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+header {
+  padding: 1rem 1.5rem;
+  background: var(--primary);
+  color: #fff;
+}
+header.v-centered,
+header.v-minimal {
+  text-align: center;
+}
+section {
+  padding: 3rem 1.5rem;
+}
+section.v-banner {
+  background: var(--primary);
+  color: #fff;
+  text-align: center;
+}
+footer {
+  padding: 1.5rem;
+  border-top: 1px solid #ddd;
+}
+footer.v-simple {
+  text-align: center;
+}
+#app > p,
+#app > button {
+  display: block;
+  margin: 2rem auto;
+  padding: 0 1.5rem;
+  text-align: center;
+}
+#app > button {
+  padding: 0.6rem 1.2rem;
+}

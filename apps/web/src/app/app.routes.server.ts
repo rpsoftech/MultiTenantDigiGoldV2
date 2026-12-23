@@ -1,4 +1,9 @@
 import { RenderMode, ServerRoute } from '@angular/ssr';
 
 // Tenant comes from the request host, so pages are rendered per request, never prerendered.
-export const serverRoutes: ServerRoute[] = [{ path: '**', renderMode: RenderMode.Server }];
+export const serverRoutes: ServerRoute[] = [
+  // The staff session lives in the browser, so there is nothing to render for these on the server.
+  { path: 'admin/login', renderMode: RenderMode.Client },
+  { path: 'admin/pricing', renderMode: RenderMode.Client },
+  { path: '**', renderMode: RenderMode.Server },
+];

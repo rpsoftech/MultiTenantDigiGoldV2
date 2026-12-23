@@ -8,7 +8,6 @@ import { demoConfigSource } from './config-source.mock';
 /** Demo data in memory, standing in for the api. Never in a production build: see scripts/mock-guard.mjs. */
 export const dataProviders: Provider[] = [
   { provide: CONFIG_SOURCE, useValue: demoConfigSource },
-  // Routes that are not in the API contract yet.
   { provide: VAULT_API, useClass: MockVaultApi },
 ];
 

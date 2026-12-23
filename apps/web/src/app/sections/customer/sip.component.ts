@@ -19,7 +19,21 @@ import { ErrorBannerComponent } from './error-banner.component';
       @if (sips(); as list) {
         <ul class="cs-list">
           @for (s of list; track s.uuid) {
-            <li>{{ 'metal.' + s.metal | t }} · {{ money(s.amount_paise) }} · {{ 'sip.status.' + s.status | t }}</li>
+            <li>
+              {{ 'metal.' + s.metal | t }} · {{ money(s.amount_paise) }} · {{ 'sip.status.' + s.status | t }}
+              @if (s.status !== 'cancelled') {
+                @if (s.status === 'active') {
+                  <button type="button" class="secondary" [disabled]="busy()" (click)="change(s, 'pause')">{{ 'sip.pause' | t }}</button>
+                } @else {
+                  <button type="button" class="secondary" [disabled]="busy()" (click)="change(s, 'resume')">{{ 'sip.resume' | t }}</button>
+                }
+                @if (confirming() === s.uuid) {
+                  <button type="button" [disabled]="busy()" (click)="change(s, 'cancel')">{{ 'sip.confirmCancel' | t }}</button>
+                } @else {
+                  <button type="button" class="secondary" [disabled]="busy()" (click)="confirming.set(s.uuid)">{{ 'sip.cancel' | t }}</button>
+                }
+              }
+            </li>
           }
         </ul>
       } @else if (!error()) {
@@ -50,6 +64,8 @@ export class SipSectionComponent implements OnInit {
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
   readonly formError = signal<string | null>(null);
+  /** The plan whose cancel button was pressed once: cancelling cannot be undone. */
+  readonly confirming = signal<string | null>(null);
   private readonly api = inject(VAULT_API);
   private readonly browser = isBrowser();
   private key = newKey();
@@ -69,6 +85,22 @@ export class SipSectionComponent implements OnInit {
     this.key = newKey();
   }
 
+  async change(plan: Sip, action: 'pause' | 'resume' | 'cancel'): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.error.set(null);
+    try {
+      const run = { pause: () => this.api.pauseSip(plan.uuid), resume: () => this.api.resumeSip(plan.uuid), cancel: () => this.api.cancelSip(plan.uuid) };
+      const changed = await run[action]();
+      this.sips.update((l) => (l ?? []).map((s) => (s.uuid === plan.uuid ? changed : s)));
+      this.confirming.set(null);
+    } catch (e) {
+      this.error.set(errorKey(e));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
   async create(): Promise<void> {
     if (this.busy()) return;
     this.formError.set(null);
@@ -77,7 +109,7 @@ export class SipSectionComponent implements OnInit {
     this.busy.set(true);
     try {
       const s = await this.api.createSip({ metal: this.metal(), amount_paise: paise }, this.key);
-      this.sips.update((l) => [...(l ?? []), s]);
+      this.sips.update((l) => [...(l ?? []).filter((x) => x.uuid !== s.uuid), s]);
       this.key = newKey();
       this.amountText.set('');
     } catch (e) {

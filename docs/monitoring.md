@@ -89,10 +89,35 @@ again (`docker start digigold-rates-1`) and wait for `RECOVERED`.
 
 ## Known limits
 
-- Nothing alerts when a monitor itself stops (cron off, second server down). Heartbeats are a later part of #70. Until
-  then, send a test message once a week.
-- Backups and the worker's jobs are not watched here. Look for `ALERT` lines in the worker log
+- Nothing alerts when a monitor script itself stops (cron off, second server down): the heartbeats come from the worker
+  and the backup jobs only. Send a test message once a week.
+- A heartbeat shows that a job passes, not what each run did. Look for `ALERT` lines in the worker log
   ([backups.md](backups.md#operations)).
+
+## Heartbeats
+
+A server check cannot see a job that stopped doing its work, and nothing on a dead server can say so. The worker
+therefore calls an address while it works, and a service outside the app server alerts when the calls stop. Any dead
+man check that accepts a plain `GET` will do, for example a push monitor or a cron check. It must not run on the app
+server, and it should post to the same channel as the other alerts.
+
+| Setting in `.env` | Called | Set the check to expect |
+|---|---|---|
+| `HEARTBEAT_WORKER_URL` | every minute while the database and redis answer and every job runs | every 1 minute, alert after 5 |
+| `HEARTBEAT_BACKUP_URL` | after each backup pass without an error (every 10 minutes), restore test included | every 10 minutes, alert after 30 |
+| `HEARTBEAT_EXPORT_URL` | after each export pass without a failure (every 15 minutes) | every 15 minutes, alert after 60 |
+
+- An empty setting is off. Each job needs its own address. Treat the addresses as secrets; they are never logged.
+- A call that fails is logged as `heartbeat not sent` and changes nothing else: the job carries on.
+- The backup and export heartbeats need those jobs to be on ([backups.md](backups.md)). The worker logs a warning when
+  an address is set for a job that is off.
+- Each environment needs its own addresses. With several workers one healthy worker keeps a heartbeat going, so the
+  container check still matters.
+- The calls carry no data about shops or customers.
+
+After setting the addresses run `deploy/scripts/deploy.sh` or restart the worker with `compose up -d worker`, see each
+check turn green, then prove the worker one: `docker stop digigold-worker-1`, wait for the message, `docker start
+digigold-worker-1`.
 
 ## Runbooks
 
@@ -164,6 +189,22 @@ A service has no container, is not running, is restarting or is unhealthy. Criti
    ([deployment.md](deployment.md#rollback)).
 4. `worker` down: no money is lost, events wait in the database, but one time codes and SIP runs stop. Do not leave it.
 5. `digigold-data` services (staging database and redis): see the staging data guide, and never recreate their volumes.
+
+## Alert: heartbeat
+
+A check stopped being called. Critical for the worker (one time codes and SIP runs stop with it) and for backups.
+
+1. `compose ps worker` and `compose logs --since 1h worker`. A stopped or unhealthy worker: see
+   [container](#alert-container).
+2. Worker heartbeat: `docker exec digigold-worker-1 wget -qO- http://127.0.0.1:8083/readyz` names what is down
+   (`database`, `redis`, `jobs`). `jobs` stopped: find `ALERT worker job panicked` or `worker job stopped` in the log,
+   keep the log, `docker restart digigold-worker-1` and open an issue.
+3. Backup or export heartbeat with a healthy worker: find the `ALERT` lines in the log
+   ([backups.md](backups.md#operations)). The job retries by itself; the heartbeat returns with the first clean pass.
+4. The log says `heartbeat not sent`: the job works but the call does not arrive. Check the address in `.env`, outbound
+   access from the server and the check service itself.
+5. No log line at all and everything runs: the address in the container is empty or old. Restart the worker after a
+   change to `.env`.
 
 ## Alert: docker
 

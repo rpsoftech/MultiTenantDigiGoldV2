@@ -34,6 +34,10 @@ tags:
     description: Redemption at the shop counter, by customer code. Nothing is sold online.
   - name: Purchases
     description: Online purchases paid through the shop's own payment gateway account. The server prices and locks; the metal is credited once, when the gateway confirms the money.
+  - name: Wallet
+    description: The signed in customer's own gold and silver, summed from the append-only ledger.
+  - name: SIP
+    description: The signed in customer's own savings plans. The worker debits them and prices every debit again.
   - name: KYC
     description: Customer verification. Only masked values are stored; the full PAN is never kept.
   - name: Provider credentials
@@ -2034,6 +2038,289 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /v1/wallet/balance:
+    get:
+      tags: [Wallet]
+      operationId: getWalletBalance
+      summary: Gold and silver held (customer)
+      description: The sum of the signed in customer's ledger entries, in milligrams. A customer with no movements has zero of each.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "The balance."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WalletBalance"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/wallet/passbook:
+    get:
+      tags: [Wallet]
+      operationId: getPassbook
+      summary: Movements behind the balance (customer)
+      description: |
+        The signed in customer's ledger entries, newest first. To read older ones pass `next_before` of the last answer as
+        `before`. An entry that is not the customer's own gives an empty page.
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          description: Entries per page, 50 when not given.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+        - name: before
+          in: query
+          required: false
+          description: The uuid of the last entry already read.
+          schema:
+            type: string
+            format: uuid
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "A page of entries."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Passbook"
+        "400":
+          description: "A `limit` or `before` that is not valid (`bad_request`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/sips:
+    post:
+      tags: [SIP]
+      operationId: createSip
+      summary: Start a savings plan (customer)
+      description: |
+        Debits `amount_paise` on each scheduled day; the metal bought is priced by the server at debit time. Without
+        `frequency` the plan is `daily` (every weekday), and without `run_time` it debits at 10:00 India time. The server
+        chooses the payment provider. Only the fake provider exists today, so a shop without it answers `sip_not_available`.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: 8 to 100 visible characters. A retry with the same key and body returns the first plan.
+          schema:
+            type: string
+            minLength: 8
+            maxLength: 100
+            example: 9a1d7c52-0b3e-4f7a-8c61-2d4e6f8a0b1c
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SipRequest"
+            example:
+              metal: gold
+              amount_paise: 50000
+      responses:
+        "201":
+          description: "The plan was started."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Sip"
+        "200":
+          description: "Same Idempotency-Key as an earlier call: the first plan."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Sip"
+        "400":
+          description: "Invalid input or no Idempotency-Key."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: "`idempotency_key_reused`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: "`sip_not_available`: no payment provider for plans."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    get:
+      tags: [SIP]
+      operationId: listSips
+      summary: The customer's savings plans, newest first
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "The plans."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SipList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/sips/{uuid}:
+    get:
+      tags: [SIP]
+      operationId: getSip
+      summary: Read one of the customer's plans
+      parameters:
+        - name: uuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "The plan."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Sip"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "No such plan for this customer."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/sips/{uuid}/pause:
+    post:
+      tags: [SIP]
+      operationId: pauseSip
+      summary: Pause a plan
+      description: Stops debits until the plan is resumed. Pausing a paused plan succeeds. Safe to repeat, so no Idempotency-Key is taken.
+      parameters:
+        - name: uuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "The plan as it is now."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Sip"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "No such plan for this customer."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "`bad_state`: the plan is cancelled."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/sips/{uuid}/resume:
+    post:
+      tags: [SIP]
+      operationId: resumeSip
+      summary: Resume a paused plan
+      description: Debits start again from the next scheduled time. Resuming an active plan succeeds. Safe to repeat, so no Idempotency-Key is taken.
+      parameters:
+        - name: uuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "The plan as it is now."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Sip"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "No such plan for this customer."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "`bad_state`: a cancelled plan is not resumed."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/sips/{uuid}/cancel:
+    post:
+      tags: [SIP]
+      operationId: cancelSip
+      summary: Cancel a plan
+      description: Ends the plan for good. Cancelling a cancelled plan succeeds. Safe to repeat, so no Idempotency-Key is taken.
+      parameters:
+        - name: uuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "The plan as it is now."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Sip"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "No such plan for this customer."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /v1/rates:
     get:
       tags: [Pricing]
@@ -2284,6 +2571,105 @@ paths:
                 $ref: "#/components/schemas/Error"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /v1/admin/pricing:
+    get:
+      tags: [Pricing]
+      operationId: listPricingSettings
+      summary: Pricing settings of the shop (owner)
+      description: One item per metal that has settings. A new shop has none and shows no prices.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The settings.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/PricingSettings"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/admin/pricing/{metal}:
+    put:
+      tags: [Pricing]
+      operationId: savePricingSettings
+      summary: Save one metal's pricing settings (owner)
+      description: |
+        Every field is required. `base_updated_at` is `updated_at` of the settings the change was made from, or null when
+        the metal has none, so two editors never overwrite each other. Saving what is already stored changes nothing,
+        so a retry succeeds. The change is audited with the old and new values. The minimum purchase and the KYC limits
+        are not set here and keep their values.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: metal
+          in: path
+          required: true
+          schema: { type: string, enum: [gold, silver], example: gold }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/PricingValues"
+                - type: object
+                  required: [base_updated_at]
+                  properties:
+                    base_updated_at: { type: string, format: date-time, nullable: true }
+            example:
+              base_updated_at: null
+              mode: dynamic
+              fixed_rate_paise_g: 0
+              margin_type: percent
+              margin_value: 200
+              gst_enabled: true
+              gst_bps: 300
+              weekend_trading: false
+      responses:
+        "200":
+          description: The stored settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PricingSettings"
+        "400":
+          description: The values break a rule (`invalid_settings`) or the body cannot be read, a field is missing or a number is not whole (`bad_body`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: invalid_settings
+                  message: "pricing: invalid pricing settings: a fixed price takes no margin"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: Unknown metal (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The stored settings are not those of `base_updated_at` (`settings_changed`). Reload and try again.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: settings_changed
+                  message: the settings have changed, reload and try again
   /v1/admin/provider-configs:
     get:
       tags: [Provider credentials]
@@ -4553,6 +4939,42 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
   schemas:
+    PricingValues:
+      type: object
+      required: [mode, fixed_rate_paise_g, margin_type, margin_value, gst_enabled, gst_bps, weekend_trading]
+      properties:
+        mode:
+          type: string
+          enum: [dynamic, fixed]
+          description: "`dynamic` follows the vendor rate. `fixed` is the shop's own rate."
+        fixed_rate_paise_g:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 100000000
+          description: Paise per gram before GST. Above zero in fixed mode, zero in dynamic mode.
+        margin_type:
+          type: string
+          enum: [none, fixed_amount, percent]
+          description: Must be `none` in fixed mode.
+        margin_value:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Paise per gram for `fixed_amount`, basis points (100 = 1%, at most 100000) for `percent`, 0 for `none`.
+        gst_enabled: { type: boolean }
+        gst_bps: { type: integer, minimum: 0, maximum: 10000, description: "300 = 3%" }
+        weekend_trading:
+          type: boolean
+          description: In dynamic mode, sell at the last known rate while the market is closed.
+    PricingSettings:
+      allOf:
+        - $ref: "#/components/schemas/PricingValues"
+        - type: object
+          required: [metal, updated_at]
+          properties:
+            metal: { type: string, enum: [gold, silver] }
+            updated_at: { type: string, format: date-time }
     TenantExport:
       type: object
       required: [uuid, kind, date, status, created_at, expires_at]
@@ -4926,6 +5348,132 @@ components:
         actual_mg:
           type: integer
           format: int64
+    WalletBalance:
+      type: object
+      required: [gold_mg, silver_mg]
+      properties:
+        gold_mg:
+          type: integer
+          format: int64
+          example: 2500
+        silver_mg:
+          type: integer
+          format: int64
+          example: 0
+    Passbook:
+      type: object
+      required: [entries]
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/PassbookEntry"
+        next_before:
+          type: string
+          format: uuid
+          description: Present when older entries exist. Pass it as `before`.
+    PassbookEntry:
+      type: object
+      required: [uuid, kind, metal, quantity_mg, amount_paise, created_at]
+      properties:
+        uuid:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [buy_counter, buy_online, sip_buy, withdrawal, reversal]
+        metal:
+          type: string
+          enum: [gold, silver]
+        quantity_mg:
+          type: integer
+          format: int64
+          description: Positive came in, negative went out.
+        amount_paise:
+          type: integer
+          format: int64
+          description: Value of the metal at the rate of the movement, with the same sign as `quantity_mg`.
+        created_at:
+          type: string
+          format: date-time
+    SipRequest:
+      type: object
+      required: [metal, amount_paise]
+      properties:
+        metal:
+          type: string
+          enum: [gold, silver]
+        amount_paise:
+          type: integer
+          format: int64
+          description: What each debit takes, in paise.
+        frequency:
+          type: string
+          enum: [daily, weekly, monthly]
+          default: daily
+        run_time:
+          type: string
+          description: "HH:MM, India time."
+          default: "10:00"
+        day_of_week:
+          type: integer
+          minimum: 1
+          maximum: 5
+          description: Weekly only, 1 is Monday.
+        day_of_month:
+          type: integer
+          minimum: 1
+          maximum: 28
+          description: Monthly only.
+    Sip:
+      type: object
+      required: [uuid, metal, amount_paise, frequency, run_time, status, failure_count, created_at]
+      properties:
+        uuid:
+          type: string
+          format: uuid
+        metal:
+          type: string
+          enum: [gold, silver]
+        amount_paise:
+          type: integer
+          format: int64
+        frequency:
+          type: string
+          enum: [daily, weekly, monthly]
+        run_time:
+          type: string
+        day_of_week:
+          type: integer
+        day_of_month:
+          type: integer
+        status:
+          type: string
+          enum: [active, paused, cancelled]
+        failure_count:
+          type: integer
+          description: Failed debits in a row. The third cancels the plan.
+        next_run_at:
+          type: string
+          format: date-time
+          description: Only on an active plan.
+        created_at:
+          type: string
+          format: date-time
+        cancelled_at:
+          type: string
+          format: date-time
+        cancel_reason:
+          type: string
+          enum: [customer, failed_debits]
+    SipList:
+      type: object
+      required: [sips]
+      properties:
+        sips:
+          type: array
+          items:
+            $ref: "#/components/schemas/Sip"
     PurchaseRequest:
       type: object
       required: [metal, displayed_rate_paise_g]
