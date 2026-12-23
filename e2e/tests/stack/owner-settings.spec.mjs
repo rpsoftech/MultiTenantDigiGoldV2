@@ -246,6 +246,8 @@ test.describe('webhooks', () => {
     await expect(page.locator('body')).not.toContainText(first);
 
     await endpoint.getByRole('button', { name: 'Change' }).click();
+    // The form draws a moment later: unticking before that would do nothing.
+    await expect(page.getByLabel('Fraud flag raised')).toBeChecked();
     await page.getByLabel('Note for yourself').fill('Ledger');
     await page.getByLabel('Fraud flag raised').uncheck();
     await page.getByRole('button', { name: 'Save changes' }).click();
