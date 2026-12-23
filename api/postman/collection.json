@@ -15986,7 +15986,7 @@
           },
           "response": [
             {
-              "name": "200 Every platform account.",
+              "name": "200 One page, oldest first.",
               "originalRequest": {
                 "method": "GET",
                 "header": [
@@ -16010,6 +16010,40 @@
               },
               "status": "OK",
               "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 Bad `limit` or `after` (`bad_request`).",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/admins",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "admins"
+                  ]
+                },
+                "description": "List platform accounts (god)"
+              },
+              "status": "Bad Request",
+              "code": 400,
               "header": [
                 {
                   "key": "Content-Type",
@@ -16567,7 +16601,7 @@
           },
           "response": [
             {
-              "name": "200 Every tenant.",
+              "name": "200 One page, oldest first.",
               "originalRequest": {
                 "method": "GET",
                 "header": [
@@ -16591,6 +16625,40 @@
               },
               "status": "OK",
               "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 Bad `limit` or `after` (`bad_request`).",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants"
+                  ]
+                },
+                "description": "List tenants (god, support)"
+              },
+              "status": "Bad Request",
+              "code": 400,
               "header": [
                 {
                   "key": "Content-Type",
@@ -19560,7 +19628,7 @@
                 }
               ]
             },
-            "description": "End your impersonation (god)\n\nAlso possible with `/v1/auth/logout` on the impersonation token."
+            "description": "End your impersonation (god)\n\nAlso possible with `/v1/auth/logout` on the impersonation token. Ending your own again answers 204 and changes\nnothing; one that is not yours is 404."
           },
           "response": [
             {
@@ -19592,7 +19660,7 @@
                     }
                   ]
                 },
-                "description": "End your impersonation (god)\n\nAlso possible with `/v1/auth/logout` on the impersonation token."
+                "description": "End your impersonation (god)\n\nAlso possible with `/v1/auth/logout` on the impersonation token. Ending your own again answers 204 and changes\nnothing; one that is not yours is 404."
               },
               "status": "No Content",
               "code": 204,
@@ -19629,7 +19697,7 @@
                     }
                   ]
                 },
-                "description": "End your impersonation (god)\n\nAlso possible with `/v1/auth/logout` on the impersonation token."
+                "description": "End your impersonation (god)\n\nAlso possible with `/v1/auth/logout` on the impersonation token. Ending your own again answers 204 and changes\nnothing; one that is not yours is 404."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -19666,7 +19734,7 @@
                     }
                   ]
                 },
-                "description": "End your impersonation (god)\n\nAlso possible with `/v1/auth/logout` on the impersonation token."
+                "description": "End your impersonation (god)\n\nAlso possible with `/v1/auth/logout` on the impersonation token. Ending your own again answers 204 and changes\nnothing; one that is not yours is 404."
               },
               "status": "Forbidden",
               "code": 403,
@@ -19703,7 +19771,7 @@
                     }
                   ]
                 },
-                "description": "End your impersonation (god)\n\nAlso possible with `/v1/auth/logout` on the impersonation token."
+                "description": "End your impersonation (god)\n\nAlso possible with `/v1/auth/logout` on the impersonation token. Ending your own again answers 204 and changes\nnothing; one that is not yours is 404."
               },
               "status": "Not Found",
               "code": 404,

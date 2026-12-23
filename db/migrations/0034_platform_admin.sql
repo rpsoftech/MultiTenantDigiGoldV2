@@ -18,7 +18,7 @@ CREATE POLICY platform_admin ON staff_users
     WITH CHECK (tenant_id IS NULL AND current_setting('app.platform', true) = 'on');
 -- A platform user is never a shop staff member. Both sides check it: only rows of the one address being looked up.
 CREATE POLICY staff_email_lookup ON staff_users FOR SELECT
-    USING (email = NULLIF(current_setting('app.lookup_staff_email', true), ''));
+    USING (lower(email) = NULLIF(current_setting('app.lookup_staff_email', true), ''));
 
 -- The platform lists every tenant and can move the platform default flag from one to another.
 CREATE POLICY platform_read ON tenants FOR SELECT USING (current_setting('app.platform', true) = 'on');

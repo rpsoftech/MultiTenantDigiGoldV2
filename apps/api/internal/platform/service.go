@@ -29,6 +29,8 @@ type Onboarding struct {
 	Domain        string
 	OwnerEmail    string
 	OwnerPassword string
+	// Plan is empty for the default.
+	Plan string
 }
 
 // Onboarded is the tenant after onboarding. Existed is true when a repeat found it already there.

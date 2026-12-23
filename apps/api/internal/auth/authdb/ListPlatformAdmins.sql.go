@@ -14,8 +14,17 @@ const listPlatformAdmins = `-- name: ListPlatformAdmins :many
 SELECT s.uuid::text AS uuid, s.email, s.platform_role::text AS platform_role, s.active, s.created_at,
        (t.confirmed_at IS NOT NULL)::bool AS two_factor
 FROM staff_users s LEFT JOIN platform_totp t ON t.staff_id = s.id
-WHERE s.tenant_id IS NULL ORDER BY s.id
+WHERE s.tenant_id IS NULL
+  AND ($1::text = ''
+       OR s.id > (SELECT a.id FROM staff_users a WHERE a.uuid::text = $1::text AND a.tenant_id IS NULL))
+ORDER BY s.id
+LIMIT $2::int
 `
+
+type ListPlatformAdminsParams struct {
+	AfterUuid string
+	MaxRows   int32
+}
 
 type ListPlatformAdminsRow struct {
 	Uuid         string
@@ -26,8 +35,9 @@ type ListPlatformAdminsRow struct {
 	TwoFactor    bool
 }
 
-func (q *Queries) ListPlatformAdmins(ctx context.Context) ([]ListPlatformAdminsRow, error) {
-	rows, err := q.db.Query(ctx, listPlatformAdmins)
+// One page in order of creation. after_uuid empty starts at the first; one that names no account gives an empty page.
+func (q *Queries) ListPlatformAdmins(ctx context.Context, arg ListPlatformAdminsParams) ([]ListPlatformAdminsRow, error) {
+	rows, err := q.db.Query(ctx, listPlatformAdmins, arg.AfterUuid, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}

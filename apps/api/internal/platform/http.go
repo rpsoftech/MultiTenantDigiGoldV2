@@ -147,7 +147,7 @@ func (s *Service) tenant() fiber.Handler {
 		if err != nil {
 			return txhttp.NotFound(c)
 		}
-		rows, err := s.Tenants.List(c.Context(), id.String())
+		rows, err := s.Tenants.Get(c.Context(), id.String())
 		if err != nil {
 			return txhttp.Internal(c, s.Log, err)
 		}
@@ -314,14 +314,55 @@ func (s *Service) reverify(c fiber.Ctx) error {
 	return c.JSON(fiber.Map{"reverified_until": until.UTC()})
 }
 
+// ---------------------------------------------------------------- pages
+
+const (
+	defaultPage = 50
+	maxPage     = 200
+)
+
+// page reads ?after= (the uuid the previous page ended with) and ?limit=.
+func page(c fiber.Ctx) (after string, limit int, ok bool) {
+	limit = defaultPage
+	if raw := c.Query("limit"); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n < 1 {
+			return "", 0, false
+		}
+		limit = min(n, maxPage)
+	}
+	if raw := c.Query("after"); raw != "" {
+		id, err := uuid.Parse(raw)
+		if err != nil {
+			return "", 0, false
+		}
+		after = id.String()
+	}
+	return after, limit, true
+}
+
+func badPage(c fiber.Ctx) error {
+	return httpx.Error(c, fiber.StatusBadRequest, "bad_request", "limit must be a whole number of 1 or more and after a uuid")
+}
+
 // ---------------------------------------------------------------- platform users
 
 func (s *Service) listAdmins(c fiber.Ctx) error {
-	rows, err := s.Auth.PlatformAccounts(c.Context())
+	after, limit, ok := page(c)
+	if !ok {
+		return badPage(c)
+	}
+	rows, err := s.Auth.PlatformAccounts(c.Context(), after, limit+1)
 	if err != nil {
 		return s.fail(c, err)
 	}
-	return c.JSON(fiber.Map{"items": rows})
+	out := fiber.Map{}
+	if len(rows) > limit {
+		rows = rows[:limit]
+		out["next"] = rows[limit-1].UUID
+	}
+	out["items"] = rows
+	return c.JSON(out)
 }
 
 func (s *Service) createAdmin(c fiber.Ctx) error {
@@ -377,22 +418,32 @@ func toJSON(t tenancy.Record) tenantJSON {
 }
 
 func (s *Service) listTenants(c fiber.Ctx) error {
-	rows, err := s.Tenants.List(c.Context(), "")
+	after, limit, ok := page(c)
+	if !ok {
+		return badPage(c)
+	}
+	rows, err := s.Tenants.Page(c.Context(), after, limit+1)
 	if err != nil {
 		return s.fail(c, err)
+	}
+	out := fiber.Map{}
+	if len(rows) > limit {
+		rows = rows[:limit]
+		out["next"] = rows[limit-1].UUID
 	}
 	items := make([]tenantJSON, 0, len(rows))
 	for _, t := range rows {
 		items = append(items, toJSON(t))
 	}
-	return c.JSON(fiber.Map{"items": items})
+	out["items"] = items
+	return c.JSON(out)
 }
 
 func (s *Service) getTenant(c fiber.Ctx) error { return c.JSON(toJSON(recordFrom(c))) }
 
 // answer reads the tenant again after a change.
 func (s *Service) answer(c fiber.Ctx, status int, tenantUUID string) error {
-	rows, err := s.Tenants.List(c.Context(), tenantUUID)
+	rows, err := s.Tenants.Get(c.Context(), tenantUUID)
 	if err != nil {
 		return s.fail(c, err)
 	}
@@ -418,11 +469,11 @@ func (s *Service) onboard(c fiber.Ctx) error {
 		(in.Plan != "" && !validPlan(in.Plan)) {
 		return txhttp.BadBody(c)
 	}
-	out, err := s.Onboard(c.Context(), Onboarding{Name: in.Name, Domain: in.Domain, OwnerEmail: in.OwnerEmail, OwnerPassword: in.OwnerPassword})
+	out, err := s.Onboard(c.Context(), Onboarding{Name: in.Name, Domain: in.Domain, OwnerEmail: in.OwnerEmail, OwnerPassword: in.OwnerPassword, Plan: in.Plan})
 	if err != nil {
 		return s.fail(c, err)
 	}
-	rows, err := s.Tenants.List(c.Context(), out.TenantUUID)
+	rows, err := s.Tenants.Get(c.Context(), out.TenantUUID)
 	if err != nil || len(rows) != 1 {
 		return txhttp.Internal(c, s.Log, errors.Join(errors.New("platform: created tenant not found"), err))
 	}
@@ -432,12 +483,7 @@ func (s *Service) onboard(c fiber.Ctx) error {
 		return c.JSON(toJSON(t))
 	}
 	s.invalidate(c.Context(), t.Domains) // the domain may be cached as unknown
-	if in.Plan != "" && in.Plan != t.BillingModel {
-		if err := s.changePlan(c, t, in.Plan); err != nil {
-			return s.fail(c, err)
-		}
-	}
-	return s.answer(c, fiber.StatusCreated, t.UUID)
+	return c.Status(fiber.StatusCreated).JSON(toJSON(t))
 }
 
 func (s *Service) changePlan(c fiber.Ctx, t tenancy.Record, plan string) error {

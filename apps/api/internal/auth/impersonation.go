@@ -108,12 +108,20 @@ func (s *Service) StartImpersonation(ctx context.Context, a PlatformAdmin, reaso
 	return out, nil
 }
 
-// EndImpersonation ends one of the caller's own impersonations.
+// EndImpersonation ends one of the caller's own impersonations. Ending it again changes nothing; one that is not the
+// caller's is ErrNotFound.
 func (s *Service) EndImpersonation(ctx context.Context, a PlatformAdmin, sessionUUID string, m Meta) error {
 	if !validUUID(sessionUUID) {
 		return ErrNotFound
 	}
 	return s.platformTx(ctx, func(ctx context.Context, tx pgx.Tx, q *authdb.Queries) error {
+		own, err := q.OwnsImpersonation(ctx, authdb.OwnsImpersonationParams{SessionUuid: sessionUUID, StaffID: a.StaffID})
+		if err != nil {
+			return fmt.Errorf("auth: find impersonation: %w", err)
+		}
+		if !own {
+			return ErrNotFound
+		}
 		return s.endImpersonations(ctx, q, s.Now(), endFilter{staffID: a.StaffID, sessionUUID: sessionUUID, reason: "ended", ip: m.IP})
 	})
 }

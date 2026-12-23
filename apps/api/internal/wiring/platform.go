@@ -30,7 +30,7 @@ func WirePlatform(deps *server.Deps, pool *db.Pool, log *slog.Logger) {
 // onboarder is CreateTenant as the platform API calls it.
 func onboarder(pool *db.Pool) func(context.Context, platform.Onboarding) (platform.Onboarded, error) {
 	return func(ctx context.Context, in platform.Onboarding) (platform.Onboarded, error) {
-		out, err := CreateTenant(ctx, pool, NewTenant{Name: in.Name, Domain: in.Domain, OwnerEmail: in.OwnerEmail},
+		out, err := CreateTenant(ctx, pool, NewTenant{Name: in.Name, Domain: in.Domain, OwnerEmail: in.OwnerEmail, Plan: in.Plan},
 			func() (string, error) { return in.OwnerPassword, nil })
 		switch {
 		case errors.Is(err, ErrDomainTaken):

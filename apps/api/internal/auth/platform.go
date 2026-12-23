@@ -636,10 +636,10 @@ func (s *Service) PlatformLogout(ctx context.Context, a PlatformAdmin, m Meta) e
 }
 
 // PlatformAccounts lists the platform users.
-func (s *Service) PlatformAccounts(ctx context.Context) ([]PlatformAccount, error) {
+func (s *Service) PlatformAccounts(ctx context.Context, after string, limit int) ([]PlatformAccount, error) {
 	out := []PlatformAccount{}
 	err := s.platformTx(ctx, func(ctx context.Context, tx pgx.Tx, q *authdb.Queries) error {
-		rows, err := q.ListPlatformAdmins(ctx)
+		rows, err := q.ListPlatformAdmins(ctx, authdb.ListPlatformAdminsParams{AfterUuid: after, MaxRows: int32(limit)})
 		if err != nil {
 			return fmt.Errorf("auth: list platform users: %w", err)
 		}
@@ -651,9 +651,15 @@ func (s *Service) PlatformAccounts(ctx context.Context) ([]PlatformAccount, erro
 	return out, err
 }
 
-// emailAccounts counts the accounts of one address, on the platform and in shops.
+// emailAccounts counts the accounts of one address, on the platform and in shops. It first locks the address until the
+// transaction ends: a platform row and a shop row never collide on a unique index, so whoever adds one after counting
+// must be the only one doing so.
 func emailAccounts(ctx context.Context, q *authdb.Queries, email string) (authdb.CountStaffByEmailRow, error) {
 	var none authdb.CountStaffByEmailRow
+	email = strings.ToLower(email)
+	if err := q.AcquireRateLock(ctx, "staff_email|"+email); err != nil {
+		return none, fmt.Errorf("auth: email lock: %w", err)
+	}
 	if err := q.SetStaffEmailLookup(ctx, email); err != nil {
 		return none, fmt.Errorf("auth: email lookup: %w", err)
 	}

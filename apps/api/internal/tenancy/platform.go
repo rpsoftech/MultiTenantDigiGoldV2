@@ -29,15 +29,24 @@ type Record struct {
 	Domains         []string // the primary one first
 }
 
-// List returns every tenant, or the one with the given public uuid. Only platform code may call it.
-func (s PGStore) List(ctx context.Context, tenantUUID string) ([]Record, error) {
+// Get returns the tenant with that public uuid, or nothing. Only platform code may call it.
+func (s PGStore) Get(ctx context.Context, tenantUUID string) ([]Record, error) {
+	return s.list(ctx, tenancydb.ListAllTenantsParams{TenantUuid: tenantUUID, MaxRows: 1})
+}
+
+// Page returns up to limit tenants created after the one with uuid after, or the first ones. Only platform code may call it.
+func (s PGStore) Page(ctx context.Context, after string, limit int) ([]Record, error) {
+	return s.list(ctx, tenancydb.ListAllTenantsParams{AfterUuid: after, MaxRows: int32(limit)})
+}
+
+func (s PGStore) list(ctx context.Context, p tenancydb.ListAllTenantsParams) ([]Record, error) {
 	out := []Record{}
 	err := s.Pool.WithTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		q := tenancydb.New(tx)
 		if err := q.EnablePlatform(ctx); err != nil {
 			return err
 		}
-		rows, err := q.ListAllTenants(ctx, tenantUUID)
+		rows, err := q.ListAllTenants(ctx, p)
 		if err != nil {
 			return err
 		}

@@ -4887,8 +4887,12 @@ paths:
       summary: List platform accounts (god)
       security:
         - platformAuth: []
+      parameters:
+        - { $ref: "#/components/parameters/PlatformAfter" }
+        - { $ref: "#/components/parameters/PlatformLimit" }
       responses:
-        "200": { description: "Every platform account.", content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/PlatformAccount" } } } } } } }
+        "200": { description: "One page, oldest first.", content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/PlatformAccount" } }, next: { type: string, format: uuid, description: "Pass as `after` for the next page. Absent on the last page." } } } } } }
+        "400": { description: "Bad `limit` or `after` (`bad_request`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
     post:
@@ -4944,8 +4948,12 @@ paths:
       summary: List tenants (god, support)
       security:
         - platformAuth: []
+      parameters:
+        - { $ref: "#/components/parameters/PlatformAfter" }
+        - { $ref: "#/components/parameters/PlatformLimit" }
       responses:
-        "200": { description: "Every tenant.", content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/PlatformTenantRecord" } } } } } } }
+        "200": { description: "One page, oldest first.", content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/PlatformTenantRecord" } }, next: { type: string, format: uuid, description: "Pass as `after` for the next page. Absent on the last page." } } } } } }
+        "400": { description: "Bad `limit` or `after` (`bad_request`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
     post:
@@ -5083,7 +5091,8 @@ paths:
       operationId: endImpersonation
       summary: End your impersonation (god)
       description: |
-        Also possible with `/v1/auth/logout` on the impersonation token.
+        Also possible with `/v1/auth/logout` on the impersonation token. Ending your own again answers 204 and changes
+        nothing; one that is not yours is 404.
       security:
         - platformAuth: []
       parameters:
@@ -5321,6 +5330,21 @@ components:
       schema:
         type: string
         format: uuid
+    PlatformAfter:
+      name: after
+      in: query
+      description: The uuid of the last item of the previous page.
+      schema:
+        type: string
+        format: uuid
+    PlatformLimit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
     SupportUuid:
       name: uuid
       in: path
