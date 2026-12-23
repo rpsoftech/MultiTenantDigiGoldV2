@@ -1,0 +1,30 @@
+name: Smoke script
+
+on:
+  pull_request:
+    paths:
+      - "deploy/smoke/**"
+      - ".github/workflows/smoke.yml"
+  push:
+    branches: [main, "staging/**"]
+    paths:
+      - "deploy/smoke/**"
+      - ".github/workflows/smoke.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test deploy/smoke/smoke.test.mjs
