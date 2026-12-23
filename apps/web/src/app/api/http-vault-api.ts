@@ -1,10 +1,9 @@
 import { inject, Injectable } from '@angular/core';
 import { ApiClient } from './api-client';
-import { ApiError } from './api-error';
-import { Balance, PassbookEntry, Sip, SipRequest } from './types';
+import { Balance, PassbookEntry, PaymentProof, Purchase, PurchaseRequest, Sip, SipRequest } from './types';
 import type { VaultApi } from './vault-api';
 
-/** The customer's balance, passbook and savings plans from the api. */
+/** The customer's balance, passbook, savings plans and online purchases from the api. */
 @Injectable({ providedIn: 'root' })
 export class HttpVaultApi implements VaultApi {
   private readonly api = inject(ApiClient);
@@ -18,9 +17,16 @@ export class HttpVaultApi implements VaultApi {
     return this.api.call<{ entries: PassbookEntry[] }>('GET', `/v1/wallet/passbook${query}`).then((r) => r.entries);
   }
 
-  /** Paying online needs the gateway checkout, which the web app does not have yet. */
-  purchase(): Promise<{ balance: Balance }> {
-    return Promise.reject(new ApiError(501, 'route_missing'));
+  createPurchase(req: PurchaseRequest, idempotencyKey: string): Promise<Purchase> {
+    return this.api.call<Purchase>('POST', '/v1/purchases', req, true, { 'Idempotency-Key': idempotencyKey });
+  }
+
+  getPurchase(uuid: string): Promise<Purchase> {
+    return this.api.call<Purchase>('GET', `/v1/purchases/${encodeURIComponent(uuid)}`);
+  }
+
+  confirmPurchase(uuid: string, proof: PaymentProof): Promise<Purchase> {
+    return this.api.call<Purchase>('POST', `/v1/purchases/${encodeURIComponent(uuid)}/confirm`, proof);
   }
 
   sips(): Promise<Sip[]> {

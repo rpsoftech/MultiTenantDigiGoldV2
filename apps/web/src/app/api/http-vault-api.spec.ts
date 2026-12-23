@@ -39,7 +39,21 @@ describe('vault routes', () => {
     await answer(api.cancelSip('s'), 'POST', '/v1/sips/s/cancel', {});
   });
 
-  it('does not pretend to take an online payment', async () => {
-    await expect(api.purchase(undefined as never, 'k')).rejects.toMatchObject({ code: 'route_missing' });
+  it('starts a purchase under an idempotency key, confirms it with the proof and reads it back', async () => {
+    const body = { metal: 'gold' as const, amount_paise: 500000, displayed_rate_paise_g: 733333 };
+    const made = api.createPurchase(body, 'key-12345678');
+    const req = http.expectOne('/v1/purchases');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.headers.get('Idempotency-Key')).toBe('key-12345678');
+    expect(req.request.body).toEqual(body);
+    req.flush({ uuid: 'p' });
+    await made;
+    const proof = { payment_id: 'pay_1', signature: 'sig' };
+    const confirmed = api.confirmPurchase('p', proof);
+    const confirm = http.expectOne('/v1/purchases/p/confirm');
+    expect(confirm.request.body).toEqual(proof);
+    confirm.flush({ uuid: 'p', state: 'paid' });
+    expect(await confirmed).toMatchObject({ state: 'paid' });
+    await answer(api.getPurchase('p'), 'GET', '/v1/purchases/p', {});
   });
 });

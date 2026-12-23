@@ -2,8 +2,10 @@ import { Component, computed, inject, input, OnInit, signal } from '@angular/cor
 import { BuySection } from '@digigold/config-schema';
 import { ApiClient } from '../../api/api-client';
 import { ApiError, errorKey } from '../../api/api-error';
-import { Balance, Metal, Quote, Rate } from '../../api/types';
+import { Metal, PaymentProof, Purchase, Quote, Rate } from '../../api/types';
 import { VAULT_API } from '../../api/vault-api';
+import { CHECKOUTS, CheckoutResult } from '../../checkout/payment-checkout';
+import { NOW } from '../../core/clock';
 import { formatMg, formatPaise, rupeesToPaise } from '../../core/money';
 import { isBrowser, newKey } from '../../core/shared';
 import { TranslatePipe } from '../../i18n/translate.pipe';
@@ -11,8 +13,9 @@ import { CountdownComponent } from './countdown.component';
 import { ErrorBannerComponent } from './error-banner.component';
 
 /**
- * Buy flow. The server prices everything: the screen asks for a quote, shows the server's numbers
- * and the lock countdown, and confirms that exact quote. Nothing here multiplies, rounds or sums a price.
+ * Buy flow. The server prices everything: the screen asks for a quote, shows the server's numbers and the lock
+ * countdown, then starts a purchase (the server locks its own price again) and hands the server's gateway order to the
+ * shop's checkout. Only the server says whether a payment counted. Nothing here multiplies, rounds or sums a price.
  */
 @Component({
   selector: 'app-buy-section',
@@ -44,8 +47,19 @@ import { ErrorBannerComponent } from './error-banner.component';
           <div id="buy-err"><app-error-banner [messageKey]="pausedKey() ? null : formError()" /></div>
           <button type="submit" [disabled]="busy() || !!pausedKey()">{{ 'buy.getPrice' | t }}</button>
         </form>
-      } @else {
-        @if (quote(); as q) {
+      } @else if (quote(); as q) {
+        @if (purchase(); as p) {
+          <dl class="cs-rows" aria-label="{{ 'buy.quoteDetails' | t }}">
+            <div><dt>{{ 'buy.rate' | t }}</dt><dd>{{ money(p.rate_paise_g) }}</dd></div>
+            <div><dt>{{ 'buy.quantity' | t }}</dt><dd>{{ mg(p.quantity_mg) }}</dd></div>
+            <div><dt>{{ 'buy.total' | t }}</dt><dd>{{ money(p.amount_paise) }}</dd></div>
+          </dl>
+          @if (!expired() && !settled() && !proof()) {
+            @for (k of [p.uuid]; track k) {
+              <app-countdown [durationMs]="lockMs()" labelKey="buy.lockEnds" (expired)="onExpired()" />
+            }
+          }
+        } @else {
           <dl class="cs-rows" aria-label="{{ 'buy.quoteDetails' | t }}">
             <div><dt>{{ 'buy.rate' | t }}</dt><dd>{{ money(q.final_rate_paise_g) }}</dd></div>
             <div><dt>{{ 'buy.gst' | t }}</dt><dd>{{ money(q.gst_paise_g) }}</dd></div>
@@ -58,13 +72,32 @@ import { ErrorBannerComponent } from './error-banner.component';
             }
           }
         }
-        <app-error-banner [messageKey]="expired() ? 'error.quoteExpired' : error()" />
-        @if (done()) {
-          <p role="status">{{ 'buy.done' | t }} <strong>{{ mg(doneBalance()!) }}</strong></p>
+        <app-error-banner [messageKey]="banner()" />
+        @if (settled(); as state) {
+          @if (state === 'paid') {
+            <p role="status">
+              {{ 'buy.paid' | t }}
+              @if (doneBalance() !== null) {
+                {{ 'buy.done' | t }} <strong>{{ mg(doneBalance()!) }}</strong>
+              }
+            </p>
+          } @else {
+            <p class="cs-error" role="alert">{{ 'buy.state.' + state | t }}</p>
+          }
           <button type="button" (click)="reset()">{{ 'buy.again' | t }}</button>
+        } @else if (proof()) {
+          <p role="status">{{ 'buy.processing' | t }}</p>
+          <p>{{ 'buy.unconfirmed' | t }}</p>
+          <button type="button" (click)="check()" [disabled]="busy()">{{ 'buy.checkStatus' | t }}</button>
+          <button type="button" class="secondary" (click)="reset()" [disabled]="busy()">{{ 'buy.startOver' | t }}</button>
         } @else {
-          <button type="button" (click)="confirm()" [disabled]="busy() || expired()">{{ 'buy.confirm' | t }}</button>
-          <button type="button" class="secondary" (click)="reset()">{{ (expired() ? 'buy.newPrice' : 'common.cancel') | t }}</button>
+          @if (notPaid() && !expired()) {
+            <p role="status">{{ 'buy.notPaid' | t }}</p>
+          }
+          <button type="button" (click)="pay()" [disabled]="busy() || expired() || blocked()">{{ 'buy.confirm' | t }}</button>
+          <button type="button" class="secondary" (click)="reset()" [disabled]="busy()">
+            {{ (expired() || blocked() ? 'buy.newPrice' : 'common.cancel') | t }}
+          </button>
         }
       }
     </section>
@@ -83,9 +116,28 @@ export class BuySectionComponent implements OnInit {
   readonly busy = signal(false);
   readonly formError = signal<string | null>(null);
   readonly error = signal<string | null>(null);
-  readonly done = signal(false);
   readonly doneBalance = signal<number | null>(null);
+  readonly purchase = signal<Purchase | null>(null);
+  /** The checkout reported a payment that the server has not yet settled. */
+  readonly proof = signal<PaymentProof | null>(null);
+  readonly notPaid = signal(false);
+  /** This price cannot be paid: the shop takes no online payment, or the price moved. */
+  readonly blocked = signal(false);
+  /** The length of the purchase's lock, from the server's two times. */
+  readonly lockMs = signal(0);
   private key = newKey();
+  private lockStart = 0;
+  private attempted = false;
+
+  /** Where the money ended up, once the server knows. A lapsed, unpaid order shows as an expired price instead. */
+  readonly settled = computed(() => {
+    const state = this.purchase()?.state;
+    return state && state !== 'awaiting_payment' && state !== 'expired' ? state : null;
+  });
+  readonly banner = computed(() => {
+    if (this.settled()) return null;
+    return this.expired() && !this.proof() ? 'error.quoteExpired' : this.error();
+  });
 
   readonly rate = computed(() => this.rates().find((r) => r.metal === this.metal() && r.available) ?? null);
   /** Why this metal cannot be priced right now, as the server said: a closed market and a paused rate read differently. */
@@ -102,6 +154,8 @@ export class BuySectionComponent implements OnInit {
 
   private readonly api = inject(ApiClient);
   private readonly vault = inject(VAULT_API);
+  private readonly checkouts = inject(CHECKOUTS);
+  private readonly now = inject(NOW);
   private readonly browser = isBrowser();
 
   async ngOnInit(): Promise<void> {
@@ -126,10 +180,9 @@ export class BuySectionComponent implements OnInit {
     this.busy.set(true);
     try {
       const q = await this.api.createQuote({ metal: this.metal(), amount_paise: paise });
+      this.reset();
       this.quote.set(q);
       this.expired.set(q.expired);
-      this.error.set(null);
-      this.key = newKey();
     } catch (e) {
       this.formError.set(errorKey(e));
       if (e instanceof ApiError && e.code === 'market_closed') this.refreshRates();
@@ -142,18 +195,53 @@ export class BuySectionComponent implements OnInit {
     this.expired.set(true);
   }
 
-  async confirm(): Promise<void> {
+  /** Start the purchase (once per quote) and open the shop's checkout for it. */
+  async pay(): Promise<void> {
     const q = this.quote();
-    if (!q || this.expired() || this.busy()) return;
+    if (!q || this.expired() || this.blocked() || this.proof() || this.settled() || this.busy()) return;
+    this.busy.set(true);
+    this.error.set(null);
+    this.notPaid.set(false);
+    try {
+      const p = this.purchase() ?? (await this.start(q));
+      if (p.state !== 'awaiting_payment') return await this.show(p);
+      const checkout = this.checkouts[p.provider];
+      if (!checkout || !p.order_id || !p.checkout_key) return this.refuse('error.paymentsUnavailable');
+      // Whole seconds left of the server's lock. This is time, never money.
+      const seconds = Math.floor((this.lockMs() - (this.now() - this.lockStart)) / 1000);
+      if (seconds <= 0) return this.expired.set(true);
+      let result: CheckoutResult;
+      try {
+        result = await checkout.open({ key: p.checkout_key, orderId: p.order_id, amountPaise: p.amount_paise, timeoutSeconds: seconds });
+      } catch {
+        return this.error.set('error.checkoutFailed');
+      }
+      if (!result.paid) {
+        this.notPaid.set(true);
+        // A payment approved in another app can arrive although the window was closed.
+        return await this.show(await this.vault.getPurchase(p.uuid));
+      }
+      const proof = { payment_id: result.paymentId, signature: result.signature };
+      this.proof.set(proof);
+      await this.show(await this.vault.confirmPurchase(p.uuid, proof));
+    } catch (e) {
+      this.fail(e);
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  /** Ask again about a payment already made. Safe to repeat: the server credits it once. */
+  async check(): Promise<void> {
+    const p = this.purchase();
+    const proof = this.proof();
+    if (!p || !proof || this.busy()) return;
     this.busy.set(true);
     this.error.set(null);
     try {
-      const r = await this.vault.purchase(q, this.key);
-      this.doneBalance.set(q.metal === 'gold' ? (r.balance as Balance).gold_mg : (r.balance as Balance).silver_mg);
-      this.done.set(true);
+      await this.show(await this.vault.confirmPurchase(p.uuid, proof));
     } catch (e) {
-      if (e instanceof ApiError && (e.code === 'quote_expired' || e.status === 410)) this.expired.set(true);
-      else this.error.set(errorKey(e));
+      this.fail(e);
     } finally {
       this.busy.set(false);
     }
@@ -161,10 +249,56 @@ export class BuySectionComponent implements OnInit {
 
   reset(): void {
     this.quote.set(null);
+    this.purchase.set(null);
+    this.proof.set(null);
+    this.notPaid.set(false);
+    this.blocked.set(false);
     this.expired.set(false);
     this.error.set(null);
-    this.done.set(false);
+    this.doneBalance.set(null);
+    this.attempted = false;
     this.key = newKey();
+  }
+
+  private async start(q: Quote): Promise<Purchase> {
+    // Counted from the first attempt: a retry with the same key gets the lock the first one made.
+    if (!this.attempted) this.lockStart = this.now();
+    this.attempted = true;
+    const p = await this.vault.createPurchase(
+      { metal: q.metal, amount_paise: q.amount_paise, displayed_rate_paise_g: q.final_rate_paise_g },
+      this.key,
+    );
+    this.lockMs.set(Math.max(0, Date.parse(p.lock_expires_at) - Date.parse(p.created_at)));
+    this.purchase.set(p);
+    return p;
+  }
+
+  private async show(p: Purchase): Promise<void> {
+    this.purchase.set(p);
+    if (p.state === 'expired') this.expired.set(true);
+    if (p.state !== 'paid') return;
+    try {
+      const b = await this.vault.balance();
+      this.doneBalance.set(p.metal === 'gold' ? b.gold_mg : b.silver_mg);
+    } catch {
+      /* paid either way; the balance is on the vault page */
+    }
+  }
+
+  private fail(e: unknown): void {
+    const code = e instanceof ApiError ? e.code : '';
+    if (code === 'quote_expired') return this.expired.set(true);
+    if (code === 'payment_not_configured' || code === 'payment_provider_unavailable' || code === 'price_moved') {
+      this.refuse(errorKey(e));
+    } else {
+      this.error.set(errorKey(e));
+    }
+    if (code === 'price_moved' || code === 'market_closed') void this.refreshRates();
+  }
+
+  private refuse(key: string): void {
+    this.blocked.set(true);
+    this.error.set(key);
   }
 
   private async refreshRates(): Promise<void> {
