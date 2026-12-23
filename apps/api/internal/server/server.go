@@ -62,6 +62,8 @@ type Deps struct {
 	Pricing *pricing.Service
 	// Customer returns the signed in customer's public uuid. Quote routes exist only when it is set.
 	Customer pricing.CustomerFunc
+	// PricingAdmin serves the owner's pricing settings under /v1/admin/pricing. It needs Auth.
+	PricingAdmin *pricing.Admin
 	// TLSAskToken is the shared secret required by /internal/tls/ask. Empty disables the endpoint.
 	TLSAskToken string
 	// Auth serves /v1/auth. Optional: without it the auth routes are not mounted.
