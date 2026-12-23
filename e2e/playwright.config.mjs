@@ -12,6 +12,12 @@ const projects = Object.entries(sizes).flatMap(([size, use]) =>
   ['light', 'dark'].map((colorScheme) => ({ name: `${size}-${colorScheme}`, use: { ...use, colorScheme } })),
 );
 
+const demoProjects = projects.map((p) => ({
+  name: `demo-${p.name}`,
+  use: { ...p.use, baseURL: DEMO_URL },
+  testMatch: 'demo/*.spec.mjs',
+}));
+
 export default defineConfig({
   testDir: './tests',
   // Sign in is limited per address, so the tests run one after another.
@@ -22,12 +28,14 @@ export default defineConfig({
   use: { baseURL: SHOP_URL, trace: 'retain-on-failure', locale: 'en-IN' },
   projects: [
     ...projects.map((p) => ({ ...p, testMatch: 'stack/*.spec.mjs' })),
-    ...projects.map((p) => ({ name: `demo-${p.name}`, use: { ...p.use, baseURL: DEMO_URL }, testMatch: 'demo/*.spec.mjs' })),
+    ...demoProjects,
+    // The accessibility check itself, on pages of its own.
+    { name: 'checker', testMatch: 'a11y.spec.mjs', use: sizes.desktop },
     // Stops the api, so it runs after everything else.
     {
       name: 'outage',
       testMatch: 'outage.spec.mjs',
-      dependencies: projects.map((p) => p.name),
+      dependencies: [...projects, ...demoProjects].map((p) => p.name).concat('checker'),
       use: sizes.desktop,
     },
   ],

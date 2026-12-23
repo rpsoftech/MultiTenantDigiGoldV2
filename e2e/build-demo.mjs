@@ -2,6 +2,7 @@
 // data is refused. Needs "npm ci" at the repository root.
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const web = fileURLToPath(new URL('../apps/web/', import.meta.url));
@@ -22,7 +23,7 @@ const schema = spawnSync('npm run build -w @digigold/config-schema', {
 if (schema.status !== 0) process.exit(1);
 
 const refused = build(false);
-if (refused.status === 0 || !refused.stderr.includes('contains demo data') || existsSync(`${web}${output}`)) {
+if (refused.status === 0 || !refused.stderr.includes('contains demo data') || existsSync(join(web, output))) {
   console.error(refused.stdout, refused.stderr, '\nA production build with demo data was not refused.');
   process.exit(1);
 }

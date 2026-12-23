@@ -29,7 +29,7 @@ export function call(method, path, { token, body, key } = {}) {
 /** A ten digit mobile number nobody used before in this run, so limits per number never add up. */
 export const newPhone = () => `9${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`;
 
-const codes = (phone, purpose) => loggedCodes(compose(['logs', '--no-log-prefix', '--no-color', 'worker']), phone, purpose);
+const codes = (phone, purpose) => loggedCodes(compose(['logs', '--no-log-prefix', '--no-color', '--tail', '200', 'worker']), phone, purpose);
 
 /** Runs trigger, which makes the server send a code, and returns that code from the worker's log. */
 export async function codeFrom(phone, purpose, trigger) {
