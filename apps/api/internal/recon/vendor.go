@@ -3,6 +3,7 @@ package recon
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"time"
 
@@ -44,11 +45,7 @@ func (c OrderCheck) Check(ctx context.Context, _ Day, from, to time.Time) ([]Fin
 	if err != nil {
 		return nil, fmt.Errorf("read sales: %w", err)
 	}
-	ids := make([]int64, 0, len(sales))
-	for _, s := range sales {
-		ids = append(ids, s.QuoteID)
-	}
-	dynamic, err := c.Quotes.DynamicQuotes(ctx, ids)
+	dynamic, err := c.dynamicQuotes(ctx, sales)
 	if err != nil {
 		return nil, fmt.Errorf("read quotes: %w", err)
 	}
@@ -57,6 +54,10 @@ func (c OrderCheck) Check(ctx context.Context, _ Day, from, to time.Time) ([]Fin
 	if err != nil {
 		return nil, fmt.Errorf("read vendor orders: %w", err)
 	}
+	orders, err = c.withoutLaterSales(ctx, from, to, sales, orders)
+	if err != nil {
+		return nil, fmt.Errorf("read sales again: %w", err)
+	}
 	bought := sales[:0:0]
 	for _, s := range sales {
 		if dynamic[s.QuoteID] {
@@ -64,6 +65,53 @@ func (c OrderCheck) Check(ctx context.Context, _ Day, from, to time.Time) ([]Fin
 		}
 	}
 	return CompareOrders(bought, orders), nil
+}
+
+// dynamicQuotes asks once for every quote of the sales, lookupChunk at a time.
+func (c OrderCheck) dynamicQuotes(ctx context.Context, sales []ledger.Sale) (map[int64]bool, error) {
+	ids := make([]int64, 0, len(sales))
+	seen := make(map[int64]bool, len(sales))
+	for _, s := range sales {
+		if !seen[s.QuoteID] {
+			seen[s.QuoteID] = true
+			ids = append(ids, s.QuoteID)
+		}
+	}
+	out := make(map[int64]bool, len(ids))
+	for i := 0; i == 0 || i < len(ids); i += lookupChunk { // a day with no sale still asks, so an error shows
+		found, err := c.Quotes.DynamicQuotes(ctx, ids[i:min(i+lookupChunk, len(ids))])
+		if err != nil {
+			return nil, err
+		}
+		for id, dynamic := range found {
+			out[id] = dynamic
+		}
+	}
+	return out, nil
+}
+
+// withoutLaterSales drops the orders of sales that committed between the two reads, which happens when the running day
+// is reconciled. Such a sale is not in sales but is in a second read, made after the orders. An order with no sale in
+// either read stays, and so does the order of a sale that was there all along.
+func (c OrderCheck) withoutLaterSales(ctx context.Context, from, to time.Time, sales []ledger.Sale, orders []vendorbuy.Order) ([]vendorbuy.Order, error) {
+	known := make(map[string]bool, len(sales))
+	for _, s := range sales {
+		known[s.TransactionUUID] = true
+	}
+	if !slices.ContainsFunc(orders, func(o vendorbuy.Order) bool { return !known[o.TransactionUUID] }) {
+		return orders, nil
+	}
+	again, err := c.Sales.SalesOn(ctx, from, to)
+	if err != nil {
+		return nil, err
+	}
+	later := map[string]bool{}
+	for _, s := range again {
+		if !known[s.TransactionUUID] {
+			later[s.TransactionUUID] = true
+		}
+	}
+	return slices.DeleteFunc(orders, func(o vendorbuy.Order) bool { return later[o.TransactionUUID] }), nil
 }
 
 // CompareOrders applies the vendor rules to the dynamic price sales of a day and the orders queued for them. It is

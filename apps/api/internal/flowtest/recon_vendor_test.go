@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/ledger"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pricing"
@@ -173,4 +174,34 @@ func TestReconVendorSideSurvivesAGatewayFailure(t *testing.T) {
 		t.Fatalf("%+v", rep)
 	}
 	wantVendorFinding(t, rep, recon.VendorOrderPending, recon.SevHigh, w.saleUUID(t), qty, 0)
+}
+
+// duringOrders runs a function once, just before the vendor orders are read.
+type duringOrders struct {
+	recon.Orders
+	do func()
+}
+
+func (d *duringOrders) OrdersOn(ctx context.Context, from, to time.Time) ([]vendorbuy.Order, error) {
+	if d.do != nil {
+		d.do()
+		d.do = nil
+	}
+	return d.Orders.OrdersOn(ctx, from, to)
+}
+
+// A day reconciled while the shop is still selling: the new sale is left for the next run, not reported as an order
+// with no sale.
+func TestReconVendorSaleDuringTheRun(t *testing.T) {
+	w := newVendorReconWorld(t)
+	staff, cust := w.e.Staff(t, w.e.A, "late@a.test", "counter_staff"), w.e.Customer(t, w.e.A, "9876530009")
+	check := w.e.Recon.Vendor.(recon.OrderCheck)
+	check.Orders = &duringOrders{Orders: check.Orders, do: func() { w.e.Fund(t, staff, cust, "gold", 600_000) }}
+	w.e.Recon.Vendor = check
+	if _, rep := w.recon(t, w.e.A); len(rep.Findings) != 0 {
+		t.Fatalf("%+v", rep.Findings)
+	}
+	if _, rep := w.recon(t, w.e.A); len(rep.Findings) != 1 || rep.Findings[0].Type != recon.VendorOrderPending {
+		t.Fatalf("%+v", rep.Findings)
+	}
 }

@@ -58,6 +58,7 @@ the order asks for (`vendor_order_mismatch`) or what was bought (0 for the other
 The check reads only our own database: `ledger.Reader`, `pricing.Reader` and `vendorbuy.Reader`, each in the tenant's
 own transaction. It never calls the vendor, needs no vendor credential, writes nothing to `vendor_orders` and never
 touches the vendor platform's tables.
+A sale that lands while a running day is being checked is left for the next run, not reported as an order with no sale.
 
 It does not depend on the gateway: a `skipped` report (no payment gateway) and a `failed` one (gateway outage) still
 carry `vendor_check = checked` and the vendor findings. `vendor_check = not_available` is on reports written before the
