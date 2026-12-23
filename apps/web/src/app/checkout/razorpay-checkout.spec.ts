@@ -1,18 +1,18 @@
 import { DOCUMENT } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { CHECKOUTS } from './payment-checkout';
-import { RAZORPAY_SCRIPT, RazorpayCheckout } from './razorpay-checkout';
+import { RAZORPAY_SCRIPT, RazorpayCheckout, SCRIPT_TIMEOUT_MS } from './razorpay-checkout';
 
 const request = { key: 'rzp_test_key', orderId: 'order_1', amountPaise: 500000, timeoutSeconds: 120 };
 
 /** A stand-in page: records the script tag and the options the gateway's constructor was given. */
-function page() {
+function page(view = true) {
   const scripts: any[] = [];
   const win: { Razorpay?: unknown } = {};
   const opened: any[] = [];
   const doc = {
     title: 'A Shop',
-    defaultView: win,
+    defaultView: view ? win : null,
     createElement: () => ({ remove: vi.fn() }),
     head: { appendChild: (s: unknown) => scripts.push(s) },
     querySelectorAll: () => [],
@@ -57,6 +57,29 @@ describe('RazorpayCheckout', () => {
     await tick();
     expect(p.scripts).toHaveLength(1);
     expect(p.opened).toHaveLength(2);
+  });
+
+  it('gives up on a script that never answers, and tries again next time', async () => {
+    vi.useFakeTimers();
+    try {
+      const p = page();
+      let failed = false;
+      p.checkout.open(request).catch(() => (failed = true));
+      await vi.advanceTimersByTimeAsync(SCRIPT_TIMEOUT_MS - 1);
+      expect(failed).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(failed).toBe(true);
+      void p.checkout.open(request);
+      expect(p.scripts).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('has no checkout without a window', async () => {
+    const p = page(false);
+    await expect(p.checkout.open(request)).rejects.toThrow('checkout unavailable');
+    expect(p.scripts).toHaveLength(0);
   });
 
   it('fails when the script cannot load, and tries again next time', async () => {

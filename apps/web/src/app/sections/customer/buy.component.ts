@@ -86,7 +86,9 @@ import { ErrorBannerComponent } from './error-banner.component';
           }
           <button type="button" (click)="reset()">{{ 'buy.again' | t }}</button>
         } @else if (proof()) {
-          <p role="status">{{ 'buy.processing' | t }}</p>
+          @if (!rejected()) {
+            <p role="status">{{ 'buy.processing' | t }}</p>
+          }
           <p>{{ 'buy.unconfirmed' | t }}</p>
           <button type="button" (click)="check()" [disabled]="busy()">{{ 'buy.checkStatus' | t }}</button>
           <button type="button" class="secondary" (click)="reset()" [disabled]="busy()">{{ 'buy.startOver' | t }}</button>
@@ -123,7 +125,9 @@ export class BuySectionComponent implements OnInit {
   readonly notPaid = signal(false);
   /** This price cannot be paid: the shop takes no online payment, or the price moved. */
   readonly blocked = signal(false);
-  /** The length of the purchase's lock, from the server's two times. */
+  /** The server refused the checkout's proof: sending it again cannot help. */
+  readonly rejected = signal(false);
+  /** What was left of the purchase's lock when the purchase arrived, from the server's two times and our clock. */
   readonly lockMs = signal(0);
   private key = newKey();
   private lockStart = 0;
@@ -136,7 +140,8 @@ export class BuySectionComponent implements OnInit {
   });
   readonly banner = computed(() => {
     if (this.settled()) return null;
-    return this.expired() && !this.proof() ? 'error.quoteExpired' : this.error();
+    if (this.expired() && !this.proof()) return 'error.quoteExpired';
+    return this.error() ?? (this.rejected() ? 'error.badPaymentProof' : null);
   });
 
   readonly rate = computed(() => this.rates().find((r) => r.metal === this.metal() && r.available) ?? null);
@@ -239,7 +244,8 @@ export class BuySectionComponent implements OnInit {
     this.busy.set(true);
     this.error.set(null);
     try {
-      await this.show(await this.vault.confirmPurchase(p.uuid, proof));
+      // A refused proof is not sent again; the gateway's own notice to the server may still have settled it.
+      await this.show(await (this.rejected() ? this.vault.getPurchase(p.uuid) : this.vault.confirmPurchase(p.uuid, proof)));
     } catch (e) {
       this.fail(e);
     } finally {
@@ -253,6 +259,7 @@ export class BuySectionComponent implements OnInit {
     this.proof.set(null);
     this.notPaid.set(false);
     this.blocked.set(false);
+    this.rejected.set(false);
     this.expired.set(false);
     this.error.set(null);
     this.doneBalance.set(null);
@@ -268,7 +275,9 @@ export class BuySectionComponent implements OnInit {
       { metal: q.metal, amount_paise: q.amount_paise, displayed_rate_paise_g: q.final_rate_paise_g },
       this.key,
     );
-    this.lockMs.set(Math.max(0, Date.parse(p.lock_expires_at) - Date.parse(p.created_at)));
+    const length = Date.parse(p.lock_expires_at) - Date.parse(p.created_at);
+    this.lockMs.set(Math.max(0, length - (this.now() - this.lockStart)));
+    this.lockStart = this.now();
     this.purchase.set(p);
     return p;
   }
@@ -287,7 +296,9 @@ export class BuySectionComponent implements OnInit {
 
   private fail(e: unknown): void {
     const code = e instanceof ApiError ? e.code : '';
-    if (code === 'quote_expired') return this.expired.set(true);
+    // Both the quote and the purchase's lock answer 410 when they have run out.
+    if (e instanceof ApiError && (code === 'quote_expired' || e.status === 410)) return this.expired.set(true);
+    if (code === 'bad_payment_proof') this.rejected.set(true);
     if (code === 'payment_not_configured' || code === 'payment_provider_unavailable' || code === 'price_moved') {
       this.refuse(errorKey(e));
     } else {

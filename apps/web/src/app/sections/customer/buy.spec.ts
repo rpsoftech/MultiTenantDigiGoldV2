@@ -293,6 +293,38 @@ describe('BuySectionComponent', () => {
     });
   }
 
+  it('a purchase answered 410 lock_expired cannot be paid', async () => {
+    const s = await quoted({ vault: { createPurchase: vi.fn().mockRejectedValue(new ApiError(410, 'lock_expired')) } });
+    await pay(s);
+    expect(text(s.f)).toContain('⟦error.quoteExpired⟧');
+    expect(button(s.f, 'buy.confirm').disabled).toBe(true);
+  });
+
+  it('a retried order counts down only what is left of its lock', async () => {
+    const createPurchase = vi.fn().mockRejectedValueOnce(new ApiError(502, 'gateway_unavailable')).mockResolvedValue(order);
+    const s = await quoted({ vault: { createPurchase }, open: vi.fn().mockResolvedValue({ paid: false }) });
+    await pay(s);
+    t += 20_000;
+    await pay(s);
+    expect((s.f.nativeElement as HTMLElement).querySelector('[role=timer] strong')?.textContent).toBe('1:40');
+  });
+
+  it('a refused proof is not sent again, only the purchase is read', async () => {
+    const confirmPurchase = vi.fn().mockRejectedValue(new ApiError(422, 'bad_payment_proof'));
+    const s = await quoted({ vault: { confirmPurchase } });
+    await pay(s);
+    expect(text(s.f)).toContain('⟦error.badPaymentProof⟧');
+    expect(text(s.f)).not.toContain('⟦buy.processing⟧');
+    expect(text(s.f)).toContain('⟦buy.unconfirmed⟧');
+    await pay(s, 'buy.checkStatus');
+    expect(confirmPurchase).toHaveBeenCalledTimes(1);
+    expect(s.vault.getPurchase).toHaveBeenCalledWith('p-1');
+    expect(text(s.f)).toContain('⟦error.badPaymentProof⟧');
+    s.vault.getPurchase.mockResolvedValue(paidOrder);
+    await pay(s, 'buy.checkStatus');
+    expect(text(s.f)).toContain('⟦buy.paid⟧');
+  });
+
   it('an order whose lock ran out cannot be paid', async () => {
     const s = await quoted({ open: vi.fn().mockResolvedValue({ paid: false }) });
     await pay(s);

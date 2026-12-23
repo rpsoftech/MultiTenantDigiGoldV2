@@ -45,6 +45,12 @@ describe('vault routes', () => {
     await expect(made).rejects.toMatchObject({ code: 'payment_not_configured' });
   });
 
+  it('reads a lapsed purchase lock (410) as an expired price', async () => {
+    const made = api.createPurchase({ metal: 'gold', amount_paise: 1, displayed_rate_paise_g: 1 }, 'key-12345678');
+    http.expectOne('/v1/purchases').flush({ error: { code: 'lock_expired' } }, { status: 410, statusText: 'Gone' });
+    await expect(made).rejects.toMatchObject({ status: 410, code: 'quote_expired' });
+  });
+
   it('starts a purchase under an idempotency key, confirms it with the proof and reads it back', async () => {
     const body = { metal: 'gold' as const, amount_paise: 500000, displayed_rate_paise_g: 733333 };
     const made = api.createPurchase(body, 'key-12345678');

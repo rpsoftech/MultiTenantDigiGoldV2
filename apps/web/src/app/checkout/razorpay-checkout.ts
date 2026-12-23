@@ -2,6 +2,8 @@ import { DOCUMENT, inject, Injectable } from '@angular/core';
 import type { CheckoutRequest, CheckoutResult, PaymentCheckout } from './payment-checkout';
 
 export const RAZORPAY_SCRIPT = 'https://checkout.razorpay.com/v1/checkout.js';
+/** A script that neither loads nor fails is given up after this long. */
+export const SCRIPT_TIMEOUT_MS = 15_000;
 
 interface RazorpayResponse {
   razorpay_payment_id: string;
@@ -19,8 +21,10 @@ export class RazorpayCheckout implements PaymentCheckout {
   private loading: Promise<void> | null = null;
 
   async open(req: CheckoutRequest): Promise<CheckoutResult> {
-    await this.load();
-    const Checkout = (this.document.defaultView as RazorpayWindow).Razorpay!;
+    const view = this.document.defaultView as RazorpayWindow | null;
+    if (!view) throw new Error('checkout unavailable'); // no window: rendering on the server
+    await this.load(view);
+    const Checkout = view.Razorpay!;
     return new Promise((resolve) => {
       new Checkout({
         key: req.key,
@@ -35,17 +39,23 @@ export class RazorpayCheckout implements PaymentCheckout {
     });
   }
 
-  private load(): Promise<void> {
-    if ((this.document.defaultView as RazorpayWindow).Razorpay) return Promise.resolve();
+  private load(view: RazorpayWindow): Promise<void> {
+    if (view.Razorpay) return Promise.resolve();
     this.loading ??= new Promise<void>((resolve, reject) => {
       const script = this.document.createElement('script');
       const fail = () => {
+        clearTimeout(timer);
         this.loading = null; // the next attempt loads it again
         script.remove();
         reject(new Error('checkout script not loaded'));
       };
+      const timer = setTimeout(fail, SCRIPT_TIMEOUT_MS);
       script.src = RAZORPAY_SCRIPT;
-      script.onload = () => ((this.document.defaultView as RazorpayWindow).Razorpay ? resolve() : fail());
+      script.onload = () => {
+        if (!view.Razorpay) return fail();
+        clearTimeout(timer);
+        resolve();
+      };
       script.onerror = fail;
       this.document.head.appendChild(script);
     });
