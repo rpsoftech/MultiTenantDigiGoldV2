@@ -76,6 +76,8 @@ type fakeSources struct {
 	dynamic map[int64]bool
 	orders  []vendorbuy.Order
 	failAt  string
+	earlier []ledger.Sale
+	theirs  []vendorbuy.Order
 }
 
 var errSource = errors.New("source down")
@@ -88,6 +90,12 @@ func (f fakeSources) fail(at string) error {
 }
 func (f fakeSources) SalesOn(context.Context, time.Time, time.Time) ([]ledger.Sale, error) {
 	return f.sales, f.fail("sales")
+}
+func (f fakeSources) SalesReversedIn(context.Context, time.Time, time.Time) ([]ledger.Sale, error) {
+	return f.earlier, f.fail("reversals")
+}
+func (f fakeSources) OrdersFor(context.Context, []string) ([]vendorbuy.Order, error) {
+	return f.theirs, f.fail("orders of reversals")
 }
 func (f fakeSources) DynamicQuotes(context.Context, []int64) (map[int64]bool, error) {
 	return f.dynamic, f.fail("quotes")
@@ -105,8 +113,8 @@ func TestOrderCheckLooksAtDynamicPriceSalesOnly(t *testing.T) {
 }
 
 func TestOrderCheckNeverReadsAnErrorAsClean(t *testing.T) {
-	for _, at := range []string{"sales", "quotes", "orders"} {
-		src := fakeSources{failAt: at}
+	for _, at := range []string{"sales", "quotes", "orders", "reversals", "orders of reversals"} {
+		src := fakeSources{failAt: at, earlier: []ledger.Sale{sale("e", 1, 10)}, dynamic: map[int64]bool{1: true}}
 		if _, err := (OrderCheck{Sales: src, Quotes: src, Orders: src}).Check(context.Background(), Day{}, time.Time{}, time.Time{}); !errors.Is(err, errSource) {
 			t.Errorf("%s: %v", at, err)
 		}
@@ -170,5 +178,51 @@ func TestOrderCheckAsksForEachQuoteOnceInChunks(t *testing.T) {
 	got, err := OrderCheck{Sales: src, Quotes: src, Orders: src}.Check(context.Background(), Day{}, time.Time{}, time.Time{})
 	if err != nil || len(got) != 0 || !slices.Equal(src.lookups, []int{lookupChunk, 1}) || src.n != 1 {
 		t.Fatalf("%+v %v lookups %v reads %d", got, err, src.lookups, src.n)
+	}
+}
+
+func TestCompareOrdersOfReversedSales(t *testing.T) {
+	part, whole := sale("s", 1, 10), sale("s", 1, 10)
+	part.ReversedMg, whole.ReversedMg = 4, 10
+	type want struct {
+		typ              string
+		expected, actual int64
+	}
+	for _, c := range []struct {
+		name   string
+		sale   ledger.Sale
+		orders []vendorbuy.Order
+		want   []want
+	}{
+		{"bought", whole, []vendorbuy.Order{order("s", "confirmed", 10)}, []want{{VendorOrderReversedSale, 0, 10}}},
+		{"still to be bought", whole, []vendorbuy.Order{order("s", "pending", 10)}, []want{{VendorOrderReversedSale, 0, 10}}},
+		{"refused", whole, []vendorbuy.Order{order("s", "failed", 10)}, nil},
+		{"no order", whole, nil, nil},
+		{"partly, bought", part, []vendorbuy.Order{order("s", "confirmed", 10)}, []want{{VendorOrderReversedSale, 6, 10}}},
+		{"partly, pending", part, []vendorbuy.Order{order("s", "pending", 10)},
+			[]want{{VendorOrderPending, 6, 0}, {VendorOrderReversedSale, 6, 10}}},
+		{"partly, no order", part, nil, []want{{VendorOrderMissing, 6, 0}}},
+	} {
+		got := CompareOrders([]ledger.Sale{c.sale}, c.orders)
+		if len(got) != len(c.want) {
+			t.Errorf("%s: %+v", c.name, got)
+			continue
+		}
+		for i, w := range c.want {
+			if got[i].Type != w.typ || *got[i].ExpectedMg != w.expected || *got[i].ActualMg != w.actual {
+				t.Errorf("%s: %+v", c.name, got[i])
+			}
+		}
+	}
+}
+
+func TestOrderCheckReportsAnEarlierSaleReversedToday(t *testing.T) {
+	old, fixed := sale("old", 1, 10), sale("fixed", 2, 10)
+	old.ReversedMg, fixed.ReversedMg = 10, 10
+	src := fakeSources{earlier: []ledger.Sale{old, fixed}, dynamic: map[int64]bool{1: true},
+		theirs: []vendorbuy.Order{order("old", "confirmed", 10)}}
+	got, err := OrderCheck{Sales: src, Quotes: src, Orders: src}.Check(context.Background(), Day{}, time.Time{}, time.Time{})
+	if err != nil || len(got) != 1 || got[0].TransactionUUID != "old" || got[0].Type != VendorOrderReversedSale || got[0].Severity != SevHigh {
+		t.Fatalf("%+v %v", got, err)
 	}
 }
