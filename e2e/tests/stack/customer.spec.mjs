@@ -1,8 +1,8 @@
 import { checkScreen } from '../../lib/a11y.mjs';
 import { expect, test } from '../../lib/fixtures.mjs';
 
-// The api has no online purchase route yet, and the production build says so.
-const NOT_AVAILABLE = 'This is not available yet.';
+// The test shop has stored no payment gateway keys.
+const NO_GATEWAY = 'This shop does not take online payments yet. You can buy at the shop.';
 
 test('vault', async ({ signedIn: page }) => {
   await page.goto('/vault');
@@ -74,8 +74,8 @@ test('buy: a locked price from the server, which expires', async ({ signedIn: pa
   await checkScreen(page, 'buy: locked price');
 
   await page.getByRole('button', { name: 'Confirm and pay' }).click();
-  await expect(page.getByRole('alert')).toHaveText(NOT_AVAILABLE);
-  await checkScreen(page, 'buy: confirm');
+  await expect(page.getByRole('alert')).toHaveText(NO_GATEWAY);
+  await checkScreen(page, 'buy: no gateway');
 
   await page.clock.fastForward('03:00');
   await expect(page.getByRole('alert')).toHaveText('This price has expired. Get a new price to continue.');
