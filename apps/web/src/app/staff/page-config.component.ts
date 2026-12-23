@@ -101,6 +101,8 @@ export class PageConfigComponent {
   readonly viewed = signal<{ version: number; text: string } | null>(null);
   readonly confirming = signal<number | null>(null);
   private readonly api = inject(PageConfigApi);
+  /** The version last asked to be viewed: an answer for any other one is out of date. */
+  private wanted: number | null = null;
   readonly page = staffPage('/admin/page-config');
 
   constructor() {
@@ -111,6 +113,7 @@ export class PageConfigComponent {
     this.text.set(value);
     this.problems.set(null);
     this.notice.set(null);
+    this.confirming.set(null);
   }
 
   /** Puts the problems of the text on screen, or says it is fine. */
@@ -139,7 +142,7 @@ export class PageConfigComponent {
       }
       this.show(saved);
       this.notice.set('pageconfig.saved');
-      this.versions.set(await this.api.versions());
+      await this.refreshVersions();
     }, KEYS);
   }
 
@@ -153,10 +156,20 @@ export class PageConfigComponent {
   }
 
   async view(version: number): Promise<void> {
-    if (this.viewed()?.version === version) return this.viewed.set(null);
+    if (this.wanted === version) {
+      this.wanted = null;
+      return this.viewed.set(null);
+    }
+    this.wanted = version;
     await this.page.attempt(async () => {
-      const v = await this.api.version(version);
-      this.viewed.set({ version, text: pretty(v.config) });
+      try {
+        const v = await this.api.version(version);
+        if (this.wanted === version) this.viewed.set({ version, text: pretty(v.config) });
+      } catch (e) {
+        if (this.wanted !== version) return;
+        this.wanted = null;
+        throw e;
+      }
     }, KEYS);
   }
 
@@ -165,17 +178,27 @@ export class PageConfigComponent {
     if (base === null) return;
     await this.page.change(async () => {
       const saved = await this.api.restore(base, version);
-      this.confirming.set(null);
       this.problems.set(null);
       this.show(saved);
       this.notice.set('pageconfig.restored');
-      this.versions.set(await this.api.versions());
+      await this.refreshVersions();
     }, KEYS);
   }
 
   private show(v: PageConfigVersion): void {
     this.base.set(v.version);
     this.text.set(pretty(v.config));
+    this.confirming.set(null);
+  }
+
+  /** After a change that worked: a list that cannot be read again is a note, not a failed change. */
+  private async refreshVersions(): Promise<void> {
+    try {
+      this.versions.set(await this.api.versions());
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) throw e;
+      this.notice.set('pageconfig.listStale');
+    }
   }
 
   private async load(): Promise<void> {

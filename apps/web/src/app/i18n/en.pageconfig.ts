@@ -11,6 +11,7 @@ export const EN_PAGECONFIG: Record<string, string> = {
   'pageconfig.ok': 'No problems found.',
   'pageconfig.saved': 'Saved. It is live now.',
   'pageconfig.restored': 'Restored. It is live now.',
+  'pageconfig.listStale': 'It is live now, but the list of versions could not be read again. Load live again.',
   'pageconfig.notJson': 'This is not valid JSON:',
   'pageconfig.invalid': 'Fix these before saving:',
   'pageconfig.refused': 'The server did not accept it:',

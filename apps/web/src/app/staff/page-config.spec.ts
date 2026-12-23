@@ -159,4 +159,75 @@ describe('PageConfigComponent', () => {
     expect(api.restore).toHaveBeenCalledWith(2, 1);
     expect(box().value).toContain('Old Shop');
   });
+
+  it('keeps the last version asked for when an earlier answer comes late', async () => {
+    const api = fakeApi();
+    api.versions.mockResolvedValue([version(3, 'Live Shop'), version(2, 'Two', false), version(1, 'One', false)]);
+    let late!: (v: PageConfigVersion) => void;
+    api.version
+      .mockReturnValueOnce(new Promise((r) => (late = r)))
+      .mockResolvedValueOnce(version(2, 'Two', false));
+    const { el, f, press } = await setup(api);
+    await press('[data-version="1"] .view');
+    await press('[data-version="2"] .view');
+    late(version(1, 'One', false));
+    await settle(f);
+    expect(el.querySelectorAll('pre')).toHaveLength(1);
+    expect(el.querySelector('[data-version="2"] pre')?.textContent).toContain('Two');
+  });
+
+  it.each([
+    ['editing', (s: Awaited<ReturnType<typeof setup>>) => s.paste('{}')],
+    ['saving', (s: Awaited<ReturnType<typeof setup>>) => s.press('.save')],
+    ['loading again', (s: Awaited<ReturnType<typeof setup>>) => s.press('.reload')],
+  ])('closes an open restore confirmation on %s', async (_, act) => {
+    const s = await setup();
+    await s.press('[data-version="1"] .restore');
+    expect(s.el.querySelector('.restore-yes')).not.toBeNull();
+    await act(s);
+    expect(s.el.querySelector('.restore-yes')).toBeNull();
+  });
+
+  it.each([
+    ['save', ['.save']],
+    ['restore', ['[data-version="1"] .restore', '.restore-yes']],
+  ])('does not report a failure when only the list cannot be read after a %s', async (_, presses) => {
+    const api = fakeApi();
+    const { el, box, press } = await setup(api);
+    api.versions.mockRejectedValue(new ApiError(0, 'network'));
+    for (const p of presses) await press(p);
+    expect(el.textContent).toContain('pageconfig.listStale');
+    expect(el.querySelector('app-error-banner')?.textContent?.trim()).toBe('');
+    expect(box().value).toContain(presses.length === 1 ? 'New Shop' : 'Old Shop');
+  });
+
+  it('loads what is live again, dropping the edits', async () => {
+    const api = fakeApi();
+    const { box, paste, press } = await setup(api);
+    await paste('{}');
+    api.live.mockResolvedValue(version(4, 'Newer Shop'));
+    await press('.reload');
+    expect(box().value).toContain('Newer Shop');
+    await press('.save');
+    expect(api.save).toHaveBeenCalledWith(4, sampleConfig('Newer Shop'));
+  });
+
+  it('saves the first version of a shop from 0', async () => {
+    const api = fakeApi();
+    api.live.mockResolvedValue({ ...version(0, 'Default Shop'), published_at: undefined });
+    api.versions.mockResolvedValue([]);
+    const { el, press } = await setup(api);
+    expect(el.textContent).toContain('pageconfig.default');
+    expect(el.textContent).toContain('pageconfig.noVersions');
+    await press('.save');
+    expect(api.save).toHaveBeenCalledWith(0, sampleConfig('Default Shop'));
+  });
+
+  it('tells a signed in user who is not the owner', async () => {
+    const api = fakeApi();
+    api.versions.mockRejectedValue(new ApiError(403, 'forbidden'));
+    const { el, box } = await setup(api);
+    expect(el.querySelector('app-error-banner')?.textContent).toContain('error.ownerOnly');
+    expect(box()).toBeNull();
+  });
 });
