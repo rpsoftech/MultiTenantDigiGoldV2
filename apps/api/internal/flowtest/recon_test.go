@@ -661,8 +661,8 @@ func TestReconVendorSideSaysNotAvailable(t *testing.T) {
 	if rep.VendorCheck != recon.VendorNotAvailable {
 		t.Fatalf("%+v", rep)
 	}
-	// Reading vendor orders is the vendor platform's business. The job must not open that table.
-	if n := w.e.Count(t, `SELECT count(*) FROM vendor_orders`); n != 0 {
-		t.Fatalf("%d vendor orders exist; the hand-off is not built", n)
+	// The sale is queued for the vendor. Sending it is the vendor.orders job's work: reconciliation leaves it alone.
+	if n := w.e.Count(t, `SELECT count(*) FROM vendor_orders WHERE status = 'pending' AND attempts = 0`); n != 1 {
+		t.Fatalf("%d untouched vendor orders, want 1", n)
 	}
 }

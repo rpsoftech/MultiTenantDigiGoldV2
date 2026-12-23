@@ -122,6 +122,7 @@ services:
       BACKUP_SCRATCH_DATABASE_URL: ${BACKUP_SCRATCH_DATABASE_URL:-}
       <<: *messaging
       SIP_PROVIDER: ${SIP_PROVIDER:-}
+      VENDOR_API_URL: ${VENDOR_API_URL:-http://vendor:8082}
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8083/readyz"]
       interval: 15s
