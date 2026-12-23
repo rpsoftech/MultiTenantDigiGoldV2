@@ -284,6 +284,23 @@ func (s *Service) OnHold(ctx context.Context, tx pgx.Tx, requestUUID string) (bo
 	return held, nil
 }
 
+// HeldAmong tells which of the redemption requests a flag holds or blocks, in one read.
+func (s *Service) HeldAmong(ctx context.Context, tx pgx.Tx, requestUUIDs []string) (map[string]bool, error) {
+	tenantID, ok := db.TenantID(ctx)
+	if !ok {
+		return nil, db.ErrNoTenant
+	}
+	held, err := frauddb.New(tx).HeldSubjects(ctx, frauddb.HeldSubjectsParams{TenantID: tenantID, SubjectUuids: requestUUIDs})
+	if err != nil {
+		return nil, fmt.Errorf("fraud: held requests: %w", err)
+	}
+	out := make(map[string]bool, len(held))
+	for _, u := range held {
+		out[u] = true
+	}
+	return out, nil
+}
+
 // ScanResult counts what one scan did.
 type ScanResult struct {
 	Tenants int

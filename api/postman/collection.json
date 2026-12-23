@@ -12681,6 +12681,1689 @@
       ]
     },
     {
+      "name": "Tenant admin",
+      "description": "The shop's own dashboard numbers, SIP monitor, withdrawal queue, export and staff accounts.",
+      "item": [
+        {
+          "name": "Money movements today, this week, month and year (owner, accountant)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/metrics",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "metrics"
+              ]
+            },
+            "description": "Money movements today, this week, month and year (owner, accountant)\n\nDays are IST; a week starts on Monday and a year on 1 January. Reversed movements are counted apart and add nothing to the sums. `purchases` is online, counter and SIP buys."
+          },
+          "response": [
+            {
+              "name": "200 The numbers.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/metrics",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "metrics"
+                  ]
+                },
+                "description": "Money movements today, this week, month and year (owner, accountant)\n\nDays are IST; a week starts on Monday and a year on 1 January. Reversed movements are counted apart and add nothing to the sums. `purchases` is online, counter and SIP buys."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/metrics",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "metrics"
+                  ]
+                },
+                "description": "Money movements today, this week, month and year (owner, accountant)\n\nDays are IST; a week starts on Monday and a year on 1 January. Reversed movements are counted apart and add nothing to the sums. `purchases` is online, counter and SIP buys."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/metrics",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "metrics"
+                  ]
+                },
+                "description": "Money movements today, this week, month and year (owner, accountant)\n\nDays are IST; a week starts on Monday and a year on 1 January. Reversed movements are counted apart and add nothing to the sums. `purchases` is online, counter and SIP buys."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "Movements of a date range as CSV (owner, accountant)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/transactions/export?from=2026-04-01&to=2026-04-30",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "transactions",
+                "export"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-04-01",
+                  "description": "First day.",
+                  "disabled": false
+                },
+                {
+                  "key": "to",
+                  "value": "2026-04-30",
+                  "description": "Last day.",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": "Movements of a date range as CSV (owner, accountant)\n\nBoth dates are IST days and included, at most 366 days and 50000 rows. The export is audited."
+          },
+          "response": [
+            {
+              "name": "200 A CSV file with a header row. Text that a spreadsheet would run as a formula starts with a quote mark.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/transactions/export?from=2026-04-01&to=2026-04-30",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "transactions",
+                    "export"
+                  ],
+                  "query": [
+                    {
+                      "key": "from",
+                      "value": "2026-04-01",
+                      "description": "First day.",
+                      "disabled": false
+                    },
+                    {
+                      "key": "to",
+                      "value": "2026-04-30",
+                      "description": "Last day.",
+                      "disabled": false
+                    }
+                  ]
+                },
+                "description": "Movements of a date range as CSV (owner, accountant)\n\nBoth dates are IST days and included, at most 366 days and 50000 rows. The export is audited."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "400 A date is missing or wrong, the range is too long (`bad_request`) or holds too many rows (`too_many_rows`).",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/transactions/export?from=2026-04-01&to=2026-04-30",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "transactions",
+                    "export"
+                  ],
+                  "query": [
+                    {
+                      "key": "from",
+                      "value": "2026-04-01",
+                      "description": "First day.",
+                      "disabled": false
+                    },
+                    {
+                      "key": "to",
+                      "value": "2026-04-30",
+                      "description": "Last day.",
+                      "disabled": false
+                    }
+                  ]
+                },
+                "description": "Movements of a date range as CSV (owner, accountant)\n\nBoth dates are IST days and included, at most 366 days and 50000 rows. The export is audited."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/transactions/export?from=2026-04-01&to=2026-04-30",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "transactions",
+                    "export"
+                  ],
+                  "query": [
+                    {
+                      "key": "from",
+                      "value": "2026-04-01",
+                      "description": "First day.",
+                      "disabled": false
+                    },
+                    {
+                      "key": "to",
+                      "value": "2026-04-30",
+                      "description": "Last day.",
+                      "disabled": false
+                    }
+                  ]
+                },
+                "description": "Movements of a date range as CSV (owner, accountant)\n\nBoth dates are IST days and included, at most 366 days and 50000 rows. The export is audited."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/transactions/export?from=2026-04-01&to=2026-04-30",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "transactions",
+                    "export"
+                  ],
+                  "query": [
+                    {
+                      "key": "from",
+                      "value": "2026-04-01",
+                      "description": "First day.",
+                      "disabled": false
+                    },
+                    {
+                      "key": "to",
+                      "value": "2026-04-30",
+                      "description": "Last day.",
+                      "disabled": false
+                    }
+                  ]
+                },
+                "description": "Movements of a date range as CSV (owner, accountant)\n\nBoth dates are IST days and included, at most 366 days and 50000 rows. The export is audited."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "SIP monitor, newest first (owner, accountant)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/sips?status=&failing=&limit=&before=",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "sips"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "",
+                  "description": "Only this status.",
+                  "disabled": true
+                },
+                {
+                  "key": "failing",
+                  "value": "",
+                  "description": "Only plans with failed debits.",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "",
+                  "description": "Page size.",
+                  "disabled": true
+                },
+                {
+                  "key": "before",
+                  "value": "",
+                  "description": "`next_before` of the page above.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "SIP monitor, newest first (owner, accountant)\n\nEvery plan of the shop with its customer. A `before` that is no plan of the shop is refused."
+          },
+          "response": [
+            {
+              "name": "200 One page.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/sips?status=&failing=&limit=&before=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "sips"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "",
+                      "description": "Only this status.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "failing",
+                      "value": "",
+                      "description": "Only plans with failed debits.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "Page size.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "before",
+                      "value": "",
+                      "description": "`next_before` of the page above.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "SIP monitor, newest first (owner, accountant)\n\nEvery plan of the shop with its customer. A `before` that is no plan of the shop is refused."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 A filter is wrong (`bad_request`).",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/sips?status=&failing=&limit=&before=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "sips"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "",
+                      "description": "Only this status.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "failing",
+                      "value": "",
+                      "description": "Only plans with failed debits.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "Page size.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "before",
+                      "value": "",
+                      "description": "`next_before` of the page above.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "SIP monitor, newest first (owner, accountant)\n\nEvery plan of the shop with its customer. A `before` that is no plan of the shop is refused."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/sips?status=&failing=&limit=&before=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "sips"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "",
+                      "description": "Only this status.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "failing",
+                      "value": "",
+                      "description": "Only plans with failed debits.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "Page size.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "before",
+                      "value": "",
+                      "description": "`next_before` of the page above.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "SIP monitor, newest first (owner, accountant)\n\nEvery plan of the shop with its customer. A `before` that is no plan of the shop is refused."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/sips?status=&failing=&limit=&before=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "sips"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "",
+                      "description": "Only this status.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "failing",
+                      "value": "",
+                      "description": "Only plans with failed debits.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "Page size.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "before",
+                      "value": "",
+                      "description": "`next_before` of the page above.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "SIP monitor, newest first (owner, accountant)\n\nEvery plan of the shop with its customer. A `before` that is no plan of the shop is refused."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "Today's and tomorrow's SIP debits (owner, accountant)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/sips/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "sips",
+                "summary"
+              ]
+            },
+            "description": "Today's and tomorrow's SIP debits (owner, accountant)\n\nRuns already planned for the day with their outcome, plus active plans whose schedule still falls on it (`upcoming`). IST days. A holiday announced later is not known here."
+          },
+          "response": [
+            {
+              "name": "200 The two days.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/sips/summary",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "sips",
+                    "summary"
+                  ]
+                },
+                "description": "Today's and tomorrow's SIP debits (owner, accountant)\n\nRuns already planned for the day with their outcome, plus active plans whose schedule still falls on it (`upcoming`). IST days. A holiday announced later is not known here."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/sips/summary",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "sips",
+                    "summary"
+                  ]
+                },
+                "description": "Today's and tomorrow's SIP debits (owner, accountant)\n\nRuns already planned for the day with their outcome, plus active plans whose schedule still falls on it (`upcoming`). IST days. A holiday announced later is not known here."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/sips/summary",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "sips",
+                    "summary"
+                  ]
+                },
+                "description": "Today's and tomorrow's SIP debits (owner, accountant)\n\nRuns already planned for the day with their outcome, plus active plans whose schedule still falls on it (`upcoming`). IST days. A holiday announced later is not known here."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "Withdrawals waiting at the counter, oldest first (any staff)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/withdrawals",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "withdrawals"
+              ]
+            },
+            "description": "Withdrawals waiting at the counter, oldest first (any staff)\n\nRequested and accepted requests that have not expired, at most 200. Codes are never returned."
+          },
+          "response": [
+            {
+              "name": "200 The queue.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/withdrawals",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "withdrawals"
+                  ]
+                },
+                "description": "Withdrawals waiting at the counter, oldest first (any staff)\n\nRequested and accepted requests that have not expired, at most 200. Codes are never returned."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/withdrawals",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "withdrawals"
+                  ]
+                },
+                "description": "Withdrawals waiting at the counter, oldest first (any staff)\n\nRequested and accepted requests that have not expired, at most 200. Codes are never returned."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/withdrawals",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "withdrawals"
+                  ]
+                },
+                "description": "Withdrawals waiting at the counter, oldest first (any staff)\n\nRequested and accepted requests that have not expired, at most 200. Codes are never returned."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "Staff accounts of the shop (owner)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/staff",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "staff"
+              ]
+            },
+            "description": "Staff accounts of the shop (owner)\n\nNever returns a password or a secret."
+          },
+          "response": [
+            {
+              "name": "200 Every account.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/staff",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "staff"
+                  ]
+                },
+                "description": "Staff accounts of the shop (owner)\n\nNever returns a password or a secret."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/staff",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "staff"
+                  ]
+                },
+                "description": "Staff accounts of the shop (owner)\n\nNever returns a password or a secret."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/staff",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "staff"
+                  ]
+                },
+                "description": "Staff accounts of the shop (owner)\n\nNever returns a password or a secret."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "Add a staff account (owner)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/staff",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "staff"
+              ]
+            },
+            "description": "Add a staff account (owner)\n\nThe change is audited. An owner sets up two step sign in at the first login."
+          },
+          "response": [
+            {
+              "name": "201 The new account.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/staff",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "staff"
+                  ]
+                },
+                "description": "Add a staff account (owner)\n\nThe change is audited. An owner sets up two step sign in at the first login."
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 `bad_request`, `invalid_email`, `invalid_role` or `weak_password` (under 10 characters).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/staff",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "staff"
+                  ]
+                },
+                "description": "Add a staff account (owner)\n\nThe change is audited. An owner sets up two step sign in at the first login."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/staff",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "staff"
+                  ]
+                },
+                "description": "Add a staff account (owner)\n\nThe change is audited. An owner sets up two step sign in at the first login."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/staff",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "staff"
+                  ]
+                },
+                "description": "Add a staff account (owner)\n\nThe change is audited. An owner sets up two step sign in at the first login."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "409 The email is used (`email_taken`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/staff",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "staff"
+                  ]
+                },
+                "description": "Add a staff account (owner)\n\nThe change is audited. An owner sets up two step sign in at the first login."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Change another account's role, active flag or password (owner)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/staff/:uuid",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "staff",
+                ":uuid"
+              ],
+              "variable": [
+                {
+                  "key": "uuid",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Change another account's role, active flag or password (owner)\n\nSend only what changes. A real change signs the account out everywhere and is audited. Nobody can change their own account here, so an active owner always remains."
+          },
+          "response": [
+            {
+              "name": "200 The account.",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/staff/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "staff",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Change another account's role, active flag or password (owner)\n\nSend only what changes. A real change signs the account out everywhere and is audited. Nobody can change their own account here, so an active owner always remains."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 `bad_request`, `invalid_role` or `weak_password`.",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/staff/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "staff",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Change another account's role, active flag or password (owner)\n\nSend only what changes. A real change signs the account out everywhere and is audited. Nobody can change their own account here, so an active owner always remains."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/staff/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "staff",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Change another account's role, active flag or password (owner)\n\nSend only what changes. A real change signs the account out everywhere and is audited. Nobody can change their own account here, so an active owner always remains."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/staff/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "staff",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Change another account's role, active flag or password (owner)\n\nSend only what changes. A real change signs the account out everywhere and is audited. Nobody can change their own account here, so an active owner always remains."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 No such account in this shop (`not_found`).",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/staff/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "staff",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Change another account's role, active flag or password (owner)\n\nSend only what changes. A real change signs the account out everywhere and is audited. Nobody can change their own account here, so an active owner always remains."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "409 The caller's own account (`cannot_change_self`), or no authenticator to reset (`not_enrolled`).",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/staff/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "staff",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Change another account's role, active flag or password (owner)\n\nSend only what changes. A real change signs the account out everywhere and is audited. Nobody can change their own account here, so an active owner always remains."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Remove another account's lost authenticator (owner)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/staff/:uuid/reset-totp",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "staff",
+                ":uuid",
+                "reset-totp"
+              ],
+              "variable": [
+                {
+                  "key": "uuid",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Remove another account's lost authenticator (owner)\n\nDeletes the authenticator and recovery codes and signs the account out. Audited."
+          },
+          "response": [
+            {
+              "name": "204 Removed.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/staff/:uuid/reset-totp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "staff",
+                    ":uuid",
+                    "reset-totp"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Remove another account's lost authenticator (owner)\n\nDeletes the authenticator and recovery codes and signs the account out. Audited."
+              },
+              "status": "No Content",
+              "code": 204,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/staff/:uuid/reset-totp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "staff",
+                    ":uuid",
+                    "reset-totp"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Remove another account's lost authenticator (owner)\n\nDeletes the authenticator and recovery codes and signs the account out. Audited."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/staff/:uuid/reset-totp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "staff",
+                    ":uuid",
+                    "reset-totp"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Remove another account's lost authenticator (owner)\n\nDeletes the authenticator and recovery codes and signs the account out. Audited."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 No such account in this shop (`not_found`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/staff/:uuid/reset-totp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "staff",
+                    ":uuid",
+                    "reset-totp"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Remove another account's lost authenticator (owner)\n\nDeletes the authenticator and recovery codes and signs the account out. Audited."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "409 The caller's own account (`cannot_change_self`), or no authenticator to reset (`not_enrolled`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/staff/:uuid/reset-totp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "staff",
+                    ":uuid",
+                    "reset-totp"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Remove another account's lost authenticator (owner)\n\nDeletes the authenticator and recovery codes and signs the account out. Audited."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Support",
       "description": "Support tickets. A customer writes to the shop, shop staff write to the platform. Replies are append-only and every status change is recorded.",
       "item": [

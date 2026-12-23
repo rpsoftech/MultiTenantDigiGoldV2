@@ -15,7 +15,10 @@ import (
 // DefaultRunTime is the India time of the debit when a customer does not choose one.
 const DefaultRunTime = "10:00"
 
-// Routes mounts the signed in customer's own SIPs on the tenant scoped /v1 router.
+// Routes mounts the signed in customer's own SIPs, and the shop's monitor, on the tenant scoped /v1 router.
+//
+//	GET  /admin/sips          every plan of the shop, for the owner and the accountant
+//	GET  /admin/sips/summary  the debits of today and tomorrow (IST)
 //
 //	POST /sips               start a plan (Idempotency-Key required)
 //	GET  /sips               the customer's plans, newest first
@@ -29,6 +32,9 @@ const DefaultRunTime = "10:00"
 // server makes its mandate reference from the idempotency key.
 func Routes(r fiber.Router, svc *Service, provider string, a *auth.Service) {
 	h := handlers{svc: svc, provider: provider, log: svc.Log}
+	staff := []any{a.RequireAuth(), a.RequireRole(auth.RoleOwner, auth.RoleAccountant)}
+	r.Get("/admin/sips/summary", staff[0], staff[1], h.summary)
+	r.Get("/admin/sips", staff[0], staff[1], h.monitor)
 	g := r.Group("/sips", a.RequireAuth(), a.RequireCustomer())
 	g.Post("", h.create)
 	g.Get("", h.list)

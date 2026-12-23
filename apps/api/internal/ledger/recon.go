@@ -25,7 +25,11 @@ type OnlineCredit struct {
 }
 
 // Reader reads the ledger for reports. It writes nothing.
-type Reader struct{ DB *db.Pool }
+type Reader struct {
+	DB *db.Pool
+	// Now is the clock of the report routes. Nil means time.Now.
+	Now func() time.Time
+}
 
 // OnlineCreditsOn lists the tenant's online purchase credits created in [from, to). The tenant comes from ctx.
 func (r Reader) OnlineCreditsOn(ctx context.Context, from, to time.Time) ([]OnlineCredit, error) {
