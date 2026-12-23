@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, input, output, signal } from '@angular/core';
+import { Component, computed, input, linkedSignal, output } from '@angular/core';
 import { newKey } from '../core/shared';
 import { TranslatePipe } from '../i18n/translate.pipe';
 import { Ticket, TicketStatus } from './support-api';
@@ -61,7 +61,8 @@ export class TicketThreadComponent {
   /** Sends a reply; true when it was stored, so the box can be emptied. */
   readonly reply = input.required<(body: string, key: string) => Promise<boolean>>();
   readonly move = output<TicketStatus>();
-  readonly text = signal('');
+  /** What is being typed belongs to one ticket: another ticket starts with an empty box. */
+  readonly text = linkedSignal({ source: () => this.ticket().uuid, computation: () => '' });
   readonly moves = computed(() => MOVES[this.ticket().status].filter((s) => s !== 'pending' || this.responder()));
   private key = newKey();
 

@@ -260,6 +260,21 @@ describe('SupportComponent', () => {
     translated(el, seen);
   });
 
+  it('never carries a typed reply over to another ticket', async () => {
+    const other = { ...ticket, uuid: 'k2', subject: 'Ring' };
+    const s = { call: vi.fn(async (_m: string, path: string) =>
+      path === '/v1/support/tickets' ? { items: [ticket, other] } : path.endsWith('k2') ? other : ticket) };
+    const { f, el } = setup(SupportComponent, [{ provide: ApiClient, useValue: s }], 'customer');
+    await settle(f);
+    q(el, '[data-row=k1] .view').click();
+    await settle(f);
+    type(el, '#reply-body', 'about the coin');
+    await settle(f);
+    q(el, '[data-row=k2] .view').click();
+    await settle(f);
+    expect(q<HTMLTextAreaElement>(el, '#reply-body').value).toBe('');
+  });
+
   it('keeps a refused reply and its key for the next try', async () => {
     const path = '/v1/support/tickets/k1/replies';
     const s = server({ [`POST ${path}`]: new ApiError(409, 'ticket_closed') });
