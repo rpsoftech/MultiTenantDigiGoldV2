@@ -131,9 +131,8 @@ and with `APP_ENV=production` the region must be in India and the endpoint https
 `PutObject` and `DeleteObject` on the objects and `ListBucket` on the bucket. Use a bucket and a key of its own, and
 turn on object versioning or a lock there if the archive must survive a stolen key.
 
-**Servers:** `deploy/compose/compose.yml` does not pass `CHANGELOG_S3_*` or `CHANGELOG_HOT_MONTHS` to the worker yet.
-Until it does, setting them in the server's env file has no effect, and `CHANGELOG_ARCHIVE=s3` stops the worker at
-startup.
+**Servers:** set these in the server's env file; `deploy/compose/compose.yml` passes them to the worker. A bucket needs
+no folder mount.
 
 ### The archive folder
 

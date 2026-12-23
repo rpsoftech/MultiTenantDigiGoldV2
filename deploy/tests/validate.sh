@@ -352,6 +352,24 @@ for var in CHANGELOG_ARCHIVE CHANGELOG_ARCHIVE_DIR CHANGELOG_ARCHIVE_HOST_DIR CH
   if grep -q "^$var=" .env.example; then ok ".env.example lists $var"; else bad ".env.example lacks $var"; fi
 done
 
+# --- change log bucket and retention (CHANGELOG_ARCHIVE=s3, CHANGELOG_HOT_MONTHS) ---
+
+# The worker gets each setting; the api ships nothing and gets none.
+s3_vars='CHANGELOG_HOT_MONTHS CHANGELOG_S3_ENDPOINT CHANGELOG_S3_REGION CHANGELOG_S3_BUCKET
+  CHANGELOG_S3_ACCESS_KEY_ID CHANGELOG_S3_SECRET_ACCESS_KEY'
+for env in local server; do
+  if [ "$env" = local ]; then files=(--project-directory deploy/compose -f deploy/compose/compose.yml -f deploy/compose/compose.local.yml)
+  else files=(--project-directory deploy/compose -f deploy/compose/compose.server.yml); fi
+  cfg=$(for var in $s3_vars; do export "$var=marker-$var"; done; docker compose "${files[@]}" config 2>/dev/null || true)
+  for var in $s3_vars; do
+    if block "$cfg" worker | grep -q "$var: marker-$var\$" && ! block "$cfg" api | grep -q "$var:"; then
+      ok "compose $env passes $var to the worker only"; else bad "compose $env must pass $var to the worker only"; fi
+  done
+done
+for var in $s3_vars; do
+  if grep -q "^$var=" .env.example; then ok ".env.example lists $var"; else bad ".env.example lacks $var"; fi
+done
+
 # Policy: no tool or assistant names in repo files.
 name_re='cla''ude|anthr''opic|cop''ilot|chat''gpt'
 if grep -rIiE "$name_re" .dockerignore deploy .github docs cliff.toml 2>/dev/null; then
