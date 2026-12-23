@@ -907,6 +907,7 @@ paths:
         description: |
           A signed in staff member replaces their password by giving the current one. The session that makes the call
           stays signed in; every other session of the account ends, and so does any sign in waiting at the second step.
+          A platform admin acting for the shop cannot use this (`403`).
         security:
           - bearerAuth: []
         requestBody:
