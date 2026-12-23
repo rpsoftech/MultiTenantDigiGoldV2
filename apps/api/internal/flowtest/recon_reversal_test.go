@@ -152,6 +152,22 @@ func TestReconReversedPurchase(t *testing.T) {
 			t.Fatalf("%+v", r)
 		}
 	})
+	t.Run("refunded and reversed the next day, the first day run again", func(t *testing.T) {
+		w := newReconWorld(t)
+		w.credit(t, "pay_fix")
+		w.run(t)
+		w.e.Clock.Set(w.e.Clock.Now().Add(24 * time.Hour))
+		g := w.e.Gateway.Payments["pay_fix"]
+		g.State, g.AmountRefundedPaise = gateway.PaymentPending, purchaseAmount
+		w.e.Gateway.SetPayment(g)
+		w.e.reverseAll(t, w.e.A)
+		// The refund and the reversal are read together: a corrected payment raises no alert on either day.
+		for _, d := range []recon.Day{w.day, w.day.AddDays(1)} {
+			if _, rep := w.e.reportOf(t, d); len(rep.Findings) != 0 {
+				t.Fatalf("%s: %+v", d, rep.Findings)
+			}
+		}
+	})
 	t.Run("reversed on a later day", func(t *testing.T) {
 		w := newReconWorld(t)
 		w.credit(t, "pay_late")

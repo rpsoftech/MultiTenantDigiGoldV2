@@ -37,7 +37,8 @@ func isCaptured(p gateway.Payment) bool {
 //     refunded_but_credited; an amount that differs is amount_mismatch; metal that differs from the purchase is
 //     metal_mismatch; a second credit of the same payment or purchase is duplicate_credit.
 //   - a credit that was wholly reversed is no credit: missing_credit for whatever money the gateway still holds,
-//     nothing when it holds none or a refund of ours is under way.
+//     nothing when it holds none (never captured, unknown to it, or all given back) or a refund of ours is under way.
+//     The ledger is read as it stands, like the gateway: see docs/reconciliation.md.
 func Compare(in Input) []Finding {
 	ids := map[string]struct{}{}
 	for id := range in.Gateway {

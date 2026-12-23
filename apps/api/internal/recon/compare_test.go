@@ -226,6 +226,11 @@ func TestCompareReversedCredit(t *testing.T) {
 			t.Errorf("%s: %+v", c.name, got)
 		}
 	}
+	// A payment the gateway does not know at all: nothing is held and the metal is taken back.
+	if got := Compare(Input{Provider: "razorpay", Ours: map[string]Payment{"p1": ourRow("p1", "credited", 5000)},
+		Credits: map[string]Credit{"p1": gone}}); len(got) != 0 {
+		t.Errorf("unknown to the gateway: %+v", got)
+	}
 	if s := Summarise(nil, nil, []Credit{gone, credit("p2", 700)}, nil); s.LedgerCredits != 1 || s.LedgerCreditedPaise != 700 {
 		t.Errorf("a reversed credit is counted: %+v", s)
 	}

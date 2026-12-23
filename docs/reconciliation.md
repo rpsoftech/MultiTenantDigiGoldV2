@@ -35,7 +35,15 @@ see `docs/purchases.md`) is expected and is not a finding. A failed attempt that
 **Reversed credits.** A credit whose every entry was reversed ([ledger](architecture.md)) is no credit: it is left out of the
 report's ledger totals, and if the gateway still holds money for it (captured, not fully refunded, no refund of ours under
 way) it is `missing_credit` for the amount kept. A reversal that goes with a full refund, or that corrects a credit the
-gateway never captured, is clean. A credit of an earlier day that is reversed on the day being checked is compared again.
+gateway never captured or does not know at all, is clean: the metal is taken back and no money is held. A credit of an earlier day that is reversed on the day being checked is compared again.
+
+The two checks count reversals differently. This one reads the ledger **as it stands at the time of the run**, because the
+gateway can only be read as it stands: a refund has no cut-off, so cutting the reversal off at the end of the day would
+report a payment that was refunded and reversed the next day as `refunded_but_credited`, a critical alert for something
+already corrected. So a day that is run again after a later reversal (the schedule does this only for a `failed` day) can
+get a new version that differs, and money still held can then appear both in that version and on the day of the reversal.
+The vendor check below reads only our own database and counts reversals up to the end of the day, so its result for a day
+does not move.
 
 How the sources are read: the gateway's list for the day (`ListPayments` on the gateway interface, paged inside the adapter,
 a list that cannot be read in full is an error and never a short answer); our payments and ledger credits of the day, and

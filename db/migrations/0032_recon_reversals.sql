@@ -9,4 +9,4 @@ ALTER TABLE recon_findings ADD CONSTRAINT recon_findings_finding_type_check CHEC
 
 -- One shop's reversals of one day, and the reversals of one transaction.
 CREATE INDEX ledger_entries_reversals_day ON ledger_entries (tenant_id, created_at) WHERE reverses_entry_id IS NOT NULL;
-CREATE INDEX ledger_entries_reversals_txn ON ledger_entries (transaction_id) WHERE reverses_entry_id IS NOT NULL;
+CREATE INDEX ledger_entries_reversals_txn ON ledger_entries (tenant_id, transaction_id) WHERE reverses_entry_id IS NOT NULL;
