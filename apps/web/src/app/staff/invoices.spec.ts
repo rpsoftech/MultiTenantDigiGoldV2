@@ -49,6 +49,18 @@ const translated = (el: HTMLElement, seen: Set<string>) => {
   expectAllTranslated(copy, seen);
 };
 
+/** An answer the test gives when it chooses to. */
+const later = <T>() => {
+  let resolve!: (v: T) => void;
+  let reject!: (e: unknown) => void;
+  const promise = new Promise<T>((a, b) => {
+    resolve = a;
+    reject = b;
+  });
+  return { promise, resolve, reject };
+};
+const other = () => new ApiError(500, 'internal');
+
 const invoice: Invoice = {
   uuid: 'i1', kind: 'invoice', number: 'ABC/2627/000012', fiscal_year: '2627', transaction_uuid: 't1',
   issued_at: '2026-12-01T10:00:00Z', supply_at: '2026-12-01T09:00:00Z',
@@ -259,5 +271,174 @@ describe('ReconciliationComponent', () => {
     expect(api.versions).toHaveBeenCalledWith('2026-12-01');
     expect(el.querySelectorAll('.versions li').length).toBe(2);
     translated(el, seen);
+  });
+});
+
+describe('late answers, refusals and empty screens', () => {
+  const second: Invoice = { ...invoice, uuid: 'i2', number: 'ABC/2627/000013' };
+  const two = () => vi.fn().mockResolvedValue({ items: [invoice, second] });
+  const click = (el: HTMLElement, sel: string, at = 0) => el.querySelectorAll<HTMLElement>(sel)[at]!.click();
+  const heading = (el: HTMLElement) => el.querySelector('.detail h2')?.textContent;
+
+  it('keeps the invoice chosen while a credit note was on its way, and says the note was issued', async () => {
+    const pending = later<Invoice>();
+    const api = {
+      invoices: two(),
+      invoice: vi.fn((uuid: string) => Promise.resolve(uuid === 'i2' ? second : invoice)),
+      creditNote: vi.fn().mockReturnValue(pending.promise),
+    };
+    const { f, el } = setup(InvoicesComponent, api);
+    await settle(f);
+    click(el, '.view');
+    await settle(f);
+    click(el, '.credit');
+    await settle(f);
+    click(el, '.credit-yes');
+    click(el, '.view', 1);
+    await settle(f);
+    pending.resolve(note);
+    await settle(f);
+    expect(heading(el)).toBe(second.number);
+    expect(q(el, '.issued').textContent).toContain(note.number);
+  });
+
+  it('does not call an issued credit note failed when only the list could not be refreshed', async () => {
+    const api = {
+      invoices: vi.fn().mockResolvedValueOnce({ items: [invoice] }).mockRejectedValue(other()),
+      invoice: vi.fn().mockResolvedValue(invoice),
+      creditNote: vi.fn().mockResolvedValue(note),
+    };
+    const { f, el, seen } = setup(InvoicesComponent, api);
+    await settle(f);
+    click(el, '.view');
+    await settle(f);
+    click(el, '.credit');
+    await settle(f);
+    click(el, '.credit-yes');
+    await settle(f);
+    expect(heading(el)).toBe(note.number);
+    expect(el.textContent).toContain('⟦invoices.creditNoteIssued⟧');
+    expect(el.textContent).toContain('⟦invoices.error.listStale⟧');
+    expect(el.textContent).not.toContain('⟦error.generic⟧');
+    translated(el, seen);
+  });
+
+  it('ignores the late failure of an invoice or link no longer wanted', async () => {
+    const slow = later<Invoice>();
+    const link = later<never>();
+    const api = {
+      invoices: two(),
+      invoice: vi.fn().mockReturnValueOnce(slow.promise).mockResolvedValue(second),
+      downloadLink: vi.fn().mockReturnValue(link.promise),
+    };
+    const { f, el } = setup(InvoicesComponent, api);
+    await settle(f);
+    click(el, '.view');
+    click(el, '.view', 1);
+    await settle(f);
+    slow.reject(other());
+    await settle(f);
+    expect(el.querySelector('.cs-error')).toBeNull();
+    click(el, '.link');
+    click(el, '.close');
+    link.reject(new ApiError(503, 'links_unavailable'));
+    await settle(f);
+    expect(el.querySelector('.cs-error')).toBeNull();
+    expect(heading(el)).toBeUndefined();
+  });
+
+  it('says when links are not available, and asks once for a double click', async () => {
+    const link = later<never>();
+    const api = { invoices: two(), invoice: vi.fn().mockResolvedValue(invoice), downloadLink: vi.fn().mockReturnValue(link.promise) };
+    const { f, el } = setup(InvoicesComponent, api);
+    await settle(f);
+    click(el, '.view');
+    await settle(f);
+    click(el, '.link');
+    click(el, '.link');
+    expect(api.downloadLink).toHaveBeenCalledTimes(1);
+    link.reject(new ApiError(503, 'links_unavailable'));
+    await settle(f);
+    expect(el.textContent).toContain('⟦invoices.error.links⟧');
+  });
+
+  it('saves the details once for a double submit, and says only the owner may', async () => {
+    const save = later<never>();
+    const api = { settings: vi.fn().mockRejectedValue(new ApiError(404, 'not_found')), saveSettings: vi.fn().mockReturnValue(save.promise) };
+    const { f, el } = setup(InvoiceSettingsComponent, api);
+    await settle(f);
+    submit(el);
+    submit(el);
+    expect(api.saveSettings).toHaveBeenCalledTimes(1);
+    save.reject(new ApiError(403, 'forbidden'));
+    await settle(f);
+    expect(el.textContent).toContain('⟦error.ownerOnly⟧');
+  });
+
+  it('shows the state code and GST rate of an invoice', async () => {
+    const full: Invoice = { ...invoice, seller: { ...invoice.seller, state_code: '24' } };
+    const api = { invoices: two(), invoice: vi.fn().mockResolvedValue(full) };
+    const { f, el } = setup(InvoicesComponent, api);
+    await settle(f);
+    click(el, '.view');
+    await settle(f);
+    const text = q(el, '.detail').textContent!.replace(/\s/g, '');
+    expect(text).toContain('⟦invoices.stateCode⟧24');
+    expect(text).toContain('⟦invoices.gstRate⟧3%');
+  });
+
+  it('says when there are no invoices or reports', async () => {
+    const a = setup(InvoicesComponent, { invoices: vi.fn().mockResolvedValue({ items: [] }) });
+    await settle(a.f);
+    expect(a.el.textContent).toContain('⟦invoices.empty⟧');
+    TestBed.resetTestingModule();
+    const b = setup(ReconciliationComponent, { reports: vi.fn().mockResolvedValue([]) });
+    await settle(b.f);
+    expect(b.el.textContent).toContain('⟦reconciliation.empty⟧');
+  });
+
+  it('explains a refused date range and a report that is gone', async () => {
+    const api = {
+      reports: vi.fn().mockResolvedValueOnce([report]).mockRejectedValue(new ApiError(400, 'bad_request')),
+      report: vi.fn().mockRejectedValue(new ApiError(404, 'not_found')),
+    };
+    const { f, el } = setup(ReconciliationComponent, api);
+    await settle(f);
+    click(el, '.reports .view');
+    await settle(f);
+    expect(el.textContent).toContain('⟦error.alreadyGone⟧');
+    submit(el);
+    await settle(f);
+    expect(el.textContent).toContain('⟦reconciliation.error.date⟧');
+  });
+
+  it('drops late report failures, and holds the button while the list loads', async () => {
+    const first = later<Report[]>();
+    const slowReport = later<Report>();
+    const slowVersions = later<Report[]>();
+    const api = {
+      reports: vi.fn().mockReturnValueOnce(first.promise).mockResolvedValue([report]),
+      report: vi.fn().mockReturnValueOnce(slowReport.promise).mockResolvedValue(detail),
+      versions: vi.fn().mockReturnValueOnce(slowVersions.promise).mockResolvedValue([report]),
+    };
+    const { f, el } = setup(ReconciliationComponent, api);
+    f.detectChanges();
+    expect(q<HTMLButtonElement>(el, 'button[type=submit]').disabled).toBe(true);
+    submit(el);
+    first.reject(other());
+    await settle(f);
+    expect(el.querySelector('.cs-error')).toBeNull();
+    expect(q<HTMLButtonElement>(el, 'button[type=submit]').disabled).toBe(false);
+    click(el, '.reports .view');
+    click(el, '.reports .view');
+    click(el, '.history');
+    click(el, '.history');
+    await settle(f);
+    slowReport.reject(other());
+    slowVersions.reject(other());
+    await settle(f);
+    expect(el.querySelector('.cs-error')).toBeNull();
+    expect(el.querySelector('.findings')).not.toBeNull();
+    expect(el.querySelectorAll('.versions li').length).toBe(1);
   });
 });

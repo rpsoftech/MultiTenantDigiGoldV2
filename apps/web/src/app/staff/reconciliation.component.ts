@@ -5,6 +5,7 @@ import { TranslatePipe } from '../i18n/translate.pipe';
 import { ErrorBannerComponent } from '../sections/customer/error-banner.component';
 import { InvoicesApi } from './invoices-api';
 import { Report } from './invoices-types';
+import { onlyCurrent } from './only-current';
 import { StaffNavComponent } from './staff-nav.component';
 import { staffPage } from './staff-page';
 
@@ -23,7 +24,7 @@ const KEYS = { not_found: 'error.alreadyGone', bad_request: 'reconciliation.erro
         <input id="rec-from" type="date" [value]="from()" (input)="from.set($any($event.target).value)" />
         <label for="rec-to">{{ 'reconciliation.to' | t }}</label>
         <input id="rec-to" type="date" [value]="to()" (input)="to.set($any($event.target).value)" />
-        <button type="submit">{{ 'reconciliation.show' | t }}</button>
+        <button type="submit" [disabled]="loading()">{{ 'reconciliation.show' | t }}</button>
       </form>
       <app-error-banner [messageKey]="page.error()" />
       @if (open(); as r) {
@@ -166,6 +167,7 @@ export class ReconciliationComponent {
   readonly items = signal<Report[] | null>(null);
   readonly open = signal<Report | null>(null);
   readonly versions = signal<{ date: string; items: Report[] } | null>(null);
+  readonly loading = signal(false);
   private readonly api = inject(InvoicesApi);
   readonly page = staffPage('/admin/reconciliation');
   private listed = 0;
@@ -181,20 +183,24 @@ export class ReconciliationComponent {
     return paise !== undefined ? formatPaise(paise) : mg !== undefined ? formatMg(mg) : '–';
   }
 
-  load(): Promise<void> {
+  async load(): Promise<void> {
     const n = ++this.listed;
-    return this.page.attempt(async () => {
+    const current = () => n === this.listed;
+    this.loading.set(true);
+    await this.page.attempt(() => onlyCurrent(current, async () => {
       const items = await this.api.reports(this.from(), this.to());
-      if (n === this.listed) this.items.set(items);
-    }, KEYS);
+      if (current()) this.items.set(items);
+    }), KEYS);
+    if (current()) this.loading.set(false);
   }
 
   view(uuid: string): Promise<void> {
     const n = ++this.shown;
-    return this.page.attempt(async () => {
+    const current = () => n === this.shown;
+    return this.page.attempt(() => onlyCurrent(current, async () => {
       const r = await this.api.report(uuid);
-      if (n === this.shown) this.open.set(r);
-    }, KEYS);
+      if (current()) this.open.set(r);
+    }), KEYS);
   }
 
   close(): void {
@@ -204,9 +210,10 @@ export class ReconciliationComponent {
 
   history(date: string): Promise<void> {
     const n = ++this.asked;
-    return this.page.attempt(async () => {
+    const current = () => n === this.asked;
+    return this.page.attempt(() => onlyCurrent(current, async () => {
       const items = await this.api.versions(date);
-      if (n === this.asked) this.versions.set({ date, items });
-    }, KEYS);
+      if (current()) this.versions.set({ date, items });
+    }), KEYS);
   }
 }
