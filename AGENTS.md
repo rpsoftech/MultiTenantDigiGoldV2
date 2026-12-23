@@ -104,7 +104,7 @@ A multitenant digital gold and e-commerce platform. One codebase serves every te
 
 ## Parallel work on issues
 
-- Run at most 3 work items at the same time. Each issue gets its own branch and its own worktree.
+- Run 5 work items at once, and never more than 7. Each issue gets its own branch and its own worktree.
 - Branch names are real and descriptive, never random numbers or tool names.
 - Before starting, look at all open issues. If several are small and closely related, solve them in one pull request and close all of them from it.
 - Open pull requests must not touch the same files. If two issues overlap, sequence them or merge them into one pull request.

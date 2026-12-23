@@ -143,6 +143,14 @@ for svc in api worker; do
   if printf '%s\n' "$blk" | grep -q 'AUTH_SECRET:' && printf '%s\n' "$blk" | grep -q 'DATABASE_ROLE:'; then
     ok "$svc gets AUTH_SECRET and DATABASE_ROLE"; else bad "$svc lacks AUTH_SECRET or DATABASE_ROLE"; fi
 done
+# With AUTH_SECRET set the api refuses to start without the code sender, and checks the provider the worker will use.
+for svc in api worker; do
+  blk=$(OTP_SENDER=provider NOTIFY_WHATSAPP_PROVIDER=whatsapp_cloud dc server config 2>/dev/null |
+    awk -v s="  $svc:" '$0==s{f=1;next} /^  [a-z]+:/{f=0} f' || true)
+  if printf '%s\n' "$blk" | grep -q 'OTP_SENDER: provider' &&
+    printf '%s\n' "$blk" | grep -q 'NOTIFY_WHATSAPP_PROVIDER: whatsapp_cloud'; then
+    ok "$svc gets the code sender settings"; else bad "$svc lacks OTP_SENDER or NOTIFY_WHATSAPP_PROVIDER"; fi
+done
 # AUTH_SECRET length (the api refuses under 32 characters) is checked on the sample value used here.
 if [ "${#AUTH_SECRET}" -ge 32 ]; then ok "sample AUTH_SECRET is long enough"; else bad "sample AUTH_SECRET shorter than 32"; fi
 
@@ -234,6 +242,9 @@ else ok "postgres tags match $pg_want"; fi
 # The 18 image keeps data under /var/lib/postgresql/<major>; the volume must mount the parent.
 if grep -q 'postgres_data:/var/lib/postgresql$' deploy/compose/compose.local.yml; then ok "postgres volume mount path"
 else bad "postgres volume must mount /var/lib/postgresql"; fi
+
+# --- staging database and redis (compose.data.yml) ---
+if bash deploy/tests/data-compose.sh; then ok "staging data compose"; else bad "staging data compose"; fi
 
 # --- backup folder (BACKUP_STORE=local) ---
 

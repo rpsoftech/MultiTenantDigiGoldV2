@@ -29,6 +29,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/server"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/sip"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenancy"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/vendorbuy"
 )
 
 // Core is what both processes share: configuration, logger, database pool and (optional) Redis.
@@ -168,6 +169,8 @@ type Worker struct {
 	Partitions *changelog.Partitions
 	// Shipper copies the change log to its encrypted archive (job changelog.ship). Nil when CHANGELOG_ARCHIVE is empty.
 	Shipper *changelog.Shipper
+	// VendorBuys buys dynamic price sales from the vendor (job vendor.orders).
+	VendorBuys *vendorbuy.Service
 	// Fraud runs the periodic fraud scan (job fraud.scan).
 	Fraud *fraud.Service
 	// Recon is the daily reconciliation job (job recon.daily).
@@ -184,6 +187,9 @@ func (w *Worker) Jobs() []string {
 	jobs := []string{"events.consume", "events.recover"}
 	if w.SIP != nil {
 		jobs = append(jobs, "sip.scheduler")
+	}
+	if w.VendorBuys != nil {
+		jobs = append(jobs, "vendor.orders")
 	}
 	if w.Partitions != nil {
 		jobs = append(jobs, "changelog.partitions")
@@ -245,6 +251,7 @@ func (c *Core) NewWorker() (*Worker, error) {
 	if w.SIP, err = c.newSIP(np); err != nil {
 		return nil, err
 	}
+	w.VendorBuys = newVendorBuys(cfg, c.Pool, tc, log)
 	w.Partitions = &changelog.Partitions{DB: c.Pool, Log: log, MonthsAhead: changelog.MonthsAhead}
 	if w.Shipper, err = newShipper(cfg, c.Pool, log); err != nil {
 		return nil, err

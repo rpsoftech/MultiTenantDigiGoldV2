@@ -1,6 +1,6 @@
 # Backups and tenant exports
 
-Issue #30. Two jobs of the worker protect and return data. Both write only ciphertext to one store.
+Issues #30 and #125. Two jobs of the worker protect and return data. Both write only ciphertext to one store.
 
 ## What is stored
 
@@ -18,6 +18,16 @@ another tenant does not open. The backup keys are their own set: not `SECRETS_KE
 
 Losing every master key loses every backup. Keep a copy of the keys somewhere that is neither the database server nor the
 backup server.
+
+## Where the objects go
+
+`BACKUP_STORE` picks the store. Keys, encryption and retention are the same in both.
+
+| `BACKUP_STORE` | Objects are kept in |
+|---|---|
+| empty | nowhere: backups and exports are off |
+| `local` | a folder of the server, see [the backup folder](#the-backup-folder) |
+| `s3` | a bucket of an S3 compatible store, see [the bucket](#the-bucket-backup_stores3) |
 
 ## The backup folder
 
@@ -41,16 +51,98 @@ worker.
   work through pipes, the dump and the zip are held in memory, and the store writes its temporary file next to the
   object, in the backup folder.
 
+## The bucket (`BACKUP_STORE=s3`)
+
+A copy that leaves the server. No folder is mounted, so `BACKUP_DIR` and `BACKUP_HOST_DIR` are not used.
+
+| Setting | Meaning |
+|---|---|
+| `BACKUP_S3_ENDPOINT` | `https://host[:port]`, no path. Empty: AWS in the region below. |
+| `BACKUP_S3_REGION` | Region the bucket is in, for example `ap-south-1`. Required. |
+| `BACKUP_S3_BUCKET` | Bucket name. Required. The platform never creates it. |
+| `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` | A key used for this bucket only. Required. |
+
+The api and the worker need the same settings. Credentials come from the environment only; they are not written to the
+log, and are removed from the text of store errors.
+
+**India only.** With `APP_ENV=production` the services refuse to start unless the region is one of `ap-south-1`,
+`ap-south-2` (AWS), `asia-south1`, `asia-south2` (Google Cloud Storage, through its S3 compatible interface),
+`ap-mumbai-1`, `ap-hyderabad-1` (Oracle Cloud) or `blr1` (DigitalOcean), the endpoint is https, and an
+`amazonaws.com` endpoint is the one of that region. This checks what you declared, not where the bytes are: with another
+company's endpoint, confirm the location of the bucket yourself. A region missing from the list is added in
+`apps/api/internal/changelog/archive/s3.go`. Only the test server has been used so far; try the chosen provider on
+staging first.
+
+**Set up the bucket** before the first deploy:
+
+1. Create it in India, with all public access blocked. Use one bucket per environment: the object names do not say
+   which environment wrote them.
+2. Turn **object versioning** on. A deleted or overwritten object then stays as an old version.
+3. Add a lifecycle rule that expires **non-current** versions after a period you choose (30 days is a reasonable start),
+   otherwise pruned hourly backups are paid for for ever. Never expire current versions: retention is the worker's job,
+   and yearly backups are kept for ever.
+4. Give the access key this policy and nothing else (replace `BUCKET`):
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    { "Effect": "Allow", "Action": ["s3:ListBucket"], "Resource": ["arn:aws:s3:::BUCKET"] },
+    { "Effect": "Allow", "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"], "Resource": ["arn:aws:s3:::BUCKET/*"] }
+  ]
+}
+```
+
+It has no `s3:DeleteObjectVersion` and no right over the versioning or lifecycle settings, so somebody who takes the
+server can hide backups behind delete markers or overwrite them, but cannot destroy the old versions before the
+lifecycle rule does. Restore those with a different, administrator key. `s3:ListBucket` is also what makes a missing
+object answer "not found" instead of "access denied". CI runs every store operation with exactly this policy, against
+the test server; the provider's own policy engine is not tested.
+
+Each object is uploaded in one request (the limit is 5 GiB) with a checksum. A failed upload is an `ALERT` and retention
+does not run, so older backups stay.
+
+**Moving from `local`:** nothing is copied for you. Copy `backups/` and `exports/` to the bucket under the same names (the
+name is part of the seal, so a renamed object does not open), then change `BACKUP_STORE` and restart.
+
+## A managed database
+
+`BACKUP_DATABASE_URL` needs, on any Postgres:
+
+- **A role with `BYPASSRLS`.** Every tenant table has row-level security *forced*, so being the owner of the tables is not
+  enough: `pg_dump` stops with `query would be affected by row-level security policy` and no backup is taken.
+  Only a superuser or a role that has `BYPASSRLS` itself can create such a role:
+
+  ```sql
+  CREATE ROLE digigold_backup LOGIN PASSWORD '...' BYPASSRLS;
+  GRANT pg_read_all_data TO digigold_backup;
+  ```
+
+- **A direct connection**, not a transaction pooler.
+- A server no newer than the worker's `pg_dump` (`deploy/postgres-version`).
+- **TLS.** `sslmode` and `sslrootcert` of the URL are passed on; other URL parameters are not. Use at least
+  `?sslmode=require`. To verify the server, use `sslmode=verify-full&sslrootcert=system` when its certificate comes from a
+  public CA. A provider's own CA file would have to be mounted into the worker, which the compose files do not do yet.
+
+**Check this before choosing a provider**, because it decides whether these backups work at all. Run the two statements
+above as the provider's admin user. Microsoft documents that the admin of an Azure flexible server can create
+`BYPASSRLS` roles from PostgreSQL 16. The AWS RDS and Google Cloud SQL pages we read do not say, and we have tried no
+managed service. Where the provider refuses, this job cannot back up the database: keep the provider's own snapshots
+and point in time recovery (worth keeping in any case) and raise it before going live.
+
+The scratch database needs no special role: it only has to be owned by the role in `BACKUP_SCRATCH_DATABASE_URL`.
+
 ## Database backups (`backup.run`)
 
-Needs `BACKUP_STORE`, `BACKUP_DIR`, `BACKUP_MASTER_KEYS` and `BACKUP_DATABASE_URL`.
+Needs `BACKUP_STORE` with its settings, `BACKUP_MASTER_KEYS` and `BACKUP_DATABASE_URL`.
 
 - Every 10 minutes the job looks at the current UTC hour, month and year. For each tier whose object is missing it takes one
   `pg_dump` (custom format) and writes it under every missing key. A second run in the same hour does nothing, so any
   number of workers is safe.
 - Retention runs only after every write of the run succeeded, so a store that fails never costs the old backups.
-- `BACKUP_DATABASE_URL` must be a role that sees every row: the owner or a role with `BYPASSRLS`. The application role
-  is held back by row-level security and would dump empty tables. The worker image carries `pg_dump` and `pg_restore`
+- `BACKUP_DATABASE_URL` must be a role that sees every row: a superuser or a role with `BYPASSRLS`. Row-level security is
+  forced on the tenant tables, so the table owner is not enough, and `pg_dump` fails for any other role (see
+  [a managed database](#a-managed-database)). The worker image carries `pg_dump` and `pg_restore`
   (`postgresql18-client`, the major version of `deploy/postgres-version`).
 
 ### Restore test
@@ -60,15 +152,16 @@ under the name it has), runs `pg_restore --list` and restores it into `BACKUP_SC
 `ALERT backup restore test failed` log line and is tried again at the next tick. Without the scratch URL the backups are
 taken but the restore test is off (a warning says so at start).
 
-The scratch database must be an empty database used only for this. The worker refuses a scratch URL equal to the live one,
-and the restore uses `--clean --if-exists`, so never point it at anything you want to keep.
+The scratch database must be a database used only for this, owned by the role in the URL. The worker refuses a scratch URL
+equal to the live one, and it **drops every schema** of the scratch database before each restore, so never point it at
+anything you want to keep. It compares the text of the URLs only: a second address of the live database is not caught.
 
 To restore by hand: read the object, open it with the master keys (`backup.OpenBlob`, aad `backup:backup:platform:<key>`),
 write the bytes to a file and run `pg_restore --dbname <new database> file`.
 
 ## Tenant exports (`export.run`)
 
-Needs `BACKUP_STORE`, `BACKUP_DIR` and `BACKUP_MASTER_KEYS`; links also need `BACKUP_LINK_SECRET`.
+Needs `BACKUP_STORE` with its settings and `BACKUP_MASTER_KEYS`; links also need `BACKUP_LINK_SECRET`.
 
 - **Nightly:** every active tenant gets one export per IST day, queued by the first tick after 01:00 IST. The row is unique
   per tenant and day (`idempotency_key = nightly-YYYY-MM-DD`), so running the job again changes nothing.
@@ -105,4 +198,4 @@ Needs `BACKUP_STORE`, `BACKUP_DIR` and `BACKUP_MASTER_KEYS`; links also need `BA
   store (see open questions in the pull request).
 - The tables of one export are read in one transaction but not at one snapshot: a row written while the export runs can
   appear in one table and not in a related one. The ledger is append-only, so replaying it gives balances anyway.
-- Only the `local` store exists. The "separate server" is whatever is mounted at `BACKUP_HOST_DIR` on the server.
+- With `local`, the "separate server" is whatever is mounted at `BACKUP_HOST_DIR` on the server.

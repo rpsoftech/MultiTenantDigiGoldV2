@@ -1,7 +1,10 @@
 package config
 
 import (
+	"bytes"
+	"fmt"
 	"log/slog"
+	"strings"
 	"testing"
 	"time"
 )
@@ -75,5 +78,24 @@ func TestLoadWorkerSettings(t *testing.T) {
 	cfg, err = LoadFrom(lookup(map[string]string{"DATABASE_URL": "postgres://x", "WORKER_HTTP_ADDR": ":9100", "SIP_PROVIDER": "FAKE", "EVENTS_REDIS_PREFIX": "stg:"}))
 	if err != nil || cfg.WorkerAddr != ":9100" || cfg.SIPProvider != "fake" || cfg.EventsPrefix != "stg:" {
 		t.Fatalf("overrides: %v %+v", err, cfg)
+	}
+}
+
+func TestBackupKeysNeverPrint(t *testing.T) {
+	const id, secret = "AKIDVERYSECRETID", "very-secret-access-key-value"
+	cfg, err := LoadFrom(lookup(map[string]string{
+		"DATABASE_URL": "postgres://x", "BACKUP_S3_BUCKET": "the-bucket",
+		"BACKUP_S3_ACCESS_KEY_ID": id, "BACKUP_S3_SECRET_ACCESS_KEY": secret,
+	}))
+	if err != nil || cfg.Backup.S3.SecretAccessKey != secret || cfg.Backup.S3.AccessKeyID != id {
+		t.Fatalf("keys not loaded: %v", err)
+	}
+	var out bytes.Buffer
+	for _, h := range []slog.Handler{slog.NewJSONHandler(&out, nil), slog.NewTextHandler(&out, nil)} {
+		slog.New(h).Info("x", "s3", cfg.Backup.S3, "backup", cfg.Backup, "cfg", cfg)
+	}
+	fmt.Fprintf(&out, "%v %+v %#v %s", cfg.Backup.S3, cfg, cfg.Backup, cfg.Backup.S3)
+	if s := out.String(); strings.Contains(s, id) || strings.Contains(s, secret) || !strings.Contains(s, "the-bucket") {
+		t.Fatalf("keys printed or bucket lost: %s", s)
 	}
 }

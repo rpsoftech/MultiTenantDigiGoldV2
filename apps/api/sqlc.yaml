@@ -191,3 +191,10 @@ sql:
         <<: *go
         package: pageconfigdb
         out: internal/pageconfig/pageconfigdb
+  - <<: *area
+    queries: internal/vendorbuy/queries
+    gen:
+      go:
+        <<: *go
+        package: vendorbuydb
+        out: internal/vendorbuy/vendorbuydb
