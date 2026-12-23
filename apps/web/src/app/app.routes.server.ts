@@ -3,6 +3,7 @@ import { invoiceServerRoutes } from './staff/invoices.routes';
 import { customerExtraServerRoutes } from './customer-extra/customer-extra.routes';
 import { counterServerRoutes } from './staff/counter.routes';
 import { integrationServerRoutes } from './staff/integrations.routes';
+import { pageConfigServerRoutes } from './staff/page-config.routes';
 import { staffSupportServerRoutes } from './staff/support.routes';
 import { shopServerRoutes } from './staff/shop.routes';
 
@@ -13,6 +14,7 @@ export const serverRoutes: ServerRoute[] = [
   { path: 'admin/pricing', renderMode: RenderMode.Client },
   { path: 'admin/fraud', renderMode: RenderMode.Client },
   ...integrationServerRoutes,
+  ...pageConfigServerRoutes,
   ...invoiceServerRoutes,
   { path: 'admin/password', renderMode: RenderMode.Client },
   ...staffSupportServerRoutes,

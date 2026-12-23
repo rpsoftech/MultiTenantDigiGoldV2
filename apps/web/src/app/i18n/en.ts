@@ -1,3 +1,4 @@
+import { EN_PAGECONFIG } from './en.pageconfig';
 import { EN_INVOICES } from './en.invoices';
 import { CUSTOMER_EXTRA_EN } from './en.customer-extra';
 import { EN_SHOP } from './en.shop';
@@ -31,6 +32,7 @@ export const EN: Record<string, string> = {
   'admin.published': 'Published.',
   'admin.rolledBack': 'Rolled back.',
   'admin.error': 'Something went wrong.',
+  ...EN_PAGECONFIG,
 };
 
 Object.assign(EN, {
