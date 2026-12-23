@@ -55,8 +55,8 @@ export class StaffApi {
     return this.call<PricingSettings>('PUT', `/v1/admin/pricing/${metal}`, { base_updated_at: base, ...values });
   }
 
-  /** A signed in call. A 401 refreshes the tokens once and retries, then signs out. */
-  private async call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  /** A signed in call. A 401 refreshes the tokens once and retries, then signs out. Other staff services use it too. */
+  async call<T>(method: string, path: string, body?: unknown): Promise<T> {
     try {
       return await this.send<T>(method, path, body, true);
     } catch (e) {
