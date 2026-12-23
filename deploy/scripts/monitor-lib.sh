@@ -11,9 +11,12 @@
 #   ALERT_REPEAT_CRITICAL       seconds between repeats while it stays critical (default 3600).
 #   ALERT_REPEAT_WARNING        the same for warnings (default 86400).
 #   STATE_DIR                   where alert state is kept (default /var/tmp/digigold-monitor-<script>).
+#   MONITOR_HEARTBEAT_URL       optional. Called after each run that could deliver its messages, so that a service
+#                               elsewhere notices a monitor that stopped. It is a secret and is never printed.
 
 # The exit code of the script that sources this file.
 MONITOR_FAILED=0
+MONITOR_UNSENT=0
 
 monitor_die() {
   echo "monitor: $*" >&2
@@ -63,6 +66,7 @@ monitor_send() { # args: severity text
   fi
   echo "monitor: the chat webhook did not accept the message" >&2
   MONITOR_FAILED=1
+  MONITOR_UNSENT=1
   return 1
 }
 
@@ -107,6 +111,16 @@ monitor_fail() { # args: key alert-id critical|warning message
     fi
   fi
   printf '%s %s %s\n' "$fails" "$last" "$sent" > "$file"
+}
+
+# The end of a run. No heartbeat when a message was refused: the silence then reports what the chat cannot.
+monitor_finish() {
+  if [[ -n "${MONITOR_HEARTBEAT_URL:-}" ]] && ((MONITOR_UNSENT == 0)); then
+    printf 'url = "%s"\n' "$MONITOR_HEARTBEAT_URL" \
+      | curl -sS --fail -o /dev/null --max-time 10 --retry 2 --config - 2> /dev/null \
+      || echo "monitor: heartbeat not sent" >&2
+  fi
+  exit "$MONITOR_FAILED"
 }
 
 monitor_test_alert() {

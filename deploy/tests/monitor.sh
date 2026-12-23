@@ -10,7 +10,7 @@ bad() { echo "FAIL $*" >&2; fail=1; }
 # The caller's settings must not reach the scripts under test.
 unset ALERT_WEBHOOK_URL ALERT_WEBHOOK_CRITICAL_URL ALERT_WEBHOOK_FIELD ALERT_NAME ALERT_AFTER \
   ALERT_REPEAT_CRITICAL ALERT_REPEAT_WARNING STATE_DIR CHECK_URLS CERT_HOSTS CERT_WARN_DAYS CERT_CRIT_DAYS \
-  CHECK_TIMEOUT CHECK_CA_FILE DISK_PATHS DISK_WARN_PERCENT DISK_CRIT_PERCENT MEM_WARN_PERCENT MEM_CRIT_PERCENT \
+  CHECK_TIMEOUT CHECK_CA_FILE MONITOR_HEARTBEAT_URL DISK_PATHS DISK_WARN_PERCENT DISK_CRIT_PERCENT MEM_WARN_PERCENT MEM_CRIT_PERCENT \
   MEMINFO CONTAINERS
 
 tmp="$(mktemp -d)"
@@ -30,6 +30,11 @@ cat > "$tmp/bin/curl" <<'SHIM'
 if [[ " $* " == *" --config - "* ]]; then
   url="$(sed -n 's/^url = "\(.*\)"$/\1/p')"
   echo "$*" >> "$FAKE_DIR/args"
+  if [[ " $* " != *" --data "* ]]; then
+    [[ -z "${FAKE_PING_DOWN:-}" ]] || exit 22
+    echo "$url" >> "$FAKE_DIR/pings"
+    exit 0
+  fi
   [[ -z "${FAKE_WEBHOOK_DOWN:-}" ]] || exit 22
   while (($#)); do
     if [[ "$1" == --data ]]; then echo "$url $2" >> "$FAKE_DIR/sent"; fi
@@ -54,11 +59,19 @@ SHIM
 cat > "$tmp/bin/df" <<'SHIM'
 #!/usr/bin/env bash
 [[ "${!#}" != /nonexistent ]] || exit 1
+if [[ "$1" == -Pi ]]; then
+  printf 'Filesystem Inodes IUsed IFree IUse%% Mounted on\n/dev/x 100 1 99 %s /\n' "${FAKE_INODES:-10%}"
+  exit 0
+fi
 printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/x 100 1 99 %s%% /\n' "${FAKE_DISK:-10}"
 SHIM
 cat > "$tmp/bin/docker" <<'SHIM'
 #!/usr/bin/env bash
 [[ -z "${FAKE_DOCKER_DOWN:-}" ]] || exit 1
+if [[ "$1" == inspect ]]; then
+  echo "${FAKE_RESTARTS:-0}"
+  exit 0
+fi
 cat "$FAKE_DIR/containers"
 SHIM
 chmod +x "$tmp/bin/"*
@@ -69,12 +82,13 @@ meminfo() { printf 'MemTotal: 1000 kB\nMemFree: 1 kB\nMemAvailable: %s kB\n' "$1
 healthy() {
   local s
   : > "$tmp/containers"
-  for s in api web worker rates vendor; do echo "digigold/$s|running|Up 2 hours (healthy)" >> "$tmp/containers"; done
+  for s in api web worker rates vendor; do echo "digigold/$s|running|Up 2 hours (healthy)|id-$s" >> "$tmp/containers"; done
 }
 reset() {
   rm -rf "$tmp/state"
   : > "$tmp/sent"
   : > "$tmp/args"
+  : > "$tmp/pings"
   meminfo 500
   healthy
 }
@@ -235,7 +249,59 @@ reset
 FAKE_DOCKER_DOWN=1 run host
 expect "docker down: one alert" 1 1
 has "docker down text" 'docker does not answer'
+# A crash loop that looks fine at the moment of every check.
+reset
+CONTAINERS=digigold/api FAKE_RESTARTS=4 run host
+expect "first sight of a container: its old restarts are not news" 0 0
+CONTAINERS=digigold/api FAKE_RESTARTS=6 run host
+expect "restarted since the last run" 1 1
+has "restart text" '[CRITICAL] box: service digigold/api restarted 2 time(s) since the last check'
+CONTAINERS=digigold/api FAKE_RESTARTS=6 run host
+expect "restarts stopped: recovered" 0 2
+sed -i 's/id-api/id-new/' "$tmp/containers"
+CONTAINERS=digigold/api FAKE_RESTARTS=9 run host
+expect "a new container starts from its own count" 0 2
+
+# --- inodes ---
+reset
+FAKE_INODES=85% run host
+expect "inodes 85%: warning" 1 1
+has "inode warning" '[WARNING] box: inodes of / are 85% used (runbook: docs/monitoring.md#alert-disk)'
+FAKE_INODES=95% run host
+has "inodes 95%: critical" '[CRITICAL] box: inodes of / are 95% used'
+reset
+FAKE_INODES=- run host
+expect "no inode figure: not an alert" 0 0
 unset ALERT_AFTER
+
+# --- the monitor's own heartbeat ---
+beat="https://beat.example.test/BEAT-TOKEN"
+pings() { grep -cxF "$beat" "$tmp/pings" || true; }
+for script in external host; do
+  reset
+  MONITOR_HEARTBEAT_URL="$beat" run "$script"
+  if [[ "$code" == 0 && "$(pings)" == 1 ]]; then ok "$script: a run calls the heartbeat"
+  else bad "$script: exit $code, pings $(pings)"; fi
+  if grep -q BEAT-TOKEN "$tmp/args" "$tmp/out"; then bad "$script: heartbeat address in arguments or output"
+  else ok "$script: heartbeat address stays private"; fi
+done
+reset
+ALERT_AFTER=1 FAKE_DISK=95 MONITOR_HEARTBEAT_URL="$beat" run host
+if [[ "$(pings)" == 1 && "$(sent)" == 1 ]]; then ok "a failed check still calls the heartbeat"
+else bad "failed check: pings $(pings), sent $(sent)"; fi
+reset
+ALERT_AFTER=1 FAKE_DISK=95 FAKE_WEBHOOK_DOWN=1 MONITOR_HEARTBEAT_URL="$beat" run host
+if [[ "$(pings)" == 0 ]]; then ok "refused alert: no heartbeat"; else bad "heartbeat sent although the alert was refused"; fi
+reset
+FAKE_PING_DOWN=1 MONITOR_HEARTBEAT_URL="$beat" run host
+expect "heartbeat service down: checks still pass" 0 0
+if grep -q 'heartbeat not sent' "$tmp/out"; then ok "failed heartbeat is logged"; else bad "failed heartbeat not logged"; fi
+reset
+MONITOR_HEARTBEAT_URL="$beat" run host --test-alert
+if [[ "$(pings)" == 0 ]]; then ok "test message: no heartbeat"; else bad "test message called the heartbeat"; fi
+reset
+run host
+if [[ ! -s "$tmp/pings" ]]; then ok "no address: no heartbeat"; else bad "heartbeat without an address"; fi
 
 # --- files ---
 # Every alert id the scripts can send has a runbook.
@@ -246,8 +312,16 @@ else bad "alert ids: $ids"; fi
 for id in $ids; do
   if grep -qx "## Alert: $id" docs/monitoring.md; then ok "runbook for $id"; else bad "no runbook for $id"; fi
 done
+# Alerts raised by the dead man service have runbooks too, and every runbook has a severity rule.
+for id in heartbeat monitor; do
+  if grep -qx "## Alert: $id" docs/monitoring.md; then ok "runbook for $id"; else bad "no runbook for $id"; fi
+done
+for id in $(sed -n 's/^## Alert: //p' docs/monitoring.md | tr -d '\r'); do
+  if grep -q "^| \[$id\](#alert-$id) |" docs/monitoring.md; then ok "severity rule for $id"
+  else bad "no severity rule for $id"; fi
+done
 for f in deploy/monitor/*.env.example; do
-  if grep -qx 'ALERT_WEBHOOK_URL=' "$f" && bash -n "$f"; then ok "$f"; else bad "$f: syntax, or a webhook is filled in"; fi
+  if grep -qx 'ALERT_WEBHOOK_URL=' "$f" && grep -qx 'MONITOR_HEARTBEAT_URL=' "$f" && bash -n "$f"; then ok "$f"; else bad "$f: syntax, or a webhook is filled in"; fi
 done
 for f in deploy/scripts/monitor-external.sh deploy/scripts/monitor-host.sh deploy/tests/monitor.sh; do
   if [[ "$(git ls-files -s "$f" | awk '{print $1}')" == 100755 ]]; then ok "$f is executable in git"
