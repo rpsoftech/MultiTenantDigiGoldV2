@@ -5,12 +5,6 @@
 }
 
 :80 {
-	handle /v1/* {
-		reverse_proxy api:8080 {
-			header_up Host {host}
-		}
-	}
-
 	handle /api/* {
 		reverse_proxy api:8080 {
 			header_up Host {host}

@@ -24,13 +24,6 @@
 		-Server
 	}
 
-	# The web app calls /v1 on its own domain.
-	handle /v1/* {
-		reverse_proxy 127.0.0.1:8080 {
-			header_up Host {host}
-		}
-	}
-
 	# The api resolves the tenant from the Host header, so pass it through.
 	handle /api/* {
 		reverse_proxy 127.0.0.1:8080 {

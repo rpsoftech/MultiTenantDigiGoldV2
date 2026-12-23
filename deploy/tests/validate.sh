@@ -204,13 +204,12 @@ for var in BIND_ADDRESS API_PORT WEB_PORT; do
 done
 if grep -qE '^(ACME_EMAIL|ACME_CA|TLS_ASK_URL)=' .env.example; then bad ".env.example keeps proxy-only settings"
 else ok ".env.example has no proxy-only settings"; fi
-# The sample proxy config routes /api/* and /v1/* to the api and the rest to web, keeps Host and asks before issuing.
+# The sample proxy config routes /api/* to the api and the rest to web, keeps Host and asks before issuing.
 sample=deploy/caddy/Caddyfile.server.example
 # shellcheck disable=SC2016 # the sample text is matched as written
 if grep -A2 'handle /api/\*' "$sample" | grep -q 'reverse_proxy 127.0.0.1:8080' \
-  && grep -A2 'handle /v1/\*' "$sample" | grep -q 'reverse_proxy 127.0.0.1:8080' \
   && grep -q 'reverse_proxy 127.0.0.1:4000' "$sample" \
-  && [ "$(grep -c 'header_up Host {host}' "$sample")" -eq 3 ] \
+  && [ "$(grep -c 'header_up Host {host}' "$sample")" -eq 2 ] \
   && grep -q 'ask http://127.0.0.1:8080/internal/tls/ask?token={$TLS_ASK_TOKEN}' "$sample" \
   && grep -q 'on_demand$' "$sample"; then ok "sample proxy config routes and asks"
 else bad "sample proxy config"; fi
