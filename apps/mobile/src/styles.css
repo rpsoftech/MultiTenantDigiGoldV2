@@ -29,6 +29,46 @@ footer {
 footer.v-simple {
   text-align: center;
 }
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.75rem 1.5rem;
+  border-bottom: 1px solid #ddd;
+}
+nav button[aria-current='page'] {
+  background: var(--primary);
+  color: #fff;
+}
+button,
+input,
+select {
+  font: inherit;
+  min-height: 2.75rem;
+  padding: 0 0.9rem;
+}
+section.screen {
+  padding: 1rem 1.5rem 2rem;
+}
+.screen form label {
+  display: block;
+  margin-bottom: 1rem;
+}
+.screen form input,
+.screen form select {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 0.25rem;
+}
+output {
+  display: block;
+  font-size: 2rem;
+  letter-spacing: 0.3em;
+}
+[hidden] {
+  display: none !important;
+}
 #app > p,
 #app > button {
   display: block;
