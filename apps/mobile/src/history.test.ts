@@ -65,7 +65,7 @@ describe('invoice from the history', () => {
   });
 
   it('says why the shop cannot make one', async () => {
-    const { root, find } = await open([[409, { error: { code: 'not_invoiceable' } }]]);
+    const { root, find } = await open([[422, { error: { code: 'not_invoiceable' } }]]);
     find('Get invoice')[0]!.click();
     await vi.waitFor(() => expect(root.textContent).toContain('No invoice can be made for this entry.'));
   });

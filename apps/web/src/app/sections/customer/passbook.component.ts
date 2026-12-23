@@ -54,6 +54,9 @@ const INVOICE_KEYS: Record<string, string> = {
                           {{ 'myInvoices.issue' | t }}
                         </button>
                       }
+                      @if (refused()?.transaction === tx) {
+                        <span role="alert">{{ refused()!.key | t }}</span>
+                      }
                     }
                   </td>
                   <td>{{ 'metal.' + e.metal | t }}</td>
@@ -84,6 +87,8 @@ export class PassbookSectionComponent implements OnInit {
   readonly invoices = signal<Record<string, string>>({});
   readonly mg = formatMg;
   readonly money = formatPaise;
+  /** Why the last invoice was not made. It shows in its own row, which may be far below the top. */
+  readonly refused = signal<{ transaction: string; key: string } | null>(null);
   private readonly api = inject(VAULT_API);
   private readonly documents = inject(CustomerExtraApi);
   private readonly browser = isBrowser();
@@ -119,12 +124,12 @@ export class PassbookSectionComponent implements OnInit {
   async invoice(transaction: string): Promise<void> {
     if (this.invoicing()) return;
     this.invoicing.set(true);
-    this.error.set(null);
+    this.refused.set(null);
     try {
       const { number } = await this.documents.issueInvoice(transaction);
       this.invoices.update((all) => ({ ...all, [transaction]: number }));
     } catch (e) {
-      this.error.set((e instanceof ApiError && INVOICE_KEYS[e.code]) || errorKey(e));
+      this.refused.set({ transaction, key: (e instanceof ApiError && INVOICE_KEYS[e.code]) || errorKey(e) });
     } finally {
       this.invoicing.set(false);
     }

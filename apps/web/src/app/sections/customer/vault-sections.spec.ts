@@ -223,7 +223,9 @@ describe('passbook invoices', () => {
     const { f, seen } = open(issue);
     const el = await settle(f);
     expect(el.querySelectorAll('button.get-invoice').length).toBe(1);
-    el.querySelector<HTMLButtonElement>('button.get-invoice')!.click();
+    const ask = el.querySelector<HTMLButtonElement>('button.get-invoice')!;
+    ask.click();
+    ask.click();
     await settle(f);
     expect(issue).toHaveBeenCalledExactlyOnceWith('t1');
     const link = el.querySelector('tbody tr a')!;
@@ -238,7 +240,7 @@ describe('passbook invoices', () => {
     const el = await settle(f);
     el.querySelector<HTMLButtonElement>('button.get-invoice')!.click();
     await settle(f);
-    expect(el.textContent).toContain('⟦error.invoiceNotConfigured⟧');
+    expect(el.querySelector('tbody tr [role=alert]')!.textContent).toContain('⟦error.invoiceNotConfigured⟧');
     expect(el.querySelector<HTMLButtonElement>('button.get-invoice')!.disabled).toBe(false);
   });
 });
