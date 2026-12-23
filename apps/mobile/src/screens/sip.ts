@@ -20,14 +20,16 @@ async function plans(context: Context, line: HTMLElement, reload: () => void): P
     const act = (action: 'pause' | 'resume' | 'cancel', label: string) => {
       const node = button(doc, t(label), async () => {
         if (action === 'cancel' && !doc.defaultView?.confirm(t('sip.confirmCancel'))) return;
-        node.disabled = true;
+        // One change to a plan at a time: its other buttons wait too.
+        const card = [...(node.parentElement?.querySelectorAll('button') ?? [])];
+        for (const other of card) other.disabled = true;
         line.textContent = '';
         try {
           // The server answers the same when the plan is already in that state, so a retry is safe.
           await api.authed(`/v1/sips/${encodeURIComponent(plan.uuid)}/${action}`, { method: 'POST' });
           reload();
         } catch (error) {
-          node.disabled = false;
+          for (const other of card) other.disabled = false;
           fail(context, line, error);
         }
       });

@@ -1,4 +1,3 @@
-import { ApiError } from '../api';
 import { button, element, field, form } from '../dom';
 import { t } from '../i18n';
 import { Context, message, notice } from './context';
@@ -10,16 +9,17 @@ export function signIn(context: Context, done: () => void): HTMLElement {
   root.className = 'screen';
   const line = notice(doc);
   // A wrong code is a 401 from the sign in routes. It is not a session that ended.
-  const explain = (error: unknown) =>
-    (line.textContent = error instanceof ApiError && error.code === 'invalid_code' ? t('error.code') : message(error));
+  const explain = (error: unknown) => (line.textContent = message(error));
 
   const askPhone = () => {
     const phone = field(doc, 'phone', 'signIn.phone', { type: 'tel', autocomplete: 'tel', maxlength: '15' });
     const entry = form(doc, [phone.label], t('signIn.send'), async () => {
       line.textContent = '';
+      // The code goes to this number, whatever is typed while it is being sent.
+      const number = phone.input.value.trim();
       try {
-        await api.requestCode(phone.input.value.trim());
-        askCode(phone.input.value.trim());
+        await api.requestCode(number);
+        askCode(number);
       } catch (error) {
         explain(error);
       }

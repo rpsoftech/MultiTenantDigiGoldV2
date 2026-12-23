@@ -63,10 +63,12 @@ export const withdraw: View = (context) => {
       intents.withdraw.done();
       quantity.input.value = '';
       if (made.otp) {
+        const until = when(made.expires_at);
         code.replaceChildren(
           element(doc, 'h3', t('withdraw.code')),
           element(doc, 'output', made.otp),
-          element(doc, 'p', `${t('withdraw.show')} ${when(made.expires_at)}`),
+          element(doc, 'p', t('withdraw.show')),
+          ...(until ? [element(doc, 'p', `${t('withdraw.until')} ${until}`)] : []),
         );
       } else {
         line.textContent = t('withdraw.sent');

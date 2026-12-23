@@ -18,7 +18,6 @@ if (!tenantId || !apiOrigin) {
   const nativeFetch: typeof fetch = (url, init) => globalThis.fetch(url, init);
   const app = new App(root, new Api({ apiOrigin, tenantId, fetch: nativeFetch, store: Preferences }));
   void bootstrap({
-
     cache: new ConfigCache(Preferences, tenantId),
     fetchConfig: () => fetchPageConfig({ apiOrigin, tenantId, fetch: nativeFetch }),
     show: (screen) => app.show(screen),

@@ -75,6 +75,26 @@ describe('customer screens', () => {
     expect(server.sent('POST', '/v1/auth/customer/otp/verify')[1]!.body).toEqual({ phone: '9000000001', otp: '123456' });
   });
 
+  it('asks for the code for the number it sent it to', async () => {
+    const { root, server } = start(
+      {
+        'POST /v1/auth/customer/otp/request': [[202, {}]],
+        'POST /v1/auth/customer/otp/verify': [[200, { access_token: 'a', refresh_token: 'r' }]],
+      },
+      memoryStore(),
+    );
+    await tap(root, 'Balance');
+    await sees(root, 'Mobile number');
+    type(root, 'phone', '9000000001');
+    submit(root);
+    type(root, 'phone', '9000000002');
+    await sees(root, 'Code sent to your mobile');
+    type(root, 'otp', '123456');
+    submit(root);
+    await vi.waitFor(() => expect(server.sent('POST', '/v1/auth/customer/otp/verify')).toHaveLength(1));
+    expect(server.sent('POST', '/v1/auth/customer/otp/verify')[0]!.body).toEqual({ phone: '9000000001', otp: '123456' });
+  });
+
   it('goes back to the sign in when the session is over', async () => {
     const { root } = start({
       'GET /v1/wallet/balance': [[401, {}]],
@@ -93,6 +113,7 @@ describe('customer screens', () => {
     await tap(root, 'History');
     await sees(root, 'Bought at the shop');
     await tap(root, 'Show older');
+    expect(button(root, 'Show older').disabled).toBe(true);
     await sees(root, 'Withdrawal');
     expect(root.querySelectorAll('li')).toHaveLength(2);
     expect(text(root)).not.toContain('Show older');
@@ -159,6 +180,20 @@ describe('customer screens', () => {
     await vi.waitFor(() => expect(server.sent('POST', '/v1/sips/p1/cancel')).toHaveLength(1));
   });
 
+  it('holds the other buttons of a plan while one change is being made', async () => {
+    const plan = { uuid: 'p1', metal: 'gold', amount_paise: 10000, frequency: 'daily', status: 'active' };
+    const { root } = start({
+      'GET /v1/sips': [[200, { sips: [plan] }]],
+      'POST /v1/sips/p1/pause': [[500, {}]],
+    });
+    await tap(root, 'SIP');
+    await tap(root, 'Pause');
+    expect(button(root, 'Cancel plan').disabled).toBe(true);
+    await sees(root, 'Something went wrong');
+    expect(button(root, 'Cancel plan').disabled).toBe(false);
+    expect(button(root, 'Pause').disabled).toBe(false);
+  });
+
   it('asks to withdraw and shows the code once', async () => {
     const { root, server, store } = start({
       'GET /v1/withdrawals': [noRequests],
@@ -176,6 +211,7 @@ describe('customer screens', () => {
     await vi.waitFor(() => expect(button(root, 'Get a code').disabled).toBe(false));
     submit(root);
     await sees(root, '482913');
+    expect(text(root)).toContain('Valid until 2 Jan 2026');
     expect(server.sent('POST', '/v1/withdrawals')[1]!.body).toEqual({ metal: 'gold', quantity_mg: 1250, payout_type: 'coin' });
     expect([...store.data.values()].join()).not.toContain('482913');
     await tap(root, 'Home');
@@ -203,6 +239,46 @@ describe('customer screens', () => {
     expect(text(root)).toContain('Use the code sent to your mobile.');
   });
 
+  it('drops the idempotency keys on sign out', async () => {
+    const { root, server } = start({
+      'GET /v1/withdrawals': [noRequests],
+      'GET /v1/sips': [noPlans],
+      'POST /v1/withdrawals': [null],
+      'POST /v1/sips': [null],
+      'POST /v1/auth/logout': [[204, null]],
+      'POST /v1/auth/customer/otp/request': [[202, {}]],
+      'POST /v1/auth/customer/otp/verify': [[200, { access_token: 'a2', refresh_token: 'r2' }]],
+    });
+    const forms = [
+      { tab: 'Withdraw', field: 'grams', path: '/v1/withdrawals' },
+      { tab: 'SIP', field: 'amount', path: '/v1/sips' },
+    ];
+    const attempt = async ({ tab, field, path }: (typeof forms)[number], count: number) => {
+      await tap(root, tab);
+      await vi.waitFor(() => expect(root.querySelector(`[name="${field}"]`)).not.toBeNull());
+      type(root, field, '1');
+      submit(root);
+      await vi.waitFor(() => expect(server.sent('POST', path)).toHaveLength(count));
+      await settle();
+    };
+    for (const f of forms) await attempt(f, 1);
+    await tap(root, 'Sign out');
+    await vi.waitFor(() => expect(text(root)).not.toContain('Sign out'));
+    await tap(root, 'Balance');
+    await sees(root, 'Mobile number');
+    type(root, 'phone', '9000000002');
+    submit(root);
+    await sees(root, 'Code sent to your mobile');
+    type(root, 'otp', '123456');
+    submit(root);
+    await sees(root, 'Sign out');
+    for (const f of forms) await attempt(f, 2);
+    for (const { path } of forms) {
+      const [before, after] = server.sent('POST', path).map((c) => c.headers['idempotency-key']);
+      expect(after).not.toBe(before);
+    }
+  });
+
   it('sends one request for a double tap', async () => {
     const { root, server } = start({ 'GET /v1/withdrawals': [noRequests], 'POST /v1/withdrawals': [[201, { otp: '111111' }]] });
     await tap(root, 'Withdraw');
@@ -211,6 +287,8 @@ describe('customer screens', () => {
     submit(root);
     submit(root);
     await sees(root, '111111');
+    // The answer named no expiry, so none is promised.
+    expect(text(root)).not.toContain('Valid until');
     expect(server.sent('POST', '/v1/withdrawals')).toHaveLength(1);
   });
 

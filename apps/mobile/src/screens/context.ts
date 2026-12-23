@@ -59,13 +59,20 @@ export function fail(context: Context, into: HTMLElement, error: unknown): void 
   into.textContent = message(error);
 }
 
+/** The latest load of each element, so that a slow earlier one cannot overwrite it. */
+const latest = new WeakMap<HTMLElement, number>();
+
 /** Fills `into` with what `load` makes, with a loading line meanwhile and another try when it fails. */
 export async function fill(context: Context, into: HTMLElement, load: () => Promise<Node[]>): Promise<void> {
   const { doc } = context;
+  const turn = (latest.get(into) ?? 0) + 1;
+  latest.set(into, turn);
   into.replaceChildren(element(doc, 'p', t('common.loading')));
   try {
-    into.replaceChildren(...(await load()));
+    const nodes = await load();
+    if (latest.get(into) === turn) into.replaceChildren(...nodes);
   } catch (error) {
+    if (latest.get(into) !== turn) return;
     const line = notice(doc);
     into.replaceChildren(line, button(doc, t('common.retry'), () => fill(context, into, load)));
     fail(context, line, error);

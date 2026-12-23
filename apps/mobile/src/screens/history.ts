@@ -38,6 +38,7 @@ export const history: View = (context) => {
       // A second tap must not add the same page twice.
       if (busy) return;
       busy = true;
+      more.disabled = true;
       line.textContent = '';
       try {
         const older = await page(context, next);
@@ -48,6 +49,7 @@ export const history: View = (context) => {
         fail(context, line, error);
       } finally {
         busy = false;
+        more.disabled = false;
       }
     });
     return next ? [rows, more, line] : [rows];

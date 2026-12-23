@@ -86,6 +86,15 @@ describe('api', () => {
     await expect(subject.authed('/v1/sips')).rejects.toBeInstanceOf(SignedOutError);
   });
 
+  it('never sends the token to another shop when signing out', async () => {
+    const server = fakeApi({ 'GET /v1/tenant': [[200, { uuid: OTHER_TENANT }]] });
+    const { api: subject, store } = api(server, signedIn());
+    await subject.signOut();
+    expect(store.data.has(SESSION)).toBe(false);
+    expect(server.calls.map((c) => c.path)).toEqual(['/v1/tenant']);
+    expect(server.calls[0]!.headers['authorization']).toBeUndefined();
+  });
+
   it('reports the code of a refusal', async () => {
     const server = fakeApi({ 'GET /v1/rates': [[429, { error: { code: 'rate_limited' } }]] });
     await expect(api(server).api.open('/v1/rates')).rejects.toEqual(new ApiError(429, 'rate_limited'));

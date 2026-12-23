@@ -71,7 +71,13 @@ export class Api {
     const tokens = await this.tokens();
     await this.forget();
     if (!tokens) return;
-    await this.send('/v1/auth/logout', { method: 'POST' }, tokens.access).catch((error) => console.error(error));
+    try {
+      // The token is only ever sent to the shop's own host.
+      await this.checkShop();
+      await this.send('/v1/auth/logout', { method: 'POST' }, tokens.access);
+    } catch (error) {
+      console.error(error);
+    }
   }
 
   /** A call made as the signed in customer. An expired access token is renewed once. */
