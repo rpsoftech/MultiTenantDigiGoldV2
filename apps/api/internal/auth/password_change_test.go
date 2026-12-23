@@ -175,6 +175,10 @@ func TestWrongCurrentPasswordsAreRateLimited(t *testing.T) {
 	if n := e.auditCount(t, e.A, "staff_password_change_blocked"); n != 1 {
 		t.Fatalf("blocked audited: %d", n)
 	}
+	// The limit is checked before the new password is looked at or hashed.
+	if status, code, _ := e.change(t, "a.test", mine.AccessToken, goodPassword, "short"); status != 429 {
+		t.Fatalf("a limited call reached the new password: %d %s", status, code)
+	}
 	e.Clock.Advance(auth.DefaultConfig().RateWindow + 1)
 	fresh := e.staffSession(t, e.A, "c@a.test")
 	if status, code, _ := e.change(t, "a.test", fresh.AccessToken, goodPassword, nextPassword); status != 204 {
