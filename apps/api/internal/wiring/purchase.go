@@ -24,8 +24,11 @@ func paymentGateways() (*gateway.Registry, error) {
 
 // wirePurchase adds the online purchase routes. It needs sign in, prices and the per-tenant credential service
 // (SECRETS_KEYS): a tenant pays through its own gateway account, so with no credential service there is nothing to
-// pay through and the routes are left out.
+// pay through and the routes are left out. The quote routes need only sign in and prices, so they are set up first.
 func wirePurchase(deps *server.Deps, pool *db.Pool, prices *pricing.Service, tc *tenantconfig.Service, ev eventParts, log *slog.Logger) error {
+	if deps.Auth != nil {
+		deps.Customer = signedInCustomer
+	}
 	if deps.Auth == nil || prices == nil || tc == nil {
 		return nil
 	}
