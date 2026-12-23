@@ -41,6 +41,7 @@ fails when a file starts a ticker that is not registered here, and `wiring.Worke
 | `changelog.partitions` | daily keeps the change log's monthly partitions three months ahead and alerts on entries in the default partition ([changelog.md](changelog.md)) | worker |
 | `fraud.scan` | every 5 minutes runs the fraud checks that need no request (velocity of customers who moved money today, duplicate accounts among new or newly verified customers), one tenant at a time; running it twice raises nothing new ([fraud.md](fraud.md)) | worker |
 | `changelog.ship` | every minute copies finished change log entries to the encrypted archive, reads each file back to verify it, records it and moves the watermark; alerts when it falls an hour behind or a file does not verify. Off unless `CHANGELOG_ARCHIVE` is set ([changelog.md](changelog.md)) | worker |
+| `worker.heartbeat` | every minute calls `HEARTBEAT_WORKER_URL` while the database, redis and every job are up. Off when empty ([monitoring.md](monitoring.md#heartbeats)) | worker |
 
 A panic in the event workers or the recovery job is logged as an alert and the loop restarts after a second. A panic in
 the SIP scheduler or a change log job stops that job: it is logged, `/readyz` reports `jobs: stopped`, and the rest of

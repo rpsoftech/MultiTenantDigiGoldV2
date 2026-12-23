@@ -52,6 +52,9 @@ func newBackup(cfg config.Config, pool *db.Pool, log *slog.Logger) (*backup.Serv
 		return nil, fmt.Errorf("BACKUP_MASTER_KEYS: %w", err)
 	}
 	svc := &backup.Service{DB: pool, Store: store, Keys: keys, Log: log, LinkSecret: []byte(bc.LinkSecret)}
+	// Only the worker runs the loops that call these.
+	svc.AfterBackup = newHeartbeat(cfg.Heartbeat.BackupURL, "backup.run", log)
+	svc.AfterExports = newHeartbeat(cfg.Heartbeat.ExportURL, "export.run", log)
 	if bc.LinkSecret == "" {
 		log.Warn("BACKUP_LINK_SECRET is not set: exports are built but no download link can be issued")
 	}

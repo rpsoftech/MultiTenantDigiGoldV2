@@ -81,6 +81,7 @@ var PeriodicJobs = map[string][]string{
 	"changelog/ship.go":       {"changelog.ship"},
 	"fraud/service.go":        {"fraud.scan"},
 	"vendorbuy/job.go":        {"vendor.orders"},
+	"wiring/heartbeat.go":     {"worker.heartbeat"},
 }
 
 // ImportException allows module From to import the sqlc package of module To.
