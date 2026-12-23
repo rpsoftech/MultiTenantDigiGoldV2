@@ -10,5 +10,6 @@ export const serverRoutes: ServerRoute[] = [
   { path: 'admin/fraud', renderMode: RenderMode.Client },
   ...integrationServerRoutes,
   ...platformServerRoutes,
+  { path: 'admin/password', renderMode: RenderMode.Client },
   { path: '**', renderMode: RenderMode.Server },
 ];
