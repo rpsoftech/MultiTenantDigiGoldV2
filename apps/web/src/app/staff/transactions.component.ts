@@ -6,6 +6,7 @@ import { ShopApi } from './shop-api';
 import { StaffNavComponent } from './staff-nav.component';
 import { staffPage } from './staff-page';
 
+const REVOKE_AFTER_MS = 30_000;
 const KEYS = { bad_request: 'shop.error.badRange', too_many_rows: 'shop.error.tooManyRows' };
 
 /** The shop's movements between two days, as a CSV file. */
@@ -52,7 +53,10 @@ export class TransactionsComponent {
     const a = this.document.createElement('a');
     a.href = url;
     a.download = name;
+    // Some browsers only follow a link that is on the page, and read the file after the click has returned.
+    this.document.body.append(a);
     a.click();
-    URL.revokeObjectURL(url);
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), REVOKE_AFTER_MS);
   }
 }

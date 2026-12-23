@@ -41,7 +41,7 @@ const KEYS = {
             </p>
             <p>{{ 'shopexport.created' | t }} <time>{{ x.created_at | date: 'd MMM y, HH:mm' : '+0530' }}</time></p>
             <p>{{ 'shopexport.expires' | t }} <time>{{ x.expires_at | date: 'd MMM y, HH:mm' : '+0530' }}</time></p>
-            @if (x.size_bytes) {
+            @if (x.size_bytes !== undefined) {
               <p>{{ 'shopexport.bytes' | t }} {{ x.size_bytes }}</p>
             }
             @if (x.status === 'pending') {

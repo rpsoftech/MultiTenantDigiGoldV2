@@ -51,7 +51,8 @@ const KEYS = {
           <p>{{ 'team.role.' + s.role | t }} · {{ (s.active ? 'team.active' : 'team.inactive') | t }} ·
             {{ (s.two_factor ? 'team.twoFactorOn' : 'team.twoFactorOff') | t }}</p>
           <p>{{ 'team.added' | t }} <time>{{ s.created_at | date: 'd MMM y, HH:mm' : '+0530' }}</time></p>
-          <form class="change" (submit)="$event.preventDefault(); save(s)" novalidate>
+          <form class="change" novalidate
+            (submit)="$event.preventDefault(); save(s, newRole.value, newActive.checked, newPassword)">
             <label [for]="s.uuid + '-role'">{{ 'team.role' | t }}</label>
             <select [id]="s.uuid + '-role'" #newRole>
               @for (r of roles; track r) {
@@ -64,8 +65,7 @@ const KEYS = {
             </label>
             <label [for]="s.uuid + '-password'">{{ 'team.newPassword' | t }}</label>
             <input type="password" autocomplete="new-password" [id]="s.uuid + '-password'" #newPassword />
-            <button type="submit" [disabled]="page.busy()"
-              (click)="edit(newRole.value, newActive.checked, newPassword)">{{ 'team.save' | t }}</button>
+            <button type="submit" [disabled]="page.busy()">{{ 'team.save' | t }}</button>
           </form>
           @if (confirming() === s.uuid) {
             <p>{{ 'team.resetHelp' | t }}</p>
@@ -88,17 +88,11 @@ export class TeamComponent {
   readonly password = signal('');
   readonly confirming = signal<string | null>(null);
   readonly done = signal<string | null>(null);
-  /** What the row being saved says now; read on the click, which comes before the submit. */
-  private draft: { role: Role; active: boolean; password: HTMLInputElement } | null = null;
   private readonly api = inject(ShopApi);
   readonly page = staffPage('/admin/staff');
 
   constructor() {
     if (this.page.open()) void this.page.attempt(async () => this.staff.set(await this.api.staff()));
-  }
-
-  edit(role: string, active: boolean, password: HTMLInputElement): void {
-    this.draft = { role: role as Role, active, password };
   }
 
   async add(): Promise<void> {
@@ -115,18 +109,16 @@ export class TeamComponent {
   }
 
   /** Sends only what differs: any real change signs that account out everywhere. */
-  async save(s: StaffMember): Promise<void> {
-    const d = this.draft;
-    if (!d) return;
+  async save(s: StaffMember, role: string, active: boolean, password: HTMLInputElement): Promise<void> {
     this.done.set(null);
     const change: StaffChange = {};
-    if (d.role !== s.role) change.role = d.role;
-    if (d.active !== s.active) change.active = d.active;
-    if (d.password.value) change.password = d.password.value;
+    if (role !== s.role) change.role = role as Role;
+    if (active !== s.active) change.active = active;
+    if (password.value) change.password = password.value;
     if (!Object.keys(change).length) return this.page.error.set('shop.error.nothingChanged');
     await this.page.change(async () => {
       this.replace(await this.api.changeStaff(s.uuid, change));
-      d.password.value = '';
+      password.value = '';
       this.done.set('team.saved');
     }, KEYS);
   }

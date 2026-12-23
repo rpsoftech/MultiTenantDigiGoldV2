@@ -16,6 +16,7 @@ import { staffPage } from './staff-page';
     <main class="cs">
       <app-staff-nav />
       <h1>{{ 'shopsip.title' | t }}</h1>
+      <app-error-banner [messageKey]="summaryPage.error()" />
       <app-error-banner [messageKey]="page.error()" />
       @if (summary(); as s) {
         @for (day of days; track day) {
@@ -26,7 +27,7 @@ import { staffPage } from './staff-page';
               <div><dt>{{ 'shopsip.debits' | t }}</dt><dd>{{ s[day].count }}</dd></div>
               <div><dt>{{ 'shop.amount' | t }}</dt><dd>{{ paise(s[day].amount_paise) }}</dd></div>
               @for (o of s[day].by_outcome; track o.outcome) {
-                <div><dt data-value>{{ o.outcome }}</dt><dd>{{ o.count }} · {{ paise(o.amount_paise) }}</dd></div>
+                <div><dt>{{ 'shopsip.outcome.' + o.outcome | t }}</dt><dd>{{ o.count }} · {{ paise(o.amount_paise) }}</dd></div>
               }
             </dl>
           </section>
@@ -79,7 +80,11 @@ import { staffPage } from './staff-page';
                         <time>{{ p.next_run_at | date: 'd MMM y, HH:mm' : '+0530' }}</time>
                       }
                     </td>
-                    <td data-value>{{ p.last_outcome }}</td>
+                    <td>
+                      @if (p.last_outcome) {
+                        {{ 'shopsip.outcome.' + p.last_outcome | t }}
+                      }
+                    </td>
                   </tr>
                 }
               </tbody>
@@ -110,10 +115,12 @@ export class ShopSipsComponent {
   private shown: SipFilter = { status: '', failing: false };
   private readonly api = inject(ShopApi);
   readonly page = staffPage('/admin/sips');
+  /** The summary loads beside the list: each keeps its own error, so neither wipes the other's. */
+  readonly summaryPage = staffPage('/admin/sips');
 
   constructor() {
     if (!this.page.open()) return;
-    void this.page.attempt(async () => this.summary.set(await this.api.sipSummary()));
+    void this.summaryPage.attempt(async () => this.summary.set(await this.api.sipSummary()));
     void this.load();
   }
 
