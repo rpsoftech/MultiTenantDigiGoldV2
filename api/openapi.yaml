@@ -14,7 +14,7 @@ info:
 servers:
   - url: http://localhost:8080
     description: Local development
-  - url: https://{platformDomain}/api
+  - url: https://{platformDomain}
     description: Staging and production behind the reverse proxy
     variables:
       platformDomain:
