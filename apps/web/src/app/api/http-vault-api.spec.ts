@@ -39,7 +39,33 @@ describe('vault routes', () => {
     await answer(api.cancelSip('s'), 'POST', '/v1/sips/s/cancel', {});
   });
 
-  it('does not pretend to take an online payment', async () => {
-    await expect(api.purchase(undefined as never, 'k')).rejects.toMatchObject({ code: 'route_missing' });
+  it('reads missing purchase routes as a shop that takes no online payment', async () => {
+    const made = api.createPurchase({ metal: 'gold', amount_paise: 1, displayed_rate_paise_g: 1 }, 'key-12345678');
+    http.expectOne('/v1/purchases').flush('Not Found', { status: 404, statusText: 'Not Found' });
+    await expect(made).rejects.toMatchObject({ code: 'payment_not_configured' });
+  });
+
+  it('reads a lapsed purchase lock (410) as an expired price', async () => {
+    const made = api.createPurchase({ metal: 'gold', amount_paise: 1, displayed_rate_paise_g: 1 }, 'key-12345678');
+    http.expectOne('/v1/purchases').flush({ error: { code: 'lock_expired' } }, { status: 410, statusText: 'Gone' });
+    await expect(made).rejects.toMatchObject({ status: 410, code: 'quote_expired' });
+  });
+
+  it('starts a purchase under an idempotency key, confirms it with the proof and reads it back', async () => {
+    const body = { metal: 'gold' as const, amount_paise: 500000, displayed_rate_paise_g: 733333 };
+    const made = api.createPurchase(body, 'key-12345678');
+    const req = http.expectOne('/v1/purchases');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.headers.get('Idempotency-Key')).toBe('key-12345678');
+    expect(req.request.body).toEqual(body);
+    req.flush({ uuid: 'p' });
+    await made;
+    const proof = { payment_id: 'pay_1', signature: 'sig' };
+    const confirmed = api.confirmPurchase('p', proof);
+    const confirm = http.expectOne('/v1/purchases/p/confirm');
+    expect(confirm.request.body).toEqual(proof);
+    confirm.flush({ uuid: 'p', state: 'paid' });
+    expect(await confirmed).toMatchObject({ state: 'paid' });
+    await answer(api.getPurchase('p'), 'GET', '/v1/purchases/p', {});
   });
 });

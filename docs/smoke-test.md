@@ -59,19 +59,11 @@ All come from the environment. Nothing is written to disk, and no password, code
 ## Set up once
 
 1. **Shop and owner.** Create them with `api create-tenant` (see [deployment.md](deployment.md)).
-2. **Owner two factor.** An owner must use it when `SECRETS_KEYS` is set. Enrol once: `POST /v1/auth/staff/login`, then
-   send the returned `mfa.token` as `mfa_token` to `/v1/auth/staff/login/totp/setup`, add the secret to an authenticator
-   (or a password manager) and send its code to `/v1/auth/staff/login/totp/confirm`. Endpoints are in `api/openapi.yaml`.
-3. **Price settings.** There is no admin screen for them yet. In the database, as the owner role:
-
-   ```sql
-   BEGIN;
-   SELECT set_config('app.tenant_id', id::text, true) FROM tenants WHERE uuid = '<shop uuid>';
-   INSERT INTO pricing_settings (tenant_id, metal, price_mode)
-   SELECT id, 'gold', 'dynamic' FROM tenants WHERE uuid = '<shop uuid>';
-   COMMIT;
-   ```
-
+2. **Owner two factor.** An owner must use it when `SECRETS_KEYS` is set. Enrol once at `https://<shop domain>/admin/login`:
+   add the shown key to an authenticator (or a password manager) and enter its code. Keep the key if the test should not
+   ask for codes (`SMOKE_OWNER_TOTP_SECRET`).
+3. **Price settings.** Signed in as the owner, open `https://<shop domain>/admin/pricing`, choose dynamic pricing for
+   gold and save.
 4. **Gateway keys** (optional). Store the shop's **test** keys as in [purchases.md](purchases.md).
 
 ## Vendor rate

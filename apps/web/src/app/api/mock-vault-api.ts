@@ -1,6 +1,10 @@
 import { Injectable } from '@angular/core';
-import { Balance, PassbookEntry, Quote, Sip, SipRequest } from './types';
+import type { PaymentCheckout } from '../checkout/payment-checkout';
+import { Balance, PassbookEntry, Purchase, PurchaseRequest, Sip, SipRequest } from './types';
 import { VaultApi } from './vault-api';
+
+/** The demo build's checkout: no window, the demo payment always goes through. */
+export const mockCheckout: PaymentCheckout = { open: async () => ({ paid: true, paymentId: 'demo-payment', signature: 'demo' }) };
 
 /**
  * Demo data in memory for the development build. Only wired in when `isDevMode()` is
@@ -22,10 +26,29 @@ export class MockVaultApi implements VaultApi {
   async passbook(): Promise<PassbookEntry[]> {
     return [...this.rows];
   }
-  async purchase(q: Quote): Promise<{ balance: Balance }> {
-    const key = q.metal === 'gold' ? 'gold_mg' : 'silver_mg';
-    this.bal = { ...this.bal, [key]: this.bal[key] + q.quantity_mg };
-    return { balance: { ...this.bal } };
+  private bought: Purchase | null = null;
+
+  async createPurchase(req: PurchaseRequest): Promise<Purchase> {
+    const now = Date.now();
+    // The demo credits one made-up weight per purchase: nothing here prices anything.
+    this.bought = {
+      uuid: 'demo-purchase', state: 'awaiting_payment', metal: req.metal, amount_paise: req.amount_paise, quantity_mg: 100,
+      rate_paise_g: req.displayed_rate_paise_g, created_at: new Date(now).toISOString(),
+      lock_expires_at: new Date(now + 150_000).toISOString(), provider: 'demo', order_id: 'demo-order', checkout_key: 'demo',
+    };
+    return { ...this.bought };
+  }
+  async getPurchase(): Promise<Purchase> {
+    return { ...this.bought! };
+  }
+  async confirmPurchase(): Promise<Purchase> {
+    const p = this.bought!;
+    if (p.state !== 'paid') {
+      const key = p.metal === 'gold' ? 'gold_mg' : 'silver_mg';
+      this.bal = { ...this.bal, [key]: this.bal[key] + p.quantity_mg };
+      this.bought = { ...p, state: 'paid' };
+    }
+    return { ...this.bought! };
   }
   async sips(): Promise<Sip[]> {
     return [...this.plans];

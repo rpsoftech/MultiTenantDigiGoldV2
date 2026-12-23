@@ -180,7 +180,8 @@ services:
       # The web server answers for this domain and its subdomains, and for domains the api knows.
       PLATFORM_DOMAIN: ${PLATFORM_DOMAIN:-localhost}
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4000/"]
+      # A static file: rendering a page would ask the api for the config of 127.0.0.1, a 404 in its log every time.
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:4000/favicon.ico"]
       interval: 15s
       timeout: 5s
       retries: 5
