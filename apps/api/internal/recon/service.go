@@ -133,9 +133,11 @@ func (s *Service) RunDay(ctx context.Context, tenantUUID string, day Day) (RunRe
 		return RunResult{}, err
 	}
 	// Alerts carry the tenant's public uuid, the day, counts and short codes. Never a payload or a credential.
-	switch {
-	case out.Status == StatusFailed:
+	// A failed gateway run still carries the vendor findings, so it can alert twice.
+	if out.Status == StatusFailed {
 		s.Log.ErrorContext(ctx, "ALERT reconciliation run failed", "tenant", tenantUUID, "day", day.String(), "code", out.FailureCode)
+	}
+	switch {
 	case res.Wrote && out.Summary.Critical > 0:
 		s.Log.ErrorContext(ctx, "ALERT reconciliation found critical mismatches", "tenant", tenantUUID, "day", day.String(),
 			"critical", out.Summary.Critical, "findings", out.Summary.Findings, "report", res.Report.UUID, "version", res.Report.Version)
@@ -150,10 +152,35 @@ func failed(code, provider string) outcome {
 	return outcome{Status: StatusFailed, GatewayCheck: GatewayFailed, VendorCheck: VendorNotAvailable, Provider: provider, FailureCode: code}
 }
 
-// compute does the comparison. A tenant without payment credentials is a skipped report; a gateway that does not
+// compute does both comparisons. The vendor one does not depend on the gateway: a shop without a gateway, or a day
+// whose gateway run failed, still has its sales checked against the vendor orders.
+func (s *Service) compute(ctx context.Context, day Day, from, to time.Time) (outcome, error) {
+	out, err := s.compareGateway(ctx, from, to)
+	if err != nil {
+		return outcome{}, err
+	}
+	found, err := s.Vendor.Check(ctx, day, from, to)
+	switch {
+	case errors.Is(err, ErrNotAvailable):
+		return out, nil
+	case err != nil:
+		return outcome{}, fmt.Errorf("recon: vendor check: %w", err)
+	}
+	out.VendorCheck = VendorChecked
+	out.Findings = append(out.Findings, found...)
+	out.Summary.Findings = len(out.Findings)
+	for _, f := range found {
+		if f.Severity == SevCritical {
+			out.Summary.Critical++
+		}
+	}
+	return out, nil
+}
+
+// compareGateway compares the gateway with our payments and the ledger. A tenant without payment credentials is a skipped report; a gateway that does not
 // answer is a failed report. Anything else that goes wrong (the database, a cancelled context) is returned as an
 // error: nothing is stored and the next tick tries again.
-func (s *Service) compute(ctx context.Context, day Day, from, to time.Time) (outcome, error) {
+func (s *Service) compareGateway(ctx context.Context, from, to time.Time) (outcome, error) {
 	r, err := s.Creds.Resolve(ctx, tenantconfig.KindPayment)
 	if errors.Is(err, tenantconfig.ErrNotConfigured) {
 		return outcome{Status: StatusSkipped, GatewayCheck: GatewayNone, VendorCheck: VendorNotAvailable}, nil
@@ -273,15 +300,6 @@ func (s *Service) compute(ctx context.Context, day Day, from, to time.Time) (out
 	out := outcome{Status: StatusCompleted, GatewayCheck: GatewayChecked, VendorCheck: VendorNotAvailable, Provider: provider,
 		Findings: findings, Summary: Summarise(listed, dayOurs, dayCredits, findings)}
 
-	vf, err := s.Vendor.Check(ctx, day, from, to)
-	switch {
-	case errors.Is(err, ErrNotAvailable):
-	case err != nil:
-		return outcome{}, fmt.Errorf("recon: vendor check: %w", err)
-	default:
-		_ = vf
-		return outcome{}, errors.New("recon: a vendor check answered, but the report schema has no vendor result yet: add a migration first")
-	}
 	return out, nil
 }
 

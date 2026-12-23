@@ -5227,8 +5227,8 @@ components:
     ReconciliationReport:
       type: object
       description: |
-        One day's comparison of the shop's payment gateway with its purchases and ledger. It holds our public ids, the gateway's
-        payment ids, amounts in paise and metal in milligrams. It never holds a gateway payload, a credential or customer data.
+        One day's comparison of the shop's payment gateway with its purchases and ledger, and of its dynamic price sales with
+        the vendor orders. It holds our public ids, the gateway's payment ids, amounts in paise and metal in milligrams. It never holds a gateway payload, a credential or customer data.
       required: [uuid, business_date, version, is_current, status, gateway_check, vendor_check, window_start, window_end, generated_at, summary]
       properties:
         uuid:
@@ -5254,8 +5254,10 @@ components:
           enum: [checked, no_gateway, failed]
         vendor_check:
           type: string
-          enum: [not_available]
-          description: The ledger is not compared with vendor orders yet, because the vendor auto-purchase hand-off does not exist. This is not a clean result.
+          enum: [checked, not_available]
+          description: |
+            checked means the day's dynamic price sales were compared with the vendor orders, whatever the gateway side did.
+            not_available is on reports without that comparison and is not a clean result.
         provider:
           type: string
           description: The payment provider that was compared.
@@ -5313,7 +5315,7 @@ components:
           format: uuid
         type:
           type: string
-          enum: [missing_credit, credit_without_captured_payment, amount_mismatch, metal_mismatch, duplicate_credit, refunded_but_credited, captured_unrecorded]
+          enum: [missing_credit, credit_without_captured_payment, amount_mismatch, metal_mismatch, duplicate_credit, refunded_but_credited, captured_unrecorded, vendor_order_missing, vendor_order_failed, vendor_order_pending, vendor_order_mismatch]
         severity:
           type: string
           enum: [critical, high, medium]
@@ -5321,7 +5323,9 @@ components:
           type: string
         provider_payment_id:
           type: string
-          description: The gateway's id of the payment.
+          description: |
+            The gateway's id of the payment. On a vendor_order finding (provider vendor_platform) it is the vendor order's
+            idempotency key, sale:<transaction uuid>.
         purchase_uuid:
           type: string
           format: uuid

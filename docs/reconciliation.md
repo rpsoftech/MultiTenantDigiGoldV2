@@ -1,8 +1,9 @@
 # Daily reconciliation
 
 A worker job (`recon.daily`) compares, for each active tenant and each closed business day, the tenant's payment gateway
-with our purchase rows and our ledger, and stores a report of what does not match. Code: `apps/api/internal/recon`
-(rules, job, storage, read routes). Tables: `recon_reports` and `recon_findings` (migration `0024_reconciliation.sql`).
+with our purchase rows and our ledger, and the dynamic price sales with the vendor orders, and stores a report of what
+does not match. Code: `apps/api/internal/recon` (rules, job, storage, read routes). Tables: `recon_reports` and
+`recon_findings` (migrations `0024_reconciliation.sql` and `0031_recon_vendor_orders.sql`).
 Routes are in `api/openapi.yaml`, tag Reconciliation.
 
 **The job only reads.** A finding never changes the ledger, never refunds and never retries a payment. Fixing a mismatch is a
@@ -37,13 +38,35 @@ for every payment id seen anywhere also its row and its credit by id, so a recor
 payment we credited that the day's list does not hold is asked for by id (`FetchPayment`, at most `MaxLookups`, default 200;
 more than that fails the run with `too_many_unlisted_payments`). Only the tenant's current provider is compared.
 
-## Ledger against vendor orders: not available
+## Ledger against vendor orders
 
-Dynamic price sales are queued in `vendor_orders` and bought from the vendor by the worker
-([vendor-auto-purchase.md](vendor-auto-purchase.md)), but reconciliation does not compare them yet. The `recon.Vendor`
-interface exists and the only implementation, `NoVendor`, answers `ErrNotAvailable`; every report says
-`vendor_check = not_available`. It is not a clean result and no vendor finding type exists yet. When the comparison is
-built, implement `recon.Vendor` over `vendorbuy`, extend the check constraints in a new migration, and update this page.
+Every completed sale of the day (online purchase, counter credit, SIP debit) whose quote was priced `dynamic` must have
+a `vendor_orders` row bought from the vendor ([vendor-auto-purchase.md](vendor-auto-purchase.md)). Fixed price sales
+need none. The order carries the time of its sale, so both belong to the same day.
+
+| Finding | Meaning | Severity |
+| --- | --- | --- |
+| `vendor_order_missing` | A dynamic price sale has no order, so nothing will ever buy it | critical |
+| `vendor_order_failed` | The vendor refused the order. It is not sent again until staff set it back | high |
+| `vendor_order_pending` | The order was still not bought when the day was reconciled | high |
+| `vendor_order_mismatch` | The order's metal or quantity is not the sale's, or an order has no dynamic price sale behind it | high |
+
+A vendor finding has `provider = vendor_platform`, the order's idempotency key `sale:<transaction uuid>` as
+`provider_payment_id`, the sale in `transaction_uuid`, and milligrams: `expected_mg` is what was sold, `actual_mg` what
+the order asks for (`vendor_order_mismatch`) or what was bought (0 for the other three). It has no paise.
+
+The check reads only our own database: `ledger.Reader`, `pricing.Reader` and `vendorbuy.Reader`, each in the tenant's
+own transaction. It never calls the vendor, needs no vendor credential, writes nothing to `vendor_orders` and never
+touches the vendor platform's tables.
+A sale that lands while a running day is being checked is left for the next run, not reported as an order with no sale.
+
+It does not depend on the gateway: a `skipped` report (no payment gateway) and a `failed` one (gateway outage) still
+carry `vendor_check = checked` and the vendor findings. `vendor_check = not_available` is on reports written before the
+comparison existed; it is not a clean result.
+
+A day is checked as it stands 2 hours after it closes. A completed or skipped day is not run again by the schedule, so
+an order bought later still shows as `vendor_order_pending` in that day's report. The current state is in
+`vendor_orders`.
 
 ## Reports
 
@@ -53,7 +76,7 @@ built, implement `recon.Vendor` over `vendorbuy`, extend the check constraints i
   the gateway is never called) or `failed` (the gateway did not answer, refused, is not registered, or too many payments had to be
   looked up; `failure_code` is a short machine code, never gateway text).
 - A finding holds our public uuids (purchase, payment, transaction), the gateway's payment id, the metal and paise or
-  milligrams expected (what the gateway says) and actual (what we hold). It never holds a gateway payload, a credential, a
+  milligrams expected (what the gateway says, or for a vendor finding what was sold) and actual (what we hold). It never holds a gateway payload, a credential, a
   phone number, a name or a KYC value. The tables have no column that could.
 - Both tables are append-only: a trigger refuses UPDATE, DELETE and TRUNCATE, and the application role has no such privilege.
   Both have `tenant_id` and row-level security and are in the change log.
@@ -82,7 +105,8 @@ Every failure is an error log line starting with `ALERT` (the same alert convent
 uuid, the day and a short code, never a payload:
 
 - `ALERT reconciliation run failed` for a failed report (every attempt);
-- `ALERT reconciliation found critical mismatches` when a new version holds critical findings (once per version);
+- `ALERT reconciliation found critical mismatches` when a new version holds critical findings, also on a failed report
+  (once per version);
 - `ALERT reconciliation run errored` or `could not check its reports` when the database or the clock context failed and nothing was stored;
 - `ALERT reconciliation tick failed` when the tenant list could not be read.
 
@@ -100,7 +124,9 @@ findings detail, once it lands.
 
 ## Not done
 
-- The vendor comparison (above).
+- A sale whose ledger entries were reversed is still compared as sold: the vendor order stays, and nothing reports the
+  metal bought for it.
+- The vendor's own records (rate, amount, settlement) are not compared: only whether what was sold was ordered and bought.
 - Platform-level summary (above).
 - Partial refunds of a credited payment are reported as `refunded_but_credited`; the job does not tell a partial from a full one beyond
   the expected amount in the finding.
