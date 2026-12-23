@@ -33,7 +33,8 @@ func MigrationsDir() string {
 	return filepath.Join(filepath.Dir(file), "..", "..", "..", "..", "db", "migrations")
 }
 
-// NewDB creates an empty database, applies every migration and drops it when the test ends.
+// NewDB creates a database with every migration applied, as a copy of a shared template, and drops it when the test
+// ends.
 // Without TEST_DATABASE_URL the test is skipped, unless REQUIRE_TEST_DB is set, which makes it fail.
 func NewDB(t testing.TB) *DB {
 	t.Helper()
@@ -44,17 +45,28 @@ func NewDB(t testing.TB) *DB {
 		}
 		t.Skip("TEST_DATABASE_URL is not set")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
 
 	admin, err := pgxpool.New(ctx, base)
 	if err != nil {
 		t.Fatalf("connect: %v", err)
 	}
+	template, err := templateDB(ctx, admin, base)
+	if err != nil {
+		admin.Close()
+		t.Fatalf("template database: %v", err)
+	}
 	name := "t_" + strings.ReplaceAll(uuid.NewString(), "-", "")
-	if _, err := admin.Exec(ctx, "CREATE DATABASE "+name); err != nil {
+	if _, err := admin.Exec(ctx, "CREATE DATABASE "+name+" TEMPLATE "+template); err != nil {
 		admin.Close()
 		t.Fatalf("create database: %v", err)
+	}
+	// A throwaway database has nothing to keep through a server crash, so commits do not wait for the disk. Readers
+	// see the same as before.
+	if _, err := admin.Exec(ctx, "ALTER DATABASE "+name+" SET synchronous_commit = off"); err != nil {
+		admin.Close()
+		t.Fatalf("configure database: %v", err)
 	}
 	u, err := url.Parse(base)
 	if err != nil {
@@ -66,9 +78,6 @@ func NewDB(t testing.TB) *DB {
 	owner, err := db.Connect(ctx, testURL, "")
 	if err != nil {
 		t.Fatalf("connect test db: %v", err)
-	}
-	if _, err := db.Migrate(ctx, owner, os.DirFS(MigrationsDir())); err != nil {
-		t.Fatalf("migrate: %v", err)
 	}
 	app, err := db.Connect(ctx, testURL, "digigold_app")
 	if err != nil {
