@@ -22,10 +22,13 @@ func TestBacklogCountsOpenEventsOfEveryTenant(t *testing.T) {
 	old := r.save(t, r.b, "test.backlog", map[string]any{}, true)
 	done := r.save(t, r.a, "test.backlog", map[string]any{}, true)
 	failed := r.save(t, r.b, "test.backlog", map[string]any{}, true)
+	later := r.save(t, r.a, "test.backlog", map[string]any{}, true)
 	for sql, id := range map[string]string{
-		`UPDATE events SET created_at = now() - interval '1 hour' WHERE uuid = $1::uuid`:                          old.UUID,
-		`UPDATE events SET created_at = now() - interval '9 hours', processed_at = now() WHERE uuid = $1::uuid`: done.UUID,
-		`UPDATE events SET created_at = now() - interval '9 hours', failed_at = now(), failure_reason = 'permanent' WHERE uuid = $1::uuid`:    failed.UUID,
+		// An hour old event that waits out a retry delay is not behind.
+		`UPDATE events SET created_at = now() - interval '9 hours', next_attempt_at = now() + interval '1 hour' WHERE uuid = $1::uuid`:     later.UUID,
+		`UPDATE events SET created_at = now() - interval '2 hours', next_attempt_at = now() - interval '1 hour' WHERE uuid = $1::uuid`:     old.UUID,
+		`UPDATE events SET created_at = now() - interval '9 hours', processed_at = now() WHERE uuid = $1::uuid`:                            done.UUID,
+		`UPDATE events SET created_at = now() - interval '9 hours', failed_at = now(), failure_reason = 'permanent' WHERE uuid = $1::uuid`: failed.UUID,
 	} {
 		if _, err := r.d.Admin.Exec(ctx, sql, id); err != nil {
 			t.Fatal(err)

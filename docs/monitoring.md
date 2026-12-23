@@ -174,23 +174,24 @@ ignored.
 
 ### Metrics and alert examples
 
-Sent every 60 seconds. The names below are as a Prometheus setup usually shows them; yours may differ in the suffix.
+Sent every 60 seconds. The names below are as a Prometheus setup usually shows them, with the service name in the `job` label; yours may
+differ.
 
 | Metric | Prometheus name | Meaning |
 |---|---|---|
 | `digigold.errors.critical` | `digigold_errors_critical_total` | Log lines that start with `ALERT`, and request panics |
-| `digigold.payment.refunds` | `digigold_payment_refunds_total` | Refunds recorded, `outcome` is `refunded` or `failed` |
-| `digigold.outbox.backlog` | `digigold_outbox_backlog` | Events neither processed nor failed (from the worker) |
-| `digigold.outbox.oldest_age` | `digigold_outbox_oldest_age_seconds` | Age of the oldest of them |
+| `digigold.payment.refunds` | `digigold_payment_refunds_total` | Purchase and SIP refunds. `outcome` is `refunded` or `failed`; a SIP refund counts as failed at every try that fails |
+| `digigold.outbox.backlog` | `digigold_outbox_backlog` | Events due now and not yet handled; one waiting for its retry time is not counted (from the worker) |
+| `digigold.outbox.oldest_age` | `digigold_outbox_oldest_age_seconds` | How long the longest waiting of them has been due |
 
 ```yaml
 groups:
   - name: digigold
     rules:
       - alert: CriticalError
-        expr: sum by (service_name) (increase(digigold_errors_critical_total[10m])) > 0
+        expr: sum by (job) (increase(digigold_errors_critical_total[10m])) > 0
         labels: {severity: critical}
-        annotations: {summary: "Search the {{ $labels.service_name }} log for ALERT and panic lines"}
+        annotations: {summary: "Search the {{ $labels.job }} log for ALERT and panic lines"}
       - alert: RefundFailed
         expr: sum(increase(digigold_payment_refunds_total{outcome="failed"}[15m])) > 0
         labels: {severity: critical}

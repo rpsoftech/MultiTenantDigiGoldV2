@@ -12,9 +12,9 @@ import (
 
 const countOpenEvents = `-- name: CountOpenEvents :one
 SELECT count(*)::bigint AS open_events,
-       GREATEST(COALESCE(EXTRACT(EPOCH FROM ($1::timestamptz - min(created_at))), 0), 0)::bigint AS oldest_seconds
+       GREATEST(COALESCE(EXTRACT(EPOCH FROM ($1::timestamptz - min(next_attempt_at))), 0), 0)::bigint AS oldest_seconds
 FROM events
-WHERE processed_at IS NULL AND failed_at IS NULL
+WHERE processed_at IS NULL AND failed_at IS NULL AND next_attempt_at <= $1::timestamptz
 `
 
 type CountOpenEventsRow struct {
@@ -22,7 +22,8 @@ type CountOpenEventsRow struct {
 	OldestSeconds int64
 }
 
-// The open events of every tenant and the age of the oldest (needs SetEventsScan). Counts only, no tenant's data.
+// The due, open events of every tenant and how long the longest waiting one has been due (needs SetEventsScan). An
+// event that waits out a retry delay is not behind, so it is not counted. Counts only, no tenant's data.
 func (q *Queries) CountOpenEvents(ctx context.Context, now time.Time) (CountOpenEventsRow, error) {
 	row := q.db.QueryRow(ctx, countOpenEvents, now)
 	var i CountOpenEventsRow

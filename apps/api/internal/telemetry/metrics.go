@@ -56,25 +56,27 @@ func PaymentRefund(ctx context.Context, outcome string) {
 }
 
 // ObserveOutbox reports the open events of the outbox and the age of the oldest one. read runs at every metric
-// export, and only then. When it fails nothing is reported for that export.
+// export, and only then. When it fails the two outbox metrics are left out of that export and the rest is still sent.
 func (t *Telemetry) ObserveOutbox(read func(ctx context.Context) (open int64, oldestSeconds float64, err error)) error {
 	if t == nil {
 		return nil
 	}
 	m := t.metrics.Meter(scope)
-	open, err := m.Int64ObservableGauge(MetricOutboxBacklog, metric.WithDescription("Events neither processed nor failed"))
+	open, err := m.Int64ObservableGauge(MetricOutboxBacklog, metric.WithDescription("Events that are due and neither processed nor failed"))
 	if err != nil {
 		return err
 	}
 	age, err := m.Float64ObservableGauge(MetricOutboxOldestAge, metric.WithUnit("s"),
-		metric.WithDescription("Age of the oldest open event"))
+		metric.WithDescription("How long the longest waiting event has been due"))
 	if err != nil {
 		return err
 	}
 	_, err = m.RegisterCallback(func(ctx context.Context, o metric.Observer) error {
 		n, secs, err := read(ctx)
 		if err != nil {
-			return err
+			// An error returned here would drop the whole export, the critical errors with it.
+			t.log.Warn("telemetry could not read the outbox backlog", "error", err)
+			return nil
 		}
 		o.ObserveInt64(open, n)
 		o.ObserveFloat64(age, secs)

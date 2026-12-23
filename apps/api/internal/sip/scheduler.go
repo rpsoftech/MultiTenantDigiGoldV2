@@ -15,6 +15,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notifydelivery"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pricing"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/sip/sipdb"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/telemetry"
 )
 
 // Run outcomes, matching the check constraint on sip_runs.
@@ -450,9 +451,14 @@ func (w *work) refund(ctx context.Context) (string, error) {
 		return "", err
 	}
 	if err := col.Refund(ctx, RefundRequest{Key: w.runUUID + ":refund", ProviderPaymentID: *row.ProviderPaymentID, AmountPaise: row.AmountPaise}); err != nil {
+		telemetry.PaymentRefund(ctx, telemetry.RefundFailed) // every failed try: the money is still held
 		return "", fmt.Errorf("sip: refund: %w", err)
 	}
-	return w.fail(ctx, RunRefunding, ReasonFulfilmentFailed)
+	out, err := w.fail(ctx, RunRefunding, ReasonFulfilmentFailed)
+	if err == nil && out != "" { // this worker recorded it
+		telemetry.PaymentRefund(ctx, telemetry.RefundDone)
+	}
+	return out, err
 }
 
 // credit writes the ledger entry and closes the run in one transaction.

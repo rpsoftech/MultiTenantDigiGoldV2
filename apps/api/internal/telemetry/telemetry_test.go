@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/alicebob/miniredis/v2"
 	"github.com/redis/go-redis/v9"
@@ -143,6 +144,35 @@ func TestRedisSpansHoldNoKeysOrValuesAndNeedAParent(t *testing.T) {
 	for _, s := range []string{"9876543210", "123456", "missing-key", "pipe-key", "pipe-value", "polled-key", "WRONGTYPE"} {
 		if strings.Contains(c.Raw(), s) {
 			t.Errorf("%q reached the collector", s)
+		}
+	}
+}
+
+func TestAFailedOutboxReadLeavesTheOtherMetrics(t *testing.T) {
+	c := otlptest.Start(t)
+	if err := c.Telemetry.ObserveOutbox(func(context.Context) (int64, float64, error) {
+		return 0, 0, errors.New("database down")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	telemetry.PaymentRefund(context.Background(), telemetry.RefundFailed)
+	c.Telemetry.Shutdown()
+	if got, ok := c.Value(telemetry.MetricPaymentRefunds, "outcome", telemetry.RefundFailed); !ok || got != 1 {
+		t.Errorf("refunds %v %v, want 1", got, ok)
+	}
+	if _, ok := c.Value(telemetry.MetricOutboxBacklog, "", ""); ok {
+		t.Error("a backlog that could not be read must not be reported")
+	}
+}
+
+func TestZerosAreSentAtStart(t *testing.T) {
+	c := otlptest.Start(t)
+	for end := time.Now().Add(10 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		if _, ok := c.Value(telemetry.MetricCriticalErrors, "", ""); ok {
+			return
+		}
+		if time.Now().After(end) {
+			t.Fatal("no metrics before the first interval")
 		}
 	}
 }

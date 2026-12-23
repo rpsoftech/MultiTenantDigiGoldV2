@@ -78,11 +78,12 @@ func Open(ctx context.Context, cfg config.Config, log *slog.Logger, service ...s
 
 // Close releases the connections and sends what telemetry still holds.
 func (c *Core) Close() {
+	// First: the last metric export still reads the outbox from the database.
+	c.Telemetry.Shutdown()
 	if c.Redis != nil {
 		_ = c.Redis.Close()
 	}
 	c.Pool.Close()
-	c.Telemetry.Shutdown()
 }
 
 // RedisPinger reports whether Redis answers. Nil when there is no Redis.

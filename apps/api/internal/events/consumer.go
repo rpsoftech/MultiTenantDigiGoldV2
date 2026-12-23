@@ -307,8 +307,8 @@ func (c *Consumer) failedHook(ctx context.Context, ev Event, cause error) {
 	}
 }
 
-// Backlog counts the open events of every tenant and says how old the oldest one is, in seconds. Telemetry reads it
-// for the outbox backlog metric.
+// Backlog counts the due, open events of every tenant and says how long the longest waiting one has been due, in
+// seconds. Events waiting out a retry delay are left out. Telemetry reads it for the outbox backlog metric.
 func (c *Consumer) Backlog(ctx context.Context) (int64, float64, error) {
 	var row eventsdb.CountOpenEventsRow
 	err := c.DB.WithTx(ctx, func(ctx context.Context, tx pgx.Tx) error {

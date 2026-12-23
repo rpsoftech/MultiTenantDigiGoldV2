@@ -31,14 +31,13 @@ func TestProcessesExportRequestDatabaseRedisAndOutboxTelemetry(t *testing.T) {
 	e.cfg.OTLPEndpoint = col.URL
 	tenant := e.db.SeedTenant(t, "Shop A", "a.test", "active")
 	if _, err := e.db.Admin.Exec(context.Background(),
-		`INSERT INTO events (tenant_id, event_type, created_at) VALUES ($1, 'test.waiting', now() - interval '1 hour')`, tenant.ID); err != nil {
+		`INSERT INTO events (tenant_id, event_type, next_attempt_at) VALUES ($1, 'test.waiting', now() - interval '1 hour')`, tenant.ID); err != nil {
 		t.Fatal(err)
 	}
 	c, err := wiring.Open(context.Background(), e.cfg, slog.New(slog.NewTextHandler(io.Discard, nil)), "digigold-test")
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer c.Close()
 	if err := c.Redis.FlushDB(context.Background()).Err(); err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +60,7 @@ func TestProcessesExportRequestDatabaseRedisAndOutboxTelemetry(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.Log.Error("ALERT from the core")
-	c.Telemetry.Shutdown()
+	c.Close() // the last export must still be able to read the outbox
 
 	var trace []byte
 	for _, s := range col.Spans() {

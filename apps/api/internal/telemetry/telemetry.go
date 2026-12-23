@@ -27,7 +27,7 @@ import (
 const scope = "digigold"
 
 // shutdownTimeout bounds the last flush, so a collector that is down cannot hold up a stop.
-const shutdownTimeout = 5 * time.Second
+const shutdownTimeout = 3 * time.Second
 
 // Options says whether telemetry is on and who is sending.
 type Options struct {
@@ -87,6 +87,13 @@ func Setup(ctx context.Context, o Options, log *slog.Logger) (*Telemetry, error)
 		t.Shutdown()
 		return nil, fmt.Errorf("telemetry: counters: %w", err)
 	}
+	// Send the zeros now: a series that first shows up at 1 is not seen as an increase. In the background, so a
+	// collector that is down does not delay the start.
+	go func() {
+		fctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+		defer cancel()
+		_ = t.metrics.ForceFlush(fctx)
+	}()
 	return t, nil
 }
 
@@ -110,7 +117,11 @@ func (t *Telemetry) Shutdown() {
 	counters.Store(nil)
 	ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
-	if err := errors.Join(t.traces.Shutdown(ctx), t.metrics.Shutdown(ctx)); err != nil {
+	// Both at once: a slow flush of the traces must not leave the metrics no time.
+	traces := make(chan error, 1)
+	go func() { traces <- t.traces.Shutdown(ctx) }()
+	metrics := t.metrics.Shutdown(ctx)
+	if err := errors.Join(<-traces, metrics); err != nil {
 		t.log.Warn("telemetry did not flush", "error", err)
 	}
 }
