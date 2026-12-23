@@ -213,7 +213,7 @@ var moneyRoutes = []moneyRoute{
 var readOnlyWrites = map[string]string{
 	"PUT /v1/admin/page-config":                            "saves the tenant's page layout as a new version (refused unless made from the live one), no balances; owner only, covered by pageconfig_test.go",
 	"POST /v1/admin/page-config/versions/:version/restore": "saves a copy of an older page layout, same rule, no balances; owner only, covered by pageconfig_test.go",
-	"PUT /v1/admin/pricing/:metal":                          "saves the shop's pricing settings (audited, refused unless made from the stored ones, a repeat changes nothing), no balances; owner only, covered by pricingadmin_test.go",
+	"PUT /v1/admin/pricing/:metal":                         "saves the shop's pricing settings (audited, refused unless made from the stored ones, a repeat changes nothing), no balances; owner only, covered by pricingadmin_test.go",
 	"POST /v1/quotes":                                      "a rate lock: server priced, stored for a short time, moves no money or metal",
 	"POST /v1/auth/staff/login":                            "session only",
 	"POST /v1/auth/staff/login/totp":                       "session only",
