@@ -12,6 +12,7 @@ import { FraudLimitsComponent } from './fraud-limits.component';
 import { FlagRule, FlagStatus, FraudFlag, Resolution } from './fraud-types';
 import { StaffApi } from './staff-api';
 import { StaffAuthService } from './staff-auth.service';
+import { StaffNavComponent } from './staff-nav.component';
 
 interface Fact {
   key: string;
@@ -42,9 +43,10 @@ function amount(key: string, v: string | number): string {
 /** The shop owner reviews fraud flags and sets the limits. The server checks and audits every change. */
 @Component({
   selector: 'app-fraud-review',
-  imports: [DatePipe, TranslatePipe, ErrorBannerComponent, FraudLimitsComponent],
+  imports: [DatePipe, TranslatePipe, ErrorBannerComponent, FraudLimitsComponent, StaffNavComponent],
   template: `
     <main class="cs">
+      <app-staff-nav />
       <h1>{{ 'fraud.title' | t }}</h1>
       @if (signedIn()) {
         <app-error-banner [messageKey]="error()" />

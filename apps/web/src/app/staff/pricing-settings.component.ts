@@ -8,6 +8,7 @@ import { formFrom, PricingForm, valuesFrom } from './pricing-form';
 import { StaffApi } from './staff-api';
 import { StaffAuthService } from './staff-auth.service';
 import { Metal, PricingSettings } from './staff-types';
+import { StaffNavComponent } from './staff-nav.component';
 
 interface Card {
   metal: Metal;
@@ -27,9 +28,10 @@ const card = (metal: Metal, s: PricingSettings | undefined): Card => ({
 /** The shop owner's pricing, one form per metal. The server checks and audits every save. */
 @Component({
   selector: 'app-pricing-settings',
-  imports: [RouterLink, TranslatePipe, ErrorBannerComponent],
+  imports: [RouterLink, TranslatePipe, ErrorBannerComponent, StaffNavComponent],
   template: `
     <main class="cs">
+      <app-staff-nav />
       <h1>{{ 'pricing.title' | t }}</h1>
       <app-error-banner [messageKey]="error()" />
       @for (c of cards(); track c.metal) {
