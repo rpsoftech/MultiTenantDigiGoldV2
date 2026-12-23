@@ -1,0 +1,16 @@
+{
+  "name": "@digigold/e2e",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "up": "node stack.mjs up",
+    "down": "node stack.mjs down",
+    "build:demo": "node build-demo.mjs",
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.1"
+  }
+}
