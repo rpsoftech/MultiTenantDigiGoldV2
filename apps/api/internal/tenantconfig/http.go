@@ -14,6 +14,7 @@ import (
 
 // Routes mounts the credential endpoints on the tenant scoped /v1 router. Only the shop owner may use them.
 // Credentials go in and never come out: every response is the masked Status.
+// A platform user acting as the shop cannot set them here; PlatformRoutes is the way for platform users.
 //
 //	GET    /admin/provider-configs         the slots of the tenant (hint, version, rotation time)
 //	PUT    /admin/provider-configs/:kind   set or rotate the credentials of a kind
@@ -22,7 +23,7 @@ func Routes(r fiber.Router, svc *Service, a *auth.Service, log *slog.Logger) {
 	h := handlers{svc: svc, log: log, actor: staffActor}
 	g := r.Group("/admin/provider-configs", a.RequireAuth(), a.RequireRole(auth.RoleOwner))
 	g.Get("", h.list)
-	g.Put("/:kind", h.set)
+	g.Put("/:kind", auth.RefuseImpersonation, h.set)
 	g.Delete("/:kind", h.revoke)
 }
 

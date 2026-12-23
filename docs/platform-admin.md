@@ -41,8 +41,17 @@ The session token (`dgp_`) lives one hour and is not refreshed.
 3. Call the shop's routes on the shop's own domain with that token. It acts as the owner.
 4. End it with `DELETE /platform/v1/impersonations/{uuid}` or `POST /v1/auth/logout`.
 
-It stops at once when the platform user signs out or is deactivated. It cannot change anyone's own two factor, and it cannot add or change the shop's staff accounts: that takes an owner of
-the shop in person.
+It stops at once when the platform user signs out or is deactivated.
+
+It cannot leave behind access that outlives it. These answer 403 while impersonating:
+
+- anyone's own password and two factor
+- adding or changing the shop's staff accounts
+- creating API keys
+- creating, changing, rotating and testing webhooks
+- setting provider credentials on the shop's routes (a `god` user does that on the platform routes, `/platform/v1/tenants/{tenant}/provider-configs`)
+
+The rest takes an owner of the shop in person. Reading, revoking a key or provider credentials and removing a webhook stay possible.
 
 ## Audit
 

@@ -2833,6 +2833,8 @@ paths:
 
         Messaging kinds (`whatsapp`, `sms`, `email`) fall back to the platform default tenant's configuration when the tenant
         has none. `payment`, `erp` and `vendor` never fall back: a tenant without its own gateway cannot take online payments.
+
+        A platform user acting as the shop (impersonation) is refused with 403.
       parameters:
         - name: kind
           in: path
@@ -2950,6 +2952,8 @@ paths:
         Returns the full key **once**, in `key`. Only its SHA-256 hash and the public prefix are stored, so a lost key cannot be
         recovered: revoke it and make another. The answer is not cacheable. Send the key as `Authorization: Bearer <key>` (or
         `X-API-Key`) to the routes under `/integration/v1`.
+
+        A platform user acting as the shop (impersonation) is refused with 403.
       security:
         - bearerAuth: []
       requestBody:
@@ -3110,6 +3114,8 @@ paths:
         sender, so no secret needs to travel in the address. At most 20 endpoints per tenant. The signing secret is returned
         **once**, in `secret`, and stored sealed with the platform master key. `event_types` empty means every subscribable
         type. The answer is not cacheable. See docs/webhooks.md for the delivery format and how to verify a signature.
+
+        A platform user acting as the shop (impersonation) is refused with 403.
       security:
         - bearerAuth: []
       requestBody:
@@ -3169,7 +3175,7 @@ paths:
       tags: [Webhooks (tenant)]
       operationId: updateWebhookEndpoint
       summary: Change a webhook endpoint (owner)
-      description: Changes only the fields sent. `status` is `active` or `disabled`; a disabled endpoint gets no new deliveries. The secret is not touched.
+      description: Changes only the fields sent. `status` is `active` or `disabled`; a disabled endpoint gets no new deliveries. The secret is not touched. A platform user acting as the shop (impersonation) is refused with 403.
       parameters:
         - $ref: "#/components/parameters/WebhookUuid"
       security:
@@ -3240,6 +3246,8 @@ paths:
       description: |
         Makes a new secret and returns it once. The old one stops signing at once: the next delivery, retries included, uses
         the new one. Update the receiver first or accept both for a short while.
+
+        A platform user acting as the shop (impersonation) is refused with 403.
       parameters:
         - $ref: "#/components/parameters/WebhookUuid"
       security:
@@ -3268,7 +3276,7 @@ paths:
       tags: [Webhooks (tenant)]
       operationId: testWebhookEndpoint
       summary: Send a test delivery (owner)
-      description: Queues one `webhook.test` delivery to an active endpoint, whatever it is subscribed to.
+      description: Queues one `webhook.test` delivery to an active endpoint, whatever it is subscribed to. A platform user acting as the shop (impersonation) is refused with 403.
       parameters:
         - $ref: "#/components/parameters/WebhookUuid"
       security:
@@ -5021,7 +5029,7 @@ paths:
       tags: [Tenant admin]
       operationId: addStaff
       summary: Add a staff account (owner)
-      description: The change is audited. An owner sets up two step sign in at the first login.
+      description: The change is audited. An owner sets up two step sign in at the first login. A platform user acting as the shop (impersonation) is refused with 403.
       security:
         - bearerAuth: []
       requestBody:
@@ -5064,7 +5072,7 @@ paths:
       tags: [Tenant admin]
       operationId: changeStaff
       summary: Change another account's role, active flag or password (owner)
-      description: Send only what changes. A real change signs the account out everywhere and is audited. Nobody can change their own account here, so an active owner always remains.
+      description: Send only what changes. A real change signs the account out everywhere and is audited. Nobody can change their own account here, so an active owner always remains. A platform user acting as the shop (impersonation) is refused with 403.
       security:
         - bearerAuth: []
       parameters:
@@ -5118,7 +5126,7 @@ paths:
       tags: [Tenant admin]
       operationId: resetStaffTotp
       summary: Remove another account's lost authenticator (owner)
-      description: Deletes the authenticator and recovery codes and signs the account out. Audited.
+      description: Deletes the authenticator and recovery codes and signs the account out. Audited. A platform user acting as the shop (impersonation) is refused with 403.
       security:
         - bearerAuth: []
       parameters:
