@@ -258,6 +258,35 @@ test('a proxy that does not route the health checks still passes health on the s
   assert.match(r.note('health'), /not routed by the proxy/);
 });
 
+test('a failing health check fails health through the proxy too', async (t) => {
+  const answers = [
+    [500, { error: { code: 'internal' } }],
+    [503, { status: 'not_ready' }],
+    [502, '<html>bad gateway</html>'],
+    [200, { status: 'degraded' }],
+  ];
+  for (const answer of answers) {
+    const w = await world(t, { 'GET /healthz': () => answer });
+    const r = await smoke(w);
+    assert.equal(r.status.health, 'FAIL', `${answer[0]}: ${r.output}`);
+    assert.equal(r.code, EXIT.failed);
+  }
+});
+
+test('a web answer of not found for /healthz is an unrouted path', async (t) => {
+  const w = await world(t, { 'GET /healthz': () => [404, '<html></html>'] });
+  assert.equal((await smoke(w)).status.health, 'PASS');
+});
+
+test('waiting times must be numbers above zero', () => {
+  const env = { SMOKE_ENV: 'staging', SMOKE_URL: 'https://shop.example.com' };
+  for (const name of ['SMOKE_WAIT_SECONDS', 'SMOKE_POLL_MS']) {
+    for (const value of ['soon', '0', '-1', 'Infinity']) {
+      assert.throws(() => readConfig({ ...env, [name]: value }), Refused, `${name}=${value}`);
+    }
+  }
+});
+
 test('a stack without the api docs is refused before anything is sent', async (t) => {
   const w = await world(t, { 'GET /openapi.yaml': () => [404, {}] });
   await assert.rejects(smoke(w), Refused);

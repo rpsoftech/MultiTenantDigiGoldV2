@@ -59,6 +59,11 @@ export function readConfig(env) {
   }
   const amountPaise = Number(env.SMOKE_AMOUNT_PAISE || 50000);
   if (!Number.isSafeInteger(amountPaise) || amountPaise <= 0) throw new Refused('SMOKE_AMOUNT_PAISE must be a whole number of paise');
+  const positive = (name, fallback) => {
+    const n = Number(env[name] || fallback);
+    if (!Number.isFinite(n) || n <= 0) throw new Refused(`${name} must be a number above zero`);
+    return n;
+  };
   return {
     url,
     host: env.SMOKE_HOST || '',
@@ -70,8 +75,8 @@ export function readConfig(env) {
     webhookUrl: env.SMOKE_WEBHOOK_URL || '',
     metal: env.SMOKE_METAL || 'gold',
     amountPaise,
-    waitMs: Number(env.SMOKE_WAIT_SECONDS || 60) * 1000,
-    pollMs: Number(env.SMOKE_POLL_MS || 2000),
+    waitMs: positive('SMOKE_WAIT_SECONDS', 60) * 1000,
+    pollMs: positive('SMOKE_POLL_MS', 2000),
   };
 }
 
@@ -237,8 +242,11 @@ export async function run(env, { out = console.log, ask = askOnTerminal() } = {}
     // With SMOKE_HOST the URL is the api's own port, which has no web pages.
     if (!cfg.host) expect(await call('GET', '/', { api: false }), 'web page', 200);
     const health = await call('GET', '/healthz');
-    if (health.body.status !== 'ok') {
-      if (cfg.host) throw failed(`health: HTTP ${health.status}`);
+    if (health.status !== 200 || health.body.status !== 'ok') {
+      // The proxy does not send /healthz to the api, so the web server answers it. A server error or an answer in
+      // the api's shape is the api (or the proxy) in trouble, not a missing route.
+      const notRouted = !cfg.host && health.status < 500 && health.body.status === undefined;
+      if (!notRouted) throw failed(`health: HTTP ${health.status}`);
       return `shop "${tenant.name}" and web answer; api health and version are not routed by the proxy`;
     }
     const ready = expect(await call('GET', '/readyz'), 'readiness', 200);
