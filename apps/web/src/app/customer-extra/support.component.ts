@@ -58,6 +58,7 @@ export class SupportComponent {
   private readonly client = inject(ApiClient);
   private readonly api = supportApi((method, path, body, headers) => this.client.call(method, path, body, true, headers));
   private key = newKey();
+  private picked = 0;
 
   constructor() {
     if (this.page.open()) void this.page.attempt(() => this.load(), SUPPORT_ERRORS);
@@ -90,21 +91,34 @@ export class SupportComponent {
     const body = this.body().trim();
     if (!subject || !body) return this.page.error.set('error.requiredFields');
     await this.page.change(async () => {
-      this.ticket.set(await this.api.create(subject, body, this.key));
-      this.edit(this.subject, '');
-      this.edit(this.body, '');
+      await this.showUnlessMoved(this.api.create(subject, body, this.key));
+      this.subject.set('');
+      this.body.set('');
+      this.key = newKey();
       await this.load();
     }, SUPPORT_ERRORS);
   }
 
+  /** Only the ticket picked last is shown: a slower, earlier answer is dropped. */
   async view(uuid: string): Promise<void> {
-    await this.page.attempt(async () => this.ticket.set(await this.api.get(uuid)), SUPPORT_ERRORS);
+    const mine = ++this.picked;
+    await this.page.attempt(async () => {
+      const t = await this.api.get(uuid);
+      if (mine === this.picked) this.ticket.set(t);
+    }, SUPPORT_ERRORS);
+  }
+
+  /** Shows the answer to a change, unless another ticket was picked while it was on its way. */
+  private async showUnlessMoved(request: Promise<Ticket>): Promise<void> {
+    const mine = this.picked;
+    const t = await request;
+    if (mine === this.picked) this.ticket.set(t);
   }
 
   readonly reply = async (body: string, key: string): Promise<boolean> => {
     let stored = false;
     await this.page.change(async () => {
-      this.ticket.set(await this.api.reply(this.ticket()!.uuid, body, key));
+      await this.showUnlessMoved(this.api.reply(this.ticket()!.uuid, body, key));
       stored = true;
       await this.load();
     }, SUPPORT_ERRORS);
@@ -113,7 +127,7 @@ export class SupportComponent {
 
   async move(status: TicketStatus): Promise<void> {
     await this.page.change(async () => {
-      this.ticket.set(await this.api.move(this.ticket()!.uuid, status));
+      await this.showUnlessMoved(this.api.move(this.ticket()!.uuid, status));
       await this.load();
     }, SUPPORT_ERRORS);
   }

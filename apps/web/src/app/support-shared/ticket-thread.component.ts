@@ -64,17 +64,20 @@ export class TicketThreadComponent {
   /** What is being typed belongs to one ticket: another ticket starts with an empty box. */
   readonly text = linkedSignal({ source: () => this.ticket().uuid, computation: () => '' });
   readonly moves = computed(() => MOVES[this.ticket().status].filter((s) => s !== 'pending' || this.responder()));
-  private key = newKey();
+  /** The idempotency key belongs to the same ticket as the text. */
+  private readonly key = linkedSignal({ source: () => this.ticket().uuid, computation: () => newKey() });
 
   /** Changed text is a different reply, so it needs a new idempotency key. */
   type(value: string): void {
     this.text.set(value);
-    this.key = newKey();
+    this.key.set(newKey());
   }
 
   async send(): Promise<void> {
     const body = this.text().trim();
     if (!body || this.busy()) return;
-    if (await this.reply()(body, this.key)) this.type('');
+    const uuid = this.ticket().uuid;
+    // Another ticket may be on screen by the time the answer arrives: its box is left alone.
+    if ((await this.reply()(body, this.key())) && this.ticket().uuid === uuid) this.type('');
   }
 }

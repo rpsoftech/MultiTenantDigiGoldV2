@@ -117,7 +117,8 @@ export class KycComponent {
     await this.page.change(async () => {
       const latest = await this.api.kycAttempt(uuid);
       const status = await this.api.kyc();
-      this.status.set({ ...status, latest });
+      // A newer attempt may have been made since: the older one never replaces it.
+      this.status.set(status.latest?.uuid === latest.uuid ? { ...status, latest } : status);
     }, KEYS);
   }
 }

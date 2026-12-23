@@ -45,9 +45,9 @@ const MAX_COPIED = 10;
             <form class="escalate" (submit)="$event.preventDefault(); escalate()" novalidate>
               <h3>{{ 'desk.escalate' | t }}</h3>
               <label for="e-subject">{{ 'ticket.subject' | t }}</label>
-              <input id="e-subject" maxlength="120" autocomplete="off" [value]="escSubject()" (input)="edit(escSubject, $any($event.target).value)" />
+              <input id="e-subject" maxlength="120" autocomplete="off" [value]="escSubject()" (input)="editEscalation(escSubject, $any($event.target).value)" />
               <label for="e-body">{{ 'desk.note' | t }}</label>
-              <textarea id="e-body" rows="3" maxlength="4000" [value]="escBody()" (input)="edit(escBody, $any($event.target).value)"></textarea>
+              <textarea id="e-body" rows="3" maxlength="4000" [value]="escBody()" (input)="editEscalation(escBody, $any($event.target).value)"></textarea>
               <fieldset>
                 <legend>{{ 'desk.copy' | t }}</legend>
                 @for (m of tk.messages ?? []; track m.uuid) {
@@ -84,9 +84,9 @@ const MAX_COPIED = 10;
       <form class="new-ticket" (submit)="$event.preventDefault(); create()" novalidate>
         <h2>{{ 'desk.writePlatform' | t }}</h2>
         <label for="t-subject">{{ 'ticket.subject' | t }}</label>
-        <input id="t-subject" maxlength="120" autocomplete="off" [value]="subject()" (input)="edit(subject, $any($event.target).value)" />
+        <input id="t-subject" maxlength="120" autocomplete="off" [value]="subject()" (input)="editNew(subject, $any($event.target).value)" />
         <label for="t-body">{{ 'ticket.message' | t }}</label>
-        <textarea id="t-body" rows="4" maxlength="4000" [value]="body()" (input)="edit(body, $any($event.target).value)"></textarea>
+        <textarea id="t-body" rows="4" maxlength="4000" [value]="body()" (input)="editNew(body, $any($event.target).value)"></textarea>
         <button type="submit" [disabled]="page.busy()">{{ 'support.open' | t }}</button>
       </form>
     </main>
@@ -108,8 +108,10 @@ export class SupportDeskComponent {
   readonly page = staffPage('/admin/support');
   private readonly staff = inject(StaffApi);
   private readonly api = supportApi((method, path, body, headers) => this.staff.call(method, path, body, headers));
-  private key = newKey();
+  private createKey = newKey();
+  private escalateKey = newKey();
   private listed = 0;
+  private picked = 0;
 
   constructor() {
     if (this.page.open()) void this.load();
@@ -146,23 +148,41 @@ export class SupportDeskComponent {
     }, SUPPORT_ERRORS);
   }
 
-  /** Changed text is a different ticket, so it needs a new idempotency key. */
-  edit(field: typeof this.subject, value: string): void {
+  /** Changed text is a different request, so it needs a new idempotency key. Each form has its own. */
+  editNew(field: typeof this.subject, value: string): void {
     field.set(value);
-    this.key = newKey();
+    this.createKey = newKey();
+  }
+
+  editEscalation(field: typeof this.subject, value: string): void {
+    field.set(value);
+    this.escalateKey = newKey();
   }
 
   private show(t: Ticket): void {
     if (this.ticket()?.uuid !== t.uuid) {
-      this.edit(this.escSubject, '');
-      this.edit(this.escBody, '');
+      this.escSubject.set('');
+      this.escBody.set('');
       this.copied.set([]);
+      this.escalateKey = newKey();
     }
     this.ticket.set(t);
   }
 
+  /** Only the ticket picked last is shown: a slower, earlier answer is dropped. */
   async view(uuid: string): Promise<void> {
-    await this.page.attempt(async () => this.show(await this.api.get(uuid)), SUPPORT_ERRORS);
+    const mine = ++this.picked;
+    await this.page.attempt(async () => {
+      const t = await this.api.get(uuid);
+      if (mine === this.picked) this.show(t);
+    }, SUPPORT_ERRORS);
+  }
+
+  /** Shows the answer to a change, unless another ticket was picked while it was on its way. */
+  private async showUnlessMoved(request: Promise<Ticket>): Promise<void> {
+    const mine = this.picked;
+    const t = await request;
+    if (mine === this.picked) this.show(t);
   }
 
   async create(): Promise<void> {
@@ -170,22 +190,23 @@ export class SupportDeskComponent {
     const body = this.body().trim();
     if (!subject || !body) return this.page.error.set('error.requiredFields');
     await this.change(async () => {
-      this.show(await this.api.create(subject, body, this.key));
-      this.edit(this.subject, '');
-      this.edit(this.body, '');
+      await this.showUnlessMoved(this.api.create(subject, body, this.createKey));
+      this.subject.set('');
+      this.body.set('');
+      this.createKey = newKey();
     });
   }
 
   readonly reply = (body: string, key: string): Promise<boolean> =>
-    this.change(async () => this.show(await this.api.reply(this.ticket()!.uuid, body, key)));
+    this.change(() => this.showUnlessMoved(this.api.reply(this.ticket()!.uuid, body, key)));
 
   async move(status: TicketStatus): Promise<void> {
-    await this.change(async () => this.show(await this.api.move(this.ticket()!.uuid, status)));
+    await this.change(() => this.showUnlessMoved(this.api.move(this.ticket()!.uuid, status)));
   }
 
   toggle(uuid: string): void {
     this.copied.update((all) => (all.includes(uuid) ? all.filter((u) => u !== uuid) : [...all, uuid]));
-    this.key = newKey();
+    this.escalateKey = newKey();
   }
 
   async escalate(): Promise<void> {
@@ -196,8 +217,10 @@ export class SupportDeskComponent {
     if (!subject || !body) return this.page.error.set('error.requiredFields');
     if (this.copied().length > MAX_COPIED) return this.page.error.set('error.tooManyCopied');
     await this.change(async () => {
-      await this.api.escalate(ticket.uuid, { subject, body, copy_messages: this.copied() }, this.key);
-      this.show(await this.api.get(ticket.uuid));
+      const mine = this.picked;
+      await this.api.escalate(ticket.uuid, { subject, body, copy_messages: this.copied() }, this.escalateKey);
+      const t = await this.api.get(ticket.uuid);
+      if (mine === this.picked) this.show(t);
     });
   }
 

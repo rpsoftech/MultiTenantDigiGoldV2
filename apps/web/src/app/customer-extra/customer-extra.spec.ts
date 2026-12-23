@@ -329,6 +329,218 @@ describe('SupportDeskComponent', () => {
   });
 });
 
+/** A request that stays unanswered until the test says so. */
+function held<T>() {
+  let release!: (v: T) => void;
+  const promise = new Promise<T>((r) => (release = r));
+  return { promise, release };
+}
+
+const ring: Ticket = { ...ticket, uuid: 'k2', subject: 'Ring', messages: [], history: [] };
+
+/** Two tickets. A request for a path in `slow` waits until the test answers it. */
+function twoTickets(slow: Record<string, Promise<unknown>> = {}) {
+  const call = vi.fn(async (method: string, path: string, ..._rest: unknown[]) => {
+    const wait = slow[`${method} ${path}`];
+    if (wait) return wait;
+    if (method === 'GET' && path === '/v1/support/tickets') return { items: [ticket, ring] };
+    return path.includes('/k2') ? ring : ticket;
+  });
+  return { call, sent: (method: string, path: string) => call.mock.calls.filter((c) => c[0] === method && c[1] === path) };
+}
+
+const shown = (el: Element) => el.querySelector('[data-ticket]')?.getAttribute('data-ticket');
+
+describe('an ended session', () => {
+  it('goes to the right sign in from every screen', async () => {
+    const refused = () => vi.fn().mockRejectedValue(new ApiError(401, 'unauthorized'));
+    const api = { kyc: refused(), invoices: refused(), statements: refused() };
+    const client = { call: refused() };
+    const screens: [Type<unknown>, 'customer' | 'staff', string, string][] = [
+      [KycComponent, 'customer', '/login', '/kyc'], [InvoicesComponent, 'customer', '/login', '/invoices'],
+      [SupportComponent, 'customer', '/login', '/support'], [SupportDeskComponent, 'staff', '/admin/login', '/admin/support'],
+    ];
+    for (const [component, who, login, path] of screens) {
+      TestBed.resetTestingModule();
+      const { f, nav } = setup(component, [
+        { provide: CustomerExtraApi, useValue: api }, { provide: ApiClient, useValue: client },
+        { provide: StaffApi, useValue: client },
+      ], who);
+      await settle(f);
+      await settle(f);
+      expect(nav, path).toHaveBeenCalledWith([login], { queryParams: { return: path } });
+    }
+  });
+});
+
+describe('a second press while the first is on its way', () => {
+  it('sends one KYC check', async () => {
+    const wait = held<unknown>();
+    const api = kycApi({ verifyKyc: vi.fn(() => wait.promise) });
+    const { f, el } = setup(KycComponent, [{ provide: CustomerExtraApi, useValue: api }], 'customer');
+    await settle(f);
+    q<HTMLInputElement>(el, '#kyc-consent').click();
+    type(el, '#kyc-pan', PAN);
+    submit(q(el, 'form'));
+    type(el, '#kyc-pan', PAN);
+    submit(q(el, 'form'));
+    await settle(f);
+    expect(api.verifyKyc).toHaveBeenCalledTimes(1);
+    wait.release(attempt);
+  });
+
+  it('opens one ticket, for the customer and for the shop', async () => {
+    const screens: [Type<unknown>, unknown, 'customer' | 'staff'][] = [
+      [SupportComponent, ApiClient, 'customer'], [SupportDeskComponent, StaffApi, 'staff'],
+    ];
+    for (const [component, token, who] of screens) {
+      TestBed.resetTestingModule();
+      const wait = held<Ticket>();
+      const s = twoTickets({ 'POST /v1/support/tickets': wait.promise });
+      const { f, el } = setup(component, [{ provide: token, useValue: s }], who);
+      await settle(f);
+      type(el, '#t-subject', 'a');
+      type(el, '#t-body', 'b');
+      submit(q(el, '.new-ticket'));
+      submit(q(el, '.new-ticket'));
+      await settle(f);
+      expect(s.sent('POST', '/v1/support/tickets')).toHaveLength(1);
+      wait.release(ticket);
+      await settle(f);
+    }
+  });
+
+  it('loads one invoice and one statement at a time', async () => {
+    const wait = held<unknown>();
+    const row = { number: 'n', kind: 'invoice', issued_at: '2026-12-01T10:00:00Z', metal: 'gold', quantity_mg: 1, total_paise: 1 };
+    const api = {
+      invoices: vi.fn().mockResolvedValue({ items: [{ ...row, uuid: 'i1' }, { ...row, uuid: 'i2' }] }),
+      statements: vi.fn().mockResolvedValue([]),
+      invoice: vi.fn(() => wait.promise),
+    };
+    const { f, el } = setup(InvoicesComponent, [{ provide: CustomerExtraApi, useValue: api }], 'customer');
+    await settle(f);
+    await settle(f);
+    q(el, '[data-invoice=i1] .details').click();
+    await settle(f);
+    expect(q<HTMLButtonElement>(el, '[data-invoice=i2] .details').disabled).toBe(true);
+    q(el, '[data-invoice=i2] .details').dispatchEvent(new Event('click'));
+    expect(api.invoice).toHaveBeenCalledTimes(1);
+    wait.release({ ...row, uuid: 'i1', seller: {}, buyer: {}, tax: { taxable_paise: 1, cgst_paise: 0, sgst_paise: 0, igst_paise: 0 } });
+    await settle(f);
+    expect(q<HTMLButtonElement>(el, '[data-invoice=i2] .details').disabled).toBe(false);
+  });
+});
+
+describe('a late answer', () => {
+  const screens: [string, Type<unknown>, unknown, 'customer' | 'staff'][] = [
+    ['customer', SupportComponent, ApiClient, 'customer'], ['shop', SupportDeskComponent, StaffApi, 'staff'],
+  ];
+
+  for (const [name, component, token, who] of screens) {
+    it(`does not replace the ticket picked later (${name})`, async () => {
+      const wait = held<Ticket>();
+      const s = twoTickets({ 'GET /v1/support/tickets/k1': wait.promise });
+      const { f, el } = setup(component, [{ provide: token, useValue: s }], who);
+      await settle(f);
+      q(el, '[data-row=k1] .view').click();
+      q(el, '[data-row=k2] .view').click();
+      await settle(f);
+      wait.release(ticket);
+      await settle(f);
+      expect(shown(el)).toBe('k2');
+    });
+
+    it(`to a reply leaves the next ticket and its typing alone (${name})`, async () => {
+      const wait = held<Ticket>();
+      const s = twoTickets({ 'POST /v1/support/tickets/k1/replies': wait.promise });
+      const { f, el } = setup(component, [{ provide: token, useValue: s }], who);
+      await settle(f);
+      q(el, '[data-row=k1] .view').click();
+      await settle(f);
+      type(el, '#reply-body', 'about the coin');
+      submit(q(el, '.reply'));
+      q(el, '[data-row=k2] .view').click();
+      await settle(f);
+      type(el, '#reply-body', 'about the ring');
+      wait.release(ticket);
+      await settle(f);
+      await settle(f);
+      expect(shown(el)).toBe('k2');
+      expect(q<HTMLTextAreaElement>(el, '#reply-body').value).toBe('about the ring');
+    });
+  }
+
+  it('about an older KYC attempt does not replace the newer one', async () => {
+    const older = { ...attempt, status: 'pending', pan_masked: 'XXXXXX111A' };
+    const newer = { ...attempt, uuid: 'v2', pan_masked: 'XXXXXX222B' };
+    const api = kycApi({ kycAttempt: vi.fn().mockResolvedValue(older) });
+    api.kyc.mockResolvedValue({ tier: 'none', latest: older });
+    const { f, el } = setup(KycComponent, [{ provide: CustomerExtraApi, useValue: api }], 'customer');
+    await settle(f);
+    api.kyc.mockResolvedValue({ tier: 'none', latest: newer });
+    q(el, '.check').click();
+    await settle(f);
+    expect(el.textContent).toContain('XXXXXX222B');
+    expect(el.textContent).not.toContain('XXXXXX111A');
+  });
+});
+
+describe('SupportDeskComponent forms', () => {
+  const open = async (s: { call: unknown }) => {
+    const r = setup(SupportDeskComponent, [{ provide: StaffApi, useValue: s }], 'staff');
+    await settle(r.f);
+    q(r.el, '[data-row=k1] .view').click();
+    await settle(r.f);
+    return r;
+  };
+  const value = (el: Element, sel: string) => q<HTMLInputElement>(el, sel).value;
+
+  it('empties the reply and the escalation when another ticket is opened', async () => {
+    const { f, el } = await open(twoTickets());
+    type(el, '#reply-body', 'r');
+    type(el, '#e-subject', 's');
+    type(el, '#e-body', 'n');
+    q<HTMLInputElement>(el, '.copy input').click();
+    await settle(f);
+    q(el, '[data-row=k2] .view').click();
+    await settle(f);
+    expect([value(el, '#reply-body'), value(el, '#e-subject'), value(el, '#e-body')]).toEqual(['', '', '']);
+    q(el, '[data-row=k1] .view').click();
+    await settle(f);
+    expect(q<HTMLInputElement>(el, '.copy input').checked).toBe(false);
+  });
+
+  it('never share an idempotency key between escalating and writing to the platform', async () => {
+    const esc = '/v1/support/tickets/k1/escalate';
+    const s = server({
+      [`POST ${esc}`]: new ApiError(0, 'network'),
+      'POST /v1/support/tickets': new ApiError(0, 'network'),
+    });
+    const { f, el } = setup(SupportDeskComponent, [{ provide: StaffApi, useValue: s }], 'staff');
+    await settle(f);
+    q(el, '.view').click();
+    await settle(f);
+    type(el, '#e-subject', 's');
+    type(el, '#e-body', 'n');
+    type(el, '#t-subject', 'a');
+    type(el, '#t-body', 'b');
+    const send = async (form: string) => {
+      submit(q(el, form));
+      await settle(f);
+      await settle(f);
+    };
+    await send('.escalate');
+    await send('.new-ticket');
+    type(el, '#t-body', 'changed');
+    await send('.escalate');
+    const [one, two] = s.sent('POST', esc).map((c) => c[3]);
+    const created = s.sent('POST', '/v1/support/tickets')[0]![3];
+    expect(created).not.toEqual(one);
+    expect(two).toEqual(one);
+  });
+});
+
 describe('contract calls', () => {
   it('sends KYC, invoice and support calls with the customer token and idempotency key', async () => {
     sessionStorage.clear();

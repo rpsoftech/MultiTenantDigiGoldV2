@@ -44,7 +44,7 @@ const KEYS = {
             <h2><span data-value>{{ i.number }}</span></h2>
             <p>{{ 'invoices.kind.' + i.kind | t }} · <time>{{ i.issued_at | date: 'd MMM y' : '+0530' }}</time> ·
               {{ money(i.total_paise) }} · {{ mg(i.quantity_mg) }} · {{ 'metal.' + i.metal | t }}</p>
-            <button type="button" class="details" (click)="show(i.uuid)">{{ 'invoices.details' | t }}</button>
+            <button type="button" class="details" [disabled]="page.busy()" (click)="show(i.uuid)">{{ 'invoices.details' | t }}</button>
             <button type="button" class="pdf secondary" (click)="download('invoices', i.uuid)">{{ 'invoices.pdf' | t }}</button>
             @if (links()[i.uuid]; as url) {
               <a [href]="url" download>{{ 'invoices.open' | t }}</a>
@@ -81,7 +81,7 @@ const KEYS = {
             <h3><span data-value>{{ s.month }}</span></h3>
             <p>{{ 'metal.gold' | t }}: {{ mg(s.gold.opening_mg) }} → {{ mg(s.gold.closing_mg) }}</p>
             <p>{{ 'metal.silver' | t }}: {{ mg(s.silver.opening_mg) }} → {{ mg(s.silver.closing_mg) }}</p>
-            <button type="button" class="details" (click)="lines(s.uuid)">{{ 'statements.lines' | t }}</button>
+            <button type="button" class="details" [disabled]="page.busy()" (click)="lines(s.uuid)">{{ 'statements.lines' | t }}</button>
             <button type="button" class="pdf secondary" (click)="download('statements', s.uuid)">{{ 'invoices.pdf' | t }}</button>
             @if (links()[s.uuid]; as url) {
               <a [href]="url" download>{{ 'invoices.open' | t }}</a>
@@ -158,7 +158,8 @@ export class InvoicesComponent {
   }
 
   async show(uuid: string): Promise<void> {
-    await this.page.attempt(async () => this.detail.set(await this.api.invoice(uuid)), KEYS);
+    // One at a time, so a slower answer cannot replace a later pick.
+    await this.page.change(async () => this.detail.set(await this.api.invoice(uuid)), KEYS);
   }
 
   async issueStatement(): Promise<void> {
@@ -171,7 +172,7 @@ export class InvoicesComponent {
   }
 
   async lines(uuid: string): Promise<void> {
-    await this.page.attempt(async () => this.opened.set(await this.api.statement(uuid)), KEYS);
+    await this.page.change(async () => this.opened.set(await this.api.statement(uuid)), KEYS);
   }
 
   /** A signed link expires, so each press asks for a new one. */
