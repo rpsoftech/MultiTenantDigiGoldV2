@@ -57,6 +57,10 @@ customer's notice. Transient gateway errors are retried with a growing wait; a r
 `refund_failed` with an audit row so staff see it. The gateway's `refund.processed` webhook also completes a `refund_due` or
 `refund_failed` payment (a refund staff made by hand), once.
 
+## Vendor purchase
+
+A credited purchase priced dynamically is bought from the vendor by the worker ([vendor-auto-purchase.md](vendor-auto-purchase.md)).
+
 ## Daily check
 
 A worker job compares each tenant's gateway payments with these rows and the ledger every day and reports mismatches
@@ -64,8 +68,6 @@ A worker job compares each tenant's gateway payments with these rows and the led
 
 ## Not built yet
 
-- Vendor auto-purchase for dynamic pricing. The purchase records `price_mode`, so a vendor hand-off consumer can be added
-  when the vendor client exists in the API; no event is raised for it yet, because an event needs a handler.
 - Capturing an authorized payment. The shop must use automatic capture; `payment.authorized` is ignored.
 - A payment window longer than the price lock.
 - The Razorpay adapter has been tested against a stub that follows the documented request and answer shapes. It has not been

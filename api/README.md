@@ -20,4 +20,4 @@ The tests also fail when a route registered in `apps/api/internal/server/server.
 
 ## Docs in staging
 
-When `API_DOCS_ENABLED=true` the API serves `GET /openapi.yaml` and `GET /docs` (Swagger UI, loaded from a pinned CDN version with integrity hashes). The staging compose file sets it. Production does not, so the routes do not exist there. Behind the reverse proxy the pages are under `/api/`.
+When `API_DOCS_ENABLED=true` the API serves `GET /openapi.yaml` and `GET /docs` (Swagger UI, loaded from a pinned CDN version with integrity hashes). The staging compose file sets it. Production does not, so the routes do not exist there. The reverse proxy serves them at the same paths, `/docs` and `/openapi.yaml`.

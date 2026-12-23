@@ -24,8 +24,10 @@
 		-Server
 	}
 
+	# The api's own paths, unchanged. There is no prefix to add or strip. Everything else is the web app.
+	@api path /v1/* /webhooks/* /integration/v1/* /platform/v1/* /docs /openapi.yaml
 	# The api resolves the tenant from the Host header, so pass it through.
-	handle /api/* {
+	handle @api {
 		reverse_proxy 127.0.0.1:8080 {
 			header_up Host {host}
 		}

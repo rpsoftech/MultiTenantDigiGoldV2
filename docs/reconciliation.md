@@ -39,11 +39,11 @@ more than that fails the run with `too_many_unlisted_payments`). Only the tenant
 
 ## Ledger against vendor orders: not available
 
-The vendor auto-purchase hand-off is not built (issue #15 stays open for it). `vendor_orders` exists in the core schema but
-nothing writes it, and it belongs to the vendor platform: the API must not touch it (`internal/archtest`). So there is nothing real to
-compare. The `recon.Vendor` interface exists and the only implementation, `NoVendor`, answers `ErrNotAvailable`; every report
-says `vendor_check = not_available`. It is not a clean result and no vendor finding type exists yet. When the hand-off
-lands, implement `recon.Vendor`, extend the check constraints in a new migration, and update this page.
+Dynamic price sales are queued in `vendor_orders` and bought from the vendor by the worker
+([vendor-auto-purchase.md](vendor-auto-purchase.md)), but reconciliation does not compare them yet. The `recon.Vendor`
+interface exists and the only implementation, `NoVendor`, answers `ErrNotAvailable`; every report says
+`vendor_check = not_available`. It is not a clean result and no vendor finding type exists yet. When the comparison is
+built, implement `recon.Vendor` over `vendorbuy`, extend the check constraints in a new migration, and update this page.
 
 ## Reports
 

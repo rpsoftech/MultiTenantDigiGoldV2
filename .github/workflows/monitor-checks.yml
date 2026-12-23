@@ -1,0 +1,34 @@
+name: Monitor checks
+
+on:
+  pull_request:
+    paths:
+      - "deploy/scripts/monitor-*.sh"
+      - "deploy/tests/monitor.sh"
+      - "deploy/monitor/**"
+      - "docs/monitoring.md"
+      - ".github/workflows/monitor-checks.yml"
+  push:
+    branches: [main, "staging/**"]
+    paths:
+      - "deploy/scripts/monitor-*.sh"
+      - "deploy/tests/monitor.sh"
+      - "deploy/monitor/**"
+      - "docs/monitoring.md"
+      - ".github/workflows/monitor-checks.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: monitor-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Monitor scripts with fake curl, openssl, df and docker
+        run: deploy/tests/monitor.sh

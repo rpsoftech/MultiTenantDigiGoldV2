@@ -14,7 +14,7 @@ info:
 servers:
   - url: http://localhost:8080
     description: Local development
-  - url: https://{platformDomain}/api
+  - url: https://{platformDomain}
     description: Staging and production behind the reverse proxy
     variables:
       platformDomain:
@@ -2095,7 +2095,7 @@ paths:
       operationId: setProviderConfig
       summary: Set or rotate the credentials of a kind (owner)
       description: |
-        Stores the tenant's own credentials for a kind: `payment`, `whatsapp`, `sms`, `email` or `erp`. A second call for the
+        Stores the tenant's own credentials for a kind: `payment`, `whatsapp`, `sms`, `email`, `erp` or `vendor`. A second call for the
         same kind rotates them. The fields are checked against the provider (unknown fields are refused, `*_url` fields must
         be public https addresses), encrypted with the platform master key and written with an audit entry. The values are
         write-only: no endpoint returns them.
@@ -2103,17 +2103,18 @@ paths:
         Providers today: `whatsapp` takes `whatsapp_cloud` (`phone_number_id`, `access_token`, `app_secret`) or
         `whatsapp_gateway` (`base_url`, `token`); `email` takes `smtp` (`host`, `from`, optional `port`, `username`,
         `password`); `payment` takes `razorpay` (`key_id`, `key_secret`, optional `webhook_secret`); `erp` takes `jwelly`
-        (`base_url`, `api_key`).
+        (`base_url`, `api_key`); `vendor` takes `vendor_platform` (`key_id`, `secret`), the shop's key at the vendor platform,
+        which dynamic price sales are bought with.
 
         Messaging kinds (`whatsapp`, `sms`, `email`) fall back to the platform default tenant's configuration when the tenant
-        has none. `payment` and `erp` never fall back: a tenant without its own gateway cannot take online payments.
+        has none. `payment`, `erp` and `vendor` never fall back: a tenant without its own gateway cannot take online payments.
       parameters:
         - name: kind
           in: path
           required: true
           schema:
             type: string
-            enum: [payment, whatsapp, sms, email, erp]
+            enum: [payment, whatsapp, sms, email, erp, vendor]
       security:
         - bearerAuth: []
       requestBody:
@@ -2165,7 +2166,7 @@ paths:
           required: true
           schema:
             type: string
-            enum: [payment, whatsapp, sms, email, erp]
+            enum: [payment, whatsapp, sms, email, erp, vendor]
       security:
         - bearerAuth: []
       responses:
@@ -5679,7 +5680,7 @@ components:
           format: uuid
         kind:
           type: string
-          enum: [payment, whatsapp, sms, email, erp]
+          enum: [payment, whatsapp, sms, email, erp, vendor]
         provider:
           type: string
         status:

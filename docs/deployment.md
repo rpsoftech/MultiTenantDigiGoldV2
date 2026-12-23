@@ -6,7 +6,7 @@ Every service runs as a container. On a server the reverse proxy is the server's
 
 - `worker`: the api image started with the worker entrypoint (`/usr/local/bin/worker`). It consumes events (one time codes, customer messages), runs the outbox recovery job and the SIP scheduler, and serves only `/healthz` and `/readyz` on `WORKER_HTTP_ADDR` (default `:8083`, not routed by the reverse proxy). The api serves requests without it and events wait in the database until a worker runs, so deploy and restart it independently. See [architecture.md](architecture.md).
 - `api`, `rates`, `vendor`, `web`: images built from `deploy/docker/*.Dockerfile`, published to GHCR as `digigold-<service>:<tag>`.
-- Reverse proxy (not part of compose on staging and production): terminates TLS and routes `/api/*` to the api and everything else to the web SSR server. The `Host` header is passed through unchanged, because tenants are identified by domain. Local development runs Caddy in compose (`compose.local.yml`, plain http).
+- Reverse proxy (not part of compose on staging and production): terminates TLS and routes the [api paths](#public-paths) to the api and everything else to the web SSR server. The `Host` header is passed through unchanged, because tenants are identified by domain. Local development runs Caddy in compose (`compose.local.yml`, plain http).
 - Compose files: `compose.server.yml` is the one file for staging and production. It takes the service definitions from `compose.yml` (`extends`) and adds the registry images and the two published ports. Local development uses `compose.yml` with `compose.local.yml`.
 - Published ports on a server: api `127.0.0.1:8080` and web `127.0.0.1:4000` (`BIND_ADDRESS`, `API_PORT`, `WEB_PORT` in `.env`). rates, vendor and worker publish nothing. Never set `BIND_ADDRESS` to a public address without a firewall: Docker opens published ports past most host firewall rules, and the api trusts proxy headers from private addresses.
 - Database and redis are external on staging and production (managed or separate host, in India). Local compose runs its own.
@@ -31,13 +31,30 @@ Keep the old volume until production has run on the new version for a full day. 
 
 ## Reverse proxy
 
-[`deploy/caddy/Caddyfile.server.example`](../deploy/caddy/Caddyfile.server.example) is a working sample for Caddy installed on the server. It sends `/api/*` to `127.0.0.1:8080` and everything else to `127.0.0.1:4000`, passes `Host` unchanged, sets the security headers, and issues certificates:
+[`deploy/caddy/Caddyfile.server.example`](../deploy/caddy/Caddyfile.server.example) is a working sample for Caddy installed on the server. It sends the [api paths](#public-paths) to `127.0.0.1:8080` and everything else to `127.0.0.1:4000`, passes `Host` unchanged, sets the security headers, and issues certificates:
 
 - `PLATFORM_DOMAIN` and `*.PLATFORM_DOMAIN`: normal automatic certificates. Wildcard needs a DNS challenge, so subdomains are served per name until a DNS provider module is chosen.
 - Tenant custom domains: on demand. Before issuing, the proxy calls the api at `/internal/tls/ask?token=...&domain=<host>`. The api returns `200` for a domain that belongs to an active tenant and `404` otherwise. Without this check on-demand TLS must stay off, or anyone could force issuance. The api registers the route only when `TLS_ASK_TOKEN` is set in `.env`; give the proxy the same value in its own environment. Do not route `/internal/*` from outside (the sample does not).
 - On staging use the Let's Encrypt staging CA (commented line in the sample), so tests do not hit production rate limits.
 
 Another proxy works when it does the same: route by path, keep `Host`, and **replace** `X-Forwarded-For` with the client address (nginx: `proxy_set_header X-Forwarded-For $remote_addr;` and `proxy_set_header Host $host;`). A forwarded value supplied by the client must not survive, because rate limits and audit entries use it.
+
+### Public paths
+
+The public domain serves the api under the api's own paths. There is no `/api` prefix, and the proxy neither adds nor strips anything, so a path is the same on port 8080, through the proxy, in [`api/openapi.yaml`](../api/openapi.yaml) and in the links the api returns.
+
+| Path | Goes to | Used by |
+| --- | --- | --- |
+| `/v1/*` | api | web and mobile apps, payment gateway webhooks, download links |
+| `/webhooks/*` | api | delivery callbacks of message providers |
+| `/integration/v1/*` | api | tenant systems with an API key |
+| `/platform/v1/*` | api | platform support |
+| `/docs`, `/openapi.yaml` | api | API documentation, staging only (`404` in production) |
+| everything else | web | the storefront and admin pages |
+
+`/healthz`, `/readyz`, `/version` and `/internal/*` of the api are not public. The web app must not use a page path from the api rows. A new api path outside these rows needs a line in both proxy files and in this table. `deploy/tests/proxy-routing.sh` sends requests through both files and checks where they arrive.
+
+A server that copied the sample when it routed `/api/*` must replace that block with the `@api` matcher and its `handle` in its own copy, then reload the proxy.
 
 ### Hosts the web server answers
 
@@ -132,7 +149,7 @@ Staging could poll with a systemd timer or cron entry that runs `update.sh stagi
 
 1. **Server.** A plain VPS in India with Docker and the compose plugin, `git`, `flock` (util-linux), a reverse proxy, and a deploy user in the `docker` group who owns a full (not shallow) checkout of the repository, here `/opt/digigold`. Open ports 80, 443 (tcp and udp). Point `PLATFORM_DOMAIN` and `*.PLATFORM_DOMAIN` DNS at the server. As the deploy user, run `docker login ghcr.io` once with a token that can only read packages (`read:packages`); the password is typed at the prompt, never put on the command line.
 2. **Database and redis.** Create the Postgres database (version in `deploy/postgres-version`) with an owner user, and a redis. Put their URLs in `.env`. Nothing else to create: the first migration creates the application role.
-3. **`.env` in the checkout root.** Copy `.env.example`, fill it, `chmod 600`. Required (compose refuses to start without them): `APP_ENV`, `DATABASE_URL` (owner role), `REDIS_URL`, `AUTH_SECRET` (at least 32 characters, `openssl rand -base64 48`), `RATES_INGEST_TOKEN`, `VENDOR_SECRET_KEY` (`openssl rand -base64 32`), `IMAGE_REGISTRY`, `PLATFORM_DOMAIN`. Also set `TLS_ASK_TOKEN`, `SECRETS_KEYS` and `SECRETS_ACTIVE_KEY`. Optional keys (`DATABASE_ROLE`, `TRUSTED_PROXIES`, `KYC_*`, notification and worker settings) are in `.env.example`.
+3. **`.env` in the checkout root.** Copy `.env.example`, fill it, `chmod 600`. Required (compose refuses to start without them): `APP_ENV`, `DATABASE_URL` (owner role), `REDIS_URL`, `AUTH_SECRET` (at least 32 characters, `openssl rand -base64 48`), `RATES_INGEST_TOKEN`, `VENDOR_SECRET_KEY` (`openssl rand -base64 32`), `IMAGE_REGISTRY`, `PLATFORM_DOMAIN`. Required too, because the api refuses to start without it: `OTP_SENDER` (`log` on staging only, it writes one time codes to the log; `provider` with `NOTIFY_WHATSAPP_PROVIDER` and its settings on production). Also set `TLS_ASK_TOKEN`, `SECRETS_KEYS` and `SECRETS_ACTIVE_KEY`. Optional keys (`DATABASE_ROLE`, `TRUSTED_PROXIES`, `KYC_*`, notification and worker settings) are in `.env.example`.
    For backups and tenant exports also create the [backup folder](#backup-folder), and for the change log archive the
    [change log archive folder](#change-log-archive-folder).
 4. **No payment keys in env.** Razorpay and other provider credentials are per tenant, stored encrypted in the database under `SECRETS_KEYS`, and entered through the admin. Do not add them to `.env`. Losing `SECRETS_KEYS` loses every stored credential: back it up outside the server.
@@ -152,9 +169,38 @@ Staging could poll with a systemd timer or cron entry that runs `update.sh stagi
    IMAGE_TAG=$(cat deploy/.release/current) docker compose --project-directory deploy/compose --env-file .env -f deploy/compose/compose.server.yml ps
    ```
 
-   On the server `curl http://127.0.0.1:8080/healthz` checks the api (not routed by the proxy), and from outside open `https://$PLATFORM_DOMAIN/` (served by web). Worker health (port 8083) is inside the compose network only.
-8. **Smoke test.** Check migrations ran (`select count(*) from schema_migrations;` equals the number of files in `db/migrations`), create a tenant, load its storefront by domain, and request an OTP login (the worker sends it, so it also proves the worker and redis).
+   On the server `curl http://127.0.0.1:8080/healthz` checks the api (not routed by the proxy). From outside, open `https://$PLATFORM_DOMAIN/` (served by web). Worker health (port 8083) is inside the compose network only.
+8. **Smoke test.** Check migrations ran (`select count(*) from schema_migrations;` equals the number of files in `db/migrations`), [create a tenant](#create-the-first-tenant), load its storefront by domain, and request an OTP login (the worker sends it, so it also proves the worker and redis).
 9. **Rollback.** See below. A failed migration needs no rollback: nothing was restarted.
+
+## Create the first tenant
+
+Nobody can sign in on a fresh server until a tenant, its domain and an owner exist. From the root of the checkout, after
+the first deploy:
+
+```sh
+cd /opt/digigold
+IMAGE_TAG=$(cat deploy/.release/current) docker compose --project-directory deploy/compose --env-file .env -f deploy/compose/compose.server.yml run --rm api create-tenant --name "Shop name" --domain shop.example.com --owner-email owner@example.com
+```
+
+- The owner password (at least 10 characters) is asked for twice and not shown. There is no flag or setting for it. To
+  pipe it in from a password manager, add `-T` after `run --rm`: the first line of standard input is the password.
+- The domain is the host name customers type, without `https://` or a path. Its DNS must point at the server.
+- Running the same command again changes nothing, the password included. A domain that already belongs to a tenant with
+  another name or owner is refused. The command does not change or delete anything that exists.
+- It connects with `DATABASE_URL` under `DATABASE_ROLE`, and records `tenant_created` in `audit_logs`.
+
+**First sign in.** With `SECRETS_KEYS` set, owners must use a second factor (`STAFF_TOTP_ROLES`), so the first sign in
+ends in setting up an authenticator app. On the server, with the api's published port:
+
+1. `POST http://127.0.0.1:8080/v1/auth/staff/login` with the header `Host: shop.example.com` and the body
+   `{"email": "...", "password": "..."}` answers `mfa.status` `enrollment_required` and `mfa.token`.
+2. `POST /v1/auth/staff/login/totp/setup` with `{"mfa_token": "..."}` answers `secret` and `otpauth_uri`. Add it to the
+   authenticator app.
+3. `POST /v1/auth/staff/login/totp/confirm` with `{"mfa_token": "...", "code": "123456"}` answers the session and the
+   recovery codes, shown only this once. The token lasts 5 minutes: after that, start again at step 1.
+
+The command creates no pricing settings, so the shop shows no prices until they are set up.
 
 ## Backup folder
 

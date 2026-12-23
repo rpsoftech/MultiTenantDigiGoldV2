@@ -1459,16 +1459,25 @@ type VendorClient struct {
 }
 
 type VendorOrder struct {
-	ID               int64
-	Uuid             string
-	TenantID         int64
-	TransactionID    int64
-	Metal            MetalT
-	QuantityMg       int64
-	VendorRatePaiseG int64
-	Status           VendorOrderStatusT
-	VendorRef        *string
-	CreatedAt        time.Time
+	ID                int64
+	Uuid              string
+	TenantID          int64
+	TransactionID     int64
+	Metal             MetalT
+	QuantityMg        int64
+	VendorRatePaiseG  *int64
+	Status            VendorOrderStatusT
+	VendorRef         *string
+	CreatedAt         time.Time
+	TransactionUuid   string
+	VendorAmountPaise *int64
+	Attempts          int32
+	NextAttemptAt     time.Time
+	LeaseUntil        *time.Time
+	LastError         *string
+	DelayAuditedAt    *time.Time
+	ConfirmedAt       *time.Time
+	UpdatedAt         time.Time
 }
 
 type VendorPurchase struct {

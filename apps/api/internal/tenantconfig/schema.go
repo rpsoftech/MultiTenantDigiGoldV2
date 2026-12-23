@@ -4,7 +4,7 @@
 // last change.
 //
 // Resolution happens at use time. A messaging kind (whatsapp, sms, email) falls back to the platform default tenant
-// when the tenant has no configuration of its own; payment and ERP never do, because a fallback would send a
+// when the tenant has no configuration of its own; payment, ERP and vendor never do, because a fallback would send a
 // tenant's customer money or stock data through someone else's account.
 package tenantconfig
 
@@ -27,10 +27,12 @@ const (
 	KindSMS      Kind = "sms"
 	KindEmail    Kind = "email"
 	KindERP      Kind = "erp"
+	// KindVendor is the shop's signing credential at the vendor platform, used to buy what it sells.
+	KindVendor Kind = "vendor"
 )
 
 // Kinds lists every kind.
-var Kinds = []Kind{KindPayment, KindWhatsApp, KindSMS, KindEmail, KindERP}
+var Kinds = []Kind{KindPayment, KindWhatsApp, KindSMS, KindEmail, KindERP, KindVendor}
 
 // Valid reports whether k is a known kind.
 func (k Kind) Valid() bool {
@@ -68,6 +70,9 @@ var schemas = map[Kind]map[string]Schema{
 	KindSMS: {},
 	KindPayment: {
 		"razorpay": {Required: []string{"key_id", "key_secret"}, Optional: []string{"webhook_secret"}, HintField: "key_id"},
+	},
+	KindVendor: {
+		"vendor_platform": {Required: []string{"key_id", "secret"}, HintField: "key_id"},
 	},
 	KindERP: {
 		"jwelly": {Required: []string{"base_url", "api_key"}, HintField: "api_key"},
