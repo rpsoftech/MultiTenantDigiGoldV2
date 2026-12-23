@@ -146,6 +146,25 @@ describe('CounterApi', () => {
     expect(await send(api.complete('w1', '123456', ''), url, 500)).not.toBe(lost);
   });
 
+  it('forgets the earlier attempts on a request when a refusal says it is closed', async () => {
+    const { api, http: h } = http();
+    const url = '/v1/withdrawals/w1/complete';
+    const send = async (otp: string, status: number, code = 'x') => {
+      const done = api.complete('w1', otp, '');
+      const req = h.expectOne(url);
+      const key = req.request.headers.get('Idempotency-Key');
+      req.flush({ error: { code } }, { status, statusText: 'x' });
+      await done.catch(() => undefined);
+      return key;
+    };
+    // The lock answers 429, which by itself drops nothing.
+    for (const [status, code] of [[409, 'not_open'], [429, 'otp_locked']] as const) {
+      const lost = await send('111111', 500);
+      await send('222222', status, code);
+      expect(await send('111111', 500), code).not.toBe(lost);
+    }
+  });
+
   it('keeps the key while the same write has not succeeded, and only then', async () => {
     const { api, http: h } = http();
     const send = async (amount: number, ok: boolean) => {

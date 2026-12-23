@@ -1,6 +1,7 @@
 import { effect, inject, Injectable } from '@angular/core';
 import { ApiError } from '../api/api-error';
 import { newKey } from '../core/shared';
+import { CLOSED_CODES } from './counter-errors';
 import { CounterCredit, CounterCreditRequest, QueueItem, WithdrawalResult } from './counter-types';
 import { StaffApi } from './staff-api';
 import { StaffAuthService } from './staff-auth.service';
@@ -63,6 +64,7 @@ export class CounterApi {
       return result;
     } catch (e) {
       if (refused(e)) this.keys.delete(attempt);
+      if (e instanceof ApiError && CLOSED_CODES.includes(e.code)) this.forgetClosed(path);
       throw e;
     }
   }
