@@ -4,8 +4,9 @@ Every write to a logged table is recorded in the change log, in the same transac
 log is the history of money, metal, KYC, pricing, margin, staff and tenant configuration: who changed what, when, and
 what the row looked like afterwards. It is not the audit log (`audit_logs`), which records business actions in words.
 
-This page covers the capture and shipping to the encrypted archive, which are built. The R2 adapter, replay, dropping
-shipped months, and per-tenant export and deletion come next; the plan is in the build plan doc linked from #58.
+This page covers the capture, the shipping to the encrypted archive and the [replay](#replay) into a scratch database,
+which are built. The R2 adapter, dropping shipped months, and per-tenant export and deletion come next; the plan is in
+the build plan doc linked from #58.
 
 ## How it works
 
@@ -141,6 +142,79 @@ it has no mount.
 The API role cannot read or change `changelog.watermark`, `changelog.shipments` or `changelog.tenant_keys`. It can only
 call the job's functions (`changelog.ship_batch`, `changelog.record_shipments` and the key functions), which run as the
 owner. Tenant keys come back sealed; opening them needs the master keys, which only the worker has.
+
+## Replay
+
+`cmd/replay` rebuilds a scratch database from the archive. Use it to check that the archive can be read back, or to
+look at the history's end state without touching the live database. It is not a restore of the service; see
+[what it cannot restore](#what-replay-cannot-restore).
+
+```sh
+createdb -T template0 replay_scratch
+cd apps/api
+REPLAY_TARGET_DATABASE_URL=postgres://postgres:...@host:5432/replay_scratch \
+MIGRATIONS_DIR=../../db/migrations \
+go run ./cmd/replay
+```
+
+It takes the worker's `DATABASE_URL`, `CHANGELOG_ARCHIVE`, `CHANGELOG_ARCHIVE_DIR`, `CHANGELOG_MASTER_KEYS` and
+`CHANGELOG_ACTIVE_KEY` (the folder is the one the command sees, so on the server host that is
+`CHANGELOG_ARCHIVE_HOST_DIR`), plus:
+
+| Setting | Value |
+| --- | --- |
+| `REPLAY_TARGET_DATABASE_URL` | required. An empty database, with a superuser login |
+| `REPLAY_SOURCE_DATABASE_URL` | where `changelog.shipments` is read. Default `DATABASE_URL`; set it to a restored copy to leave the live database alone |
+| `REPLAY_SKIP_LIVE_CHECK` | `true` when the live database is gone. See below |
+| `REPLAY_S3_BUCKET` | read the archive from this S3 bucket instead of the local folder |
+| `REPLAY_S3_ENDPOINT`, `REPLAY_S3_REGION`, `REPLAY_S3_ACCESS_KEY_ID`, `REPLAY_S3_SECRET_ACCESS_KEY` | how to reach that bucket. An empty endpoint means AWS; with `APP_ENV=production` the region must be in India |
+
+**When the live database is lost.** Restore a backup, set `REPLAY_SOURCE_DATABASE_URL` to the restored copy and
+`REPLAY_SKIP_LIVE_CHECK=true`. `DATABASE_URL` must still be set (the settings need it) but is not dialled. The target
+must still be empty.
+
+**A bucket.** The shipping job writes to the local folder only. `REPLAY_S3_BUCKET` is for a copy of that folder kept in
+a bucket, under the same names (`changelog/...` at the top of the bucket).
+
+What it does:
+
+1. Refuses a target that is the source or `DATABASE_URL`, unless that check is skipped (it takes an advisory lock through one and tries it through
+   the other, so another host name does not hide it), holds any table, function, type or extra schema, or has a login
+   that is not a superuser.
+2. Reads the files listed in `changelog.shipments` through the archive store, never by listing the folder. Each must
+   be there, have the recorded size, checksum and row count, and open with the tenant's key.
+3. Orders the entries of each row by version and skips repeats. Against `changelog.row_versions` of the source, every
+   version of every row must be in the archive, unless it and every later one still wait to be shipped.
+4. Only then runs the migrations on the target and writes the last state of each row in one transaction, with triggers
+   and foreign keys off. A row whose last entry is a delete is left out. Identity sequences are moved past the ids.
+
+A missing file, a changed file or a gap stops it with the file or the table, row and version in the message, and the
+target stays empty. `shipping has not caught up` means a later version of a row was shipped before an earlier one (a
+long transaction held it back): run it again after the next shipping run. A failure while writing leaves the target
+migrated, so drop and create it before the next try.
+
+The `done` line reports `not_yet_shipped`: entries the source has and the archive does not yet. The target does not
+have them.
+
+### What replay cannot restore
+
+- **Anything not logged**, see [Not logged](#not-logged): sessions, the outbox, notifications, audit rows, webhook
+  deliveries, invoice number counters, statement lines, ticket status history, platform wide terms and the vendor
+  tables. Those tables are empty in the target, so rows that point to them point to nothing.
+- **Secrets**: password hashes, OTP hashes, sealed provider credentials, API key hashes, webhook secrets and the text
+  of support ticket messages are never logged. These columns are empty in the target, and their `NOT NULL` and check
+  constraints are removed there. Nobody can sign in to it.
+- **Rows last written before their table was logged** and never written since.
+- **One moment in time**: the target holds each row's last shipped state. While shipping is behind, related rows can be
+  from different moments, and a replay can stop on a unique constraint for that reason.
+- **The history itself**: the target's own change log is empty. Read history from the archive.
+- A JSON column that held the JSON value `null` comes back as SQL `NULL`, because the log cannot tell them apart.
+- **Without a source database**: `changelog.shipments`, the tenant keys and the row versions live in PostgreSQL. If the
+  live database is lost, restore a backup and replay from that copy. It only covers what that backup knew of, and the
+  files shipped after it are not read.
+
+It is not a substitute for backups ([backups.md](backups.md)). It holds every rebuilt row in memory, so it needs
+memory in proportion to the number of rows.
 
 ## Cost
 
