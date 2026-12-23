@@ -55,4 +55,3 @@ Do this before the shop sells at a dynamic price.
 ## Not built yet
 
 - A screen or API route that lists waiting and failed orders.
-- Comparing the ledger with the vendor in the daily reconciliation.
