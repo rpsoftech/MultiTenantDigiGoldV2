@@ -77,15 +77,25 @@ fi
 
 # Docker restarts since the last run. A container that crashes and comes back can look fine at the moment of a check.
 new_restarts() { # args: project/service container-id
-  local file count old_id="" old_count=0
+  local file count old=""
   [[ -n "$2" ]] || return 0
   count="$(timeout 30 docker inspect --format '{{.RestartCount}}' "$2" 2> /dev/null)" || return 0
   [[ "$count" =~ ^[0-9]+$ ]] || return 0
-  file="$(monitor_state_file "restarts-$1")"
-  [[ -f "$file" ]] && { read -r old_id old_count < "$file" || true; }
-  printf '%s %s\n' "$2" "$count" > "$file"
-  # A new container (a deploy) starts from its own count.
-  if [[ "$old_id" == "$2" ]] && ((count > old_count)); then echo $((count - old_count)); fi
+  # One file per container: replicas must not overwrite each other. "@" cannot occur in the part before it.
+  file="$(monitor_state_file "restarts-$1")@$2"
+  [[ -f "$file" ]] && { read -r old < "$file" || true; }
+  printf '%s\n' "$count" > "$file"
+  # A new container (a deploy) starts from its own count, and so does one whose file is damaged.
+  if [[ "$old" =~ ^[0-9]+$ ]] && ((count > old)); then echo $((count - old)); fi
+}
+
+# Removes the restart counts of containers that are gone.
+forget_restarts() { # args: project/service "ids that exist, each between spaces"
+  local file
+  for file in "$(monitor_state_file "restarts-$1")@"*; do
+    [[ -f "$file" && "$2" != *" ${file##*@} "* ]] || continue
+    rm -f "$file"
+  done
 }
 
 read -r -d '' -a containers <<< "$CONTAINERS" || true
@@ -98,16 +108,19 @@ if ((${#containers[@]})); then
   else
     monitor_ok docker "docker answers"
     for want in "${containers[@]}"; do
-      found="" bad=""
+      found="" bad="" restarts=0 ids=" "
       while IFS='|' read -r name state status id; do
         [[ "$name" == "$want" ]] || continue
         found=1
-        restarts="$(new_restarts "$want" "$id")"
+        ids+="$id "
+        new="$(new_restarts "$want" "$id")"
+        restarts=$((restarts + ${new:-0}))
         if [[ "$state" != running ]]; then bad="is $state"
         elif [[ "$status" == *"(unhealthy)"* ]]; then bad="is unhealthy"
-        elif [[ -n "$restarts" ]]; then bad="restarted $restarts time(s) since the last check"
         fi
       done <<< "$list"
+      forget_restarts "$want" "$ids"
+      if [[ -z "$bad" ]] && ((restarts > 0)); then bad="restarted $restarts time(s) since the last check"; fi
       [[ -n "$found" ]] || bad="has no container"
       if [[ -n "$bad" ]]; then monitor_fail "container-$want" container critical "service $want $bad"
       else monitor_ok "container-$want" "service $want is running"; fi

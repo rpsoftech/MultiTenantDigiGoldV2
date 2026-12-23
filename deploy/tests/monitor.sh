@@ -69,7 +69,8 @@ cat > "$tmp/bin/docker" <<'SHIM'
 #!/usr/bin/env bash
 [[ -z "${FAKE_DOCKER_DOWN:-}" ]] || exit 1
 if [[ "$1" == inspect ]]; then
-  echo "${FAKE_RESTARTS:-0}"
+  if [[ -f "$FAKE_DIR/restarts-${!#}" ]]; then cat "$FAKE_DIR/restarts-${!#}"
+  else echo "${FAKE_RESTARTS:-0}"; fi
   exit 0
 fi
 cat "$FAKE_DIR/containers"
@@ -89,6 +90,7 @@ reset() {
   : > "$tmp/sent"
   : > "$tmp/args"
   : > "$tmp/pings"
+  rm -f "$tmp"/restarts-*
   meminfo 500
   healthy
 }
@@ -262,6 +264,35 @@ sed -i 's/id-api/id-new/' "$tmp/containers"
 CONTAINERS=digigold/api FAKE_RESTARTS=9 run host
 expect "a new container starts from its own count" 0 2
 
+# A damaged state file: empty, then text. The run goes on and starts counting again.
+for damage in '' junk; do
+  reset
+  mkdir -p "$tmp/state"
+  echo "$damage" > "$tmp/state/restarts-digigold_api@id-api"
+  CONTAINERS=digigold/api FAKE_RESTARTS=4 run host
+  expect "damaged restart count '$damage': no alert, no abort" 0 0
+  CONTAINERS=digigold/api FAKE_RESTARTS=5 run host
+  has "damaged restart count '$damage': counting again" 'restarted 1 time(s)'
+done
+
+# Two containers of one service: each keeps its own count, and their restarts add up.
+replicas() { echo "$1" > "$tmp/restarts-id-api"; echo "$2" > "$tmp/restarts-id-two"; }
+reset
+echo 'digigold/api|running|Up 2 hours (healthy)|id-two' >> "$tmp/containers"
+replicas 1 5
+CONTAINERS=digigold/api run host
+replicas 2 5
+CONTAINERS=digigold/api run host
+has "restart of the first of two containers" 'service digigold/api restarted 1 time(s)'
+replicas 3 7
+ALERT_REPEAT_CRITICAL=0 CONTAINERS=digigold/api run host
+has "restarts of two containers add up" 'service digigold/api restarted 3 time(s)'
+sed -i '/id-two/d' "$tmp/containers"
+CONTAINERS=digigold/api run host
+if [[ -f "$tmp/state/restarts-digigold_api@id-api" && ! -f "$tmp/state/restarts-digigold_api@id-two" ]]; then
+  ok "the count of a removed container is deleted"
+else bad "restart counts left: $(ls "$tmp/state")"; fi
+
 # --- inodes ---
 reset
 FAKE_INODES=85% run host
@@ -303,25 +334,37 @@ reset
 run host
 if [[ ! -s "$tmp/pings" ]]; then ok "no address: no heartbeat"; else bad "heartbeat without an address"; fi
 
+# Quotes and backslashes in an address reach curl escaped.
+reset
+ALERT_AFTER=1 FAKE_DISK=95 MONITOR_HEARTBEAT_URL='https://beat.example.test/a"b\c' \
+  HOOK='https://hooks.example.test/d"e\f' run host
+if grep -qF 'https://beat.example.test/a\"b\\c' "$tmp/pings"; then ok "heartbeat address is escaped"
+else bad "heartbeat address: $(cat "$tmp/pings")"; fi
+if grep -qF 'https://hooks.example.test/d\"e\\f ' "$tmp/sent"; then ok "webhook address is escaped"
+else bad "webhook address: $(cat "$tmp/sent")"; fi
+
 # --- files ---
 # Every alert id the scripts can send has a runbook.
 ids="$(grep -ohE 'monitor_fail "[^"]*" [a-z]+|monitor_fail [a-z]+ [a-z]+' deploy/scripts/monitor-external.sh \
   deploy/scripts/monitor-host.sh | awk '{print $3}' | sort -u | tr '\n' ' ')"
 if [[ "$ids" == "certificate container disk docker memory uptime " ]]; then ok "alert ids found"
 else bad "alert ids: $ids"; fi
+tr -d '\r' < docs/monitoring.md > "$tmp/monitoring.md"
 for id in $ids; do
-  if grep -qx "## Alert: $id" docs/monitoring.md; then ok "runbook for $id"; else bad "no runbook for $id"; fi
+  if grep -qx "## Alert: $id" "$tmp/monitoring.md"; then ok "runbook for $id"; else bad "no runbook for $id"; fi
 done
 # Alerts raised by the dead man service have runbooks too, and every runbook has a severity rule.
 for id in heartbeat monitor; do
-  if grep -qx "## Alert: $id" docs/monitoring.md; then ok "runbook for $id"; else bad "no runbook for $id"; fi
+  if grep -qx "## Alert: $id" "$tmp/monitoring.md"; then ok "runbook for $id"; else bad "no runbook for $id"; fi
 done
-for id in $(sed -n 's/^## Alert: //p' docs/monitoring.md | tr -d '\r'); do
-  if grep -q "^| \[$id\](#alert-$id) |" docs/monitoring.md; then ok "severity rule for $id"
+sed -n 's/^## Alert: //p' "$tmp/monitoring.md" > "$tmp/runbooks"
+while read -r id; do
+  if grep -q "^| \[$id\](#alert-$id) |" "$tmp/monitoring.md"; then ok "severity rule for $id"
   else bad "no severity rule for $id"; fi
-done
+done < "$tmp/runbooks"
 for f in deploy/monitor/*.env.example; do
-  if grep -qx 'ALERT_WEBHOOK_URL=' "$f" && grep -qx 'MONITOR_HEARTBEAT_URL=' "$f" && bash -n "$f"; then ok "$f"; else bad "$f: syntax, or a webhook is filled in"; fi
+  tr -d '\r' < "$f" > "$tmp/example"
+  if grep -qx 'ALERT_WEBHOOK_URL=' "$tmp/example" && grep -qx 'MONITOR_HEARTBEAT_URL=' "$tmp/example" && bash -n "$f"; then ok "$f"; else bad "$f: syntax, or a webhook is filled in"; fi
 done
 for f in deploy/scripts/monitor-external.sh deploy/scripts/monitor-host.sh deploy/tests/monitor.sh; do
   if [[ "$(git ls-files -s "$f" | awk '{print $1}')" == 100755 ]]; then ok "$f is executable in git"
