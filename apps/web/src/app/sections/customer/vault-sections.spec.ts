@@ -243,6 +243,14 @@ describe('passbook invoices', () => {
     expect(el.querySelector('tbody tr [role=alert]')!.textContent).toContain('⟦error.invoiceNotConfigured⟧');
     expect(el.querySelector<HTMLButtonElement>('button.get-invoice')!.disabled).toBe(false);
   });
+
+  it('tells a customer without a name to add it before asking for an invoice', async () => {
+    const { f } = open(vi.fn().mockRejectedValue(new ApiError(409, 'profile_incomplete')));
+    const el = await settle(f);
+    el.querySelector<HTMLButtonElement>('button.get-invoice')!.click();
+    await settle(f);
+    expect(el.querySelector('tbody tr [role=alert]')!.textContent).toContain('⟦error.profileIncomplete⟧');
+  });
 });
 
 describe('passbook pages', () => {
