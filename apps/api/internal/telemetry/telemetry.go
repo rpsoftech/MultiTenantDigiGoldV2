@@ -53,6 +53,20 @@ func Setup(ctx context.Context, o Options, log *slog.Logger) (*Telemetry, error)
 	if o.Endpoint == "" {
 		return nil, nil
 	}
+	attrs := []attribute.KeyValue{attribute.String("service.name", o.Service)}
+	if o.Version != "" {
+		attrs = append(attrs, attribute.String("service.version", o.Version))
+	}
+	if o.Env != "" {
+		attrs = append(attrs, attribute.String("deployment.environment.name", o.Env))
+	}
+	// The resource comes first: it can fail on a bad setting, and then there is no exporter to shut down.
+	// Later options win, so the OTEL_SERVICE_NAME and OTEL_RESOURCE_ATTRIBUTES settings override the defaults. No
+	// host or process detectors: a command line can hold anything.
+	res, err := resource.New(ctx, resource.WithAttributes(attrs...), resource.WithFromEnv(), resource.WithTelemetrySDK())
+	if err != nil {
+		return nil, fmt.Errorf("telemetry: resource: %w", err)
+	}
 	te, err := otlptracehttp.New(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("telemetry: trace exporter: %w", err)
@@ -61,19 +75,6 @@ func Setup(ctx context.Context, o Options, log *slog.Logger) (*Telemetry, error)
 	if err != nil {
 		_ = te.Shutdown(ctx)
 		return nil, fmt.Errorf("telemetry: metric exporter: %w", err)
-	}
-	attrs := []attribute.KeyValue{attribute.String("service.name", o.Service)}
-	if o.Version != "" {
-		attrs = append(attrs, attribute.String("service.version", o.Version))
-	}
-	if o.Env != "" {
-		attrs = append(attrs, attribute.String("deployment.environment.name", o.Env))
-	}
-	// Later options win, so the OTEL_SERVICE_NAME and OTEL_RESOURCE_ATTRIBUTES settings override the defaults. No
-	// host or process detectors: a command line can hold anything.
-	res, err := resource.New(ctx, resource.WithAttributes(attrs...), resource.WithFromEnv(), resource.WithTelemetrySDK())
-	if err != nil {
-		return nil, fmt.Errorf("telemetry: resource: %w", err)
 	}
 	t := &Telemetry{
 		traces:  sdktrace.NewTracerProvider(sdktrace.WithBatcher(te), sdktrace.WithResource(res)),
