@@ -3,6 +3,7 @@ package tenancy
 import (
 	"errors"
 	"log/slog"
+	"time"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
@@ -22,7 +23,7 @@ func Middleware(r *Resolver, log *slog.Logger) fiber.Handler {
 			log.ErrorContext(c.Context(), "tenant resolve failed", "error", err)
 			return httpx.Error(c, fiber.StatusServiceUnavailable, "tenant_unavailable", "try again shortly")
 		}
-		switch err := t.Check(c.Method()); {
+		switch err := t.CheckRequest(c.Method(), c.Path(), time.Now()); {
 		case errors.Is(err, ErrSuspended):
 			return httpx.Error(c, fiber.StatusForbidden, "tenant_suspended", "this shop is suspended")
 		case errors.Is(err, ErrLapsed):

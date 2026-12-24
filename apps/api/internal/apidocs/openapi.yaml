@@ -5532,7 +5532,8 @@ paths:
       summary: Activate, suspend or lapse a tenant (god)
       description: |
         Takes effect on the next request. A suspended tenant is closed; a lapsed one is read only and can export until
-        `export_until`, which is required for `lapsed` and refused otherwise.
+        `export_until`, which is required for `lapsed` and refused otherwise. Its people can still sign in and refresh
+        tokens (no new customer is registered), and the owner can create exports and download links up to that IST day.
       security:
         - platformAuth: []
       parameters:

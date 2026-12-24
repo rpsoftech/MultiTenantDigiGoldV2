@@ -10,6 +10,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/httpx"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenancy"
 )
 
 type principalKey struct{}
@@ -153,6 +154,8 @@ func (s *Service) fail(c fiber.Ctx, err error) error {
 		return httpx.Error(c, fiber.StatusForbidden, "forbidden", "not allowed")
 	case errors.Is(err, ErrNotFound):
 		return httpx.Error(c, fiber.StatusNotFound, "not_found", "not found")
+	case errors.Is(err, tenancy.ErrLapsed):
+		return httpx.Error(c, fiber.StatusForbidden, "tenant_lapsed", "this shop is read only")
 	case errors.Is(err, ErrSendFailed):
 		return httpx.Error(c, fiber.StatusBadGateway, "otp_send_failed", "could not send the code, try again")
 	}

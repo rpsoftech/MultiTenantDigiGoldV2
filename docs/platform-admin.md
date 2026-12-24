@@ -76,7 +76,9 @@ Changes of platform accounts have no tenant; there is no API to read those rows 
 
 ## Status and plan
 
-`active`, `suspended` (closed) or `lapsed` (read only, export until a date). A change applies on the next request. Plans
+`active`, `suspended` (closed) or `lapsed` (read only, export until a date). A lapsed shop's staff and customers can
+still sign in and renew their session, but no new customer is registered. Its owner can ask for an export and a download
+link up to and including the export date (IST). A change applies on the next request. Plans
 are only a label for now (`subscription`, `per_transaction`): nothing is billed from it.
 
 The tenant and account lists are paged: `limit` (50, at most 200) and `after`, with `next` in the answer.
