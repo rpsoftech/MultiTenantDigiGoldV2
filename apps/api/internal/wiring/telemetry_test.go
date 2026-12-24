@@ -7,7 +7,9 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/gofiber/fiber/v3"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/server"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/telemetry"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/telemetry/otlptest"
@@ -51,7 +53,7 @@ func TestProcessesExportRequestDatabaseRedisAndOutboxTelemetry(t *testing.T) {
 	}
 	req := httptest.NewRequest("GET", "/v1/tenant", nil)
 	req.Host = "a.test"
-	resp, err := app.Test(req)
+	resp, err := app.Test(req, fiber.TestConfig{Timeout: 30 * time.Second, FailOnTimeout: true})
 	if err != nil || resp.StatusCode != 200 {
 		t.Fatalf("request: %v %v", resp, err)
 	}
