@@ -366,6 +366,15 @@ describe('CounterCreditComponent customer search', () => {
     expect(q(s.el, '.searched').textContent).toContain('A*** ******3210');
   });
 
+  it('takes the reminder away when a search is refused, so only one message shows', async () => {
+    const api = { searchCustomer: vi.fn().mockRejectedValue(new ApiError(404, 'customer_not_found')) };
+    const s = await screen(api);
+    await create(s);
+    await find(s.f, s.el);
+    expect(s.el.querySelectorAll('.cs-error')).toHaveLength(1);
+    expect(q(s.el, 'app-customer-search .cs-error').textContent).toContain('counter.error.phoneNotFound');
+  });
+
   it('asks for nothing without a number, and for a new one after a new credit', async () => {
     const api = { searchCustomer: vi.fn().mockResolvedValue(match({ name_masked: '', kyc_tier: 'full' })) };
     const s = await screen(api);

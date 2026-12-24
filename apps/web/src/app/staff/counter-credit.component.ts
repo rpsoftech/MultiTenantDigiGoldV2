@@ -102,7 +102,8 @@ export class CounterCreditComponent {
 
   pick(match: CustomerMatch | null): void {
     this.customer.set(match);
-    if (match) this.page.error.set(null);
+    // A new search or a new answer: what was said about the last one no longer holds.
+    this.page.error.set(null);
   }
 
   async create(): Promise<void> {

@@ -26,19 +26,22 @@ test('counter credit: code to the customer, confirm, and find it again', async (
   await expect(page.getByRole('heading', { name: 'Counter credit' })).toBeVisible();
   await checkScreen(page, 'counter');
 
-  const id = page.getByLabel('Customer ID');
+  const phone = page.getByLabel('Customer phone number');
+  const find = page.getByRole('button', { name: 'Find customer' });
   const amount = page.getByLabel('Value of metal in rupees');
   const send = page.getByRole('button', { name: 'Send code to customer' });
   const alert = page.getByRole('alert');
   await send.click();
-  await expect(alert).toHaveText('Enter the customer ID.');
-  await id.fill(randomUUID());
+  await expect(alert).toHaveText('Find the customer first.');
+  await phone.fill('9000000001'); // a number nobody signed in with
   await amount.fill('1000');
-  await send.click();
-  await expect(alert).toHaveText('No customer with this ID at this shop.');
+  await find.click();
+  await expect(alert).toHaveText('No customer with this phone number at this shop.');
   await checkScreen(page, 'counter: unknown customer');
 
-  await id.fill(customer.tokens.subject.uuid);
+  await phone.fill(customer.phone);
+  await find.click();
+  await expect(page.locator('dl.match')).toBeVisible();
   const { otp } = await codeFrom(customer.phone, 'counter_credit', () => send.click());
   const status = page.locator('.status');
   await expect(status).toHaveText('Waiting for code');
@@ -72,7 +75,9 @@ test('counter credit: code to the customer, confirm, and find it again', async (
 test('counter credit: cancel, and a value the server refuses', async ({ ownerPage: page }) => {
   const customer = await signInCustomer();
   await page.goto('/admin/counter');
-  await page.getByLabel('Customer ID').fill(customer.tokens.subject.uuid);
+  await page.getByLabel('Customer phone number').fill(customer.phone);
+  await page.getByRole('button', { name: 'Find customer' }).click();
+  await expect(page.locator('dl.match')).toBeVisible();
   const amount = page.getByLabel('Value of metal in rupees');
   const send = page.getByRole('button', { name: 'Send code to customer' });
   await amount.fill('200000');
