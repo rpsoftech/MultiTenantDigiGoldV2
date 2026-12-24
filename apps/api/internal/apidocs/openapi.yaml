@@ -5087,6 +5087,67 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /v1/admin/customers/search:
+    post:
+      tags: [Counter]
+      operationId: searchCustomer
+      summary: Find a customer by phone number (owner, counter staff)
+      description: |
+        Finds this shop's customer with exactly this mobile number; part of a number finds nobody. The answer is
+        masked. It is a POST so that the number stays out of URLs and access logs. Every search is audited and counts
+        towards a limit of 30 in 15 minutes for each staff member, found or not.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone]
+              properties:
+                phone: { type: string, description: "Indian mobile number, with or without +91." }
+            example: { phone: "9876543210" }
+      responses:
+        "200":
+          description: The customer, masked.
+          headers:
+            Cache-Control: { schema: { type: string, enum: [no-store] } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [uuid, name_masked, phone_masked, kyc_tier]
+                properties:
+                  uuid: { type: string, format: uuid }
+                  name_masked: { type: string, description: "First letter of each word of the name. Empty when no name was given." }
+                  phone_masked: { type: string }
+                  kyc_tier: { type: string, enum: [none, full] }
+              example: { uuid: 0b7f3c1e-5a2d-4a53-9d4e-2f6c8a1b9e10, name_masked: "A*** S***", phone_masked: "******3210", kyc_tier: none }
+        "400":
+          description: "`bad_request` or `invalid_phone`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "`customer_not_found`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: "`rate_limited`. Retry-After says when to try again."
+          headers:
+            Retry-After: { schema: { type: integer }, description: Seconds until another search is allowed. }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /v1/admin/staff:
     get:
       tags: [Tenant admin]

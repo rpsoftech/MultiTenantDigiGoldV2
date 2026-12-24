@@ -1,5 +1,12 @@
 import { Metal } from './staff-types';
 
+export interface CustomerMatch {
+  uuid: string;
+  name_masked: string;
+  phone_masked: string;
+  kyc_tier: 'none' | 'full';
+}
+
 export interface CounterCreditRequest {
   customer_uuid: string;
   metal: Metal;

@@ -100,6 +100,7 @@ test("every route registered by the server is in the spec", () => {
   // router, as r.
   for (const [module, file, variable, prefix] of [
     ["auth", "staffadmin_http.go", "g", "/v1/admin/staff"], ["ledger", "report_http.go", "r", "/v1"],
+    ["auth", "customersearch.go", "g", "/v1/admin/customers"],
     ["sip", "http.go", "r", "/v1"], ["withdrawal", "http.go", "r", "/v1"],
   ]) {
     const src4 = readFileSync(join(apiDir, "..", "apps", "api", "internal", module, file), "utf8");

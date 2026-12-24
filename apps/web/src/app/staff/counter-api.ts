@@ -2,7 +2,7 @@ import { effect, inject, Injectable } from '@angular/core';
 import { ApiError } from '../api/api-error';
 import { newKey } from '../core/shared';
 import { CLOSED_CODES } from './counter-errors';
-import { CounterCredit, CounterCreditRequest, QueueItem, WithdrawalResult } from './counter-types';
+import { CounterCredit, CounterCreditRequest, CustomerMatch, QueueItem, WithdrawalResult } from './counter-types';
 import { StaffApi } from './staff-api';
 import { StaffAuthService } from './staff-auth.service';
 
@@ -19,6 +19,11 @@ export class CounterApi {
     effect(() => {
       if (!auth.signedIn()) this.keys.clear();
     });
+  }
+
+  /** A lookup, sent as a POST so the number stays out of URLs. */
+  searchCustomer(phone: string): Promise<CustomerMatch> {
+    return this.staff.call('POST', '/v1/admin/customers/search', { phone });
   }
 
   createCredit(req: CounterCreditRequest): Promise<CounterCredit> {

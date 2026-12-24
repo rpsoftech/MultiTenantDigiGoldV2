@@ -5383,6 +5383,233 @@
               "_postman_previewlanguage": "json"
             }
           ]
+        },
+        {
+          "name": "Find a customer by phone number (owner, counter staff)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/customers/search",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "customers",
+                "search"
+              ]
+            },
+            "description": "Find a customer by phone number (owner, counter staff)\n\nFinds this shop's customer with exactly this mobile number; part of a number finds nobody. The answer is\nmasked. It is a POST so that the number stays out of URLs and access logs. Every search is audited and counts\ntowards a limit of 30 in 15 minutes for each staff member, found or not."
+          },
+          "response": [
+            {
+              "name": "200 The customer, masked.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/customers/search",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "customers",
+                    "search"
+                  ]
+                },
+                "description": "Find a customer by phone number (owner, counter staff)\n\nFinds this shop's customer with exactly this mobile number; part of a number finds nobody. The answer is\nmasked. It is a POST so that the number stays out of URLs and access logs. Every search is audited and counts\ntowards a limit of 30 in 15 minutes for each staff member, found or not."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"uuid\": \"0b7f3c1e-5a2d-4a53-9d4e-2f6c8a1b9e10\",\n  \"name_masked\": \"A*** S***\",\n  \"phone_masked\": \"******3210\",\n  \"kyc_tier\": \"none\"\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 `bad_request` or `invalid_phone`.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/customers/search",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "customers",
+                    "search"
+                  ]
+                },
+                "description": "Find a customer by phone number (owner, counter staff)\n\nFinds this shop's customer with exactly this mobile number; part of a number finds nobody. The answer is\nmasked. It is a POST so that the number stays out of URLs and access logs. Every search is audited and counts\ntowards a limit of 30 in 15 minutes for each staff member, found or not."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/customers/search",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "customers",
+                    "search"
+                  ]
+                },
+                "description": "Find a customer by phone number (owner, counter staff)\n\nFinds this shop's customer with exactly this mobile number; part of a number finds nobody. The answer is\nmasked. It is a POST so that the number stays out of URLs and access logs. Every search is audited and counts\ntowards a limit of 30 in 15 minutes for each staff member, found or not."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/customers/search",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "customers",
+                    "search"
+                  ]
+                },
+                "description": "Find a customer by phone number (owner, counter staff)\n\nFinds this shop's customer with exactly this mobile number; part of a number finds nobody. The answer is\nmasked. It is a POST so that the number stays out of URLs and access logs. Every search is audited and counts\ntowards a limit of 30 in 15 minutes for each staff member, found or not."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 `customer_not_found`.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/customers/search",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "customers",
+                    "search"
+                  ]
+                },
+                "description": "Find a customer by phone number (owner, counter staff)\n\nFinds this shop's customer with exactly this mobile number; part of a number finds nobody. The answer is\nmasked. It is a POST so that the number stays out of URLs and access logs. Every search is audited and counts\ntowards a limit of 30 in 15 minutes for each staff member, found or not."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "429 `rate_limited`. Retry-After says when to try again.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/customers/search",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "customers",
+                    "search"
+                  ]
+                },
+                "description": "Find a customer by phone number (owner, counter staff)\n\nFinds this shop's customer with exactly this mobile number; part of a number finds nobody. The answer is\nmasked. It is a POST so that the number stays out of URLs and access logs. Every search is audited and counts\ntowards a limit of 30 in 15 minutes for each staff member, found or not."
+              },
+              "status": "Too Many Requests",
+              "code": 429,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
         }
       ]
     },

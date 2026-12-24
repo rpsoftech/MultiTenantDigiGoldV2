@@ -10,7 +10,7 @@ import { serverRoutes } from '../app.routes.server';
 import { CounterApi } from './counter-api';
 import { CounterCreditComponent } from './counter-credit.component';
 import { CounterQueueComponent } from './counter-queue.component';
-import { CounterCredit, QueueItem } from './counter-types';
+import { CounterCredit, CustomerMatch, QueueItem } from './counter-types';
 import { StaffApi } from './staff-api';
 import { StaffAuthService } from './staff-auth.service';
 
@@ -50,6 +50,15 @@ const type = (el: Element, sel: string, v: string) => {
   i.dispatchEvent(new Event('input'));
 };
 const submit = (form: Element) => form.dispatchEvent(new Event('submit'));
+const match = (over: Partial<CustomerMatch> = {}): CustomerMatch => ({
+  uuid: 'u1', name_masked: 'A***', phone_masked: '******3210', kyc_tier: 'none', ...over,
+});
+/** Searches for a number on the credit screen, as staff do before a credit. */
+const find = async (f: Parameters<typeof settle>[0], el: Element, phone = '9876543210') => {
+  type(el, '#cc-phone', phone);
+  submit(q(el, 'form.search'));
+  await settle(f);
+};
 /** Ids and names are the shop's own data: they are marked, and left out of the translation check. */
 const translated = (el: HTMLElement, seen: Set<string>) => {
   const copy = el.cloneNode(true) as HTMLElement;
@@ -108,6 +117,17 @@ describe('CounterApi', () => {
       req.flush({});
       await done;
     }
+  });
+
+  it('searches by phone in the body, never in the address', async () => {
+    const { api, http: h } = http();
+    const done = api.searchCustomer('9876543210');
+    const req = h.expectOne('/v1/admin/customers/search');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ phone: '9876543210' });
+    expect(req.request.headers.get('Authorization')).toBe('Bearer a');
+    req.flush({});
+    await done;
   });
 
   it('drops the key after a refusal and after sign out, and keeps it when the outcome is unknown', async () => {
@@ -189,13 +209,17 @@ describe('CounterApi', () => {
 describe('CounterCreditComponent', () => {
   it('sends paise, shows the server figures and confirms with the code', async () => {
     const api = {
+      searchCustomer: vi.fn().mockResolvedValue(match()),
       createCredit: vi.fn().mockResolvedValue(credit()),
       confirmCredit: vi.fn().mockResolvedValue(credit({ status: 'confirmed', balance_mg: 812 })),
     };
     const { f, el, seen } = setup(CounterCreditComponent, api);
     await settle(f);
     translated(el, seen);
-    type(el, '#cc-customer', ' u1 ');
+    await find(f, el, ' 9876543210 ');
+    expect(api.searchCustomer).toHaveBeenCalledWith('9876543210');
+    expect(q(el, '.match').textContent).toContain('******3210');
+    translated(el, seen);
     type(el, '#cc-amount', '6000');
     type(el, '#cc-discount', '100');
     submit(q(el, 'form.create'));
@@ -213,17 +237,17 @@ describe('CounterCreditComponent', () => {
   });
 
   it('refuses bad input without a request', async () => {
-    const api = { createCredit: vi.fn() };
+    const api = { createCredit: vi.fn(), searchCustomer: vi.fn().mockResolvedValue(match()) };
     const { f, el } = setup(CounterCreditComponent, api);
     await settle(f);
-    for (const [customer, amount, discount, key] of [
-      ['', '10', '', 'counter.error.customer'],
-      ['u1', '10.001', '', 'counter.error.amount'],
-      ['u1', '10', '10', 'counter.error.discount'],
-    ]) {
-      type(el, '#cc-customer', customer!);
-      type(el, '#cc-amount', amount!);
-      type(el, '#cc-discount', discount!);
+    for (const [found, amount, discount, key] of [
+      [false, '10', '', 'counter.error.customer'],
+      [true, '10.001', '', 'counter.error.amount'],
+      [true, '10', '10', 'counter.error.discount'],
+    ] as const) {
+      if (found) await find(f, el);
+      type(el, '#cc-amount', amount);
+      type(el, '#cc-discount', discount);
       submit(q(el, 'form.create'));
       await settle(f);
       expect(q(el, '.cs-error').textContent).toContain(key);
@@ -245,6 +269,128 @@ describe('CounterCreditComponent', () => {
     await settle(f);
     expect(q(el, '.status').textContent).toContain('counter.status.cancelled');
     expect(q(el, '.cs-error').textContent).toContain('counter.error.notPending');
+  });
+});
+
+describe('CounterCreditComponent customer search', () => {
+  async function screen(api: object) {
+    const s = setup(CounterCreditComponent, { createCredit: vi.fn().mockResolvedValue(credit()), ...api });
+    await settle(s.f);
+    type(s.el, '#cc-amount', '10');
+    return s;
+  }
+  const create = async (s: Awaited<ReturnType<typeof screen>>) => {
+    submit(q(s.el, 'form.create'));
+    await settle(s.f);
+  };
+
+  it('forgets the customer once the number is changed', async () => {
+    const api = { createCredit: vi.fn(), searchCustomer: vi.fn().mockResolvedValue(match()) };
+    const s = await screen(api);
+    await find(s.f, s.el);
+    type(s.el, '#cc-phone', '987654321');
+    await create(s);
+    expect(s.el.querySelector('.match')).toBeNull();
+    expect(q(s.el, '.cs-error').textContent).toContain('counter.error.customer');
+    expect(api.createCredit).not.toHaveBeenCalled();
+  });
+
+  it('drops an answer for a number that was changed while it was on its way', async () => {
+    let finish!: (v: unknown) => void;
+    const api = { createCredit: vi.fn(), searchCustomer: vi.fn().mockReturnValue(new Promise((r) => (finish = r))) };
+    const s = await screen(api);
+    type(s.el, '#cc-phone', '9876543210');
+    submit(q(s.el, 'form.search'));
+    submit(q(s.el, 'form.search'));
+    type(s.el, '#cc-phone', '9876500000');
+    finish(match());
+    await settle(s.f);
+    await create(s);
+    expect(api.searchCustomer).toHaveBeenCalledTimes(1);
+    expect(s.el.querySelector('.match')).toBeNull();
+    expect(api.createCredit).not.toHaveBeenCalled();
+  });
+
+  it('says what is wrong with a search, and keeps no earlier customer', async () => {
+    const api = { createCredit: vi.fn(), searchCustomer: vi.fn() };
+    const s = await screen(api);
+    for (const [status, code, key] of [
+      [404, 'customer_not_found', 'counter.error.phoneNotFound'],
+      [400, 'invalid_phone', 'counter.error.phone'],
+      [429, 'rate_limited', 'counter.error.searchLimit'],
+    ] as const) {
+      api.searchCustomer.mockResolvedValueOnce(match()).mockRejectedValueOnce(new ApiError(status, code));
+      await find(s.f, s.el);
+      // Searched again without touching the number: the earlier answer must not stay.
+      submit(q(s.el, 'form.search'));
+      await settle(s.f);
+      expect(q(s.el, 'app-customer-search .cs-error').textContent, code).toContain(key);
+      expect(s.el.querySelector('.match'), code).toBeNull();
+      await create(s);
+      expect(api.createCredit).not.toHaveBeenCalled();
+      translated(s.el, s.seen);
+    }
+  });
+
+  it('drops a refusal for a number that was changed while it was on its way', async () => {
+    let fail!: (e: unknown) => void;
+    const api = { searchCustomer: vi.fn().mockReturnValue(new Promise((_, r) => (fail = r))) };
+    const s = await screen(api);
+    type(s.el, '#cc-phone', '9876543210');
+    submit(q(s.el, 'form.search'));
+    type(s.el, '#cc-phone', '9876500000');
+    fail(new ApiError(404, 'customer_not_found'));
+    await settle(s.f);
+    expect(s.el.textContent).not.toContain('counter.error.phoneNotFound');
+  });
+
+  it('takes the reminder away once found, shows who the credit is for and searches no one while creating', async () => {
+    let finish!: (v: unknown) => void;
+    const api = {
+      createCredit: vi.fn().mockReturnValue(new Promise((r) => (finish = r))),
+      searchCustomer: vi.fn().mockResolvedValue(match()),
+    };
+    const s = await screen(api);
+    await create(s);
+    expect(q(s.el, '.cs-error').textContent).toContain('counter.error.customer');
+    await find(s.f, s.el);
+    expect(s.el.textContent).not.toContain('counter.error.customer');
+    submit(q(s.el, 'form.create'));
+    s.f.detectChanges();
+    expect(q<HTMLInputElement>(s.el, '#cc-phone').readOnly).toBe(true);
+    submit(q(s.el, 'form.search'));
+    await settle(s.f);
+    expect(api.searchCustomer).toHaveBeenCalledTimes(1);
+    finish(credit());
+    await settle(s.f);
+    expect(q(s.el, '.searched').textContent).toContain('A*** ******3210');
+  });
+
+  it('takes the reminder away when a search is refused, so only one message shows', async () => {
+    const api = { searchCustomer: vi.fn().mockRejectedValue(new ApiError(404, 'customer_not_found')) };
+    const s = await screen(api);
+    await create(s);
+    await find(s.f, s.el);
+    expect(s.el.querySelectorAll('.cs-error')).toHaveLength(1);
+    expect(q(s.el, 'app-customer-search .cs-error').textContent).toContain('counter.error.phoneNotFound');
+  });
+
+  it('asks for nothing without a number, and for a new one after a new credit', async () => {
+    const api = { searchCustomer: vi.fn().mockResolvedValue(match({ name_masked: '', kyc_tier: 'full' })) };
+    const s = await screen(api);
+    await find(s.f, s.el, '  ');
+    expect(api.searchCustomer).not.toHaveBeenCalled();
+    await find(s.f, s.el);
+    expect(q(s.el, '.match').textContent).toContain('counter.noName');
+    expect(q(s.el, '.match').textContent).toContain('counter.kyc.full');
+    translated(s.el, s.seen);
+    await create(s);
+    q(s.el, 'button.new').click();
+    await settle(s.f);
+    expect(q<HTMLInputElement>(s.el, '#cc-phone').value).toBe('');
+    type(s.el, '#cc-amount', '10');
+    await create(s);
+    expect(q(s.el, '.cs-error').textContent).toContain('counter.error.customer');
   });
 });
 
