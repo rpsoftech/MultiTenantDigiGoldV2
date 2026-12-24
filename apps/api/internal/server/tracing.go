@@ -2,7 +2,6 @@ package server
 
 import (
 	"context"
-	"errors"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
@@ -27,14 +26,7 @@ func traceRequests(tracer trace.Tracer) fiber.Handler {
 		c.SetContext(ctx)
 		err := c.Next()
 
-		status := c.Response().StatusCode()
-		if err != nil { // the app's error handler writes the response after this returns
-			status = fiber.StatusInternalServerError
-			var fe *fiber.Error
-			if errors.As(err, &fe) {
-				status = fe.Code
-			}
-		}
+		status := answeredStatus(c, err)
 		attrs := []attribute.KeyValue{
 			attribute.String("http.request.method", method),
 			attribute.Int("http.response.status_code", status),
