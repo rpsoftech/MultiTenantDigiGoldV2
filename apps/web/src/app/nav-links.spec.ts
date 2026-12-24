@@ -18,9 +18,14 @@ const UNLINKED = [
   '', // the shop's public home page
   'login', // where a signed out customer is sent
   'admin/login', // where signed out staff are sent
+  'admin/forgot', // linked from the staff sign in
+  'admin/reset', // opened from the emailed link
   'admin/preview', // demo builds only
   '**',
 ];
+
+/** The platform screens have a menu of their own (`app-platform-nav`). */
+const inMenu = (path: string) => !UNLINKED.includes(path) && !/^platform(\/|$)/.test(path);
 
 function setup<T>(component: Type<T>, providers: unknown[] = []) {
   sessionStorage.clear();
@@ -44,7 +49,7 @@ describe('navigation', () => {
     const customer = TestBed.createComponent(CustomerLinksComponent);
     const inStaff = hrefs(await settle(staff.f));
     const inCustomer = hrefs(await settle(customer));
-    const paths = routes.filter((r) => !UNLINKED.includes(r.path!)).map((r) => `/${r.path}`);
+    const paths = routes.filter((r) => inMenu(r.path!)).map((r) => `/${r.path}`);
 
     // Owner screens belong in the staff menu and customer screens in the customer one.
     expect([...inStaff].sort(), 'staff menu').toEqual(paths.filter((p) => p.startsWith('/admin/')).sort());
@@ -53,7 +58,7 @@ describe('navigation', () => {
 
   it('shows its menu on every screen a menu links to', async () => {
     const ctx = { tenantId: 't', version: 1, config: { theme: {}, pages: {} } };
-    for (const route of routes.filter((r) => !UNLINKED.includes(r.path!))) {
+    for (const route of routes.filter((r) => inMenu(r.path!))) {
       TestBed.resetTestingModule();
       const screen = (await route.loadComponent!()) as Type<unknown>;
       // The customer session is there and the staff one is not: owner screens ask for nothing, but still draw.
