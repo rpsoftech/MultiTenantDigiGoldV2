@@ -5057,6 +5057,78 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /v1/admin/transactions/{uuid}/reverse:
+    post:
+      tags: [Tenant admin]
+      operationId: reverseTransaction
+      summary: Take back a wrong credit (owner)
+      description: >-
+        Adds a reversing ledger entry for a counter credit, online purchase or SIP purchase. Nothing is changed or
+        deleted, and no money is refunded. The reason is audited, and a platform user acting for the shop is named too.
+        The invoice of the sale, if one was issued, can then be cancelled with a credit note.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: uuid
+          in: path
+          required: true
+          description: The transaction.
+          schema: { type: string, format: uuid }
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: The same key on the same transaction returns the first answer.
+          schema: { type: string, minLength: 8, maxLength: 100 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 500, example: "typed 100 g, meant 10 g" }
+      responses:
+        "201":
+          description: Reversed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reversal"
+        "200":
+          description: The same request again; nothing new was written.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reversal"
+        "400":
+          description: No usable key (`idempotency_key_required`), no reason (`reason_required`) or an unreadable body (`bad_body`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: No such transaction in this shop.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Already reversed (`already_reversed`), or the key was used for another transaction (`idempotency_key_reused`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: The customer no longer holds the metal (`insufficient_balance`), or the transaction is not a purchase (`not_reversible`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /v1/admin/sips:
     get:
       tags: [Tenant admin]
@@ -6067,6 +6139,15 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
   schemas:
+    Reversal:
+      type: object
+      required: [transaction_uuid, entry_uuid, metal, quantity_mg, balance_mg]
+      properties:
+        transaction_uuid: { type: string, format: uuid }
+        entry_uuid: { type: string, format: uuid, description: The reversing ledger entry. }
+        metal: { type: string, enum: [gold, silver] }
+        quantity_mg: { type: integer, format: int64, description: "Of the reversing entry, so negative." }
+        balance_mg: { type: integer, format: int64, description: What the customer holds now. }
     AdminSum:
       type: object
       required: [count, amount_paise, gold_mg, silver_mg]

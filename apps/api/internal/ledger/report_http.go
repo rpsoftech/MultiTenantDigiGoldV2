@@ -16,6 +16,7 @@ import (
 //
 //	GET /admin/metrics                              money movements today, this week, month and year
 //	GET /admin/transactions/export?from=&to=        the same movements as CSV, IST days
+//	POST /admin/transactions/:uuid/reverse          owner only: take back a wrong credit (Idempotency-Key, reason)
 func AdminRoutes(r fiber.Router, rd Reader, a *auth.Service, log *slog.Logger) {
 	now := rd.Now
 	if now == nil {
@@ -30,6 +31,7 @@ func AdminRoutes(r fiber.Router, rd Reader, a *auth.Service, log *slog.Logger) {
 		c.Set(fiber.HeaderCacheControl, "no-store")
 		return c.JSON(m)
 	})
+	r.Post("/admin/transactions/:uuid/reverse", signedIn, a.RequireRole(auth.RoleOwner), reverseHandler(rd.DB, now, log))
 	r.Get("/admin/transactions/export", signedIn, reader, func(c fiber.Ctx) error {
 		bad := func(msg string) error { return httpx.Error(c, fiber.StatusBadRequest, "bad_request", msg) }
 		from, err1 := time.ParseInLocation(time.DateOnly, c.Query("from"), ist)

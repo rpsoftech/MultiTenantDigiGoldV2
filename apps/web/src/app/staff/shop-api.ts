@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { API_BASE_URL } from '../api/api-client';
 import { StaffApi } from './staff-api';
-import { Metrics, NewStaff, ShopExport, SipFilter, SipPage, SipSummary, StaffChange, StaffMember } from './shop-types';
+import { Metrics, NewStaff, Reversal, ShopExport, SipFilter, SipPage, SipSummary, StaffChange, StaffMember } from './shop-types';
 
 /** The routes behind the shop screens. Every one is signed in as staff. */
 @Injectable({ providedIn: 'root' })
@@ -28,6 +28,11 @@ export class ShopApi {
 
   transactionsCsv(from: string, to: string): Promise<string> {
     return this.api.text(`/v1/admin/transactions/export?${new URLSearchParams({ from, to })}`);
+  }
+
+  /** Takes back a wrong credit with a new ledger entry. `key` stays the same while the same request is retried. */
+  reverseTransaction(uuid: string, reason: string, key: string): Promise<Reversal> {
+    return this.api.call<Reversal>('POST', `/v1/admin/transactions/${encodeURIComponent(uuid)}/reverse`, { reason }, { 'Idempotency-Key': key });
   }
 
   staff(): Promise<StaffMember[]> {

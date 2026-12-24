@@ -99,3 +99,11 @@ export interface ShopExport {
   created_at: string;
   expires_at: string;
 }
+
+export interface Reversal {
+  transaction_uuid: string;
+  entry_uuid: string;
+  metal: 'gold' | 'silver';
+  quantity_mg: number;
+  balance_mg: number;
+}

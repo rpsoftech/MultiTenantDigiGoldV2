@@ -42,6 +42,11 @@ type Reversal struct {
 //
 // Reversing a credit that was already withdrawn would take the balance below zero: ErrInsufficientBalance.
 func Reverse(ctx context.Context, tx pgx.Tx, entryUUID string, now time.Time) (Reversal, error) {
+	return reverse(ctx, tx, entryUUID, nil, now)
+}
+
+// reverse is Reverse with the idempotency key of a request, kept on the new entry. Nil means none.
+func reverse(ctx context.Context, tx pgx.Tx, entryUUID string, key *string, now time.Time) (Reversal, error) {
 	tenantID, ok := db.TenantID(ctx)
 	if !ok {
 		return Reversal{}, db.ErrNoTenant
@@ -86,7 +91,7 @@ func Reverse(ctx context.Context, tx pgx.Tx, entryUUID string, now time.Time) (R
 	var out Reversal
 	out.EntryUUID, err = q.InsertReversalEntry(ctx, ledgerdb.InsertReversalEntryParams{
 		TenantID: tenantID, WalletID: walletID, TransactionID: e.TransactionID, Metal: ledgerdb.MetalT(e.Metal),
-		QuantityMg: -e.QuantityMg, AmountPaise: -e.AmountPaise, ReversesEntryID: &e.ID, CreatedAt: now,
+		QuantityMg: -e.QuantityMg, AmountPaise: -e.AmountPaise, ReversesEntryID: &e.ID, CreatedAt: now, ReversalKey: key,
 	})
 	if err != nil {
 		var pe *pgconn.PgError
