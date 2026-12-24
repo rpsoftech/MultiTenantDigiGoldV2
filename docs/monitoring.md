@@ -152,7 +152,7 @@ Optional, and off by default. The api and the worker send OpenTelemetry traces a
 
 | Setting | Meaning |
 |---|---|
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | Base address of a collector that takes OTLP over HTTP, for example `http://collector:4318`. gRPC is not supported. |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | Base address of a collector that takes OTLP over HTTP, for example `http://collector:4318`. gRPC is not supported. A user or password in the address is refused at start: use the headers below. |
 | `OTEL_EXPORTER_OTLP_HEADERS` | Headers the collector asks for. A secret. |
 | `OTEL_TRACES_SAMPLER`, `OTEL_TRACES_SAMPLER_ARG` | Share of requests to trace. Empty traces all. |
 

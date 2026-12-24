@@ -293,8 +293,13 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 
 	if cfg.OTLPEndpoint != "" {
 		// The exporter would silently fall back to localhost on a bad address. The value is not echoed.
-		if u, err := url.Parse(cfg.OTLPEndpoint); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		u, err := url.Parse(cfg.OTLPEndpoint)
+		switch {
+		case err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "":
 			errs = append(errs, errors.New("OTEL_EXPORTER_OTLP_ENDPOINT must be an http or https URL"))
+		case u.User != nil:
+			// The exporter drops them, so they would never reach the collector.
+			errs = append(errs, errors.New("OTEL_EXPORTER_OTLP_ENDPOINT must not hold a user or password: use OTEL_EXPORTER_OTLP_HEADERS"))
 		}
 	}
 

@@ -80,7 +80,7 @@ func Setup(ctx context.Context, o Options, log *slog.Logger) (*Telemetry, error)
 		metrics: sdkmetric.NewMeterProvider(sdkmetric.WithReader(sdkmetric.NewPeriodicReader(me)), sdkmetric.WithResource(res)),
 		log:     log,
 	}
-	otel.SetErrorHandler(otel.ErrorHandlerFunc(func(err error) { log.Warn("telemetry export failed", "error", err) }))
+	otel.SetErrorHandler(otel.ErrorHandlerFunc(func(err error) { log.Warn("telemetry export failed", "cause", cause(err)) }))
 	otel.SetTracerProvider(t.traces)
 	otel.SetMeterProvider(t.metrics)
 	if err := startCounters(ctx, t.metrics.Meter(scope)); err != nil {
@@ -122,6 +122,6 @@ func (t *Telemetry) Shutdown() {
 	go func() { traces <- t.traces.Shutdown(ctx) }()
 	metrics := t.metrics.Shutdown(ctx)
 	if err := errors.Join(<-traces, metrics); err != nil {
-		t.log.Warn("telemetry did not flush", "error", err)
+		t.log.Warn("telemetry did not flush", "cause", cause(err))
 	}
 }

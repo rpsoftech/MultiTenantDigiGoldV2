@@ -146,7 +146,7 @@ func TestOTLPEndpoint(t *testing.T) {
 	if c, err := load("http://collector:4318"); err != nil || c.OTLPEndpoint != "http://collector:4318" {
 		t.Fatalf("set: %q %v", c.OTLPEndpoint, err)
 	}
-	for _, bad := range []string{"collector:4318", "ftp://user:s3cret@collector", "https://"} {
+	for _, bad := range []string{"collector:4318", "ftp://user:s3cret@collector", "https://", "https://user:s3cret@collector:4318"} {
 		_, err := load(bad)
 		if err == nil || !strings.Contains(err.Error(), "OTEL_EXPORTER_OTLP_ENDPOINT") || strings.Contains(err.Error(), "s3cret") {
 			t.Errorf("%q: want an error that names the setting only, got %v", bad, err)
