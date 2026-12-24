@@ -142,6 +142,7 @@ const EN: Record<string, string> = {
   'error.ratesPaused': 'Prices are paused right now. Try again shortly.',
   'error.belowMinimum': 'This amount is below the minimum purchase.',
   'error.overLimit': 'This amount is over your limit.',
+  'error.overOrderLimit': 'One purchase can be at most 100 kg. Enter a smaller amount.',
   'error.kycRequired': 'Your identity check is needed for this amount. Contact the shop.',
   'error.paymentNotConfigured': 'This shop does not take online payments yet. You can buy at the shop.',
   'error.paymentsUnavailable': 'Online payments are not available right now.',

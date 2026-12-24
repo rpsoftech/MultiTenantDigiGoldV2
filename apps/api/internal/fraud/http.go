@@ -27,7 +27,7 @@ func Routes(r fiber.Router, svc *Service, a *auth.Service, log *slog.Logger) {
 	g.Get("/flags/:uuid", h.get)
 	g.Post("/flags/:uuid/resolve", h.resolve)
 	g.Get("/settings", h.settings)
-	g.Put("/settings", h.saveSettings)
+	g.Put("/settings", auth.RefuseImpersonation, h.saveSettings)
 	g.Get("/settings/history", h.history)
 }
 
@@ -92,6 +92,8 @@ func toSettingsJSON(v SettingsVersion) settingsJSON {
 
 func (h handlers) fail(c fiber.Ctx, err error) error {
 	switch {
+	case errors.Is(err, auth.ErrForbidden):
+		return httpx.Error(c, fiber.StatusForbidden, "forbidden", "not allowed")
 	case errors.Is(err, ErrNotFound):
 		return txhttp.NotFound(c)
 	case errors.Is(err, ErrBadInput), errors.Is(err, ErrBadSettings):

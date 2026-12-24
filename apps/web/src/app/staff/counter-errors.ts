@@ -16,6 +16,7 @@ export const COUNTER_ERRORS: Record<string, string> = {
   insufficient_balance: 'counter.error.balance',
   kyc_required: 'counter.error.kyc',
   over_limit: 'counter.error.overLimit',
+  over_order_limit: 'counter.error.overOrderLimit',
   forbidden: 'counter.error.forbidden',
 };
 

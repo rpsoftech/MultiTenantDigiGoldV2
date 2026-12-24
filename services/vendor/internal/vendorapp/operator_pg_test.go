@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/gofiber/fiber/v3"
 )
 
 func (h *harness) opCall(method, path string, body any, mut func(*http.Request)) resp {
@@ -50,7 +52,7 @@ func TestOperatorNeedsLogin(t *testing.T) {
 	off := NewApp(&API{Svc: h.svc, Window: time.Minute}, &Operator{Svc: h.svc, User: "operator"}, nil)
 	req := mustReq("GET", "/operator/api/tenants")
 	req.SetBasicAuth("operator", "")
-	res, err := off.Test(req)
+	res, err := off.Test(req, fiber.TestConfig{Timeout: 30 * time.Second, FailOnTimeout: true})
 	if err != nil || res.StatusCode != 401 {
 		t.Fatalf("empty configured password: %v %v", res, err)
 	}

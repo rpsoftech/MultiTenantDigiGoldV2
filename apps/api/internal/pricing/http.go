@@ -153,6 +153,8 @@ func reasonCode(err error) string {
 		return "kyc_required"
 	case errors.Is(err, ErrOverLimit):
 		return "over_limit"
+	case errors.Is(err, ErrOverOrderLimit):
+		return "over_order_limit"
 	case errors.Is(err, ErrTooSmall):
 		return "too_small"
 	case errors.Is(err, ErrTooLarge):

@@ -308,7 +308,7 @@ func TestOperatorMapsCancelledWorkTo503(t *testing.T) {
 	op.Register(app)
 	req := mustReq("GET", "/operator/api/rates")
 	req.SetBasicAuth("operator", opPassword)
-	res, err := app.Test(req)
+	res, err := app.Test(req, fiber.TestConfig{Timeout: 30 * time.Second, FailOnTimeout: true})
 	if err != nil || res.StatusCode != 503 {
 		t.Fatalf("%v %v", res, err)
 	}

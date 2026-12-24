@@ -48,6 +48,11 @@ const (
 	KYCFull KYCTier = "full"
 )
 
+// MaxOrderQuantityMg is the most metal one sale at a dynamic price may carry: 100 kg, the most the vendor takes in one
+// order (MaxQuantityMg in the vendor service). Every sale is covered by one vendor order, so a larger one would leave
+// the shop with the rate risk. A fixed price sale buys nothing from the vendor and has no such limit.
+const MaxOrderQuantityMg int64 = 100_000_000
+
 // Settings is one tenant's pricing for one metal. It mirrors a pricing_settings row.
 type Settings struct {
 	Metal           Metal
@@ -102,6 +107,7 @@ var (
 	ErrBelowMinimum     = errors.New("pricing: below the minimum purchase")
 	ErrKYCRequired      = errors.New("pricing: complete KYC to buy this much")
 	ErrOverLimit        = errors.New("pricing: above the per-transaction limit")
+	ErrOverOrderLimit   = errors.New("pricing: above the largest single order")
 	ErrMarketClosed     = errors.New("pricing: market is closed")
 	ErrStaleRate        = errors.New("pricing: vendor rate is stale")
 	ErrRatesUnavailable = errors.New("pricing: vendor rate is unavailable")
