@@ -17,6 +17,8 @@ export const serverRoutes: ServerRoute[] = [
   ...pageConfigServerRoutes,
   ...invoiceServerRoutes,
   { path: 'admin/password', renderMode: RenderMode.Client },
+  { path: 'admin/forgot', renderMode: RenderMode.Client },
+  { path: 'admin/reset', renderMode: RenderMode.Client },
   ...staffSupportServerRoutes,
   ...customerExtraServerRoutes,
   ...shopServerRoutes,

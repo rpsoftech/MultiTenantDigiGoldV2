@@ -59,6 +59,7 @@ var ExportExcluded = map[string]string{
 	"staff_totp":                "authenticator secrets",
 	"staff_recovery_codes":      "recovery code hashes",
 	"staff_mfa_challenges":      "second factor challenges",
+	"staff_password_resets":     "password reset requests: token hashes",
 	"api_keys":                  "API key hashes",
 	"api_key_usage":             "API key usage counters",
 	"provider_configs":          "sealed provider credentials",
