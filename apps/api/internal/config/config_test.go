@@ -127,3 +127,29 @@ func TestChangelogArchiveSettings(t *testing.T) {
 		}
 	}
 }
+
+func TestOTLPEndpoint(t *testing.T) {
+	load := func(v string) (Config, error) {
+		return LoadFrom(func(k string) (string, bool) {
+			switch k {
+			case "DATABASE_URL":
+				return "postgres://x", true
+			case "OTEL_EXPORTER_OTLP_ENDPOINT":
+				return v, v != ""
+			}
+			return "", false
+		})
+	}
+	if c, err := load(""); err != nil || c.OTLPEndpoint != "" {
+		t.Fatalf("unset: %q %v", c.OTLPEndpoint, err)
+	}
+	if c, err := load("http://collector:4318"); err != nil || c.OTLPEndpoint != "http://collector:4318" {
+		t.Fatalf("set: %q %v", c.OTLPEndpoint, err)
+	}
+	for _, bad := range []string{"collector:4318", "ftp://user:s3cret@collector", "https://", "https://user:s3cret@collector:4318"} {
+		_, err := load(bad)
+		if err == nil || !strings.Contains(err.Error(), "OTEL_EXPORTER_OTLP_ENDPOINT") || strings.Contains(err.Error(), "s3cret") {
+			t.Errorf("%q: want an error that names the setting only, got %v", bad, err)
+		}
+	}
+}

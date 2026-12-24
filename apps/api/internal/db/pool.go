@@ -23,9 +23,21 @@ type Pool struct {
 	pool *pgxpool.Pool
 }
 
+// Option changes how Connect sets up the pool.
+type Option func(*pgxpool.Config)
+
+// WithTracer reports every statement to t. A nil t changes nothing.
+func WithTracer(t pgx.QueryTracer) Option {
+	return func(cfg *pgxpool.Config) {
+		if t != nil {
+			cfg.ConnConfig.Tracer = t
+		}
+	}
+}
+
 // Connect opens a pool. When role is set, every new connection assumes it so row-level security applies
 // even if the login user is a superuser or owner.
-func Connect(ctx context.Context, url, role string) (*Pool, error) {
+func Connect(ctx context.Context, url, role string, opts ...Option) (*Pool, error) {
 	cfg, err := pgxpool.ParseConfig(url)
 	if err != nil {
 		return nil, fmt.Errorf("db: parse url: %w", err)
@@ -36,6 +48,9 @@ func Connect(ctx context.Context, url, role string) (*Pool, error) {
 			_, err := c.Exec(ctx, "SET ROLE "+quoted)
 			return err
 		}
+	}
+	for _, o := range opts {
+		o(cfg)
 	}
 	p, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {

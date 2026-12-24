@@ -49,11 +49,12 @@ func run(args []string) error {
 		return fmt.Errorf("unknown command %q: run without arguments, or with migrate, create-tenant or create-superadmin", args[0])
 	}
 
-	core, err := wiring.Open(ctx, cfg, log)
+	core, err := wiring.Open(ctx, cfg, log, "digigold-api")
 	if err != nil {
 		return err
 	}
 	defer core.Close()
+	log = core.Log
 	deps, err := core.APIDeps()
 	if err != nil {
 		return err

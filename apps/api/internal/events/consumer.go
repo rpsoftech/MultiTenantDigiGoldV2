@@ -12,6 +12,10 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/events/eventsdb"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 )
 
 // Handler runs one event type. Run must be idempotent: the same event can arrive twice.
@@ -160,6 +164,9 @@ func (c *Consumer) recoverBatch() int32 {
 // same ref. An error is returned only for infrastructure trouble (the database); a failing handler is an outcome.
 func (c *Consumer) Process(ctx context.Context, ref Ref) (Result, error) {
 	// Writes made while handling the event are logged as this job's, with the event as the request.
+	// The span does nothing unless telemetry is on. The database and Redis spans of the handler hang under it.
+	ctx, span := otel.Tracer("digigold").Start(ctx, "event", trace.WithNewRoot(), trace.WithSpanKind(trace.SpanKindConsumer))
+	defer span.End()
 	ctx = db.WithActor(ctx, db.Actor{Kind: db.ActorSystem, Ref: "events.consume"})
 	ctx = db.WithRequestID(ctx, "event:"+ref.UUID)
 	tctx := db.WithTenantID(ctx, ref.TenantID)
@@ -183,6 +190,10 @@ func (c *Consumer) Process(ctx context.Context, ref Ref) (Result, error) {
 		return Result{}, fmt.Errorf("events: claim %s: %w", ref.UUID, err)
 	}
 
+	// The type is one of the platform's own words. The payload is never recorded.
+	span.SetName("event " + ev.Type)
+	span.SetAttributes(attribute.String("event.type", ev.Type), attribute.Int("event.attempt", ev.Attempts))
+
 	hctx, cancel := context.WithTimeout(tctx, c.lease())
 	runErr := c.run(hctx, ev)
 	cancel()
@@ -199,6 +210,8 @@ func (c *Consumer) Process(ctx context.Context, ref Ref) (Result, error) {
 		}
 		return Result{Outcome: Done}, nil
 	}
+
+	span.SetStatus(codes.Error, "handler failed") // the error's text may quote data, so it is not recorded
 
 	pol := c.policy(ev.Type)
 	var perm permanentError
@@ -292,6 +305,25 @@ func (c *Consumer) failedHook(ctx context.Context, ev Event, cause error) {
 	if err := h.Failed(ctx, ev, cause); err != nil {
 		c.Log.ErrorContext(ctx, "ALERT failed hook did not finish", "event", ev.UUID, "type", ev.Type, "error", err)
 	}
+}
+
+// Backlog counts the due, open events of every tenant and says how long the longest waiting one has been due, in
+// seconds. Events waiting out a retry delay are left out. Telemetry reads it for the outbox backlog metric.
+func (c *Consumer) Backlog(ctx context.Context) (int64, float64, error) {
+	var row eventsdb.CountOpenEventsRow
+	err := c.DB.WithTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		q := eventsdb.New(tx)
+		if err := q.SetEventsScan(ctx); err != nil {
+			return err
+		}
+		var err error
+		row, err = q.CountOpenEvents(ctx, c.now())
+		return err
+	})
+	if err != nil {
+		return 0, 0, fmt.Errorf("events: backlog: %w", err)
+	}
+	return row.OpenEvents, float64(row.OldestSeconds), nil
 }
 
 // Recover republishes open events that are older than RecoverAfter, due, and not held by a live claim. It covers a
