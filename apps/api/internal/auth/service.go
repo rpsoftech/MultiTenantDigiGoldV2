@@ -15,8 +15,8 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/events"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/otpdelivery"
-	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenancy"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/secretbox"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenancy"
 )
 
 // Errors returned by the service. Handlers map them to HTTP statuses.
