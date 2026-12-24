@@ -267,6 +267,7 @@ func (c *Core) NewWorker() (*Worker, error) {
 	if err := c.Telemetry.ObserveOutbox(consumer.Backlog); err != nil {
 		return nil, err
 	}
+	auth.PasswordResetMailer{DB: c.Pool, Providers: passwordResetProviders(cfg, np, log), Log: log}.Register(consumer)
 	notifier := newEventParts(c.Pool, c.Redis, cfg.EventsPrefix, np, log).Notifier
 	if err := registerPurchaseRefunds(consumer, c.Pool, tc, notifier, log); err != nil {
 		return nil, err

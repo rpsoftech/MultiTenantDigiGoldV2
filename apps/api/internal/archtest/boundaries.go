@@ -22,7 +22,8 @@ var TableOwner = map[string]string{
 
 	"customers": "auth", "staff_users": "auth", "auth_sessions": "auth", "auth_rate_events": "auth",
 	"otp_challenges": "auth", "staff_totp": "auth", "staff_recovery_codes": "auth", "staff_mfa_challenges": "auth",
-	"platform_sessions": "auth", "platform_totp": "auth", "platform_recovery_codes": "auth",
+	"staff_password_resets": "auth",
+	"platform_sessions":     "auth", "platform_totp": "auth", "platform_recovery_codes": "auth",
 	"platform_mfa_challenges": "auth", "platform_rate_events": "auth", "impersonation_sessions": "auth",
 
 	"audit_logs": "audit",

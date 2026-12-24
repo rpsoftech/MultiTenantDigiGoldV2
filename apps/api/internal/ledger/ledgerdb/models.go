@@ -1307,6 +1307,21 @@ type StaffMfaChallenge struct {
 	CreatedAt  time.Time
 }
 
+type StaffPasswordReset struct {
+	ID                  int64
+	Uuid                string
+	TenantID            int64
+	Email               string
+	Host                string
+	StaffID             *int64
+	TokenHash           *string
+	PasswordFingerprint *string
+	ExpiresAt           time.Time
+	SentAt              *time.Time
+	UsedAt              *time.Time
+	CreatedAt           time.Time
+}
+
 type StaffRecoveryCode struct {
 	ID        int64
 	TenantID  int64

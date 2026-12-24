@@ -1,3 +1,4 @@
+import { EN_PLATFORM } from './en.platform';
 import { EN_PAGECONFIG } from './en.pageconfig';
 import { EN_INVOICES } from './en.invoices';
 import { CUSTOMER_EXTRA_EN } from './en.customer-extra';
@@ -6,6 +7,7 @@ import { EN_COUNTER } from './en.counter';
 
 /** English strings. Every user-facing string lives here and is shown through the `t` pipe. */
 export const EN: Record<string, string> = {
+  ...EN_PLATFORM,
   'nav.home': 'Home',
   'nav.buy': 'Buy gold',
   'nav.about': 'About us',
@@ -426,6 +428,19 @@ Object.assign(EN, {
   'error.weakPassword': 'Use a new password of at least 10 characters.',
   'error.samePassword': 'The new password must be different from the current one.',
   'error.passwordMismatch': 'The two new passwords do not match.',
+
+  'staff.forgot': 'Forgot your password?',
+  'forgot.title': 'Forgot password',
+  'forgot.intro': 'Enter your staff email. We send a link to set a new password.',
+  'forgot.send': 'Send link',
+  'forgot.sent': 'If this shop has a staff account with that email, a link is on its way. It works for 30 minutes.',
+  'reset.title': 'Set a new password',
+  'reset.save': 'Set password',
+  'reset.done': 'Password set. Sign in with it. You are signed out everywhere else.',
+  'reset.signIn': 'Go to sign in',
+  'reset.again': 'Ask for a new link',
+  'error.invalidReset': 'This link is wrong, used or expired. Ask for a new one.',
+  'error.emailRequired': 'Enter your email.',
 });
 
 Object.assign(EN, EN_INVOICES);

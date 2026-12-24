@@ -1,4 +1,5 @@
 import { RenderMode, ServerRoute } from '@angular/ssr';
+import { platformServerRoutes } from './platform/platform.routes';
 import { invoiceServerRoutes } from './staff/invoices.routes';
 import { customerExtraServerRoutes } from './customer-extra/customer-extra.routes';
 import { counterServerRoutes } from './staff/counter.routes';
@@ -14,9 +15,12 @@ export const serverRoutes: ServerRoute[] = [
   { path: 'admin/pricing', renderMode: RenderMode.Client },
   { path: 'admin/fraud', renderMode: RenderMode.Client },
   ...integrationServerRoutes,
+  ...platformServerRoutes,
   ...pageConfigServerRoutes,
   ...invoiceServerRoutes,
   { path: 'admin/password', renderMode: RenderMode.Client },
+  { path: 'admin/forgot', renderMode: RenderMode.Client },
+  { path: 'admin/reset', renderMode: RenderMode.Client },
   ...staffSupportServerRoutes,
   ...customerExtraServerRoutes,
   ...shopServerRoutes,

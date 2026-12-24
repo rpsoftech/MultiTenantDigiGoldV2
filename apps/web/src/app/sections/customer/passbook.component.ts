@@ -1,10 +1,12 @@
 import { Component, inject, input, OnInit, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { PassbookSection } from '@digigold/config-schema';
-import { errorKey } from '../../api/api-error';
+import { ApiError, errorKey } from '../../api/api-error';
 import { PassbookEntry } from '../../api/types';
 import { VAULT_API } from '../../api/vault-api';
 import { formatMg, formatPaise } from '../../core/money';
 import { isBrowser } from '../../core/shared';
+import { CustomerExtraApi } from '../../customer-extra/customer-extra-api';
 import { EN } from '../../i18n/en';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { ErrorBannerComponent } from './error-banner.component';
@@ -12,9 +14,14 @@ import { ErrorBannerComponent } from './error-banner.component';
 /** The api's page size: a full page means there may be older entries. */
 const PAGE = 50;
 
+const INVOICE_KEYS: Record<string, string> = {
+  not_invoiceable: 'error.notInvoiceable',
+  invoice_not_configured: 'error.invoiceNotConfigured',
+};
+
 @Component({
   selector: 'app-passbook-section',
-  imports: [TranslatePipe, ErrorBannerComponent],
+  imports: [RouterLink, TranslatePipe, ErrorBannerComponent],
   template: `
     <section [class]="'cs v-' + section().variant" aria-labelledby="pb-h">
       <h2 id="pb-h">{{ section().props.titleKey | t }}</h2>
@@ -42,6 +49,23 @@ const PAGE = 50;
                   <td>{{ mg(e.quantity_mg) }}</td>
                   <td>{{ e.amount_paise === undefined ? '' : money(e.amount_paise) }}</td>
                 </tr>
+                <!-- A row of its own: a button inside a column makes the table too wide for a phone. -->
+                @if (e.transaction_uuid; as tx) {
+                  <tr>
+                    <td colspan="5">
+                      @if (invoices()[tx]; as number) {
+                        {{ 'myInvoices.kind.invoice' | t }} <a routerLink="/invoices" data-value>{{ number }}</a>
+                      } @else {
+                        <button type="button" class="get-invoice" [disabled]="invoicing()" (click)="invoice(tx)">
+                          {{ 'myInvoices.issue' | t }}
+                        </button>
+                      }
+                      @if (refused()?.transaction === tx) {
+                        <span role="alert">{{ refused()!.key | t }}</span>
+                      }
+                    </td>
+                  </tr>
+                }
               }
             </tbody>
           </table>
@@ -61,9 +85,15 @@ export class PassbookSectionComponent implements OnInit {
   readonly error = signal<string | null>(null);
   readonly more = signal(false);
   readonly busy = signal(false);
+  readonly invoicing = signal(false);
+  /** Invoice numbers already asked for, by transaction uuid. */
+  readonly invoices = signal<Record<string, string>>({});
   readonly mg = formatMg;
   readonly money = formatPaise;
+  /** Why the last invoice was not made. It shows in its own row, which may be far below the top. */
+  readonly refused = signal<{ transaction: string; key: string } | null>(null);
   private readonly api = inject(VAULT_API);
+  private readonly documents = inject(CustomerExtraApi);
   private readonly browser = isBrowser();
 
   async ngOnInit(): Promise<void> {
@@ -90,6 +120,21 @@ export class PassbookSectionComponent implements OnInit {
       this.error.set(errorKey(e));
     } finally {
       this.busy.set(false);
+    }
+  }
+
+  /** The server makes the invoice the first time and returns the same one after that. */
+  async invoice(transaction: string): Promise<void> {
+    if (this.invoicing()) return;
+    this.invoicing.set(true);
+    this.refused.set(null);
+    try {
+      const { number } = await this.documents.issueInvoice(transaction);
+      this.invoices.update((all) => ({ ...all, [transaction]: number }));
+    } catch (e) {
+      this.refused.set({ transaction, key: (e instanceof ApiError && INVOICE_KEYS[e.code]) || errorKey(e) });
+    } finally {
+      this.invoicing.set(false);
     }
   }
 

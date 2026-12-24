@@ -1,7 +1,13 @@
 # Platform (super admin) API
 
 Platform users run the service. Their routes are under `/platform/v1`, are not tenant scoped and are described in
-`api/openapi.yaml`. There are no web screens for them yet.
+`api/openapi.yaml`.
+
+Plain test screens are under `/platform` on any host that serves the web app (normally `PLATFORM_DOMAIN`):
+`/platform/login`, `/platform` (tenants and onboarding), `/platform/tenants/{tenant}` (status, plan, default tenant,
+impersonation) with `/appearance` and `/providers` under it, `/platform/tickets` and `/platform/admins`. The
+impersonation token is shown once and kept in memory only; a reload forgets it, and it then runs out by itself. No
+screen takes that token yet: use it in api calls on the shop's domain.
 
 ## Roles
 

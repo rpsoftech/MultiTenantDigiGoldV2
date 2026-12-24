@@ -1,7 +1,9 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { BalanceSection, PassbookSection, SipSection } from '@digigold/config-schema';
 import { ApiError } from '../../api/api-error';
 import { UnavailableVaultApi, VAULT_API } from '../../api/vault-api';
+import { CustomerExtraApi } from '../../customer-extra/customer-extra-api';
 import { BalanceSectionComponent } from './balance.component';
 import { PassbookSectionComponent } from './passbook.component';
 import { SipSectionComponent } from './sip.component';
@@ -191,6 +193,55 @@ describe('sip changes', () => {
     await press(el, f, 'sip.pause');
     expect(el.textContent).toContain('⟦error.network⟧');
     expect(el.textContent).toContain('⟦sip.status.active⟧');
+  });
+});
+
+describe('passbook invoices', () => {
+  const at = '2026-01-02T05:00:00Z';
+  const rows = [
+    { uuid: 'e1', kind: 'sip_buy', metal: 'gold', quantity_mg: 10, amount_paise: 100, created_at: at, transaction_uuid: 't1' },
+    { uuid: 'e2', kind: 'withdrawal', metal: 'gold', quantity_mg: -5, amount_paise: -50, created_at: at },
+  ];
+
+  function open(issueInvoice: unknown) {
+    const seen = new Set<string>();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        { provide: VAULT_API, useValue: { passbook: async () => rows } },
+        { provide: CustomerExtraApi, useValue: { issueInvoice } },
+        markedTranslation(seen),
+      ],
+    });
+    const f = TestBed.createComponent(PassbookSectionComponent);
+    f.componentRef.setInput('section', passSec);
+    return { f, seen };
+  }
+
+  it('offers the invoice on purchases only and links to it once made', async () => {
+    const issue = vi.fn().mockResolvedValue({ number: '2526/000001' });
+    const { f, seen } = open(issue);
+    const el = await settle(f);
+    expect(el.querySelectorAll('button.get-invoice').length).toBe(1);
+    const ask = el.querySelector<HTMLButtonElement>('button.get-invoice')!;
+    ask.click();
+    ask.click();
+    await settle(f);
+    expect(issue).toHaveBeenCalledExactlyOnceWith('t1');
+    const link = el.querySelector('tbody tr a')!;
+    expect(link.textContent).toContain('2526/000001');
+    expect(link.getAttribute('href')).toBe('/invoices');
+    expect(el.querySelector('button.get-invoice')).toBeNull();
+    expectAllTranslated(el, seen);
+  });
+
+  it('says why no invoice was made and lets the customer try again', async () => {
+    const { f } = open(vi.fn().mockRejectedValue(new ApiError(409, 'invoice_not_configured')));
+    const el = await settle(f);
+    el.querySelector<HTMLButtonElement>('button.get-invoice')!.click();
+    await settle(f);
+    expect(el.querySelector('tbody tr [role=alert]')!.textContent).toContain('⟦error.invoiceNotConfigured⟧');
+    expect(el.querySelector<HTMLButtonElement>('button.get-invoice')!.disabled).toBe(false);
   });
 });
 

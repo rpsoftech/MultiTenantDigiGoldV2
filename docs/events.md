@@ -138,6 +138,7 @@ object that holds ids and display values, never secrets. Treat both as an API: o
 | Type | Version | Payload (exact) |
 | --- | --- | --- |
 | `otp.login`, `otp.counter_credit`, `otp.withdrawal` | 1 | `{"challenge_id": "<uuid>"}` |
+| `staff.password_reset_requested` | 1 | `{"request_id": "<uuid>"}` |
 | `notification.send` (transaction backed kinds) | 1 | `{"kind": "<kind>", "reference": "<transaction uuid>"}` |
 | `purchase.refund_requested` | 1 | `{"payment_uuid": "<uuid>", "reason": "<why>"}` |
 | `event.failed` | 1 | see the section on locking |
@@ -169,6 +170,7 @@ use public UUIDs.
 
 | Type | Payload | Raised by | Handler |
 | --- | --- | --- | --- |
+| `staff.password_reset_requested` | `{"request_id": "<uuid>"}` | a staff member asked for a password reset link | finds the account, stores the hash of a new token and emails the link; nothing for an unknown or inactive account |
 | `otp.login` | `{"challenge_id": "<uuid>"}` | customer login code request | sends the code through `notify.Sender`, deletes it |
 | `otp.counter_credit` | `{"challenge_id": "<uuid>"}` | counter credit created | same |
 | `otp.withdrawal` | `{"challenge_id": "<uuid>"}` | withdrawal request created | same |
