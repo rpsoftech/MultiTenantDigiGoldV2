@@ -51,7 +51,7 @@ type Posting struct {
 	PaymentMode    string // "counter", "online", or empty
 	QuoteID        int64  // 0 when no rate quote backs it
 	QuantityMg     int64
-	ValuePaise     int64 // value of the metal at RatePaiseG, always positive; the entry takes the sign of QuantityMg
+	ValuePaise     int64 // value of the metal at RatePaiseG; the entry takes the sign of QuantityMg. Zero only for a withdrawal
 	PaidPaise      int64 // what the customer paid, or was paid
 	DiscountPaise  int64
 	RatePaiseG     int64
@@ -74,7 +74,10 @@ type Posted struct {
 
 func (p Posting) validate() error {
 	switch {
-	case p.CustomerID <= 0, p.QuantityMg == 0, p.ValuePaise <= 0, p.PaidPaise < 0, p.DiscountPaise < 0, p.RatePaiseG <= 0:
+	case p.CustomerID <= 0, p.QuantityMg == 0, p.ValuePaise < 0, p.PaidPaise < 0, p.DiscountPaise < 0, p.RatePaiseG < 0:
+		return fmt.Errorf("%w: amounts", ErrBadPosting)
+	// A withdrawal is a weight and carries no price. Everything else must have one.
+	case p.Type != TypeWithdrawal && (p.ValuePaise == 0 || p.RatePaiseG == 0):
 		return fmt.Errorf("%w: amounts", ErrBadPosting)
 	case p.Metal != "gold" && p.Metal != "silver":
 		return fmt.Errorf("%w: metal %q", ErrBadPosting, p.Metal)

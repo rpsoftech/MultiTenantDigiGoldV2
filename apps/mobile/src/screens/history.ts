@@ -65,7 +65,7 @@ async function page(context: Context, before: string): Promise<{ rows: HTMLEleme
   const rows = list<Entry>(answer, 'entries').map((e) =>
     element(doc, 'li', undefined, [
       element(doc, 'strong', t(`kind.${e.kind}`)),
-      element(doc, 'span', ` ${t(`metal.${e.metal}`)} ${grams(e.quantity_mg)} · ${rupees(e.amount_paise)} · ${when(e.created_at)}`),
+      element(doc, 'span', ` ${t(`metal.${e.metal}`)} ${grams(e.quantity_mg)} · ${e.amount_paise ? `${rupees(e.amount_paise)} · ` : ''}${when(e.created_at)}`),
       ...(e.transaction_uuid ? invoice(context, e.transaction_uuid) : []),
     ]),
   );
