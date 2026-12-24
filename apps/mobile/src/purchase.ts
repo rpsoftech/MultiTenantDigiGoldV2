@@ -248,6 +248,8 @@ export class PurchaseFlow {
   }
 
   private async show(a: Attempt, p: Purchase): Promise<void> {
+    // An answer for a price that `reset` dropped: nothing to record, and no balance to ask for.
+    if (this.attempt !== a) return;
     a.purchase = p;
     if (p.state === 'expired') a.lapsed = true;
     if (p.state !== 'paid') return;

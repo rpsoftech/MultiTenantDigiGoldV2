@@ -205,6 +205,14 @@ describe('buying online', () => {
     await vi.waitFor(() => expect(root.querySelector('[name="amount"]')).not.toBeNull());
   });
 
+  it('expires the price when the server says its lock ran out', async () => {
+    const { root, checkout } = await quoted({ 'POST /v1/purchases': [[410, { error: { code: 'lock_expired' } }]] });
+    await tap(root, 'Confirm and pay');
+    await sees(root, 'This price has expired.');
+    expect(button(root, 'Confirm and pay').disabled).toBe(true);
+    expect(checkout.open).not.toHaveBeenCalled();
+  });
+
   it('blocks a price that moved and loads the prices again', async () => {
     const { root, server, checkout } = await quoted({ 'POST /v1/purchases': [[409, { error: { code: 'price_moved' } }]] });
     await tap(root, 'Confirm and pay');

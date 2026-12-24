@@ -65,4 +65,45 @@ describe('PurchaseFlow', () => {
     expect(checkout.open).not.toHaveBeenCalled();
     expect(flow.attempt!.purchase).toBeNull();
   });
+
+  it.each(['the status check', 'a confirmation retried'])('reads no balance when %s answers after a reset', async (kind) => {
+    let answer: (value: unknown) => void = () => undefined;
+    let hold = false;
+    const confirms = kind === 'a confirmation retried';
+    const authed = vi.fn((path: string) => {
+      if (hold) return new Promise((resolve) => (answer = resolve));
+      if (path === '/v1/quotes') return Promise.resolve(quote);
+      // The first confirmation settles nothing, so that there is something to check again.
+      return Promise.resolve(order);
+    });
+    const result = confirms ? { paid: true as const, paymentId: 'pay_1', signature: 'sig' } : { paid: false as const };
+    const flow = new PurchaseFlow({ authed } as unknown as Api, { razorpay: { open: vi.fn(async () => result) } }, () => 0);
+    await flow.quote('gold', 500000);
+    await flow.pay();
+    hold = true;
+    const checking = flow.check();
+    flow.reset();
+    hold = false;
+    answer({ ...order, state: 'paid' });
+    await checking;
+    expect(authed.mock.calls.map(([path]) => path)).not.toContain('/v1/wallet/balance');
+  });
+
+  it.each(['the confirmation', 'the read after a closed checkout'])('reads no balance when %s answers after a reset', async (kind) => {
+    let answer: (value: unknown) => void = () => undefined;
+    const last = kind === 'the confirmation' ? '/v1/purchases/p1/confirm' : '/v1/purchases/p1';
+    const result = kind === 'the confirmation' ? { paid: true as const, paymentId: 'pay_1', signature: 'sig' } : { paid: false as const };
+    const authed = vi.fn((path: string) => {
+      if (path === last) return new Promise((resolve) => (answer = resolve));
+      return Promise.resolve(path === '/v1/quotes' ? quote : order);
+    });
+    const flow = new PurchaseFlow({ authed } as unknown as Api, { razorpay: { open: vi.fn(async () => result) } }, () => 0);
+    await flow.quote('gold', 500000);
+    const paying = flow.pay();
+    await vi.waitFor(() => expect(authed.mock.calls.at(-1)![0]).toBe(last));
+    flow.reset();
+    answer({ ...order, state: 'paid' });
+    await paying;
+    expect(authed.mock.calls.map(([path]) => path)).not.toContain('/v1/wallet/balance');
+  });
 });
