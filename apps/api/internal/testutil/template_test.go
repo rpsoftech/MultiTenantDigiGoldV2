@@ -1,9 +1,17 @@
 package testutil
 
 import (
+	"context"
+	"net/url"
+	"os"
+	"strings"
 	"testing"
 	"testing/fstest"
 	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func TestTemplateNameFollowsMigrationsAndMonth(t *testing.T) {
@@ -47,5 +55,49 @@ func TestNewDBCopiesAreSeparate(t *testing.T) {
 		if n != want {
 			t.Errorf("tenants = %d, want %d", n, want)
 		}
+	}
+}
+
+// A session that outlasts the five seconds PostgreSQL itself waits must not fail the rename.
+func TestRenameDatabaseWaitsForALateSession(t *testing.T) {
+	NewDB(t) // skips without a server
+	base := os.Getenv("TEST_DATABASE_URL")
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	admin, err := pgxpool.New(ctx, base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(admin.Close)
+
+	from := "t_" + strings.ReplaceAll(uuid.NewString(), "-", "")
+	to := from + "_renamed"
+	if _, err := admin.Exec(ctx, "CREATE DATABASE "+from); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		for _, name := range []string{from, to} {
+			_, _ = admin.Exec(context.Background(), "DROP DATABASE IF EXISTS "+name+" WITH (FORCE)")
+		}
+	})
+	u, err := url.Parse(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u.Path = "/" + from
+	late, err := pgx.Connect(ctx, u.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	closed := make(chan struct{})
+	go func() {
+		defer close(closed)
+		time.Sleep(7 * time.Second)
+		_ = late.Close(context.Background())
+	}()
+	defer func() { <-closed }()
+
+	if err := renameDatabase(ctx, admin, from, to); err != nil {
+		t.Fatalf("rename: %v", err)
 	}
 }

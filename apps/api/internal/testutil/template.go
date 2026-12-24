@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io/fs"
 	"net/url"
@@ -11,12 +12,15 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
 )
 
 // Arbitrary constant: serialises the test processes that build the template. Not the migration lock.
 const templateLockID int64 = 727_000_002
+
+const renameAttempts = 4
 
 var templates struct {
 	mu    sync.Mutex
@@ -115,6 +119,21 @@ func buildTemplate(ctx context.Context, admin *pgxpool.Pool, base, name string, 
 	if _, err := conn.Exec(ctx, "ALTER DATABASE "+building+" WITH ALLOW_CONNECTIONS false"); err != nil {
 		return err
 	}
-	_, err = conn.Exec(ctx, "ALTER DATABASE "+building+" RENAME TO "+name)
+	return renameDatabase(ctx, conn, building, name)
+}
+
+// renameDatabase renames a database nobody can connect to any more. The sessions of a closed pool can take a moment to
+// end; PostgreSQL itself waits about five seconds for them, and a loaded server can need longer than that.
+func renameDatabase(ctx context.Context, conn interface {
+	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
+}, from, to string) error {
+	var err error
+	for range renameAttempts {
+		_, err = conn.Exec(ctx, "ALTER DATABASE "+from+" RENAME TO "+to)
+		var pgErr *pgconn.PgError
+		if !errors.As(err, &pgErr) || pgErr.Code != "55006" { // object_in_use
+			break
+		}
+	}
 	return err
 }
