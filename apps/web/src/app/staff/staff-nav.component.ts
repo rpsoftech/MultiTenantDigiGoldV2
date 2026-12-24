@@ -1,6 +1,7 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { TranslatePipe } from '../i18n/translate.pipe';
+import { sipMenuSignal } from '../tenant/sip-availability';
 import { StaffApi } from './staff-api';
 
 /** Links between the owner's screens, and signing out. */
@@ -9,7 +10,7 @@ import { StaffApi } from './staff-api';
   imports: [RouterLink, RouterLinkActive, TranslatePipe],
   template: `
     <nav class="staff-nav" [attr.aria-label]="'admin.nav' | t">
-      @for (l of links; track l.path) {
+      @for (l of links(); track l.path) {
         <a [routerLink]="l.path" routerLinkActive="current" ariaCurrentWhenActive="page">{{ l.key | t }}</a>
       }
       <button type="button" class="signout" (click)="signOut()">{{ 'staff.signOut' | t }}</button>
@@ -23,7 +24,8 @@ import { StaffApi } from './staff-api';
   `,
 })
 export class StaffNavComponent {
-  readonly links = [
+  private readonly sip = sipMenuSignal();
+  private readonly all = [
     { path: '/admin/dashboard', key: 'menu.dashboard' },
     { path: '/admin/counter', key: 'menu.counter' },
     { path: '/admin/withdrawals', key: 'menu.withdrawals' },
@@ -43,6 +45,7 @@ export class StaffNavComponent {
     { path: '/admin/exports', key: 'menu.exports' },
     { path: '/admin/password', key: 'menu.password' },
   ];
+  readonly links = computed(() => this.all.filter((l) => l.path !== '/admin/sips' || this.sip()));
   private readonly api = inject(StaffApi);
   private readonly router = inject(Router);
 

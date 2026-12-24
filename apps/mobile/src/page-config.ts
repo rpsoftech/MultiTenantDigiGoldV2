@@ -5,6 +5,8 @@ export interface LivePageConfig {
   tenantId: string;
   version: number;
   config: TenantConfig;
+  /** False when the platform takes no savings plans: the app then hides them. */
+  sipEnabled?: boolean;
 }
 
 /** The api's answer for a tenant: its pages, or why there is no shop to show. */
@@ -34,7 +36,7 @@ export function parseLive(data: unknown, tenantId: string): LivePageConfig | nul
   try {
     const config = migrateConfig(d['config'] as Record<string, unknown>);
     if (!validateConfig(config).valid) return null;
-    return { tenantId, version, config };
+    return { tenantId, version, config, ...(d['sip_enabled'] === false && { sipEnabled: false }) };
   } catch {
     return null;
   }

@@ -1291,6 +1291,8 @@ type SipRun struct {
 	ProviderPaymentID *string
 	CompletedAt       *time.Time
 	UpdatedAt         time.Time
+	NextAttemptAt     *time.Time
+	ErrorCount        int32
 }
 
 type StaffMfaChallenge struct {
