@@ -24,6 +24,7 @@ func PrincipalFrom(ctx context.Context) (Principal, bool) {
 func Register(r fiber.Router, s *Service) {
 	registerStaffAdmin(r, s)
 	registerCustomerSearch(r, s)
+	registerProfile(r, s)
 	g := r.Group("/auth")
 	g.Post("/staff/login", s.staffLogin)
 	g.Post("/staff/login/totp", s.staffLoginTOTP)

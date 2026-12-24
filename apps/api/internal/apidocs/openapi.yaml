@@ -38,6 +38,8 @@ tags:
     description: The signed in customer's own gold and silver, summed from the append-only ledger.
   - name: SIP
     description: The signed in customer's own savings plans. The worker debits them and prices every debit again.
+  - name: Profile
+    description: The signed in customer's own name, address and email. Invoices name the buyer with them.
   - name: KYC
     description: Customer verification. Only masked values are stored; the full PAN is never kept.
   - name: Provider credentials
@@ -2627,6 +2629,57 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /v1/profile:
+    get:
+      tags: [Profile]
+      operationId: getProfile
+      summary: Your name, address and email (customer)
+      description: Values you have not given are empty strings.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Your profile.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerProfile"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    put:
+      tags: [Profile]
+      operationId: putProfile
+      summary: Save your name, address and email (customer)
+      description: |
+        Replaces the whole profile: a value you leave out is cleared. Spaces and line breaks are collapsed. `first_name`
+        is required. Invoices issued from now on use these values; invoices already issued do not change.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerProfileInput"
+      responses:
+        "200":
+          description: The profile as saved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerProfile"
+        "400":
+          description: "A missing first name, a value that is too long or an email that is not one (`bad_request`), or a body that is not JSON (`bad_body`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
   /v1/kyc:
     get:
       tags: [KYC]
@@ -3877,6 +3930,12 @@ paths:
                 $ref: "#/components/schemas/Error"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          description: "You have not given your name yet (`profile_incomplete`). Save it with `PUT /v1/profile` and ask again. No number is used up."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "422":
           description: "The shop has not saved its invoice details (`invoice_not_configured`), or the transaction has no invoice (`not_invoiceable`)."
           content:
@@ -6735,6 +6794,35 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Sip"
+    CustomerProfileInput:
+      type: object
+      required: [first_name]
+      properties:
+        first_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        last_name:
+          type: string
+          maxLength: 100
+        address:
+          type: string
+          maxLength: 500
+        email:
+          type: string
+          maxLength: 254
+    CustomerProfile:
+      type: object
+      required: [first_name, last_name, address, email]
+      properties:
+        first_name:
+          type: string
+        last_name:
+          type: string
+        address:
+          type: string
+        email:
+          type: string
     PurchaseRequest:
       type: object
       required: [metal, displayed_rate_paise_g]

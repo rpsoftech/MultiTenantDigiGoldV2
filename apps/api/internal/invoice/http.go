@@ -172,6 +172,8 @@ func (h handlers) fail(c fiber.Ctx, err error) error {
 		return httpx.Error(c, fiber.StatusBadRequest, "bad_request", err.Error())
 	case errors.Is(err, ErrNotConfigured):
 		return httpx.Error(c, fiber.StatusUnprocessableEntity, "invoice_not_configured", "this shop has not set its invoice details yet")
+	case errors.Is(err, ErrProfileIncomplete):
+		return httpx.Error(c, fiber.StatusConflict, "profile_incomplete", "add your name to your profile first")
 	case errors.Is(err, ErrNotInvoiceable):
 		return httpx.Error(c, fiber.StatusUnprocessableEntity, "not_invoiceable", "this transaction cannot be invoiced")
 	case errors.Is(err, ErrNotReversed):
