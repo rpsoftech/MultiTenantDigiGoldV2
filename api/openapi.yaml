@@ -6501,6 +6501,12 @@ components:
         created_at:
           type: string
           format: date-time
+        transaction_uuid:
+          type: string
+          format: uuid
+          description: |
+            Present on purchases (`buy_counter`, `buy_online`, `sip_buy`) only. Pass it to `POST /v1/invoices` to
+            get the invoice.
     SipRequest:
       type: object
       required: [metal, amount_paise]
