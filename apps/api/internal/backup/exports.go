@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/audit"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/backup/backupdb"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/changelog/archive"
@@ -245,6 +246,9 @@ type Link struct {
 // IssueLink makes a download link for a completed export of the tenant. The token is signed with BACKUP_LINK_SECRET,
 // names the tenant and the export and stops working at ExpiresAt. Issuing is audited.
 func (s *Service) IssueLink(ctx context.Context, who Caller, tenantUUID, id string) (Link, error) {
+	if err := auth.CheckNotImpersonating(ctx); err != nil {
+		return Link{}, err
+	}
 	if len(s.LinkSecret) == 0 {
 		return Link{}, ErrNoLinkSecret
 	}

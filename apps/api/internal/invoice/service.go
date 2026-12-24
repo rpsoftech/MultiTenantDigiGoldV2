@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/audit"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/invoice/invoicedb"
@@ -616,6 +617,9 @@ type Link struct {
 // means DefaultLinkTTL. The check that the document exists and belongs to the actor runs first, so a link is never
 // made for someone else's document.
 func (s *Service) NewLink(ctx context.Context, a Actor, doc, docUUID string, ttl time.Duration) (Link, error) {
+	if err := auth.CheckNotImpersonating(ctx); err != nil {
+		return Link{}, err
+	}
 	if len(s.Signer.Key) < 32 {
 		return Link{}, ErrLinks
 	}

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/audit"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/secretbox"
@@ -88,6 +89,9 @@ func toStatus(uuid, kind, provider, status, hint string, version int32, rotated 
 // Set stores the credentials of a kind for the current tenant: the first call creates the slot, a later one rotates
 // it. The credentials are validated against the provider's schema, sealed, and the change is audited without them.
 func (s *Service) Set(ctx context.Context, a Actor, kind Kind, provider string, c Creds) (Status, error) {
+	if err := auth.CheckNotImpersonating(ctx); err != nil {
+		return Status{}, err
+	}
 	tenantID, ok := db.TenantID(ctx)
 	if !ok {
 		return Status{}, db.ErrNoTenant
