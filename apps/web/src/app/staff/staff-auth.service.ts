@@ -11,6 +11,8 @@ export class StaffAuthService {
   private readonly state = signal<StaffTokens | null>(this.read());
 
   readonly signedIn = () => this.state() !== null;
+  /** For what a screen shows only: the server decides what a role may do. */
+  readonly role = () => this.state()?.subject.role;
 
   accessToken(): string | null {
     return this.state()?.access_token ?? null;

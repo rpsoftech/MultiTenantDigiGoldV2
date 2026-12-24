@@ -114,8 +114,11 @@ test('dashboard refuses counter staff in plain words', async ({ page }) => {
 test('sips lists plans, filters them and pages through them', async ({ ownerPage: page }) => {
   const customer = await signInCustomer();
   const token = customer.tokens.access_token;
+  // The last minute of the day: the scheduler plans a debit 24 hours ahead, so tomorrow's stays "Coming up" whenever
+  // this runs. With an earlier time it turns into a planned debit as soon as the scheduler ticks.
+  const body = { metal: 'gold', frequency: 'daily', run_time: '23:59' };
   const start = (amount_paise) =>
-    call('POST', '/v1/sips', { token, key: `e2e-${randomUUID()}`, body: { metal: 'gold', amount_paise, frequency: 'daily' } });
+    call('POST', '/v1/sips', { token, key: `e2e-${randomUUID()}`, body: { ...body, amount_paise } });
   // More plans than one page holds. They are cancelled, so no debit ever runs for them.
   const old = await start(10_000);
   await call('POST', `/v1/sips/${old.uuid}/cancel`, { token });
@@ -138,7 +141,11 @@ test('sips lists plans, filters them and pages through them', async ({ ownerPage
   await expect(row(paused)).toContainText('₹123');
   await expect(row(failing)).toContainText('Active');
   await expect(page.locator('section[data-day="today"]')).toContainText('Date');
-  await expect(page.locator('section[data-day="tomorrow"]')).toContainText('Coming up');
+  const tomorrow = page.locator('section[data-day="tomorrow"]');
+  await expect(tomorrow).toContainText(istDate(-1));
+  // Debits run Monday to Friday, so before a weekend there is nothing to come.
+  if ([0, 6].includes(new Date(istDate(-1)).getUTCDay())) await expect(tomorrow.locator('dd')).toHaveText([istDate(-1), '0', '₹0.00']);
+  else await expect(tomorrow).toContainText('Coming up');
   await checkScreen(page, 'sips');
 
   const rows = page.locator('tr[data-sip]');

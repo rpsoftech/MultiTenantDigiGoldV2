@@ -33,7 +33,10 @@ The tests stop and start the api and clear the sign in rate limits. Never point 
 | `tests/a11y.spec.mjs` | the accessibility check itself, on small pages of its own |
 | `tests/outage.spec.mjs` | the stack with the api stopped, run last |
 
-The market closed answer is the one thing put in by a test (`page.route`), because a fixed price never closes.
+Two things are stood in for. The market closed answer is put in by a test (`page.route`), because a fixed price never
+closes. The payment gateway is `e2e/gateway`: a container that answers as `api.razorpay.com` inside the stack, with a
+certificate only the test api and worker trust, and a stand-in for the checkout script in the browser. No server
+compose file includes it, and the api has no setting that points it elsewhere.
 
 `npm run build:demo` also checks that a build holding demo data is refused unless `ALLOW_MOCK_BUILD=true`.
 

@@ -228,6 +228,54 @@ describe('shop screens', () => {
     click.mockRestore();
   });
 
+  const signInAs = (role: string) =>
+    TestBed.inject(StaffAuthService).set({ access_token: 'a', refresh_token: 'r', subject: { type: 'staff', uuid: 's', role } });
+
+  function openAs(role: string, api: object) {
+    sessionStorage.clear();
+    const seen = new Set<string>();
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), { provide: ShopApi, useValue: api }, { provide: StaffApi, useValue: {} }, markedTranslation(seen)],
+    });
+    signInAs(role);
+    const f = TestBed.createComponent(TransactionsComponent);
+    return { f, el: f.nativeElement as HTMLElement, seen };
+  }
+
+  it('lets the owner reverse a credit after asking again, with one key per request', async () => {
+    const done = { transaction_uuid: 't1', entry_uuid: 'e1', metal: 'gold', quantity_mg: -1000, balance_mg: 2500 };
+    const reverseTransaction = vi.fn().mockRejectedValueOnce(new ApiError(0, 'network', 'm')).mockResolvedValue(done);
+    const { f, el, seen } = openAs('owner', { reverseTransaction });
+    await settle(f);
+
+    submit(el, 'form.reverse');
+    await settle(f);
+    expect(el.textContent).toContain('⟦txn.reverse.error.missing⟧');
+
+    type(el, '#rev-id', ' t1 ');
+    type(el, '#rev-reason', 'typed wrong');
+    submit(el, 'form.reverse');
+    await settle(f);
+    expect(reverseTransaction).not.toHaveBeenCalled();
+    q(el, '.reverse-yes').click();
+    await settle(f);
+    q(el, '.reverse-yes').click();
+    await settle(f);
+
+    const [first, second] = reverseTransaction.mock.calls;
+    expect(first.slice(0, 2)).toEqual(['t1', 'typed wrong']);
+    expect(second[2]).toBe(first[2]);
+    expect(q(el, '.done').textContent).toContain('2.500 g');
+    expect(q<HTMLInputElement>(el, '#rev-id').value).toBe('');
+    translated(el, seen);
+  });
+
+  it('shows no reversal to an accountant', async () => {
+    const { f, el } = openAs('accountant', {});
+    await settle(f);
+    expect(el.querySelector('form.reverse')).toBeNull();
+  });
+
   const member = { uuid: 'u1', email: 'c@x.in', role: 'counter_staff', active: true, two_factor: true, created_at: at };
 
   it('adds staff and keeps the form when the server refuses', async () => {

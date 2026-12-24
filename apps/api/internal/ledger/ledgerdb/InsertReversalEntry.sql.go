@@ -11,8 +11,8 @@ import (
 )
 
 const insertReversalEntry = `-- name: InsertReversalEntry :one
-INSERT INTO ledger_entries (tenant_id, wallet_id, transaction_id, metal, quantity_mg, amount_paise, reverses_entry_id, created_at)
-VALUES ($1, $2, $3, $8::metal_t, $4, $5, $6, $7)
+INSERT INTO ledger_entries (tenant_id, wallet_id, transaction_id, metal, quantity_mg, amount_paise, reverses_entry_id, created_at, reversal_key)
+VALUES ($1, $2, $3, $8::metal_t, $4, $5, $6, $7, $9)
 RETURNING uuid::text AS uuid
 `
 
@@ -25,6 +25,7 @@ type InsertReversalEntryParams struct {
 	ReversesEntryID *int64
 	CreatedAt       time.Time
 	Metal           MetalT
+	ReversalKey     *string
 }
 
 func (q *Queries) InsertReversalEntry(ctx context.Context, arg InsertReversalEntryParams) (string, error) {
@@ -37,6 +38,7 @@ func (q *Queries) InsertReversalEntry(ctx context.Context, arg InsertReversalEnt
 		arg.ReversesEntryID,
 		arg.CreatedAt,
 		arg.Metal,
+		arg.ReversalKey,
 	)
 	var uuid string
 	err := row.Scan(&uuid)

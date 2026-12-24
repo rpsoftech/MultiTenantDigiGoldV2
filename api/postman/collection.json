@@ -8567,7 +8567,7 @@
                 }
               ]
             },
-            "description": "Ask the gateway to refund again (owner)\n\nMoves every payment of the purchase that is in `refund_failed` back to `refund_due` and asks the worker to return\nit. Repeating the call pays nothing twice: a purchase with a refund already on its way or done answers as it is.\nA repeat with the same Idempotency-Key starts no new try, even when the retried refund has failed since."
+            "description": "Ask the gateway to refund again (owner)\n\nMoves every payment of the purchase that is in `refund_failed` back to `refund_due` and asks the worker to return\nit. Repeating the call pays nothing twice: a purchase with a refund already on its way or done answers as it is.\nA repeat with the Idempotency-Key of the last retry starts no new try, even when the retried refund has failed\nsince. Only that last key is remembered: a key from an earlier retry, sent after another one, is taken as new. It\nstill pays nothing twice, because only a refund that failed is tried again."
           },
           "response": [
             {
@@ -8605,7 +8605,7 @@
                     }
                   ]
                 },
-                "description": "Ask the gateway to refund again (owner)\n\nMoves every payment of the purchase that is in `refund_failed` back to `refund_due` and asks the worker to return\nit. Repeating the call pays nothing twice: a purchase with a refund already on its way or done answers as it is.\nA repeat with the same Idempotency-Key starts no new try, even when the retried refund has failed since."
+                "description": "Ask the gateway to refund again (owner)\n\nMoves every payment of the purchase that is in `refund_failed` back to `refund_due` and asks the worker to return\nit. Repeating the call pays nothing twice: a purchase with a refund already on its way or done answers as it is.\nA repeat with the Idempotency-Key of the last retry starts no new try, even when the retried refund has failed\nsince. Only that last key is remembered: a key from an earlier retry, sent after another one, is taken as new. It\nstill pays nothing twice, because only a refund that failed is tried again."
               },
               "status": "OK",
               "code": 200,
@@ -8653,7 +8653,7 @@
                     }
                   ]
                 },
-                "description": "Ask the gateway to refund again (owner)\n\nMoves every payment of the purchase that is in `refund_failed` back to `refund_due` and asks the worker to return\nit. Repeating the call pays nothing twice: a purchase with a refund already on its way or done answers as it is.\nA repeat with the same Idempotency-Key starts no new try, even when the retried refund has failed since."
+                "description": "Ask the gateway to refund again (owner)\n\nMoves every payment of the purchase that is in `refund_failed` back to `refund_due` and asks the worker to return\nit. Repeating the call pays nothing twice: a purchase with a refund already on its way or done answers as it is.\nA repeat with the Idempotency-Key of the last retry starts no new try, even when the retried refund has failed\nsince. Only that last key is remembered: a key from an earlier retry, sent after another one, is taken as new. It\nstill pays nothing twice, because only a refund that failed is tried again."
               },
               "status": "Bad Request",
               "code": 400,
@@ -8701,7 +8701,7 @@
                     }
                   ]
                 },
-                "description": "Ask the gateway to refund again (owner)\n\nMoves every payment of the purchase that is in `refund_failed` back to `refund_due` and asks the worker to return\nit. Repeating the call pays nothing twice: a purchase with a refund already on its way or done answers as it is.\nA repeat with the same Idempotency-Key starts no new try, even when the retried refund has failed since."
+                "description": "Ask the gateway to refund again (owner)\n\nMoves every payment of the purchase that is in `refund_failed` back to `refund_due` and asks the worker to return\nit. Repeating the call pays nothing twice: a purchase with a refund already on its way or done answers as it is.\nA repeat with the Idempotency-Key of the last retry starts no new try, even when the retried refund has failed\nsince. Only that last key is remembered: a key from an earlier retry, sent after another one, is taken as new. It\nstill pays nothing twice, because only a refund that failed is tried again."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -8744,7 +8744,7 @@
                     }
                   ]
                 },
-                "description": "Ask the gateway to refund again (owner)\n\nMoves every payment of the purchase that is in `refund_failed` back to `refund_due` and asks the worker to return\nit. Repeating the call pays nothing twice: a purchase with a refund already on its way or done answers as it is.\nA repeat with the same Idempotency-Key starts no new try, even when the retried refund has failed since."
+                "description": "Ask the gateway to refund again (owner)\n\nMoves every payment of the purchase that is in `refund_failed` back to `refund_due` and asks the worker to return\nit. Repeating the call pays nothing twice: a purchase with a refund already on its way or done answers as it is.\nA repeat with the Idempotency-Key of the last retry starts no new try, even when the retried refund has failed\nsince. Only that last key is remembered: a key from an earlier retry, sent after another one, is taken as new. It\nstill pays nothing twice, because only a refund that failed is tried again."
               },
               "status": "Forbidden",
               "code": 403,
@@ -8787,7 +8787,7 @@
                     }
                   ]
                 },
-                "description": "Ask the gateway to refund again (owner)\n\nMoves every payment of the purchase that is in `refund_failed` back to `refund_due` and asks the worker to return\nit. Repeating the call pays nothing twice: a purchase with a refund already on its way or done answers as it is.\nA repeat with the same Idempotency-Key starts no new try, even when the retried refund has failed since."
+                "description": "Ask the gateway to refund again (owner)\n\nMoves every payment of the purchase that is in `refund_failed` back to `refund_due` and asks the worker to return\nit. Repeating the call pays nothing twice: a purchase with a refund already on its way or done answers as it is.\nA repeat with the Idempotency-Key of the last retry starts no new try, even when the retried refund has failed\nsince. Only that last key is remembered: a key from an earlier retry, sent after another one, is taken as new. It\nstill pays nothing twice, because only a refund that failed is tried again."
               },
               "status": "Not Found",
               "code": 404,
@@ -8835,7 +8835,7 @@
                     }
                   ]
                 },
-                "description": "Ask the gateway to refund again (owner)\n\nMoves every payment of the purchase that is in `refund_failed` back to `refund_due` and asks the worker to return\nit. Repeating the call pays nothing twice: a purchase with a refund already on its way or done answers as it is.\nA repeat with the same Idempotency-Key starts no new try, even when the retried refund has failed since."
+                "description": "Ask the gateway to refund again (owner)\n\nMoves every payment of the purchase that is in `refund_failed` back to `refund_due` and asks the worker to return\nit. Repeating the call pays nothing twice: a purchase with a refund already on its way or done answers as it is.\nA repeat with the Idempotency-Key of the last retry starts no new try, even when the retried refund has failed\nsince. Only that last key is remembered: a key from an earlier retry, sent after another one, is taken as new. It\nstill pays nothing twice, because only a refund that failed is tried again."
               },
               "status": "Conflict",
               "code": 409,
@@ -14719,6 +14719,420 @@
               "header": [],
               "body": "",
               "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "Take back a wrong credit (owner)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "",
+                "description": "The same key on the same transaction returns the first answer."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/transactions/:uuid/reverse",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "transactions",
+                ":uuid",
+                "reverse"
+              ],
+              "variable": [
+                {
+                  "key": "uuid",
+                  "value": "",
+                  "description": "The transaction."
+                }
+              ]
+            },
+            "description": "Take back a wrong credit (owner)\n\nAdds a reversing ledger entry for a counter credit, online purchase or SIP purchase. Nothing is changed or deleted, and no money is refunded. The reason is audited, and a platform user acting for the shop is named too. The invoice of the sale, if one was issued, can then be cancelled with a credit note."
+          },
+          "response": [
+            {
+              "name": "200 The same request again; nothing new was written.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "",
+                    "description": "The same key on the same transaction returns the first answer."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/transactions/:uuid/reverse",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "transactions",
+                    ":uuid",
+                    "reverse"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The transaction."
+                    }
+                  ]
+                },
+                "description": "Take back a wrong credit (owner)\n\nAdds a reversing ledger entry for a counter credit, online purchase or SIP purchase. Nothing is changed or deleted, and no money is refunded. The reason is audited, and a platform user acting for the shop is named too. The invoice of the sale, if one was issued, can then be cancelled with a credit note."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "201 Reversed.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "",
+                    "description": "The same key on the same transaction returns the first answer."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/transactions/:uuid/reverse",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "transactions",
+                    ":uuid",
+                    "reverse"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The transaction."
+                    }
+                  ]
+                },
+                "description": "Take back a wrong credit (owner)\n\nAdds a reversing ledger entry for a counter credit, online purchase or SIP purchase. Nothing is changed or deleted, and no money is refunded. The reason is audited, and a platform user acting for the shop is named too. The invoice of the sale, if one was issued, can then be cancelled with a credit note."
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 No usable key (`idempotency_key_required`), no reason (`reason_required`) or an unreadable body (`bad_body`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "",
+                    "description": "The same key on the same transaction returns the first answer."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/transactions/:uuid/reverse",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "transactions",
+                    ":uuid",
+                    "reverse"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The transaction."
+                    }
+                  ]
+                },
+                "description": "Take back a wrong credit (owner)\n\nAdds a reversing ledger entry for a counter credit, online purchase or SIP purchase. Nothing is changed or deleted, and no money is refunded. The reason is audited, and a platform user acting for the shop is named too. The invoice of the sale, if one was issued, can then be cancelled with a credit note."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "",
+                    "description": "The same key on the same transaction returns the first answer."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/transactions/:uuid/reverse",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "transactions",
+                    ":uuid",
+                    "reverse"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The transaction."
+                    }
+                  ]
+                },
+                "description": "Take back a wrong credit (owner)\n\nAdds a reversing ledger entry for a counter credit, online purchase or SIP purchase. Nothing is changed or deleted, and no money is refunded. The reason is audited, and a platform user acting for the shop is named too. The invoice of the sale, if one was issued, can then be cancelled with a credit note."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "",
+                    "description": "The same key on the same transaction returns the first answer."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/transactions/:uuid/reverse",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "transactions",
+                    ":uuid",
+                    "reverse"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The transaction."
+                    }
+                  ]
+                },
+                "description": "Take back a wrong credit (owner)\n\nAdds a reversing ledger entry for a counter credit, online purchase or SIP purchase. Nothing is changed or deleted, and no money is refunded. The reason is audited, and a platform user acting for the shop is named too. The invoice of the sale, if one was issued, can then be cancelled with a credit note."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 No such transaction in this shop.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "",
+                    "description": "The same key on the same transaction returns the first answer."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/transactions/:uuid/reverse",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "transactions",
+                    ":uuid",
+                    "reverse"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The transaction."
+                    }
+                  ]
+                },
+                "description": "Take back a wrong credit (owner)\n\nAdds a reversing ledger entry for a counter credit, online purchase or SIP purchase. Nothing is changed or deleted, and no money is refunded. The reason is audited, and a platform user acting for the shop is named too. The invoice of the sale, if one was issued, can then be cancelled with a credit note."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "409 Already reversed (`already_reversed`), or the key was used for another transaction (`idempotency_key_reused`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "",
+                    "description": "The same key on the same transaction returns the first answer."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/transactions/:uuid/reverse",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "transactions",
+                    ":uuid",
+                    "reverse"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The transaction."
+                    }
+                  ]
+                },
+                "description": "Take back a wrong credit (owner)\n\nAdds a reversing ledger entry for a counter credit, online purchase or SIP purchase. Nothing is changed or deleted, and no money is refunded. The reason is audited, and a platform user acting for the shop is named too. The invoice of the sale, if one was issued, can then be cancelled with a credit note."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "422 The customer no longer holds the metal (`insufficient_balance`), or the transaction is not a purchase (`not_reversible`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "",
+                    "description": "The same key on the same transaction returns the first answer."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/transactions/:uuid/reverse",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "transactions",
+                    ":uuid",
+                    "reverse"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The transaction."
+                    }
+                  ]
+                },
+                "description": "Take back a wrong credit (owner)\n\nAdds a reversing ledger entry for a counter credit, online purchase or SIP purchase. Nothing is changed or deleted, and no money is refunded. The reason is audited, and a platform user acting for the shop is named too. The invoice of the sale, if one was issued, can then be cancelled with a credit note."
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
             }
           ]
         },

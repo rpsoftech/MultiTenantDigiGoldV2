@@ -22,7 +22,9 @@ export function compose(args, options = {}) {
       'docker',
       [
         'compose', '-p', 'digigold-e2e', '--project-directory', 'deploy/compose', '--env-file', ENV_FILE,
-        '-f', 'deploy/compose/compose.yml', '-f', 'deploy/compose/compose.local.yml', ...args,
+        '-f', 'deploy/compose/compose.yml', '-f', 'deploy/compose/compose.local.yml',
+        // The stand-in payment gateway.
+        '-f', 'e2e/gateway/compose.yml', ...args,
       ],
       { cwd: ROOT, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024, ...options },
     ) ?? '',

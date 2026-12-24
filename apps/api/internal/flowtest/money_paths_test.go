@@ -75,6 +75,27 @@ func openWithdrawal(t *testing.T, e *Env, staff, cust Session) (uuid, otp string
 var moneyRoutes = []moneyRoute{
 	purchaseCreateRoute, purchaseConfirmRoute, purchaseWebhookRoute, retryRefundRoute,
 	{
+		route: "POST /v1/admin/transactions/:uuid/reverse", replayStatuses: []int{200},
+		setup: func(t *testing.T, e *Env) scenario {
+			staffA, staffB := staffSessions(t, e)
+			cust := e.Customer(t, e.A, "9876520009")
+			e.Fund(t, staffA, cust, "gold", 600_000)
+			w := invoiceWorld{e: e}
+			path, key := "/v1/admin/transactions/"+w.lastTxn(t, cust)+"/reverse", Key("reverse")
+			body := map[string]any{"reason": "typed the wrong amount"}
+			return scenario{
+				call: func(other bool) (Resp, error) {
+					if other {
+						return e.TryCall(staffB, "POST", path, key, body)
+					}
+					return e.TryCall(staffA, "POST", path, key, body)
+				},
+				ids: []string{"entry_uuid", "transaction_uuid"}, entries: 1,
+				rows: `SELECT count(*) FROM audit_logs WHERE action = 'ledger.reversed'`, wantRows: 1,
+			}
+		},
+	},
+	{
 		route: "POST /v1/counter/credits", replayStatuses: []int{200},
 		setup: func(t *testing.T, e *Env) scenario {
 			staffA, staffB := staffSessions(t, e)
