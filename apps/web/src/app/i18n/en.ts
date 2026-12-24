@@ -1,3 +1,4 @@
+import { EN_PLATFORM } from './en.platform';
 import { EN_PAGECONFIG } from './en.pageconfig';
 import { EN_INVOICES } from './en.invoices';
 import { CUSTOMER_EXTRA_EN } from './en.customer-extra';
@@ -6,6 +7,7 @@ import { EN_COUNTER } from './en.counter';
 
 /** English strings. Every user-facing string lives here and is shown through the `t` pipe. */
 export const EN: Record<string, string> = {
+  ...EN_PLATFORM,
   'nav.home': 'Home',
   'nav.buy': 'Buy gold',
   'nav.about': 'About us',
