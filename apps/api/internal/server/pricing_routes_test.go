@@ -96,7 +96,7 @@ func TestPricingRoutesFollowTenantStatus(t *testing.T) {
 	}
 	req := httptest.NewRequest("POST", "/v1/quotes", strings.NewReader(`{"metal":"silver","amount_paise":9000}`))
 	req.Host = "lapsed.test"
-	resp, err := app.Test(req)
+	resp, err := app.Test(req, fiber.TestConfig{Timeout: 30 * time.Second, FailOnTimeout: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,7 +119,7 @@ func TestPricingNotMountedWhenNotConfigured(t *testing.T) {
 	app := pricingApp(&seen, true, false)
 	req := httptest.NewRequest("POST", "/v1/quotes", strings.NewReader(`{}`))
 	req.Host = "active.test"
-	resp, err := app.Test(req)
+	resp, err := app.Test(req, fiber.TestConfig{Timeout: 30 * time.Second, FailOnTimeout: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +134,7 @@ func TestPricingQuoteCreatedUnderTenant(t *testing.T) {
 	req := httptest.NewRequest("POST", "/v1/quotes", strings.NewReader(`{"metal":"silver","amount_paise":9000}`))
 	req.Host = "active.test"
 	req.Header.Set("Content-Type", "application/json")
-	resp, err := app.Test(req)
+	resp, err := app.Test(req, fiber.TestConfig{Timeout: 30 * time.Second, FailOnTimeout: true})
 	if err != nil {
 		t.Fatal(err)
 	}

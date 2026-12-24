@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
@@ -35,7 +36,7 @@ func TestRequireKeyKeepsALapsedShopsStatus(t *testing.T) {
 		}
 		req := httptest.NewRequest("GET", "/x", nil)
 		req.Header.Set("Authorization", "Bearer "+key.Reveal())
-		resp, err := app.Test(req)
+		resp, err := app.Test(req, fiber.TestConfig{Timeout: 30 * time.Second, FailOnTimeout: true})
 		if err != nil {
 			t.Fatal(err)
 		}

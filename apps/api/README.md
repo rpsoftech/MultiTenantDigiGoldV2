@@ -37,7 +37,9 @@ npm run sqlc            # from the repository root; or scripts/sqlc.sh
 
 ## Tests
 
-Tests that need PostgreSQL create a throwaway database per test. Point them at any server:
+Tests that need PostgreSQL create a throwaway database per test, copied from a migrated template database (`tpl_...`)
+that the first test builds and later runs reuse. A change to the migrations builds a new one; old ones can be dropped.
+Point them at any server:
 
 ```
 docker run -d -p 5432:5432 -e POSTGRES_PASSWORD=postgres postgres:18

@@ -645,7 +645,7 @@ func TestStatusWebhookRoute(t *testing.T) {
 	post := func(path, sig string, body []byte) (int, string) {
 		req := httptest.NewRequest(http.MethodPost, path, bytes.NewReader(body))
 		req.Header.Set("X-Sig", sig)
-		resp, err := app.Test(req)
+		resp, err := app.Test(req, fiber.TestConfig{Timeout: 30 * time.Second, FailOnTimeout: true})
 		if err != nil {
 			t.Fatal(err)
 		}
