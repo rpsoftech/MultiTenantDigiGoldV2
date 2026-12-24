@@ -21,6 +21,8 @@ func TestLapsedShopCanSignInAndExport(t *testing.T) {
 	} else if r := w.e.CallTenant(t, w.e.A, "", "POST", "/v1/auth/refresh", "", map[string]any{"refresh_token": in.Str("refresh_token")}); r.Status != 200 {
 		t.Errorf("token refresh: %d %v", r.Status, r.Body)
 	}
+	// Past the resend wait of the sign in that built the world.
+	w.e.Clock.Advance(2 * time.Minute)
 	if r := w.e.CallTenant(t, w.e.A, "", "POST", "/v1/auth/customer/otp/request", "", map[string]any{"phone": w.phoneA}); r.Status >= 300 {
 		t.Errorf("customer code: %d %v", r.Status, r.Body)
 	}
