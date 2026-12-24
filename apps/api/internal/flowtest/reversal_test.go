@@ -71,7 +71,7 @@ func TestReverseRefusesMetalAlreadyWithdrawn(t *testing.T) {
 func TestCreditNoteFollowsAReversal(t *testing.T) {
 	w := newInvoiceWorld(t, true)
 	e := w.e
-	cust := e.Customer(t, e.A, "9876500913")
+	cust := w.customer(t, e.A, "9876500913")
 	txn := w.buy(t, cust, 600_000)
 	other := w.buy(t, cust, 600_000)
 	inv := w.issue(t, cust, txn)
