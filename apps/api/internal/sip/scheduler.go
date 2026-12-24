@@ -330,6 +330,7 @@ func (w *work) start(ctx context.Context) (string, error) {
 		// Not the customer's fault and not a strike: wait for a usable rate.
 		return RunScheduled, w.deferTry(ctx)
 	case errors.Is(err, pricing.ErrBelowMinimum), errors.Is(err, pricing.ErrKYCRequired), errors.Is(err, pricing.ErrOverLimit),
+		errors.Is(err, pricing.ErrOverOrderLimit),
 		errors.Is(err, pricing.ErrTooSmall), errors.Is(err, pricing.ErrTooLarge), errors.Is(err, pricing.ErrNoSettings),
 		errors.Is(err, pricing.ErrCustomerNotFound), errors.Is(err, pricing.ErrBadRequest), errors.Is(err, pricing.ErrBadSettings):
 		return w.fail(ctx, RunScheduled, reasonPricing)

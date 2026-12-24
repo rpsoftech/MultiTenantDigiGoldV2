@@ -27,6 +27,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/audit"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/events"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/fraud/frauddb"
@@ -771,6 +772,10 @@ func (s *Service) SettingsHistory(ctx context.Context, limit int) ([]SettingsVer
 // SaveSettings validates the limits and saves them as the next version. Old versions are kept and flags keep the
 // version that raised them.
 func (s *Service) SaveSettings(ctx context.Context, a Actor, st Settings, note string) (SettingsVersion, error) {
+	// The limits stay after an impersonation ends, so only the shop itself sets them.
+	if err := auth.CheckNotImpersonating(ctx); err != nil {
+		return SettingsVersion{}, err
+	}
 	tenantID, ok := db.TenantID(ctx)
 	if !ok {
 		return SettingsVersion{}, db.ErrNoTenant

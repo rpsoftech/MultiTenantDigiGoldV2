@@ -1502,7 +1502,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "422":
-          description: "Pricing refused (`kyc_required`, `over_limit`, `below_minimum`, `too_small`), or the customer reached the daily cash limit (`daily_cash_limit`)."
+          description: "Pricing refused (`kyc_required`, `over_limit`, `over_order_limit`, `below_minimum`, `too_small`), or the customer reached the daily cash limit (`daily_cash_limit`)."
           content:
             application/json:
               schema:
@@ -2073,7 +2073,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "422":
-          description: "`payment_not_configured` (the shop has no payment credentials), or a pricing limit such as `kyc_required`, `below_minimum` or `over_limit`."
+          description: "`payment_not_configured` (the shop has no payment credentials), or a pricing limit such as `kyc_required`, `below_minimum`, `over_limit` or `over_order_limit` (more than 100 kg at a dynamic price)."
           content:
             application/json:
               schema:
@@ -2577,7 +2577,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "422":
-          description: "Refused by the limits (`below_minimum`, `kyc_required`, `over_limit`, `too_small`)."
+          description: "Refused by the limits (`below_minimum`, `kyc_required`, `over_limit`, `over_order_limit` for more than 100 kg at a dynamic price, `too_small`)."
           content:
             application/json:
               schema:
@@ -4700,7 +4700,7 @@ paths:
       summary: Save new fraud limits as the next version (owner)
       description: |
         Every save is a new version; old versions are kept and each flag records the version that raised it. A field left out
-        takes its built in default. Every limit is checked; a bad one saves nothing.
+        takes its built in default. Every limit is checked; a bad one saves nothing. Answers 403 to a platform user acting as the shop.
       security:
         - bearerAuth: []
       requestBody:

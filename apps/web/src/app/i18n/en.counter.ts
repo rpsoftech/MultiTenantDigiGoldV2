@@ -77,5 +77,6 @@ export const EN_COUNTER: Record<string, string> = {
   'counter.error.balance': 'The customer does not have enough balance.',
   'counter.error.kyc': 'The customer must complete identity checks for this amount.',
   'counter.error.overLimit': 'This is over the limit for this customer.',
+  'counter.error.overOrderLimit': 'One sale can be at most 100 kg.',
   'counter.error.forbidden': 'Your account cannot do this.',
 };

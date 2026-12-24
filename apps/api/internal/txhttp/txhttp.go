@@ -81,6 +81,7 @@ func reason(err error) string {
 		{pricing.ErrMarketClosed, "market_closed"}, {pricing.ErrStaleRate, "stale_rate"},
 		{pricing.ErrRatesUnavailable, "rates_unavailable"}, {pricing.ErrBelowMinimum, "below_minimum"},
 		{pricing.ErrKYCRequired, "kyc_required"}, {pricing.ErrOverLimit, "over_limit"},
+		{pricing.ErrOverOrderLimit, "over_order_limit"},
 		{pricing.ErrTooSmall, "too_small"}, {pricing.ErrTooLarge, "too_large"}, {pricing.ErrBadMetal, "bad_metal"},
 		{pricing.ErrBadRequest, "bad_request"}, {pricing.ErrNoSettings, "not_configured"},
 		{pricing.ErrQuoteNotFound, "quote_not_found"}, {pricing.ErrCustomerNotFound, "customer_not_found"},

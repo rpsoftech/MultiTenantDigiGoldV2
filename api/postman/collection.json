@@ -3465,7 +3465,7 @@
               "_postman_previewlanguage": "json"
             },
             {
-              "name": "422 Refused by the limits (`below_minimum`, `kyc_required`, `over_limit`, `too_small`).",
+              "name": "422 Refused by the limits (`below_minimum`, `kyc_required`, `over_limit`, `over_order_limit` for more than 100 kg at a dynamic price, `too_small`).",
               "originalRequest": {
                 "method": "POST",
                 "header": [
@@ -4422,7 +4422,7 @@
               "_postman_previewlanguage": "json"
             },
             {
-              "name": "422 Pricing refused (`kyc_required`, `over_limit`, `below_minimum`, `too_small`), or the customer reached the daily cash limit (`daily_cash_limit`).",
+              "name": "422 Pricing refused (`kyc_required`, `over_limit`, `over_order_limit`, `below_minimum`, `too_small`), or the customer reached the daily cash limit (`daily_cash_limit`).",
               "originalRequest": {
                 "method": "POST",
                 "header": [
@@ -7558,7 +7558,7 @@
               "_postman_previewlanguage": "json"
             },
             {
-              "name": "422 `payment_not_configured` (the shop has no payment credentials), or a pricing limit such as `kyc_required`, `below_minimum` or `over_limit`.",
+              "name": "422 `payment_not_configured` (the shop has no payment credentials), or a pricing limit such as `kyc_required`, `below_minimum`, `over_limit` or `over_order_limit` (more than 100 kg at a dynamic price).",
               "originalRequest": {
                 "method": "POST",
                 "header": [
@@ -24740,7 +24740,7 @@
                 "settings"
               ]
             },
-            "description": "Save new fraud limits as the next version (owner)\n\nEvery save is a new version; old versions are kept and each flag records the version that raised it. A field left out\ntakes its built in default. Every limit is checked; a bad one saves nothing."
+            "description": "Save new fraud limits as the next version (owner)\n\nEvery save is a new version; old versions are kept and each flag records the version that raised it. A field left out\ntakes its built in default. Every limit is checked; a bad one saves nothing. Answers 403 to a platform user acting as the shop."
           },
           "response": [
             {
@@ -24765,7 +24765,7 @@
                     "settings"
                   ]
                 },
-                "description": "Save new fraud limits as the next version (owner)\n\nEvery save is a new version; old versions are kept and each flag records the version that raised it. A field left out\ntakes its built in default. Every limit is checked; a bad one saves nothing."
+                "description": "Save new fraud limits as the next version (owner)\n\nEvery save is a new version; old versions are kept and each flag records the version that raised it. A field left out\ntakes its built in default. Every limit is checked; a bad one saves nothing. Answers 403 to a platform user acting as the shop."
               },
               "status": "OK",
               "code": 200,
@@ -24800,7 +24800,7 @@
                     "settings"
                   ]
                 },
-                "description": "Save new fraud limits as the next version (owner)\n\nEvery save is a new version; old versions are kept and each flag records the version that raised it. A field left out\ntakes its built in default. Every limit is checked; a bad one saves nothing."
+                "description": "Save new fraud limits as the next version (owner)\n\nEvery save is a new version; old versions are kept and each flag records the version that raised it. A field left out\ntakes its built in default. Every limit is checked; a bad one saves nothing. Answers 403 to a platform user acting as the shop."
               },
               "status": "Bad Request",
               "code": 400,
@@ -24835,7 +24835,7 @@
                     "settings"
                   ]
                 },
-                "description": "Save new fraud limits as the next version (owner)\n\nEvery save is a new version; old versions are kept and each flag records the version that raised it. A field left out\ntakes its built in default. Every limit is checked; a bad one saves nothing."
+                "description": "Save new fraud limits as the next version (owner)\n\nEvery save is a new version; old versions are kept and each flag records the version that raised it. A field left out\ntakes its built in default. Every limit is checked; a bad one saves nothing. Answers 403 to a platform user acting as the shop."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -24865,7 +24865,7 @@
                     "settings"
                   ]
                 },
-                "description": "Save new fraud limits as the next version (owner)\n\nEvery save is a new version; old versions are kept and each flag records the version that raised it. A field left out\ntakes its built in default. Every limit is checked; a bad one saves nothing."
+                "description": "Save new fraud limits as the next version (owner)\n\nEvery save is a new version; old versions are kept and each flag records the version that raised it. A field left out\ntakes its built in default. Every limit is checked; a bad one saves nothing. Answers 403 to a platform user acting as the shop."
               },
               "status": "Forbidden",
               "code": 403,
