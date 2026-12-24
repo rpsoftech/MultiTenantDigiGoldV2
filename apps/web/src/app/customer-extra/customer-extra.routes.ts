@@ -4,6 +4,7 @@ import { RenderMode, ServerRoute } from '@angular/ssr';
 /** The customer's KYC, invoice and support screens. */
 export const customerExtraRoutes: Routes = [
   { path: 'kyc', loadComponent: () => import('./kyc.component').then((m) => m.KycComponent) },
+  { path: 'purchases', loadComponent: () => import('./purchases.component').then((m) => m.PurchasesComponent) },
   { path: 'invoices', loadComponent: () => import('./invoices.component').then((m) => m.InvoicesComponent) },
   { path: 'support', loadComponent: () => import('./support.component').then((m) => m.SupportComponent) },
 ];

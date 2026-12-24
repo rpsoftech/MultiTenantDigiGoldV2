@@ -63,10 +63,10 @@ test("every route registered by the server is in the spec", () => {
       routes.add(`${m[1].toLowerCase()} ${prefix}${m[2].replace(/:(\w+)/g, "{$1}")}`);
     }
   }
-  // Purchase also registers its payment webhook on the /v1 router, as r.
+  // Purchase mounts its payment webhook on the app itself, so the shop status check does not apply.
   const purchaseSrc = readFileSync(join(apiDir, "..", "apps", "api", "internal", "purchase", "http.go"), "utf8");
-  for (const m of purchaseSrc.matchAll(/\br\.(Get|Post|Put|Patch|Delete)\("([^"]+)"/g)) {
-    routes.add(`${m[1].toLowerCase()} /v1${m[2].replace(/:(\w+)/g, "{$1}")}`);
+  for (const m of purchaseSrc.matchAll(/\bapp\.(Get|Post|Put|Patch|Delete)\("([^"]+)"/g)) {
+    routes.add(`${m[1].toLowerCase()} ${m[2].replace(/:(\w+)/g, "{$1}")}`);
   }
   // API keys and webhooks: owner routes on groups g and d under /v1, key routes on ig under /integration/v1.
   for (const [file, variable, prefix] of [
@@ -74,6 +74,7 @@ test("every route registered by the server is in the spec", () => {
     ["webhooks", "g", "/v1/admin/webhooks"], ["webhooks", "d", "/v1/admin/webhook-deliveries"], ["webhooks", "ig", "/integration/v1"],
     ["support", "g", "/v1/support"], ["support", "pg", "/platform/v1/support"],
     ["fraud", "g", "/v1/admin/fraud"],
+    ["purchase", "staff", "/v1/admin/purchases"],
     ["ledger", "g", "/v1/wallet"], ["sip", "g", "/v1/sips"],
     ["pageconfig", "g", "/v1/admin/page-config"], ["pageconfig", "r", "/v1"],
     ["backup", "g", "/v1/admin/exports"], ["backup", "r", "/v1"],

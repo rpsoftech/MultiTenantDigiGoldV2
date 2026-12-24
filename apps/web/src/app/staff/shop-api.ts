@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { API_BASE_URL } from '../api/api-client';
 import { StaffApi } from './staff-api';
+import { PurchasePage, PurchaseRow } from '../core/purchases';
 import { Metrics, NewStaff, ShopExport, SipFilter, SipPage, SipSummary, StaffChange, StaffMember } from './shop-types';
 
 /** The routes behind the shop screens. Every one is signed in as staff. */
@@ -24,6 +25,17 @@ export class ShopApi {
 
   sipSummary(): Promise<SipSummary> {
     return this.api.call<SipSummary>('GET', '/v1/admin/sips/summary');
+  }
+
+  failedRefunds(cursor = ''): Promise<PurchasePage> {
+    const after = cursor ? `&cursor=${encodeURIComponent(cursor)}` : '';
+    return this.api.call<PurchasePage>('GET', `/v1/admin/purchases?state=refund_failed${after}`);
+  }
+
+  retryRefund(uuid: string, key: string): Promise<PurchaseRow> {
+    return this.api.call<PurchaseRow>('POST', `/v1/admin/purchases/${encodeURIComponent(uuid)}/retry-refund`, undefined, {
+      'Idempotency-Key': key,
+    });
   }
 
   transactionsCsv(from: string, to: string): Promise<string> {

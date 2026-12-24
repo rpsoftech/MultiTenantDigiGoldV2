@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/audit"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
@@ -34,7 +35,7 @@ func Register(c *events.Consumer, s *Service) {
 }
 
 // runRefund returns the money of one payment. It is safe to run twice: a payment that is already refunded is left
-// alone, and the gateway call carries the payment's uuid as its idempotency key, so a crash between the gateway's
+// alone, and the gateway call carries an idempotency key built from the payment (refundKey), so a crash between the gateway's
 // answer and our record cannot refund twice.
 func (s *Service) runRefund(ctx context.Context, ev events.Event) error {
 	var in RefundRequested
@@ -67,7 +68,7 @@ func (s *Service) runRefund(ctx context.Context, ev events.Event) error {
 		return events.Permanent(fmt.Errorf("purchase: payment %s was taken by %s but the shop now uses %s", in.PaymentUUID, pay.Provider, gw.Name()))
 	}
 	gctx, cancel := s.gwCtx(ctx)
-	ref, err := gw.Refund(gctx, creds, gateway.RefundRequest{PaymentID: pay.ProviderPaymentID, AmountPaise: pay.AmountPaise, Key: pay.Uuid})
+	ref, err := gw.Refund(gctx, creds, gateway.RefundRequest{PaymentID: pay.ProviderPaymentID, AmountPaise: pay.AmountPaise, Key: refundKey(pay)})
 	cancel()
 	switch {
 	case errors.Is(err, gateway.ErrRejected), errors.Is(err, gateway.ErrNotFound):
@@ -76,6 +77,15 @@ func (s *Service) runRefund(ctx context.Context, ev events.Event) error {
 		return fmt.Errorf("purchase: refund of %s: %w", in.PaymentUUID, err) // retried with a growing wait
 	}
 	return s.finishRefund(ctx, ev.TenantID, pay, ref.ID, "worker")
+}
+
+// refundKey is the gateway's idempotency key of a refund: the payment's uuid. After the gateway reported a refund as
+// failed, the same key would only return that failed refund, so the next try has a key of its own, built from both.
+func refundKey(pay purchasedb.PurchasePayment) string {
+	if pay.ProviderRefundID == nil {
+		return pay.Uuid
+	}
+	return uuid.NewSHA1(uuid.NameSpaceOID, []byte(pay.Uuid+":"+*pay.ProviderRefundID)).String()
 }
 
 // refundGaveUp runs after the last try: the payment is marked so staff see it, and the money stays captured.
@@ -113,6 +123,13 @@ func (s *Service) refundGaveUp(ctx context.Context, ev events.Event, cause error
 		telemetry.PaymentRefund(ctx, telemetry.RefundFailed)
 	}
 	return err
+}
+
+func nonEmpty(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
 }
 
 func short(err error) string {
@@ -197,7 +214,8 @@ func (s *Service) refundFailedByGateway(ctx context.Context, tenantID int64, pay
 		if _, err := qs.GetPurchaseByIDForUpdate(ctx, purchasedb.GetPurchaseByIDForUpdateParams{TenantID: tenantID, ID: pay.PurchaseID}); err != nil {
 			return err
 		}
-		if _, err := qs.MarkPaymentRefundFailed(ctx, purchasedb.MarkPaymentRefundFailedParams{TenantID: tenantID, ID: pay.ID, Now: now}); errors.Is(err, pgx.ErrNoRows) {
+		if _, err := qs.MarkPaymentRefundFailed(ctx, purchasedb.MarkPaymentRefundFailedParams{
+			TenantID: tenantID, ID: pay.ID, RefundID: nonEmpty(refundID), Now: now}); errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		} else if err != nil {
 			return err

@@ -1999,6 +1999,52 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
   /v1/purchases:
+    get:
+      tags: [Purchases]
+      operationId: listPurchases
+      summary: The customer's own purchases, newest first
+      description: So that a payment that is waiting or refunded can be found again. Another customer's purchases are never listed.
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - name: cursor
+          in: query
+          description: The `next_cursor` of the previous page. Pass it back unchanged.
+          schema:
+            type: string
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: A page of purchases.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Purchase"
+                  next_cursor:
+                    type: string
+                    description: Present when there may be older purchases.
+        "400":
+          description: A `limit` or `cursor` that is not valid.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
     post:
       tags: [Purchases]
       operationId: createPurchase
@@ -2181,6 +2227,113 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /v1/admin/purchases:
+    get:
+      tags: [Purchases]
+      operationId: listFailedRefunds
+      summary: Purchases with a failed refund (staff)
+      description: The shop's purchases with a payment in `refund_failed`, newest first. Each payment carries `provider_payment_id`.
+      parameters:
+        - name: state
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [refund_failed]
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - name: cursor
+          in: query
+          description: The `next_cursor` of the previous page. Pass it back unchanged.
+          schema:
+            type: string
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: A page of purchases.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Purchase"
+                  next_cursor:
+                    type: string
+                    description: Present when there may be older purchases.
+        "400":
+          description: No `state=refund_failed`, or a `limit` or `cursor` that is not valid.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/admin/purchases/{uuid}/retry-refund:
+    post:
+      tags: [Purchases]
+      operationId: retryRefund
+      summary: Ask the gateway to refund again (owner)
+      description: |
+        Moves every payment of the purchase that is in `refund_failed` back to `refund_due` and asks the worker to return
+        it. Repeating the call pays nothing twice: a purchase with a refund already on its way or done answers as it is.
+      parameters:
+        - name: uuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: 8 to 100 visible characters.
+          schema:
+            type: string
+            minLength: 8
+            maxLength: 100
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The purchase.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Purchase"
+        "400":
+          description: No Idempotency-Key.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: No such purchase in this shop.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "`no_failed_refund`: nothing to retry."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /v1/webhooks/payments/{provider}:
     post:
       tags: [Webhooks]
@@ -2198,7 +2351,8 @@ paths:
         A verified event for an order the tenant does not know, or one this platform has no use for, is answered `200` with
         `status: ignored`. `payment.captured` credits the metal once per payment id (a repeat is `applied` and changes
         nothing). `payment.failed` is recorded and credits nothing. `refund.processed` and `refund.failed` follow the refunds
-        this platform asked for.
+        this platform asked for. A `refund.failed` that comes after the refund was recorded moves the payment to
+        `refund_failed`. The events are taken whatever the shop's status: a lapsed or suspended shop loses no payment.
       parameters:
         - name: provider
           in: path
@@ -6769,6 +6923,9 @@ components:
       type: object
       required: [uuid, status, amount_paise]
       properties:
+        provider_payment_id:
+          type: string
+          description: The gateway's payment id. Sent in the staff list only.
         uuid:
           type: string
           format: uuid

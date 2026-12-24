@@ -41,7 +41,7 @@ func (s *Service) tenants(ctx context.Context) ([]tenantRef, error) {
 		if err := q.SetReconScan(ctx); err != nil {
 			return err
 		}
-		rows, err := q.ListActiveTenants(ctx)
+		rows, err := q.ListReconTenants(ctx)
 		for _, r := range rows {
 			out = append(out, tenantRef{r.ID, r.Uuid})
 		}
@@ -71,7 +71,7 @@ func (s *Service) due(ctx context.Context, tenantID int64, day Day) (bool, error
 	return due, err
 }
 
-// Tick reconciles, for every active tenant, each closed day of the lookback window that has no finished report. It
+// Tick reconciles, for every tenant whatever its status, each closed day of the lookback window that has no finished report. It
 // is safe to call as often as you like and from several workers: a second run of the same day writes nothing unless
 // the outcome changed. One tenant's failure never stops the others.
 func (s *Service) Tick(ctx context.Context) (TickResult, error) {

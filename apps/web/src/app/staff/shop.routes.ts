@@ -6,6 +6,7 @@ export const shopRoutes: Routes = [
   { path: 'admin/dashboard', loadComponent: () => import('./dashboard.component').then((m) => m.DashboardComponent) },
   { path: 'admin/sips', loadComponent: () => import('./shop-sips.component').then((m) => m.ShopSipsComponent) },
   { path: 'admin/transactions', loadComponent: () => import('./transactions.component').then((m) => m.TransactionsComponent) },
+  { path: 'admin/refunds', loadComponent: () => import('./failed-refunds.component').then((m) => m.FailedRefundsComponent) },
   { path: 'admin/staff', loadComponent: () => import('./team.component').then((m) => m.TeamComponent) },
   { path: 'admin/exports', loadComponent: () => import('./data-exports.component').then((m) => m.DataExportsComponent) },
 ];

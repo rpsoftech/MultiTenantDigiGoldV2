@@ -4,6 +4,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -16,19 +17,31 @@ import (
 // Routes mounts the purchase endpoints on the tenant scoped /v1 router.
 //
 //	POST /purchases                    customer: price, lock and open a gateway order (Idempotency-Key required)
+//	GET  /purchases                    customer: their purchases, newest first (limit, cursor)
 //	GET  /purchases/:uuid              customer: read one of their purchases
 //	POST /purchases/:uuid/confirm      customer: hand over the checkout's payment proof
-//	POST /webhooks/payments/:provider  the gateway: payment and refund events, signed with the tenant's webhook secret
+//	GET  /admin/purchases              staff: purchases with a failed refund (state=refund_failed)
+//	POST /admin/purchases/:uuid/retry-refund  owner: ask the gateway to refund again (Idempotency-Key required)
 //
-// The webhook has no sign in. The tenant is the one that owns the request host, and the signature is checked with
-// that tenant's own webhook secret.
+// The gateway's webhook is mounted apart, by WebhookRoute.
 func Routes(r fiber.Router, svc *Service, a *auth.Service) {
 	h := handlers{svc: svc, log: svc.Log}
 	g := r.Group("/purchases", a.RequireAuth(), a.RequireCustomer())
 	g.Post("", h.create)
+	g.Get("", h.list)
 	g.Get("/:uuid", h.get)
 	g.Post("/:uuid/confirm", h.confirm)
-	r.Post("/webhooks/payments/:provider", h.webhook)
+	staff := r.Group("/admin/purchases", a.RequireAuth())
+	staff.Get("", a.RequireRole(auth.RoleOwner, auth.RoleCounterStaff, auth.RoleAccountant), h.adminList)
+	staff.Post("/:uuid/retry-refund", a.RequireRole(auth.RoleOwner), h.retryRefund)
+}
+
+// WebhookRoute mounts POST /v1/webhooks/payments/:provider on the app itself. The webhook has no sign in: tenant
+// resolves the shop that owns the request host, whatever its status, and the signature is checked with that shop's
+// own webhook secret.
+func WebhookRoute(app fiber.Router, tenant fiber.Handler, svc *Service) {
+	h := handlers{svc: svc, log: svc.Log}
+	app.Post("/v1/webhooks/payments/:provider", tenant, h.webhook)
 }
 
 type handlers struct {
@@ -41,6 +54,8 @@ type paymentJSON struct {
 	Status      string `json:"status"`
 	AmountPaise int64  `json:"amount_paise"`
 	Reason      string `json:"reason,omitempty"`
+	// ProviderPaymentID is sent to staff only, so they can find the payment at the gateway.
+	ProviderPaymentID string `json:"provider_payment_id,omitempty"`
 }
 
 type purchaseJSON struct {
@@ -68,7 +83,8 @@ func toJSON(p Purchase) purchaseJSON {
 		CheckoutKey: p.CheckoutKey, TransactionUUID: p.TransactionUUID, PaidAt: p.PaidAt, Payments: []paymentJSON{},
 	}
 	for _, x := range p.Payments {
-		j.Payments = append(j.Payments, paymentJSON{UUID: x.UUID, Status: x.Status, AmountPaise: x.AmountPaise, Reason: x.Reason})
+		j.Payments = append(j.Payments, paymentJSON{UUID: x.UUID, Status: x.Status, AmountPaise: x.AmountPaise, Reason: x.Reason,
+			ProviderPaymentID: x.ProviderPaymentID})
 	}
 	return j
 }
@@ -107,6 +123,63 @@ func (h handlers) create(c fiber.Ctx) error {
 
 func (h handlers) get(c fiber.Ctx) error {
 	p, err := h.svc.Get(c.Context(), principal(c), c.Params("uuid"))
+	if err != nil {
+		return h.fail(c, err)
+	}
+	return c.JSON(toJSON(p))
+}
+
+// pageLimit reads ?limit=. Zero means the default.
+func pageLimit(c fiber.Ctx) (int, bool) {
+	v := c.Query("limit")
+	if v == "" {
+		return 0, true
+	}
+	n, err := strconv.Atoi(v)
+	return n, err == nil && n >= 1 && n <= MaxListLimit
+}
+
+func listJSON(c fiber.Ctx, items []Purchase, next string) error {
+	out := []purchaseJSON{}
+	for _, p := range items {
+		out = append(out, toJSON(p))
+	}
+	body := fiber.Map{"items": out}
+	if next != "" {
+		body["next_cursor"] = next
+	}
+	return c.JSON(body)
+}
+
+func (h handlers) list(c fiber.Ctx) error {
+	limit, ok := pageLimit(c)
+	if !ok {
+		return httpx.Error(c, fiber.StatusBadRequest, "bad_request", "limit is not valid")
+	}
+	items, next, err := h.svc.List(c.Context(), principal(c), limit, c.Query("cursor"))
+	if err != nil {
+		return h.fail(c, err)
+	}
+	return listJSON(c, items, next)
+}
+
+func (h handlers) adminList(c fiber.Ctx) error {
+	limit, ok := pageLimit(c)
+	if !ok || c.Query("state") != StateRefundFailed {
+		return httpx.Error(c, fiber.StatusBadRequest, "bad_request", "give state=refund_failed and a valid limit")
+	}
+	items, next, err := h.svc.ListFailedRefunds(c.Context(), limit, c.Query("cursor"))
+	if err != nil {
+		return h.fail(c, err)
+	}
+	return listJSON(c, items, next)
+}
+
+func (h handlers) retryRefund(c fiber.Ctx) error {
+	if _, ok := txhttp.IdempotencyKey(c); !ok {
+		return txhttp.MissingKey(c)
+	}
+	p, err := h.svc.RetryRefund(c.Context(), principal(c), c.Params("uuid"), c.IP())
 	if err != nil {
 		return h.fail(c, err)
 	}
@@ -168,6 +241,8 @@ func (h handlers) fail(c fiber.Ctx, err error) error {
 		return httpx.Error(c, fiber.StatusBadGateway, "gateway_unavailable", "the payment gateway is not answering, try again")
 	case errors.Is(err, ErrUnknownOrder), errors.Is(err, ErrPaymentMismatch):
 		return txhttp.NotFound(c)
+	case errors.Is(err, ErrNoFailedRefund):
+		return httpx.Error(c, fiber.StatusConflict, "no_failed_refund", "this purchase has no failed refund to retry")
 	case errors.Is(err, auth.ErrForbidden):
 		return httpx.Error(c, fiber.StatusForbidden, "forbidden", "not allowed")
 	}

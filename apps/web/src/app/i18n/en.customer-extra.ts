@@ -1,5 +1,13 @@
 /** Strings of the KYC, invoice, statement and support screens. Spread into `en.ts`. */
 export const CUSTOMER_EXTRA_EN: Record<string, string> = {
+  'purchases.title': 'My payments',
+  'purchases.empty': 'You have not paid online yet.',
+  'purchases.state.awaiting_payment': 'Waiting for payment',
+  'purchases.state.paid': 'Paid',
+  'purchases.state.expired': 'Price expired, not paid',
+  'purchases.state.refund_pending': 'Refund on its way',
+  'purchases.state.refunded': 'Refunded in full',
+  'purchases.state.refund_failed': 'Refund failed. Please contact the shop.',
   'custnav.label': 'Account pages',
   'common.more': 'Show more',
 

@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { ApiClient } from '../api/api-client';
+import { PurchasePage } from '../core/purchases';
 import { Invoice, DownloadLink, KycAttempt, KycStatus, KycTerms, Statement } from './types';
 
 const id = encodeURIComponent;
@@ -25,6 +26,10 @@ export class CustomerExtraApi {
 
   kycAttempt(uuid: string): Promise<KycAttempt> {
     return this.api.call('GET', `/v1/kyc/verifications/${id(uuid)}`);
+  }
+
+  purchases(cursor?: string): Promise<PurchasePage> {
+    return this.api.call('GET', cursor ? `/v1/purchases?cursor=${id(cursor)}` : '/v1/purchases');
   }
 
   invoices(cursor?: string): Promise<{ items: Invoice[]; next_cursor?: string }> {
