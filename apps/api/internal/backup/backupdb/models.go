@@ -994,6 +994,7 @@ type LedgerEntry struct {
 	AmountPaise     int64
 	ReversesEntryID *int64
 	CreatedAt       time.Time
+	ReversalKey     *string
 }
 
 type Notification struct {
