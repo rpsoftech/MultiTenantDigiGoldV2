@@ -4,9 +4,9 @@ import http from 'node:http';
 import { loggedCodes } from '../../deploy/smoke/smoke.mjs';
 import { compose, OWNER_EMAIL, OWNER_PASSWORD, SHOP_HOST } from './compose.mjs';
 
-export function call(method, path, { token, body, key } = {}) {
+export function call(method, path, { token, body, key, host = SHOP_HOST } = {}) {
   const data = body === undefined ? undefined : JSON.stringify(body);
-  const headers = { Host: SHOP_HOST, Accept: 'application/json' };
+  const headers = { Host: host, Accept: 'application/json' };
   if (token) headers.Authorization = `Bearer ${token}`;
   if (key) headers['Idempotency-Key'] = key;
   if (data) Object.assign(headers, { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data) });
