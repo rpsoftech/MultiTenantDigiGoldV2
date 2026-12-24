@@ -6,6 +6,7 @@ export const EN_SHOP: Record<string, string> = {
   'menu.sips': 'SIPs',
   'menu.transactions': 'Transactions',
   'menu.invoices': 'Invoices',
+  'menu.invoiceSettings': 'Invoice details',
   'menu.reconciliation': 'Reconciliation',
   'menu.fraud': 'Fraud review',
   'menu.support': 'Support',

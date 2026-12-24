@@ -2,7 +2,6 @@
 export const EN_COUNTER: Record<string, string> = {
   'counter.title': 'Counter credit',
   'counter.queueTitle': 'Withdrawal queue',
-  'counter.nav': 'Counter desk',
   'counter.customer': 'Customer ID',
   'counter.amount': 'Value of metal in rupees, GST included',
   'counter.discount': 'Counter discount in rupees (optional)',
