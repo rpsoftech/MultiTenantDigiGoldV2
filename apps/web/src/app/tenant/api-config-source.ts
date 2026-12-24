@@ -1,5 +1,6 @@
 import { inject, Injectable, InjectionToken, PendingTasks, RESPONSE_INIT } from '@angular/core';
 import { ConfigSource, ConfigVersion, migrateConfig, TenantConfig, validateConfig } from '@digigold/config-schema';
+import { withoutSips } from './sip-availability';
 
 export interface PageConfigAnswer {
   status: number;
@@ -85,7 +86,7 @@ export class ApiConfigSource implements ConfigSource {
 }
 
 function parse(body: string): Live {
-  let data: { tenant_id?: unknown; version?: unknown; published_at?: unknown; config?: unknown };
+  let data: { tenant_id?: unknown; version?: unknown; published_at?: unknown; config?: unknown; sip_enabled?: unknown };
   let config: TenantConfig;
   try {
     data = JSON.parse(body);
@@ -97,6 +98,7 @@ function parse(body: string): Live {
     throw new ConfigUnavailableError('unexpected answer');
   }
   const createdAt = typeof data.published_at === 'string' ? data.published_at : '';
+  if (data.sip_enabled === false) config = withoutSips(config);
   return { tenantId: data.tenant_id, version: { version: data.version, config, createdAt } };
 }
 

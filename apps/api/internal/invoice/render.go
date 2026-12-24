@@ -97,7 +97,7 @@ func RenderStatement(st Statement) []byte {
 	d.add(fmt.Sprintf("%-17s %-12s %-6s %12s %12s %14s", "Date", "Type", "Metal", "Grams", "Rs", "Balance (g)"))
 	d.add(rule())
 	for _, l := range st.Lines {
-		d.add(fmt.Sprintf("%-17s %-12s %-6s %12s %12s %14s", istDateTime(l.OccurredAt)[:17], strings.ReplaceAll(l.Type, "_", " "), l.Metal, Grams(l.QuantityMg), Rupees(l.AmountPaise), Grams(l.BalanceMg)))
+		d.add(fmt.Sprintf("%-17s %-12s %-6s %12s %12s %14s", istDateTime(l.OccurredAt)[:17], strings.ReplaceAll(l.Type, "_", " "), l.Metal, Grams(l.QuantityMg), lineRupees(l.AmountPaise), Grams(l.BalanceMg)))
 	}
 	if len(st.Lines) == 0 {
 		d.add("No movements in this month.")
@@ -112,4 +112,12 @@ func metalTitle(m string) string {
 		return ""
 	}
 	return strings.ToUpper(m[:1]) + m[1:]
+}
+
+// lineRupees is the money column of a statement line. A withdrawal is a weight and has none.
+func lineRupees(paise int64) string {
+	if paise == 0 {
+		return ""
+	}
+	return Rupees(paise)
 }

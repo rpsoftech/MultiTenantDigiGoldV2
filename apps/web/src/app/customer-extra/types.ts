@@ -22,6 +22,13 @@ export interface KycTerms {
   body_url: string;
 }
 
+export interface CustomerProfile {
+  first_name: string;
+  last_name: string;
+  address: string;
+  email: string;
+}
+
 export interface Invoice {
   uuid: string;
   kind: 'invoice' | 'credit_note';

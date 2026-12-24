@@ -272,6 +272,7 @@ var readOnlyWrites = map[string]string{
 	"POST /v1/auth/logout":                                                    "session only",
 	"POST /v1/auth/logout-all":                                                "session only",
 	"POST /v1/auth/sessions/:uuid/revoke":                                     "session only",
+	"PUT /v1/profile":                                                         "the customer saves their own name, address and email, no balances; a repeat writes the same values, covered by profile_test.go",
 	"POST /v1/kyc/verifications":                                              "identity checks, no balances",
 	"POST /webhooks/notifications/:provider":                                  "delivery receipts for messages",
 	"PUT /v1/admin/provider-configs/:kind":                                    "stores encrypted tenant provider credentials, no balances; owner only, covered by providerconfig_test.go",

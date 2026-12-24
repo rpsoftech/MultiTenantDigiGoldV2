@@ -82,7 +82,7 @@ func TestWalletBalanceAndPassbookComeFromTheLedger(t *testing.T) {
 func TestPassbookNamesThePurchaseBehindAnEntry(t *testing.T) {
 	w := newInvoiceWorld(t, true)
 	e := w.e
-	cust := e.Customer(t, e.A, "9876500001")
+	cust := w.customer(t, e.A, "9876500001")
 	txn := w.buy(t, cust, 103_000)
 
 	entry := list(t, e.Call(t, cust, "GET", "/v1/wallet/passbook", "", nil), "entries")[0]

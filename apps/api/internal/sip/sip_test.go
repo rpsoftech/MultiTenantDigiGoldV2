@@ -716,8 +716,9 @@ func TestCollectedMoneyThatCannotBeCreditedIsRefunded(t *testing.T) {
 	if w.transactions() != 0 || w.balance(c.ID) != 0 {
 		t.Fatal("metal credited for a refunded debit")
 	}
-	if _, failures, _ := w.sipState(s.UUID); failures != 1 {
-		t.Fatalf("%d failures", failures)
+	// Our own failure to credit is no strike against the customer.
+	if status, failures, _ := w.sipState(s.UUID); failures != 0 || status != sip.StatusActive {
+		t.Fatalf("%s with %d failures", status, failures)
 	}
 	if w.notes.Count(notify.KindSIPFailed) != 1 {
 		t.Fatalf("%d failure notices", w.notes.Count(notify.KindSIPFailed))

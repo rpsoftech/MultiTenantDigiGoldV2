@@ -16,6 +16,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/otpdelivery"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/secretbox"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenancy"
 )
 
 // Errors returned by the service. Handlers map them to HTTP statuses.
@@ -493,6 +494,10 @@ func (s *Service) VerifyOTP(ctx context.Context, phoneIn, otp string, m Meta) (T
 		cust, err := q.UpsertCustomerByPhone(ctx, authdb.UpsertCustomerByPhoneParams{TenantID: tenantID, Phone: phone})
 		if err != nil {
 			return fmt.Errorf("auth: upsert customer: %w", err)
+		}
+		// A lapsed shop is read only: its customers sign in, nobody new registers. The rollback drops the row.
+		if t, ok := tenancy.FromContext(ctx); ok && t.Status == tenancy.StatusLapsed && cust.Created {
+			return tenancy.ErrLapsed
 		}
 		customerID, uuid, created := cust.ID, cust.Uuid, cust.Created
 		out, err = s.openSession(ctx, tx, now, tenantID, Subject{Type: SubjectCustomer, UUID: uuid}, 0, customerID, s.cfg.CustomerRefreshTTL, m)

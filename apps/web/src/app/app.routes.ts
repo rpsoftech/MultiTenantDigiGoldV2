@@ -8,6 +8,7 @@ import { pageConfigRoutes } from './staff/page-config.routes';
 import { staffSupportRoutes } from './staff/support.routes';
 import { shopRoutes } from './staff/shop.routes';
 import { sourceRoutes } from './tenant/providers';
+import { sipOnly } from './tenant/sip-availability';
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', loadComponent: () => import('./home.component').then((m) => m.HomeComponent) },
@@ -30,6 +31,7 @@ export const routes: Routes = [
   ...['vault', 'buy', 'sip', 'withdraw'].map((page) => ({
     path: page,
     data: { page },
+    canActivate: page === 'sip' ? [sipOnly('/vault')] : [],
     loadComponent: () => import('./sections/customer/customer-page.component').then((m) => m.CustomerPageComponent),
   })),
   { path: '**', redirectTo: '' },

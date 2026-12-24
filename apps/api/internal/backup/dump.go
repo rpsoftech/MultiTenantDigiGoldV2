@@ -3,6 +3,8 @@ package backup
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"net/url"
@@ -56,7 +58,9 @@ func (p PgDump) Dump(ctx context.Context) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	cmd := exec.CommandContext(ctx, bin, "--format=custom", "--no-owner", "--no-privileges")
+	// The rights stay in the dump: without them digigold_app can read nothing in a restored database, and the
+	// migrations that gave them count as applied, so nothing gives them again.
+	cmd := exec.CommandContext(ctx, bin, "--format=custom", "--no-owner")
 	cmd.Env, cmd.Stdout, cmd.Stderr = env, &out, &stderr
 	if err := cmd.Run(); err != nil {
 		// pg_dump's message can echo the connection string; keep only that it failed and its last line.
@@ -67,9 +71,13 @@ func (p PgDump) Dump(ctx context.Context) ([]byte, error) {
 
 // PgRestore restores a custom format dump into a scratch database with pg_restore. ScratchURL must name a database
 // that exists only for this check and is emptied before each run (every schema is dropped); it must never be the live one.
+// Before it drops anything, Check compares the scratch database with the live ones by asking the server, and refuses
+// when they are one database or when it cannot tell.
 type PgRestore struct {
 	Bin        string // pg_restore executable; "pg_restore" when empty
 	ScratchURL string
+	LiveURL    string // the database of the api; required
+	DumpURL    string // the database the backups are taken from, when set
 }
 
 func (p PgRestore) Check(ctx context.Context, dump []byte) (RestoreReport, error) {
@@ -83,6 +91,13 @@ func (p PgRestore) Check(ctx context.Context, dump []byte) (RestoreReport, error
 	// Without a name the connection would go to the default database, which is then emptied.
 	if databaseName(p.ScratchURL) == "" {
 		return RestoreReport{}, errors.New("backup: the scratch database url must end in /<database name>")
+	}
+	// These parameters move the connection that empties the database away from the one pg_restore is given.
+	if u, err := url.Parse(p.ScratchURL); err != nil || hasAny(u.Query(), "host", "hostaddr", "port", "dbname", "service") {
+		return RestoreReport{}, errors.New("backup: the scratch database url must name the server and database before the ?")
+	}
+	if p.LiveURL == "" {
+		return RestoreReport{}, errors.New("backup: the restore check needs the live database url to compare with")
 	}
 	var list, stderr bytes.Buffer
 	ls := exec.CommandContext(ctx, bin, "--list")
@@ -101,7 +116,7 @@ func (p PgRestore) Check(ctx context.Context, dump []byte) (RestoreReport, error
 	if err != nil {
 		return RestoreReport{}, err
 	}
-	if err := emptyDatabase(ctx, p.ScratchURL); err != nil {
+	if err := emptyDatabase(ctx, p.ScratchURL, p.LiveURL, p.DumpURL); err != nil {
 		return RestoreReport{}, err
 	}
 	// pg_restore connects to a database only when it is named; PGDATABASE alone would write the script to stdout.
@@ -115,7 +130,9 @@ func (p PgRestore) Check(ctx context.Context, dump []byte) (RestoreReport, error
 
 // emptyDatabase drops every schema the connected role owns and leaves an empty public schema. "pg_restore --clean"
 // cannot do this: it fails on the partitioned tables of a database that already holds a restored copy.
-func emptyDatabase(ctx context.Context, dbURL string) error {
+// Nothing is dropped unless dbURL is shown to be a different database from every one of liveURLs (empty ones are
+// skipped). The comparison runs on the connection that drops, so both see the same server.
+func emptyDatabase(ctx context.Context, dbURL string, liveURLs ...string) error {
 	fail := func(err error) error {
 		return fmt.Errorf("backup: empty the scratch database: %s", redact(err.Error(), dbURL))
 	}
@@ -124,6 +141,19 @@ func emptyDatabase(ctx context.Context, dbURL string) error {
 		return fail(err)
 	}
 	defer conn.Close(context.WithoutCancel(ctx))
+	for _, live := range liveURLs {
+		if live == "" {
+			continue
+		}
+		same, err := sameDatabase(ctx, conn, live)
+		if err != nil {
+			return fmt.Errorf("backup: cannot tell the scratch database from the live one, so it is not emptied: %s",
+				redact(redact(err.Error(), live), dbURL))
+		}
+		if same {
+			return errors.New("backup: the scratch database is the live database: it is not emptied")
+		}
+	}
 	rows, err := conn.Query(ctx, `SELECT nspname FROM pg_namespace
 		WHERE nspname !~ '^pg_' AND nspname <> 'information_schema' AND pg_has_role(nspowner, 'USAGE')`)
 	if err != nil {
@@ -142,6 +172,45 @@ func emptyDatabase(ctx context.Context, dbURL string) error {
 		return fail(err)
 	}
 	return nil
+}
+
+// sameDatabase holds an advisory lock through otherURL and tries it on target. Advisory locks belong to one database,
+// so this holds whatever host name, address or login the two connection strings use. The lock is a transaction lock,
+// which also stays on one server connection behind a transaction pooler.
+func sameDatabase(ctx context.Context, target *pgx.Conn, otherURL string) (bool, error) {
+	other, err := pgx.Connect(ctx, otherURL)
+	if err != nil {
+		return false, err
+	}
+	defer other.Close(context.WithoutCancel(ctx))
+	tx, err := other.Begin(ctx)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
+
+	var b [8]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return false, err
+	}
+	key := int64(binary.BigEndian.Uint64(b[:]))
+	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock($1)", key); err != nil {
+		return false, err
+	}
+	var free bool
+	if err := target.QueryRow(ctx, "SELECT pg_try_advisory_xact_lock($1)", key).Scan(&free); err != nil {
+		return false, err
+	}
+	return !free, nil
+}
+
+func hasAny(q url.Values, keys ...string) bool {
+	for _, k := range keys {
+		if q.Has(k) {
+			return true
+		}
+	}
+	return false
 }
 
 func databaseName(rawURL string) string {

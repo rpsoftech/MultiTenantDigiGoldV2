@@ -61,9 +61,9 @@ func TestWithdrawalHappyPath(t *testing.T) {
 	if co.Status != 200 || co.Str("status") != "completed" || co.Int("balance_mg") != 6000 {
 		t.Fatalf("complete: %d %v", co.Status, co.Body)
 	}
-	// 4 g at Rs 6,000 a gram.
-	if co.Int("value_paise") != 2_400_000 || co.Int("rate_paise_g") != RatePaiseG {
-		t.Fatalf("valued wrong: %v", co.Body)
+	// A weight and no price.
+	if co.Body["value_paise"] != nil || co.Body["rate_paise_g"] != nil {
+		t.Fatalf("a price was put on it: %v", co.Body)
 	}
 	if got := e.BalanceMg(t, cust.UUID, "gold"); got != 6000 {
 		t.Fatalf("balance %d", got)
@@ -81,7 +81,7 @@ func TestWithdrawalHappyPath(t *testing.T) {
 		Scan(&typ, &note, &key, &qty, &paid, &completed, &entryQty, &entryValue); err != nil {
 		t.Fatal(err)
 	}
-	if typ != "withdrawal" || qty != -4000 || entryQty != -4000 || paid != 2_400_000 || entryValue != -2_400_000 || key == "" {
+	if typ != "withdrawal" || qty != -4000 || entryQty != -4000 || paid != 0 || entryValue != 0 || key == "" {
 		t.Fatalf("rows: %s %d %d %d %d %q", typ, qty, entryQty, paid, entryValue, key)
 	}
 	// Timestamped note: names the payout and carries the time of the debit.
@@ -331,34 +331,18 @@ func TestWithdrawalRejectThenCompleteFails(t *testing.T) {
 	}
 }
 
-func TestWithdrawalNeedsAPriceToComplete(t *testing.T) {
-	e, staff, cust := fundedWorld(t, "9876510012")
-	cr := e.Call(t, cust, "POST", "/v1/withdrawals", Key("w"), wd("gold", 1000, "cash"))
-	base := "/v1/withdrawals/" + cr.Str("uuid")
-	e.Call(t, staff, "POST", base+"/accept", "", nil)
-	e.Rates.SetAbsent(true)
-	if r := e.Call(t, staff, "POST", base+"/complete", "", map[string]any{"otp": cr.Str("otp")}); r.Status != 503 {
-		t.Fatalf("no rate: %d %v", r.Status, r.Body)
-	}
-	if e.BalanceMg(t, cust.UUID, "gold") != 10_000 {
-		t.Fatal("debited without a price")
-	}
-	e.Rates.SetAbsent(false)
-	if r := e.Call(t, staff, "POST", base+"/complete", "", map[string]any{"otp": cr.Str("otp")}); r.Status != 200 {
-		t.Fatalf("after rates return: %d %v", r.Status, r.Body)
-	}
-}
-
-func TestWithdrawalValueFollowsServerRate(t *testing.T) {
+func TestWithdrawalIgnoresAPriceInTheRequest(t *testing.T) {
 	e, staff, cust := fundedWorld(t, "9876510013")
-	e.Rates.Rate = 700_000
 	cr := e.Call(t, cust, "POST", "/v1/withdrawals", Key("w"), wd("gold", 1500, "cash"))
 	base := "/v1/withdrawals/" + cr.Str("uuid")
 	e.Call(t, staff, "POST", base+"/accept", "", nil)
 	// The body cannot carry a price: unknown fields are ignored.
 	co := e.Call(t, staff, "POST", base+"/complete", "", map[string]any{"otp": cr.Str("otp"), "rate_paise_g": 1, "value_paise": 1})
-	if co.Status != 200 || co.Int("rate_paise_g") != 700_000 || co.Int("value_paise") != 1_050_000 {
+	if co.Status != 200 || co.Body["rate_paise_g"] != nil || co.Body["value_paise"] != nil {
 		t.Fatalf("%d %v", co.Status, co.Body)
+	}
+	if n := e.Count(t, `SELECT count(*) FROM withdrawal_requests WHERE uuid = $1::uuid AND rate_paise_g IS NULL AND value_paise IS NULL`, cr.Str("uuid")); n != 1 {
+		t.Fatal("a price was stored")
 	}
 }
 
@@ -586,32 +570,27 @@ func TestWithdrawalLongMultibyteNoteIsStored(t *testing.T) {
 	}
 }
 
-func TestWithdrawalExpiryAndCodeComeBeforeThePrice(t *testing.T) {
+func TestWithdrawalExpiryAndCodeComeBeforeTheDebit(t *testing.T) {
 	e, staff, cust := fundedWorld(t, "9876530003")
 	cr := e.Call(t, cust, "POST", "/v1/withdrawals", Key("w"), wd("gold", 1000, "cash"))
 	base := "/v1/withdrawals/" + cr.Str("uuid")
 	e.Call(t, staff, "POST", base+"/accept", "", nil)
-	e.Rates.SetAbsent(true)
 
 	bad := "000000"
 	if cr.Str("otp") == bad {
 		bad = "111111"
 	}
-	// Wrong code with no price: still a wrong code, and it is counted.
+	// A wrong code is refused and counted.
 	if r := e.Call(t, staff, "POST", base+"/complete", "", map[string]any{"otp": bad}); r.Status != 422 || r.ErrCode() != "invalid_otp" {
-		t.Fatalf("wrong code, no price: %d %v", r.Status, r.Body)
+		t.Fatalf("wrong code: %d %v", r.Status, r.Body)
 	}
 	if n := e.Count(t, `SELECT otp_attempts FROM withdrawal_requests WHERE uuid = $1::uuid`, cr.Str("uuid")); n != 1 {
 		t.Fatalf("attempts %d", n)
 	}
-	// Right code with no price: only now the price is the problem.
-	if r := e.Call(t, staff, "POST", base+"/complete", "", map[string]any{"otp": cr.Str("otp")}); r.Status != 503 {
-		t.Fatalf("right code, no price: %d %v", r.Status, r.Body)
-	}
-	// Expired with no price: gone, not unavailable.
+	// Expired: gone, even with the right code.
 	e.Clock.Advance(31 * time.Minute)
 	if r := e.Call(t, staff, "POST", base+"/complete", "", map[string]any{"otp": cr.Str("otp")}); r.Status != 410 {
-		t.Fatalf("expired, no price: %d %v", r.Status, r.Body)
+		t.Fatalf("expired: %d %v", r.Status, r.Body)
 	}
 	if e.BalanceMg(t, cust.UUID, "gold") != 10_000 {
 		t.Fatal("debited")

@@ -52,6 +52,11 @@ export async function signInCustomer() {
   return { phone, tokens };
 }
 
+/** Gives a customer the name an invoice needs. */
+export async function nameCustomer(customer) {
+  await call('PUT', '/v1/profile', { token: customer.tokens.access_token, body: { first_name: 'Asha', last_name: 'Patil' } });
+}
+
 /** Puts metal in a customer's wallet the only way the product has today: cash at the counter. */
 export async function creditAtCounter(customer, amountPaise) {
   const { access_token: owner } = await call('POST', '/v1/auth/staff/login', {

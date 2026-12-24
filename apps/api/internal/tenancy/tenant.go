@@ -51,6 +51,51 @@ func (t Tenant) Check(method string) error {
 	}
 }
 
+// CheckRequest is Check for a route of the shop's own domain. A lapsed tenant also serves the few writes that sign
+// its people in and take its data out. The export writes end after ExportUntil.
+func (t Tenant) CheckRequest(method, path string, now time.Time) error {
+	err := t.Check(method)
+	if !errors.Is(err, ErrLapsed) || method != "POST" {
+		return err
+	}
+	if lapsedSignIn[path] || (isExportWrite(path) && t.ExportOpen(now)) {
+		return nil
+	}
+	return err
+}
+
+// lapsedSignIn lists the POST routes that sign a person in or renew a session.
+var lapsedSignIn = map[string]bool{
+	"/v1/auth/staff/login":              true,
+	"/v1/auth/staff/login/totp":         true,
+	"/v1/auth/staff/login/totp/setup":   true,
+	"/v1/auth/staff/login/totp/confirm": true,
+	"/v1/auth/customer/otp/request":     true,
+	"/v1/auth/customer/otp/verify":      true,
+	"/v1/auth/refresh":                  true,
+}
+
+// isExportWrite reports whether path asks for a new export or for a download link to one.
+func isExportWrite(path string) bool {
+	if path == "/v1/admin/exports" {
+		return true
+	}
+	rest, ok := strings.CutPrefix(path, "/v1/admin/exports/")
+	if !ok {
+		return false
+	}
+	id, ok := strings.CutSuffix(rest, "/link")
+	return ok && id != "" && !strings.Contains(id, "/")
+}
+
+var ist = time.FixedZone("IST", 19800)
+
+// ExportOpen reports whether the tenant may still export: up to and including the IST day of ExportUntil, or
+// always when no date is set.
+func (t Tenant) ExportOpen(now time.Time) bool {
+	return t.ExportUntil == nil || now.In(ist).Format(time.DateOnly) <= t.ExportUntil.Format(time.DateOnly)
+}
+
 type ctxKey struct{}
 
 // NewContext returns ctx carrying t.

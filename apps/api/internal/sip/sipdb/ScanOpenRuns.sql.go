@@ -11,9 +11,14 @@ import (
 )
 
 const scanOpenRuns = `-- name: ScanOpenRuns :many
-SELECT tenant_id, uuid::text AS uuid FROM sip_runs
-WHERE outcome IN ('scheduled', 'charging', 'refunding') AND scheduled_for <= $1
-ORDER BY scheduled_for, id
+SELECT tenant_id, uuid::text AS uuid FROM (
+    SELECT tenant_id, uuid, id, COALESCE(next_attempt_at, scheduled_for) AS due,
+           row_number() OVER (PARTITION BY tenant_id ORDER BY COALESCE(next_attempt_at, scheduled_for), id) AS turn
+    FROM sip_runs
+    WHERE outcome IN ('scheduled', 'charging', 'refunding') AND scheduled_for <= $1
+      AND (next_attempt_at IS NULL OR next_attempt_at <= $1)
+) open_runs
+ORDER BY turn, due, id
 LIMIT $2
 `
 
@@ -27,7 +32,8 @@ type ScanOpenRunsRow struct {
 	Uuid     string
 }
 
-// Runs of every tenant that are due and not finished (needs SetSIPScan). Earliest first.
+// Runs of every tenant that are due and not finished (needs SetSIPScan). The shops take turns, and within a shop the
+// run that has waited longest comes first, so a run that was just tried stands behind those that were not.
 func (q *Queries) ScanOpenRuns(ctx context.Context, arg ScanOpenRunsParams) ([]ScanOpenRunsRow, error) {
 	rows, err := q.db.Query(ctx, scanOpenRuns, arg.Now, arg.MaxRows)
 	if err != nil {

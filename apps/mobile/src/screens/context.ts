@@ -35,6 +35,7 @@ const MESSAGES: Record<string, string> = {
   below_minimum: 'error.belowMinimum',
   too_small: 'error.belowMinimum',
   over_limit: 'error.overLimit',
+  over_order_limit: 'error.overOrderLimit',
   kyc_required: 'error.kycRequired',
   payment_not_configured: 'error.paymentNotConfigured',
   payment_provider_unavailable: 'error.paymentsUnavailable',

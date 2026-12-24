@@ -47,7 +47,7 @@ const INVOICE_KEYS: Record<string, string> = {
                   <td>{{ kindKey(e.kind) | t }}</td>
                   <td>{{ 'metal.' + e.metal | t }}</td>
                   <td>{{ mg(e.quantity_mg) }}</td>
-                  <td>{{ e.amount_paise === undefined ? '' : money(e.amount_paise) }}</td>
+                  <td>{{ e.amount_paise ? money(e.amount_paise) : '' }}</td>
                 </tr>
                 <!-- A row of its own: a button inside a column makes the table too wide for a phone. -->
                 @if (e.transaction_uuid; as tx) {

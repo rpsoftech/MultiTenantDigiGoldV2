@@ -3465,7 +3465,7 @@
               "_postman_previewlanguage": "json"
             },
             {
-              "name": "422 Refused by the limits (`below_minimum`, `kyc_required`, `over_limit`, `too_small`).",
+              "name": "422 Refused by the limits (`below_minimum`, `kyc_required`, `over_limit`, `over_order_limit` for more than 100 kg at a dynamic price, `too_small`).",
               "originalRequest": {
                 "method": "POST",
                 "header": [
@@ -4422,7 +4422,7 @@
               "_postman_previewlanguage": "json"
             },
             {
-              "name": "422 Pricing refused (`kyc_required`, `over_limit`, `below_minimum`, `too_small`), or the customer reached the daily cash limit (`daily_cash_limit`).",
+              "name": "422 Pricing refused (`kyc_required`, `over_limit`, `over_order_limit`, `below_minimum`, `too_small`), or the customer reached the daily cash limit (`daily_cash_limit`).",
               "originalRequest": {
                 "method": "POST",
                 "header": [
@@ -6534,7 +6534,7 @@
                 }
               ]
             },
-            "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). The metal is valued at the server's rate: the vendor rate\nin dynamic mode or the fixed rate in fixed mode, before margin and GST, rounded down to a whole paisa. The shop hands\nover the payout itself; the platform never pays anything out.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request. Without a current price (market closed or rates down) the call\nfails with 503 and nothing is debited."
+            "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). A withdrawal is a weight: no rate is asked for and no\nvalue is put on the metal, so it works while the market is closed. The shop hands over the payout itself, and any\namount it sets against an order is agreed at the shop. Use `note` to record that.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request."
           },
           "response": [
             {
@@ -6566,7 +6566,7 @@
                     }
                   ]
                 },
-                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). The metal is valued at the server's rate: the vendor rate\nin dynamic mode or the fixed rate in fixed mode, before margin and GST, rounded down to a whole paisa. The shop hands\nover the payout itself; the platform never pays anything out.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request. Without a current price (market closed or rates down) the call\nfails with 503 and nothing is debited."
+                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). A withdrawal is a weight: no rate is asked for and no\nvalue is put on the metal, so it works while the market is closed. The shop hands over the payout itself, and any\namount it sets against an order is agreed at the shop. Use `note` to record that.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request."
               },
               "status": "OK",
               "code": 200,
@@ -6608,7 +6608,7 @@
                     }
                   ]
                 },
-                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). The metal is valued at the server's rate: the vendor rate\nin dynamic mode or the fixed rate in fixed mode, before margin and GST, rounded down to a whole paisa. The shop hands\nover the payout itself; the platform never pays anything out.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request. Without a current price (market closed or rates down) the call\nfails with 503 and nothing is debited."
+                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). A withdrawal is a weight: no rate is asked for and no\nvalue is put on the metal, so it works while the market is closed. The shop hands over the payout itself, and any\namount it sets against an order is agreed at the shop. Use `note` to record that.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request."
               },
               "status": "Bad Request",
               "code": 400,
@@ -6650,7 +6650,7 @@
                     }
                   ]
                 },
-                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). The metal is valued at the server's rate: the vendor rate\nin dynamic mode or the fixed rate in fixed mode, before margin and GST, rounded down to a whole paisa. The shop hands\nover the payout itself; the platform never pays anything out.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request. Without a current price (market closed or rates down) the call\nfails with 503 and nothing is debited."
+                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). A withdrawal is a weight: no rate is asked for and no\nvalue is put on the metal, so it works while the market is closed. The shop hands over the payout itself, and any\namount it sets against an order is agreed at the shop. Use `note` to record that.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -6687,7 +6687,7 @@
                     }
                   ]
                 },
-                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). The metal is valued at the server's rate: the vendor rate\nin dynamic mode or the fixed rate in fixed mode, before margin and GST, rounded down to a whole paisa. The shop hands\nover the payout itself; the platform never pays anything out.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request. Without a current price (market closed or rates down) the call\nfails with 503 and nothing is debited."
+                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). A withdrawal is a weight: no rate is asked for and no\nvalue is put on the metal, so it works while the market is closed. The shop hands over the payout itself, and any\namount it sets against an order is agreed at the shop. Use `note` to record that.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request."
               },
               "status": "Forbidden",
               "code": 403,
@@ -6724,7 +6724,7 @@
                     }
                   ]
                 },
-                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). The metal is valued at the server's rate: the vendor rate\nin dynamic mode or the fixed rate in fixed mode, before margin and GST, rounded down to a whole paisa. The shop hands\nover the payout itself; the platform never pays anything out.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request. Without a current price (market closed or rates down) the call\nfails with 503 and nothing is debited."
+                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). A withdrawal is a weight: no rate is asked for and no\nvalue is put on the metal, so it works while the market is closed. The shop hands over the payout itself, and any\namount it sets against an order is agreed at the shop. Use `note` to record that.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request."
               },
               "status": "Not Found",
               "code": 404,
@@ -6766,7 +6766,7 @@
                     }
                   ]
                 },
-                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). The metal is valued at the server's rate: the vendor rate\nin dynamic mode or the fixed rate in fixed mode, before margin and GST, rounded down to a whole paisa. The shop hands\nover the payout itself; the platform never pays anything out.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request. Without a current price (market closed or rates down) the call\nfails with 503 and nothing is debited."
+                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). A withdrawal is a weight: no rate is asked for and no\nvalue is put on the metal, so it works while the market is closed. The shop hands over the payout itself, and any\namount it sets against an order is agreed at the shop. Use `note` to record that.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request."
               },
               "status": "Conflict",
               "code": 409,
@@ -6808,7 +6808,7 @@
                     }
                   ]
                 },
-                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). The metal is valued at the server's rate: the vendor rate\nin dynamic mode or the fixed rate in fixed mode, before margin and GST, rounded down to a whole paisa. The shop hands\nover the payout itself; the platform never pays anything out.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request. Without a current price (market closed or rates down) the call\nfails with 503 and nothing is debited."
+                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). A withdrawal is a weight: no rate is asked for and no\nvalue is put on the metal, so it works while the market is closed. The shop hands over the payout itself, and any\namount it sets against an order is agreed at the shop. Use `note` to record that.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request."
               },
               "status": "Gone",
               "code": 410,
@@ -6850,7 +6850,7 @@
                     }
                   ]
                 },
-                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). The metal is valued at the server's rate: the vendor rate\nin dynamic mode or the fixed rate in fixed mode, before margin and GST, rounded down to a whole paisa. The shop hands\nover the payout itself; the platform never pays anything out.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request. Without a current price (market closed or rates down) the call\nfails with 503 and nothing is debited."
+                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). A withdrawal is a weight: no rate is asked for and no\nvalue is put on the metal, so it works while the market is closed. The shop hands over the payout itself, and any\namount it sets against an order is agreed at the shop. Use `note` to record that.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request."
               },
               "status": "Unprocessable Entity",
               "code": 422,
@@ -6892,52 +6892,10 @@
                     }
                   ]
                 },
-                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). The metal is valued at the server's rate: the vendor rate\nin dynamic mode or the fixed rate in fixed mode, before margin and GST, rounded down to a whole paisa. The shop hands\nover the payout itself; the platform never pays anything out.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request. Without a current price (market closed or rates down) the call\nfails with 503 and nothing is debited."
+                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). A withdrawal is a weight: no rate is asked for and no\nvalue is put on the metal, so it works while the market is closed. The shop hands over the payout itself, and any\namount it sets against an order is agreed at the shop. Use `note` to record that.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request."
               },
               "status": "Too Many Requests",
               "code": 429,
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "",
-              "_postman_previewlanguage": "json"
-            },
-            {
-              "name": "503 No current price (`market_closed`, `stale_rate`, `rates_unavailable`).",
-              "originalRequest": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Accept",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/v1/withdrawals/:uuid/complete",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "v1",
-                    "withdrawals",
-                    ":uuid",
-                    "complete"
-                  ],
-                  "variable": [
-                    {
-                      "key": "uuid",
-                      "value": "",
-                      "description": ""
-                    }
-                  ]
-                },
-                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). The metal is valued at the server's rate: the vendor rate\nin dynamic mode or the fixed rate in fixed mode, before margin and GST, rounded down to a whole paisa. The shop hands\nover the payout itself; the platform never pays anything out.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request. Without a current price (market closed or rates down) the call\nfails with 503 and nothing is debited."
-              },
-              "status": "Service Unavailable",
-              "code": 503,
               "header": [
                 {
                   "key": "Content-Type",
@@ -7558,7 +7516,7 @@
               "_postman_previewlanguage": "json"
             },
             {
-              "name": "422 `payment_not_configured` (the shop has no payment credentials), or a pricing limit such as `kyc_required`, `below_minimum` or `over_limit`.",
+              "name": "422 `payment_not_configured` (the shop has no payment credentials), or a pricing limit such as `kyc_required`, `below_minimum`, `over_limit` or `over_order_limit` (more than 100 kg at a dynamic price).",
               "originalRequest": {
                 "method": "POST",
                 "header": [
@@ -9701,6 +9659,273 @@
               ],
               "body": "",
               "_postman_previewlanguage": "json"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Profile",
+      "description": "The signed in customer's own name, address and email. Invoices name the buyer with them.",
+      "item": [
+        {
+          "name": "Your name, address and email (customer)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "profile"
+              ]
+            },
+            "description": "Your name, address and email (customer)\n\nValues you have not given are empty strings."
+          },
+          "response": [
+            {
+              "name": "200 Your profile.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/profile",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "profile"
+                  ]
+                },
+                "description": "Your name, address and email (customer)\n\nValues you have not given are empty strings."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/profile",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "profile"
+                  ]
+                },
+                "description": "Your name, address and email (customer)\n\nValues you have not given are empty strings."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/profile",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "profile"
+                  ]
+                },
+                "description": "Your name, address and email (customer)\n\nValues you have not given are empty strings."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "Save your name, address and email (customer)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "profile"
+              ]
+            },
+            "description": "Save your name, address and email (customer)\n\nReplaces the whole profile: a value you leave out is cleared. Spaces and line breaks are collapsed. `first_name`\nis required. Invoices issued from now on use these values; invoices already issued do not change."
+          },
+          "response": [
+            {
+              "name": "200 The profile as saved.",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/profile",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "profile"
+                  ]
+                },
+                "description": "Save your name, address and email (customer)\n\nReplaces the whole profile: a value you leave out is cleared. Spaces and line breaks are collapsed. `first_name`\nis required. Invoices issued from now on use these values; invoices already issued do not change."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 A missing first name, a value that is too long or an email that is not one (`bad_request`), or a body that is not JSON (`bad_body`).",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/profile",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "profile"
+                  ]
+                },
+                "description": "Save your name, address and email (customer)\n\nReplaces the whole profile: a value you leave out is cleared. Spaces and line breaks are collapsed. `first_name`\nis required. Invoices issued from now on use these values; invoices already issued do not change."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/profile",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "profile"
+                  ]
+                },
+                "description": "Save your name, address and email (customer)\n\nReplaces the whole profile: a value you leave out is cleared. Spaces and line breaks are collapsed. `first_name`\nis required. Invoices issued from now on use these values; invoices already issued do not change."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/profile",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "profile"
+                  ]
+                },
+                "description": "Save your name, address and email (customer)\n\nReplaces the whole profile: a value you leave out is cleared. Spaces and line breaks are collapsed. `first_name`\nis required. Invoices issued from now on use these values; invoices already issued do not change."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
             }
           ]
         }
@@ -13524,7 +13749,7 @@
                 }
               ]
             },
-            "description": "Movements of a date range as CSV (owner, accountant)\n\nBoth dates are IST days and included, at most 366 days and 50000 rows. The export is audited."
+            "description": "Movements of a date range as CSV (owner, accountant)\n\nBoth dates are IST days and included, at most 366 days and 50000 rows. The export is audited. A withdrawal has a\nweight and no price: its `amount_paise` and `rate_paise_g` columns are empty."
           },
           "response": [
             {
@@ -13563,7 +13788,7 @@
                     }
                   ]
                 },
-                "description": "Movements of a date range as CSV (owner, accountant)\n\nBoth dates are IST days and included, at most 366 days and 50000 rows. The export is audited."
+                "description": "Movements of a date range as CSV (owner, accountant)\n\nBoth dates are IST days and included, at most 366 days and 50000 rows. The export is audited. A withdrawal has a\nweight and no price: its `amount_paise` and `rate_paise_g` columns are empty."
               },
               "status": "OK",
               "code": 200,
@@ -13607,7 +13832,7 @@
                     }
                   ]
                 },
-                "description": "Movements of a date range as CSV (owner, accountant)\n\nBoth dates are IST days and included, at most 366 days and 50000 rows. The export is audited."
+                "description": "Movements of a date range as CSV (owner, accountant)\n\nBoth dates are IST days and included, at most 366 days and 50000 rows. The export is audited. A withdrawal has a\nweight and no price: its `amount_paise` and `rate_paise_g` columns are empty."
               },
               "status": "Bad Request",
               "code": 400,
@@ -13656,7 +13881,7 @@
                     }
                   ]
                 },
-                "description": "Movements of a date range as CSV (owner, accountant)\n\nBoth dates are IST days and included, at most 366 days and 50000 rows. The export is audited."
+                "description": "Movements of a date range as CSV (owner, accountant)\n\nBoth dates are IST days and included, at most 366 days and 50000 rows. The export is audited. A withdrawal has a\nweight and no price: its `amount_paise` and `rate_paise_g` columns are empty."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -13700,7 +13925,7 @@
                     }
                   ]
                 },
-                "description": "Movements of a date range as CSV (owner, accountant)\n\nBoth dates are IST days and included, at most 366 days and 50000 rows. The export is audited."
+                "description": "Movements of a date range as CSV (owner, accountant)\n\nBoth dates are IST days and included, at most 366 days and 50000 rows. The export is audited. A withdrawal has a\nweight and no price: its `amount_paise` and `rate_paise_g` columns are empty."
               },
               "status": "Forbidden",
               "code": 403,
@@ -19911,7 +20136,7 @@
                 "status"
               ]
             },
-            "description": "Activate, suspend or lapse a tenant (god)\n\nTakes effect on the next request. A suspended tenant is closed; a lapsed one is read only and can export until\n`export_until`, which is required for `lapsed` and refused otherwise."
+            "description": "Activate, suspend or lapse a tenant (god)\n\nTakes effect on the next request. A suspended tenant is closed; a lapsed one is read only and can export until\n`export_until`, which is required for `lapsed` and refused otherwise. Its people can still sign in and refresh\ntokens (no new customer is registered), and the owner can create exports and download links up to that IST day."
           },
           "response": [
             {
@@ -19937,7 +20162,7 @@
                     "status"
                   ]
                 },
-                "description": "Activate, suspend or lapse a tenant (god)\n\nTakes effect on the next request. A suspended tenant is closed; a lapsed one is read only and can export until\n`export_until`, which is required for `lapsed` and refused otherwise."
+                "description": "Activate, suspend or lapse a tenant (god)\n\nTakes effect on the next request. A suspended tenant is closed; a lapsed one is read only and can export until\n`export_until`, which is required for `lapsed` and refused otherwise. Its people can still sign in and refresh\ntokens (no new customer is registered), and the owner can create exports and download links up to that IST day."
               },
               "status": "OK",
               "code": 200,
@@ -19973,7 +20198,7 @@
                     "status"
                   ]
                 },
-                "description": "Activate, suspend or lapse a tenant (god)\n\nTakes effect on the next request. A suspended tenant is closed; a lapsed one is read only and can export until\n`export_until`, which is required for `lapsed` and refused otherwise."
+                "description": "Activate, suspend or lapse a tenant (god)\n\nTakes effect on the next request. A suspended tenant is closed; a lapsed one is read only and can export until\n`export_until`, which is required for `lapsed` and refused otherwise. Its people can still sign in and refresh\ntokens (no new customer is registered), and the owner can create exports and download links up to that IST day."
               },
               "status": "Bad Request",
               "code": 400,
@@ -20009,7 +20234,7 @@
                     "status"
                   ]
                 },
-                "description": "Activate, suspend or lapse a tenant (god)\n\nTakes effect on the next request. A suspended tenant is closed; a lapsed one is read only and can export until\n`export_until`, which is required for `lapsed` and refused otherwise."
+                "description": "Activate, suspend or lapse a tenant (god)\n\nTakes effect on the next request. A suspended tenant is closed; a lapsed one is read only and can export until\n`export_until`, which is required for `lapsed` and refused otherwise. Its people can still sign in and refresh\ntokens (no new customer is registered), and the owner can create exports and download links up to that IST day."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -20040,7 +20265,7 @@
                     "status"
                   ]
                 },
-                "description": "Activate, suspend or lapse a tenant (god)\n\nTakes effect on the next request. A suspended tenant is closed; a lapsed one is read only and can export until\n`export_until`, which is required for `lapsed` and refused otherwise."
+                "description": "Activate, suspend or lapse a tenant (god)\n\nTakes effect on the next request. A suspended tenant is closed; a lapsed one is read only and can export until\n`export_until`, which is required for `lapsed` and refused otherwise. Its people can still sign in and refresh\ntokens (no new customer is registered), and the owner can create exports and download links up to that IST day."
               },
               "status": "Forbidden",
               "code": 403,
@@ -20071,7 +20296,7 @@
                     "status"
                   ]
                 },
-                "description": "Activate, suspend or lapse a tenant (god)\n\nTakes effect on the next request. A suspended tenant is closed; a lapsed one is read only and can export until\n`export_until`, which is required for `lapsed` and refused otherwise."
+                "description": "Activate, suspend or lapse a tenant (god)\n\nTakes effect on the next request. A suspended tenant is closed; a lapsed one is read only and can export until\n`export_until`, which is required for `lapsed` and refused otherwise. Its people can still sign in and refresh\ntokens (no new customer is registered), and the owner can create exports and download links up to that IST day."
               },
               "status": "Not Found",
               "code": 404,
@@ -25154,7 +25379,7 @@
                 "settings"
               ]
             },
-            "description": "Save new fraud limits as the next version (owner)\n\nEvery save is a new version; old versions are kept and each flag records the version that raised it. A field left out\ntakes its built in default. Every limit is checked; a bad one saves nothing."
+            "description": "Save new fraud limits as the next version (owner)\n\nEvery save is a new version; old versions are kept and each flag records the version that raised it. A field left out\ntakes its built in default. Every limit is checked; a bad one saves nothing. Answers 403 to a platform user acting as the shop."
           },
           "response": [
             {
@@ -25179,7 +25404,7 @@
                     "settings"
                   ]
                 },
-                "description": "Save new fraud limits as the next version (owner)\n\nEvery save is a new version; old versions are kept and each flag records the version that raised it. A field left out\ntakes its built in default. Every limit is checked; a bad one saves nothing."
+                "description": "Save new fraud limits as the next version (owner)\n\nEvery save is a new version; old versions are kept and each flag records the version that raised it. A field left out\ntakes its built in default. Every limit is checked; a bad one saves nothing. Answers 403 to a platform user acting as the shop."
               },
               "status": "OK",
               "code": 200,
@@ -25214,7 +25439,7 @@
                     "settings"
                   ]
                 },
-                "description": "Save new fraud limits as the next version (owner)\n\nEvery save is a new version; old versions are kept and each flag records the version that raised it. A field left out\ntakes its built in default. Every limit is checked; a bad one saves nothing."
+                "description": "Save new fraud limits as the next version (owner)\n\nEvery save is a new version; old versions are kept and each flag records the version that raised it. A field left out\ntakes its built in default. Every limit is checked; a bad one saves nothing. Answers 403 to a platform user acting as the shop."
               },
               "status": "Bad Request",
               "code": 400,
@@ -25249,7 +25474,7 @@
                     "settings"
                   ]
                 },
-                "description": "Save new fraud limits as the next version (owner)\n\nEvery save is a new version; old versions are kept and each flag records the version that raised it. A field left out\ntakes its built in default. Every limit is checked; a bad one saves nothing."
+                "description": "Save new fraud limits as the next version (owner)\n\nEvery save is a new version; old versions are kept and each flag records the version that raised it. A field left out\ntakes its built in default. Every limit is checked; a bad one saves nothing. Answers 403 to a platform user acting as the shop."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -25279,7 +25504,7 @@
                     "settings"
                   ]
                 },
-                "description": "Save new fraud limits as the next version (owner)\n\nEvery save is a new version; old versions are kept and each flag records the version that raised it. A field left out\ntakes its built in default. Every limit is checked; a bad one saves nothing."
+                "description": "Save new fraud limits as the next version (owner)\n\nEvery save is a new version; old versions are kept and each flag records the version that raised it. A field left out\ntakes its built in default. Every limit is checked; a bad one saves nothing. Answers 403 to a platform user acting as the shop."
               },
               "status": "Forbidden",
               "code": 403,
@@ -25800,6 +26025,39 @@
               "header": [],
               "body": "",
               "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "409 You have not given your name yet (`profile_incomplete`). Save it with `PUT /v1/profile` and ask again. No number is used up.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/invoices",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "invoices"
+                  ]
+                },
+                "description": "Issue the GST invoice of one of your purchases (customer)\n\nMakes the tax invoice of a completed purchase (online, counter or SIP). The server works out the tax from the amount\npaid: the price includes GST, so the taxable value is the amount divided by one plus the rate, rounded half up, and the\ntax is the rest, shared between CGST and SGST. Numbers run without gaps for each shop and financial year (1 April to\n31 March, India time), for example `SHA/2627/000012`.\n\nNo `Idempotency-Key` is needed: a purchase has one invoice, so asking again returns the first one (`200`) and takes no\nnew number. A purchase that the ledger reversed, a withdrawal and another customer's purchase have no invoice."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
             },
             {
               "name": "422 The shop has not saved its invoice details (`invoice_not_configured`), or the transaction has no invoice (`not_invoiceable`).",

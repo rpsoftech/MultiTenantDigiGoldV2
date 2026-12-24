@@ -58,7 +58,7 @@ export class ApiClient {
     }
   }
 
-  /** Send a request. A 401 on a signed-in call refreshes the tokens once and retries. */
+  /** Send a request. A 401 on a signed-in call refreshes the tokens once and retries, and signs out if refused. */
   async call<T>(method: string, path: string, body?: unknown, authed = true, headers: Record<string, string> = {}): Promise<T> {
     try {
       return await this.send<T>(method, path, body, authed, headers);
@@ -85,8 +85,10 @@ export class ApiClient {
     try {
       this.auth.set(await this.send<Tokens>('POST', '/v1/auth/refresh', { refresh_token }, false, {}));
       return true;
-    } catch {
-      return false;
+    } catch (e) {
+      // Only a refused refresh token ends the session. No answer or a 5xx says nothing about it.
+      if (e instanceof ApiError && e.status === 401) return false;
+      throw e;
     }
   }
 

@@ -52,7 +52,6 @@ export interface Withdrawal {
   expires_at: string;
   created_at: string;
   completed_at?: string;
-  value_paise?: number;
   otp?: string;
 }
 

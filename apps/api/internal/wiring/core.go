@@ -109,7 +109,8 @@ func (c *Core) APIDeps() (server.Deps, error) {
 	}
 	deps.Resolver = resolver
 	// The public read needs no sign in, so it is served whether or not authentication is on.
-	deps.PageConfig = &pageconfig.Service{Pool: c.Pool}
+	// Without a SIP provider no plan can be started (sip_not_available), and the apps are told to hide them.
+	deps.PageConfig = &pageconfig.Service{Pool: c.Pool, SIPDisabled: cfg.SIPProvider == ""}
 	deps.Pricing = newPricing(c.Pool, c.Redis)
 	deps.TLSAskToken = cfg.TLSAskToken
 	deps.TrustedProxies = cfg.TrustedProxies
