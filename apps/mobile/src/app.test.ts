@@ -48,6 +48,32 @@ const noRequests: [number, unknown] = [200, { withdrawals: [] }];
 describe('customer screens', () => {
   beforeEach(() => void vi.spyOn(console, 'error').mockImplementation(() => undefined));
 
+  const stored = { first_name: 'Asha', last_name: '', address: '12 Lake Road', email: '' };
+
+  it('shows the profile and saves the whole of it', async () => {
+    const { root, server } = start({
+      'GET /v1/profile': [[200, stored]],
+      'PUT /v1/profile': [[200, stored]],
+    });
+    await tap(root, 'Profile');
+    await sees(root, 'printed on your invoices');
+    expect(root.querySelector<HTMLInputElement>('[name="address"]')!.value).toBe('12 Lake Road');
+    type(root, 'last_name', 'Patil');
+    submit(root);
+    await sees(root, 'Saved.');
+    expect(server.sent('PUT', '/v1/profile')[0]!.body).toEqual({ ...stored, last_name: 'Patil' });
+  });
+
+  it('does not save a profile without a name', async () => {
+    const { root, server } = start({ 'GET /v1/profile': [[200, stored]] });
+    await tap(root, 'Profile');
+    await sees(root, 'printed on your invoices');
+    type(root, 'first_name', '  ');
+    submit(root);
+    await sees(root, 'Enter your first name.');
+    expect(server.sent('PUT', '/v1/profile')).toHaveLength(0);
+  });
+
   it('asks for a sign in, then shows the screen that was wanted', async () => {
     const { root, server } = start(
       {

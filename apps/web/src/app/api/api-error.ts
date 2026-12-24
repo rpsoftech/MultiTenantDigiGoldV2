@@ -37,6 +37,7 @@ const ERROR_KEYS: Record<string, string> = {
   below_minimum: 'error.belowMinimum',
   too_small: 'error.belowMinimum',
   over_limit: 'error.overLimit',
+  over_order_limit: 'error.overOrderLimit',
   kyc_required: 'error.kycRequired',
   unauthorized: 'error.signedOut',
   route_missing: 'error.notAvailable',

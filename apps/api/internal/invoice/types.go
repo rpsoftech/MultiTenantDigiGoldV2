@@ -9,9 +9,10 @@ import (
 
 // Errors a caller maps to client answers.
 var (
-	ErrNotFound      = errors.New("invoice: not found")
-	ErrBadRequest    = errors.New("invoice: bad request")
-	ErrNotConfigured = errors.New("invoice: the shop has not set its invoice details")
+	ErrNotFound          = errors.New("invoice: not found")
+	ErrBadRequest        = errors.New("invoice: bad request")
+	ErrNotConfigured     = errors.New("invoice: the shop has not set its invoice details")
+	ErrProfileIncomplete = errors.New("invoice: the customer has not given a name")
 	// ErrNotInvoiceable is a sale that has no invoice: not a completed purchase, or one the ledger has reversed.
 	ErrNotInvoiceable = errors.New("invoice: this transaction cannot be invoiced")
 	// ErrNotReversed is a credit note asked for a sale the ledger has not reversed.

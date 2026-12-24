@@ -49,6 +49,16 @@ func (w invoiceWorld) saveProfile(t *testing.T, prefix, gstin string) {
 
 var staffSeq int
 
+// customer signs a customer in and gives them the name an invoice needs.
+func (w invoiceWorld) customer(t *testing.T, tn testutil.Tenant, phone string) Session {
+	t.Helper()
+	c := w.e.Customer(t, tn, phone)
+	if r := w.e.Call(t, c, "PUT", "/v1/profile", "", map[string]any{"first_name": "Asha", "last_name": "Patil"}); r.Status != 200 {
+		t.Fatalf("save the customer's name: %d %v", r.Status, r.Body)
+	}
+	return c
+}
+
 // buy makes a counter purchase worth amount paise for the customer and returns its transaction uuid.
 func (w invoiceWorld) buy(t *testing.T, cust Session, amount int64) string {
 	t.Helper()
@@ -109,7 +119,7 @@ func invItems(r Resp) []any { v, _ := r.Body["items"].([]any); return v }
 func TestInvoiceForAPurchaseWithGST(t *testing.T) {
 	w := newInvoiceWorld(t, true)
 	e := w.e
-	cust := e.Customer(t, e.A, "9876500101")
+	cust := w.customer(t, e.A, "9876500101")
 	txn := w.buy(t, cust, 103_000)
 
 	r := w.issue(t, cust, txn)
@@ -165,7 +175,7 @@ func TestInvoiceForAPurchaseWithGST(t *testing.T) {
 func TestInvoiceKeepsTheSellerDetailsItWasIssuedWith(t *testing.T) {
 	w := newInvoiceWorld(t, true)
 	e := w.e
-	cust := e.Customer(t, e.A, "9876500102")
+	cust := w.customer(t, e.A, "9876500102")
 	first := w.issue(t, cust, w.buy(t, cust, 51_500))
 	w.saveProfile(t, "NEW", "29ABCDE1234F1Z5")
 	if got := e.Call(t, cust, "GET", "/v1/invoices/"+first.Str("uuid"), "", nil); got.Body["seller"].(map[string]any)["gstin"] != "27ABCDE1234F1Z5" || got.Str("number") != first.Str("number") {
@@ -181,7 +191,7 @@ func TestInvoiceKeepsTheSellerDetailsItWasIssuedWith(t *testing.T) {
 func TestInvoiceShowsTheCounterDiscount(t *testing.T) {
 	w := newInvoiceWorld(t, true)
 	e := w.e
-	cust := e.Customer(t, e.A, "9876500103")
+	cust := w.customer(t, e.A, "9876500103")
 	cr := e.Call(t, w.owner, "POST", "/v1/counter/credits", Key("d"), credit(cust, "gold", 103_000, 3_000))
 	code, _ := e.Notify.LastCode()
 	if cf := e.Call(t, w.owner, "POST", "/v1/counter/credits/"+cr.Str("uuid")+"/confirm", "", map[string]any{"otp": code.OTP}); cf.Status != 200 {
@@ -201,7 +211,7 @@ func TestInvoiceShowsTheCounterDiscount(t *testing.T) {
 func TestInvoiceNeedsTheShopDetails(t *testing.T) {
 	w := newInvoiceWorld(t, false)
 	e := w.e
-	cust := e.Customer(t, e.A, "9876500104")
+	cust := w.customer(t, e.A, "9876500104")
 	txn := w.buy(t, cust, 103_000)
 	if r := w.issue(t, cust, txn); r.Status != 422 || r.ErrCode() != "invoice_not_configured" {
 		t.Fatalf("%d %v", r.Status, r.Body)
@@ -222,8 +232,8 @@ func TestInvoiceNeedsTheShopDetails(t *testing.T) {
 func TestInvoiceRefusesWhatIsNotAPurchase(t *testing.T) {
 	w := newInvoiceWorld(t, true)
 	e := w.e
-	cust := e.Customer(t, e.A, "9876500105")
-	other := e.Customer(t, e.A, "9876500106")
+	cust := w.customer(t, e.A, "9876500105")
+	other := w.customer(t, e.A, "9876500106")
 	txn := w.buy(t, cust, 103_000)
 
 	if r := w.issue(t, cust, "not-a-uuid"); r.Status != 400 {
@@ -266,7 +276,7 @@ func TestInvoiceNumbersHaveNoGapsUnderConcurrency(t *testing.T) {
 	}
 	sales := make([]sale, n)
 	for i := range sales {
-		c := e.Customer(t, e.A, fmt.Sprintf("98765002%d0", i))
+		c := w.customer(t, e.A, fmt.Sprintf("98765002%d0", i))
 		sales[i] = sale{c, w.buy(t, c, 103_000)}
 	}
 	var wg sync.WaitGroup
@@ -309,7 +319,7 @@ func TestInvoiceSeriesRestartsEachFinancialYear(t *testing.T) {
 	e := w.e
 	// 31 March 2027, 23:00 India time, then 01:00 on 1 April. The clock moves first so the sign in is not a year old.
 	e.Clock.Set(time.Date(2027, 3, 31, 17, 30, 0, 0, time.UTC))
-	cust := e.Customer(t, e.A, "9876500301")
+	cust := w.customer(t, e.A, "9876500301")
 	a := w.issue(t, cust, w.buy(t, cust, 51_500))
 	e.Clock.Set(time.Date(2027, 3, 31, 19, 30, 0, 0, time.UTC))
 	b := w.issue(t, cust, w.buy(t, cust, 51_500))
@@ -324,8 +334,8 @@ func TestInvoiceSeriesRestartsEachFinancialYear(t *testing.T) {
 func TestInvoicesNeverCrossTenants(t *testing.T) {
 	w := newInvoiceWorld(t, true)
 	e := w.e
-	custA := e.Customer(t, e.A, "9876500401")
-	custB := e.Customer(t, e.B, "9876500401")
+	custA := w.customer(t, e.A, "9876500401")
+	custB := w.customer(t, e.B, "9876500401")
 	ownerB := e.Staff(t, e.B, "o@b.test", "owner")
 	txnA := w.buy(t, custA, 103_000)
 	inv := w.issue(t, custA, txnA)
@@ -379,7 +389,7 @@ func TestInvoicesNeverCrossTenants(t *testing.T) {
 func TestACustomerSeesOnlyTheirOwnInvoices(t *testing.T) {
 	w := newInvoiceWorld(t, true)
 	e := w.e
-	c1, c2 := e.Customer(t, e.A, "9876500501"), e.Customer(t, e.A, "9876500502")
+	c1, c2 := w.customer(t, e.A, "9876500501"), w.customer(t, e.A, "9876500502")
 	i1 := w.issue(t, c1, w.buy(t, c1, 51_500))
 	i2 := w.issue(t, c2, w.buy(t, c2, 51_500))
 	if r := e.Call(t, c2, "GET", "/v1/invoices/"+i1.Str("uuid"), "", nil); r.Status != 404 {
@@ -454,7 +464,7 @@ func TestOnlyTheOwnerChangesTheInvoiceDetails(t *testing.T) {
 func TestCreditNoteForAReversedSale(t *testing.T) {
 	w := newInvoiceWorld(t, true)
 	e := w.e
-	cust := e.Customer(t, e.A, "9876500601")
+	cust := w.customer(t, e.A, "9876500601")
 	txn := w.buy(t, cust, 103_000)
 	inv := w.issue(t, cust, txn)
 	path := "/v1/admin/invoices/" + inv.Str("uuid") + "/credit-note"
@@ -509,7 +519,7 @@ func TestCreditNoteForAReversedSale(t *testing.T) {
 func TestIssuedDocumentsCannotBeChanged(t *testing.T) {
 	w := newInvoiceWorld(t, true)
 	e := w.e
-	cust := e.Customer(t, e.A, "9876500701")
+	cust := w.customer(t, e.A, "9876500701")
 	inv := w.issue(t, cust, w.buy(t, cust, 103_000))
 	if _, err := e.DB.Admin.Exec(context.Background(), `UPDATE invoices SET total_paise = 1 WHERE uuid = $1::uuid`, inv.Str("uuid")); err == nil {
 		t.Fatal("an invoice was updated")
@@ -541,7 +551,7 @@ func TestIssuedDocumentsCannotBeChanged(t *testing.T) {
 func TestDownloadLinksExpire(t *testing.T) {
 	w := newInvoiceWorld(t, true)
 	e := w.e
-	cust := e.Customer(t, e.A, "9876500801")
+	cust := w.customer(t, e.A, "9876500801")
 	inv := w.issue(t, cust, w.buy(t, cust, 103_000))
 	path := "/v1/invoices/" + inv.Str("uuid") + "/download-link"
 
@@ -742,7 +752,7 @@ func TestInvoiceRoutesAreOffWithoutTheService(t *testing.T) {
 func TestLinksAreRefusedWithoutAKey(t *testing.T) {
 	w := newInvoiceWorld(t, true)
 	e := w.e
-	cust := e.Customer(t, e.A, "9876501101")
+	cust := w.customer(t, e.A, "9876501101")
 	inv := w.issue(t, cust, w.buy(t, cust, 51_500))
 	e.Invoice.Signer = invoice.Signer{}
 	if r := e.Call(t, cust, "POST", "/v1/invoices/"+inv.Str("uuid")+"/download-link", "", nil); r.Status != 503 {
@@ -760,7 +770,7 @@ func TestInvoiceListPagesWithOpaqueCursorAndTies(t *testing.T) {
 	// be stable, and paging must neither skip nor repeat a document.
 	var want []string
 	for i := 0; i < 5; i++ {
-		c := e.Customer(t, e.A, fmt.Sprintf("98765011%02d", i))
+		c := w.customer(t, e.A, fmt.Sprintf("98765011%02d", i))
 		want = append(want, w.issue(t, c, w.buy(t, c, 51_500)).Str("uuid"))
 	}
 	if n := e.Count(t, `SELECT count(DISTINCT issued_at) FROM invoices`); n != 1 {
@@ -829,7 +839,7 @@ func TestInvoiceListPagesWithOpaqueCursorAndTies(t *testing.T) {
 func TestInvoiceListNamesTheInvoiceACreditNoteCancels(t *testing.T) {
 	w := newInvoiceWorld(t, true)
 	e := w.e
-	cust := e.Customer(t, e.A, "9876501201")
+	cust := w.customer(t, e.A, "9876501201")
 	txn := w.buy(t, cust, 103_000)
 	inv := w.issue(t, cust, txn)
 	w.reverse(t, e.A, txn)

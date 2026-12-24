@@ -37,6 +37,14 @@ const (
 	reasonPricing          = "pricing_rejected"
 )
 
+// How a run that keeps failing waits. The first tries are free, so a short outage costs nothing; after them the wait
+// doubles from retryFirstWait up to retryMaxWait.
+const (
+	retryFreeTries = 3
+	retryFirstWait = time.Minute
+	retryMaxWait   = 15 * time.Minute
+)
+
 // TickResult counts what one Tick did.
 type TickResult struct {
 	Planned   int // runs created
@@ -87,6 +95,13 @@ func (s *Service) Tick(ctx context.Context) (TickResult, error) {
 		out, err := s.process(db.WithTenantID(ctx, r.TenantID), r.TenantID, r.UUID)
 		if err != nil {
 			s.Log.ErrorContext(ctx, "sip run failed to process, will retry", "run", r.UUID, "error", err)
+		}
+		if err != nil || out == RunScheduled || out == RunCharging {
+			if derr := s.delay(db.WithTenantID(ctx, r.TenantID), r.UUID, err != nil); derr != nil {
+				s.Log.ErrorContext(ctx, "sip run could not be delayed", "run", r.UUID, "error", derr)
+			}
+		}
+		if err != nil {
 			continue
 		}
 		switch out {
@@ -164,6 +179,15 @@ func (s *Service) scanRuns(ctx context.Context, now time.Time) ([]target, error)
 		return nil, fmt.Errorf("sip: scan runs: %w", err)
 	}
 	return out, nil
+}
+
+// delay puts a run that stays open behind the others, and makes one that keeps failing wait.
+func (s *Service) delay(ctx context.Context, runUUID string, failed bool) error {
+	return s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		return sipdb.New(tx).DelayRun(ctx, sipdb.DelayRunParams{
+			Failed: failed, Now: s.now(), FreeTries: retryFreeTries, FirstWaitSecs: retryFirstWait.Seconds(),
+			MaxWaitSecs: retryMaxWait.Seconds(), Uuid: runUUID})
+	})
 }
 
 // plan creates the run of a SIP's next debit, saves its reminder and moves the SIP to the debit after it, all in one
@@ -330,6 +354,7 @@ func (w *work) start(ctx context.Context) (string, error) {
 		// Not the customer's fault and not a strike: wait for a usable rate.
 		return RunScheduled, w.deferTry(ctx)
 	case errors.Is(err, pricing.ErrBelowMinimum), errors.Is(err, pricing.ErrKYCRequired), errors.Is(err, pricing.ErrOverLimit),
+		errors.Is(err, pricing.ErrOverOrderLimit),
 		errors.Is(err, pricing.ErrTooSmall), errors.Is(err, pricing.ErrTooLarge), errors.Is(err, pricing.ErrNoSettings),
 		errors.Is(err, pricing.ErrCustomerNotFound), errors.Is(err, pricing.ErrBadRequest), errors.Is(err, pricing.ErrBadSettings):
 		return w.fail(ctx, RunScheduled, reasonPricing)
@@ -530,7 +555,8 @@ func (w *work) credit(ctx context.Context, q pricing.Quote, paymentID string) (s
 	return out, nil
 }
 
-// fail closes the run as failed, counts the strike, cancels the SIP at the third one, and raises the events.
+// fail closes the run as failed and raises the events. A debit that was refused counts as a strike, and the third one
+// cancels the SIP. Money we collected, could not credit and gave back is our own failure: no strike.
 func (w *work) fail(ctx context.Context, from, reason string) (string, error) {
 	s, row := w.s, w.row
 	var (
@@ -544,10 +570,16 @@ func (w *work) fail(ctx context.Context, from, reason string) (string, error) {
 		}
 		done = true
 		now := s.now()
-		st, err := sipdb.New(tx).RecordFailedDebit(ctx, sipdb.RecordFailedDebitParams{
-			MaxFailures: int32(s.maxFailures()), Now: now, ID: row.SipID})
-		if err != nil {
-			return fmt.Errorf("sip: record failure: %w", err)
+		detail := map[string]any{"sip": row.SipUuid, "run": w.runUUID, "reason": reason, "cancelled": false}
+		cancelled := false
+		if reason != ReasonFulfilmentFailed {
+			st, err := sipdb.New(tx).RecordFailedDebit(ctx, sipdb.RecordFailedDebitParams{
+				MaxFailures: int32(s.maxFailures()), Now: now, ID: row.SipID})
+			if err != nil {
+				return fmt.Errorf("sip: record failure: %w", err)
+			}
+			cancelled = st.Status == StatusCancelled
+			detail["failure_count"], detail["cancelled"] = st.FailureCount, cancelled
 		}
 		ref, err := s.Notices.Enqueue(ctx, tx, w.tenantID, notifydelivery.Request{
 			Kind: notify.KindSIPFailed, CustomerUUID: row.CustomerUuid,
@@ -557,7 +589,7 @@ func (w *work) fail(ctx context.Context, from, reason string) (string, error) {
 			return err
 		}
 		refs = append(refs, ref)
-		if st.Status == StatusCancelled {
+		if cancelled {
 			ref, err := s.Notices.Enqueue(ctx, tx, w.tenantID, notifydelivery.Request{
 				Kind: notify.KindSIPCancelled, CustomerUUID: row.CustomerUuid,
 				Params: map[string]string{"metal": row.Metal, "paid": notify.Rupees(row.AmountPaise), "reason": cancelText(CancelFailedDebits)}})
@@ -568,8 +600,7 @@ func (w *work) fail(ctx context.Context, from, reason string) (string, error) {
 		}
 		return audit.Append(ctx, tx, w.tenantID, now, audit.Entry{
 			ActorType: "system", Action: "sip_debit_failed", Entity: "sip_run", EntityID: row.ID,
-			Detail: map[string]any{"sip": row.SipUuid, "run": w.runUUID, "reason": reason, "failure_count": st.FailureCount,
-				"cancelled": st.Status == StatusCancelled},
+			Detail: detail,
 		})
 	})
 	if err != nil || !done {

@@ -15,6 +15,7 @@ const KEYS = {
   not_found: 'error.notFoundHere',
   invoice_not_configured: 'error.invoiceNotConfigured',
   not_invoiceable: 'error.notInvoiceable',
+  profile_incomplete: 'error.profileIncomplete',
   month_not_ended: 'error.monthNotEnded',
   links_unavailable: 'error.linksUnavailable',
 };
@@ -92,7 +93,7 @@ const KEYS = {
                   <li>
                     <time>{{ l.occurred_at | date: 'd MMM y' : '+0530' }}</time>
                     {{ 'statements.type.' + l.type | t }} · {{ 'metal.' + l.metal | t }} · {{ mg(l.quantity_mg) }} ·
-                    {{ money(l.amount_paise) }} · <code data-value>{{ l.transaction_uuid }}</code>
+                    @if (l.amount_paise) {{{ money(l.amount_paise) }} · }<code data-value>{{ l.transaction_uuid }}</code>
                     @if (l.quantity_mg > 0 && l.type !== 'adjustment') {
                       <button type="button" class="line-invoice" [disabled]="page.busy()" (click)="issueInvoice(l.transaction_uuid)">
                         {{ 'myInvoices.issue' | t }}

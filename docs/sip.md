@@ -6,6 +6,22 @@ A SIP buys a fixed amount of gold or silver on a schedule: daily, weekly (Monday
 Every schedule runs on India time and on weekdays only. A monthly SIP whose day is a Saturday or Sunday debits on the
 following Monday.
 
+## Turning SIPs on
+
+SIPs are off until the platform has a payment provider for them, and the first release ships without them: only the fake
+provider exists, and production refuses it. The setting is `SIP_PROVIDER`, read by the api and the worker, which must
+have the same value.
+
+| `SIP_PROVIDER` | Effect |
+| --- | --- |
+| empty (default) | No new plans (`sip_not_available`), no scheduler. The live page config says `sip_enabled: false`, so web and mobile hide the SIP menus, links and screens. Plans that exist can still be listed, paused and cancelled through the api. |
+| `fake` | Local development, tests and staging only. Every debit succeeds. Refused when `APP_ENV=production`. |
+
+To turn SIPs on for local development or staging, put `SIP_PROVIDER=fake` in `.env` and restart the api and the worker.
+For production, first add a real `Collector` (with its mandate authorisation step), register it in
+`apps/api/internal/wiring` (`newSIP` and `wireVault`), then set `SIP_PROVIDER` to its name. The apps show SIPs again on
+their next start or page load; nothing has to be rebuilt.
+
 ## How a debit happens
 
 1. **Plan.** `Service.Tick` finds active SIPs whose next debit is inside the reminder window (24 hours by default).
@@ -28,8 +44,17 @@ following Monday.
    the `sip.executed` message is saved. If the money was collected but cannot be credited (for example the vendor rate
    vanished while the provider was answering), the credit is retried and then the money is refunded
    (`refunding`, then `failed` with reason `fulfilment_failed`).
-5. **Fail.** A refused debit closes the run as `failed`, adds a strike and saves the `sip.failed` message. The third
+5. **Fail.** A refused debit closes the run as `failed`, adds a strike and saves the `sip.failed` message. A refund
+   because we could not credit the metal (`fulfilment_failed`) is our own failure: the run is `failed` and the customer
+   is told, but no strike is counted. The third
    failure in a row cancels the SIP (`cancel_reason = failed_debits`) and saves `sip.cancelled`. A customer who cancels gets the same message. A success resets the count.
+
+## Stuck runs
+
+A pass takes at most `BatchSize` (200) open runs. Shops take turns, and within a shop the run that waited longest goes
+first, so a run that was just tried stands behind the others. A run whose tries keep ending in an error (provider
+unreachable, refund refused) is tried three times without a wait, then waits 1 minute, doubling up to 15 minutes
+(`sip_runs.next_attempt_at`, `error_count`).
 
 ## Providers
 

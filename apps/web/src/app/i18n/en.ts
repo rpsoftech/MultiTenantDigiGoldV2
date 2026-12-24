@@ -140,6 +140,7 @@ Object.assign(EN, {
   'error.insufficientBalance': 'You do not have enough balance for this.',
   'error.belowMinimum': 'This is below the minimum amount.',
   'error.overLimit': 'This is above your limit.',
+  'error.overOrderLimit': 'One purchase can be at most 100 kg. Enter a smaller amount.',
   'error.kycRequired': 'Complete KYC to buy this much.',
   'error.signedOut': 'Please sign in again.',
   'error.notAvailable': 'This is not available yet.',

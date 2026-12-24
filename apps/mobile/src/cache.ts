@@ -31,7 +31,7 @@ export class ConfigCache {
   }
 
   async write(live: LivePageConfig): Promise<void> {
-    const value = JSON.stringify({ tenant_id: live.tenantId, version: live.version, config: live.config });
+    const value = JSON.stringify({ tenant_id: live.tenantId, version: live.version, config: live.config, sip_enabled: live.sipEnabled });
     await this.store.set({ key: this.key, value }).catch((error) => console.error(error));
   }
 

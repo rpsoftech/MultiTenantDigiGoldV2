@@ -46,7 +46,7 @@ import { staffPage } from './staff-page';
                         <td>{{ 'metrics.type.' + r.type | t }}</td>
                         <td>{{ 'metal.' + r.metal | t }}</td>
                         <td>{{ r.count }}</td>
-                        <td>{{ paise(r.amount_paise) }}</td>
+                        <td>{{ r.type === 'withdrawal' && !r.amount_paise ? '' : paise(r.amount_paise) }}</td>
                         <td>{{ mg(r.quantity_mg) }}</td>
                         <td>{{ r.reversed_count }}</td>
                       </tr>

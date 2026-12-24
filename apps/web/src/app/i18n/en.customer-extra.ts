@@ -3,6 +3,15 @@ export const CUSTOMER_EXTRA_EN: Record<string, string> = {
   'custnav.label': 'Account pages',
   'common.more': 'Show more',
 
+  'profile.title': 'Profile',
+  'profile.why': 'Your name and address are printed on your invoices.',
+  'profile.first_name': 'First name',
+  'profile.last_name': 'Last name',
+  'profile.address': 'Address',
+  'profile.email': 'Email',
+  'profile.save': 'Save',
+  'profile.saved': 'Saved.',
+
   'kyc.title': 'KYC',
   'kyc.tier.none': 'KYC is not done.',
   'kyc.tier.full': 'KYC is complete.',
@@ -77,6 +86,9 @@ export const CUSTOMER_EXTRA_EN: Record<string, string> = {
   'desk.copy': 'Copy these messages (at most 10)',
   'desk.writePlatform': 'Write to the platform',
 
+  'error.invalidProfile': 'Check the name, address and email and try again.',
+  'error.nameNeeded': 'Enter your first name.',
+  'error.profileIncomplete': 'Add your name in your profile first, then get the invoice.',
   'error.invalidPan': 'Enter a valid PAN, for example ABCDE1234F.',
   'error.consentNeeded': 'Agree to the terms to continue.',
   'error.alreadyVerified': 'Your KYC is already complete.',

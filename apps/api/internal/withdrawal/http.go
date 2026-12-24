@@ -180,8 +180,5 @@ func (h handlers) fail(c fiber.Ctx, err error) error {
 	case errors.Is(err, auth.ErrForbidden):
 		return httpx.Error(c, fiber.StatusForbidden, "forbidden", "not allowed")
 	}
-	if out, ok := txhttp.Pricing(c, err); ok {
-		return out
-	}
 	return txhttp.Internal(c, h.log, err)
 }

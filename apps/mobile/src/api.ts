@@ -34,7 +34,7 @@ export interface ApiOptions {
 }
 
 export interface RequestOptions {
-  method?: 'GET' | 'POST';
+  method?: 'GET' | 'POST' | 'PUT';
   body?: unknown;
   /** The idempotency key, for a write that moves money or metal. */
   key?: string;

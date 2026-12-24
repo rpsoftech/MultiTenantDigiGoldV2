@@ -11,6 +11,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/backup/backupdb"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/changelog/archive"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenancy"
 )
 
 // ExportTick is what one pass of the export job did.
@@ -26,6 +27,8 @@ func ExportObjectKey(tenantUUID, exportUUID string, day time.Time) string {
 type tenantRef struct {
 	ID   int64
 	UUID string
+	// Nightly is false once a lapsed tenant is past its export date: nothing new is queued for it.
+	Nightly bool
 }
 
 func (s *Service) tenants(ctx context.Context) ([]tenantRef, error) {
@@ -35,9 +38,10 @@ func (s *Service) tenants(ctx context.Context) ([]tenantRef, error) {
 		if err := q.SetExportScan(ctx); err != nil {
 			return err
 		}
-		rows, err := q.ListActiveTenants(ctx)
+		rows, err := q.ListExportTenants(ctx)
 		for _, r := range rows {
-			out = append(out, tenantRef{r.ID, r.Uuid})
+			t := tenancy.Tenant{Status: tenancy.Status(r.Status), ExportUntil: r.ExportUntil}
+			out = append(out, tenantRef{r.ID, r.Uuid, t.Status == tenancy.StatusActive || t.ExportOpen(s.now())})
 		}
 		return err
 	})
@@ -47,7 +51,7 @@ func (s *Service) tenants(ctx context.Context) ([]tenantRef, error) {
 	return out, nil
 }
 
-// ExportTick queues the nightly export of every active tenant (once per IST day, after 01:00 IST), builds every
+// ExportTick queues the nightly export of every active and lapsed tenant (once per IST day, after 01:00 IST), builds every
 // pending export, and removes the objects of exports that expired. A second call, or a second worker, changes
 // nothing that is done: the nightly row is unique per tenant and day, and only a pending export is completed.
 // One tenant's failure never stops the others.
@@ -76,7 +80,7 @@ func (s *Service) ExportTick(ctx context.Context) (ExportTick, error) {
 
 func (s *Service) tenantPass(ctx context.Context, t tenantRef, res *ExportTick) error {
 	now := s.now()
-	if now.In(ist).Hour() >= nightlyAfterHour {
+	if t.Nightly && now.In(ist).Hour() >= nightlyAfterHour {
 		day := istDay(now)
 		err := s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 			_, err := backupdb.New(tx).InsertExport(ctx, backupdb.InsertExportParams{TenantID: t.ID, Kind: KindNightly, ExportDate: day,

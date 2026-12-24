@@ -1,7 +1,9 @@
 package wiring_test
 
 import (
+	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/server"
@@ -25,9 +27,19 @@ func TestWiredVaultRoutes(t *testing.T) {
 					t.Errorf("%s: %d %v", path, r.status, r.body)
 				}
 			}
+			// The web app asks by domain, the mobile app by the shop's uuid: both learn whether to show SIPs.
+			for _, path := range []string{"/v1/page-config", "/v1/tenants/" + s.a.UUID + "/page-config"} {
+				r := s.call(t, s.a.Domain, "", http.MethodGet, path, "", nil)
+				if r.status != http.StatusOK || r.body["sip_enabled"] != (c.provider != "") {
+					t.Errorf("%s: %d sip_enabled=%v", path, r.status, r.body["sip_enabled"])
+				}
+			}
 			r := s.call(t, s.a.Domain, cust, http.MethodPost, "/v1/sips", "wired-sip-0000000001", map[string]any{"metal": "gold", "amount_paise": 50_000})
 			if r.status != c.create {
 				t.Errorf("create: %d %v, want %d", r.status, r.body, c.create)
+			}
+			if c.provider == "" && !strings.Contains(fmt.Sprint(r.body), "sip_not_available") {
+				t.Errorf("create without a provider: %v, want the code sip_not_available", r.body)
 			}
 		})
 	}

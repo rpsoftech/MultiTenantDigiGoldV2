@@ -521,7 +521,7 @@ describe('CounterQueueComponent', () => {
     translated(el, seen);
   });
 
-  it('completes with the code once, and shows the value the server set', async () => {
+  it('completes with the code once, and shows the weight and no price', async () => {
     let finish!: (v: unknown) => void;
     const api = {
       queue: vi.fn().mockResolvedValueOnce({ items: [item()], more: false }).mockResolvedValue({ items: [], more: false }),
@@ -533,11 +533,12 @@ describe('CounterQueueComponent', () => {
     type(el, 'input.note', ' coin ');
     submit(q(el, 'form.complete'));
     submit(q(el, 'form.complete'));
-    finish({ uuid: 'w1', status: 'completed', quantity_mg: 4000, payout_type: 'coin', value_paise: 2800000, balance_mg: 0 });
+    finish({ uuid: 'w1', status: 'completed', quantity_mg: 4000, payout_type: 'coin', balance_mg: 0 });
     await settle(f);
     expect(api.complete).toHaveBeenCalledTimes(1);
     expect(api.complete).toHaveBeenCalledWith('w1', '123456', 'coin');
-    expect(q(el, '.receipt .value').textContent).toBe('₹28,000.00');
+    expect(q(el, '.receipt').textContent).toContain('4.000');
+    expect(q(el, '.receipt').textContent).not.toContain('₹');
     expect(el.querySelector('[data-withdrawal]')).toBeNull();
     translated(el, seen);
   });
