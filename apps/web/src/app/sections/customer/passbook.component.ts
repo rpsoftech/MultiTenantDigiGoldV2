@@ -17,6 +17,7 @@ const PAGE = 50;
 const INVOICE_KEYS: Record<string, string> = {
   not_invoiceable: 'error.notInvoiceable',
   invoice_not_configured: 'error.invoiceNotConfigured',
+  profile_incomplete: 'error.profileIncomplete',
 };
 
 @Component({
