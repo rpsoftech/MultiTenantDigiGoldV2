@@ -13,7 +13,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/ledger/ledgerdb"
 )
 
-// reversalKeyIndex is the unique index on the idempotency key of a reversal (migration 0038).
+// reversalKeyIndex is the unique index on the idempotency key of a reversal (migration 0039).
 const reversalKeyIndex = "ledger_entries_reversal_key"
 
 // ReversedTransaction is the result of ReverseTransaction.

@@ -1,4 +1,4 @@
--- 0038_reversal_keys.sql
+-- 0039_reversal_keys.sql
 -- The owner can reverse a wrong credit (issue #192). The request carries an idempotency key, kept on the reversing
 -- entry it wrote, so a repeated request finds that entry. The ledger stays append only: the key is set on insert.
 
