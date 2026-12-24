@@ -11,12 +11,13 @@ import { balance } from './screens/balance';
 import { buy } from './screens/buy';
 import { history } from './screens/history';
 import { payments } from './screens/payments';
+import { profile } from './screens/profile';
 import { signIn } from './screens/sign-in';
 import { sip } from './screens/sip';
 import { withdraw } from './screens/withdraw';
 import { Context, View } from './screens/context';
 
-const VIEWS = ['home', 'balance', 'history', 'payments', 'sip', 'buy', 'withdraw'] as const;
+const VIEWS = ['home', 'balance', 'history', 'payments', 'sip', 'buy', 'withdraw', 'profile'] as const;
 type Route = (typeof VIEWS)[number];
 
 const SCREENS: Record<Exclude<Route, 'home'>, { view: View; private: boolean }> = {
@@ -26,6 +27,7 @@ const SCREENS: Record<Exclude<Route, 'home'>, { view: View; private: boolean }> 
   sip: { view: sip, private: true },
   buy: { view: buy, private: false },
   withdraw: { view: withdraw, private: true },
+  profile: { view: profile, private: true },
 };
 
 /**
@@ -35,6 +37,8 @@ const SCREENS: Record<Exclude<Route, 'home'>, { view: View; private: boolean }> 
 export class App {
   private route: Route = 'home';
   private config: TenantConfig | null = null;
+  /** Savings plans are offered unless the server says they are not. */
+  private sipEnabled = true;
   /** Kept across screens: a retry after a lost answer must reuse the key of the first try. */
   private readonly intents = { sip: new Intent(), withdraw: new Intent() };
   private readonly doc: Document;
@@ -61,10 +65,13 @@ export class App {
       return;
     }
     this.config = screen.config;
+    const sipEnabled = screen.sipEnabled !== false;
+    const changed = sipEnabled !== this.sipEnabled;
+    this.sipEnabled = sipEnabled;
     const mounted = this.parts !== null;
     this.parts ??= this.mount();
     this.drawShop();
-    if (!mounted) void this.open(this.route);
+    if (!mounted || changed) void this.open(this.route);
   }
 
   private mount(): NonNullable<App['parts']> {
@@ -90,9 +97,10 @@ export class App {
     const parts = this.parts;
     // A later tap, or a shop that went away, wins.
     if (turn !== this.turn || !parts) return;
+    if (route === 'sip' && !this.sipEnabled) this.route = route = 'home';
     parts.hero.hidden = route !== 'home';
 
-    const links = VIEWS.map((name) => {
+    const links = VIEWS.filter((name) => name !== 'sip' || this.sipEnabled).map((name) => {
       const link = button(this.doc, t(`nav.${name}`), () => this.open(name));
       if (name === route) link.setAttribute('aria-current', 'page');
       return link;

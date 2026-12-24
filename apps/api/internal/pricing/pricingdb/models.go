@@ -1172,6 +1172,7 @@ type PurchasePayment struct {
 	RefundedAt        *time.Time
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
+	RetryKey          *string
 }
 
 type RateQuote struct {
@@ -1291,6 +1292,8 @@ type SipRun struct {
 	ProviderPaymentID *string
 	CompletedAt       *time.Time
 	UpdatedAt         time.Time
+	NextAttemptAt     *time.Time
+	ErrorCount        int32
 }
 
 type StaffMfaChallenge struct {

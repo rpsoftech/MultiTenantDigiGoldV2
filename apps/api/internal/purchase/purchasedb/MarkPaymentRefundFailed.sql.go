@@ -17,7 +17,7 @@ WHERE tenant_id = $3 AND id = $4 AND (
     (status = 'refund_due' AND ($1::text IS NULL OR provider_refund_id IS DISTINCT FROM $1::text))
     OR (status = 'refunded' AND provider_refund_id = $1::text)
     OR (status = 'refund_failed' AND provider_refund_id IS NULL AND $1::text IS NOT NULL))
-RETURNING id, uuid, tenant_id, purchase_id, provider, provider_payment_id, amount_paise, status, settle_reason, provider_refund_id, transaction_id, gateway_paid_at, refunded_at, created_at, updated_at
+RETURNING id, uuid, tenant_id, purchase_id, provider, provider_payment_id, amount_paise, status, settle_reason, provider_refund_id, transaction_id, gateway_paid_at, refunded_at, created_at, updated_at, retry_key
 `
 
 type MarkPaymentRefundFailedParams struct {
@@ -53,6 +53,7 @@ func (q *Queries) MarkPaymentRefundFailed(ctx context.Context, arg MarkPaymentRe
 		&i.RefundedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.RetryKey,
 	)
 	return i, err
 }

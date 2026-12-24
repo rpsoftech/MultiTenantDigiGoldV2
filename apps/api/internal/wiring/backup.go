@@ -64,7 +64,8 @@ func newBackup(cfg config.Config, pool *db.Pool, log *slog.Logger) (*backup.Serv
 			if bc.ScratchURL == bc.DatabaseURL || bc.ScratchURL == cfg.DatabaseURL {
 				return nil, errors.New("BACKUP_SCRATCH_DATABASE_URL must not be the live database: the restore test empties it")
 			}
-			svc.Restorer = backup.PgRestore{Bin: bc.PgRestore, ScratchURL: bc.ScratchURL}
+			// The test above only catches the same text; PgRestore compares the databases before it empties one.
+			svc.Restorer = backup.PgRestore{Bin: bc.PgRestore, ScratchURL: bc.ScratchURL, LiveURL: cfg.DatabaseURL, DumpURL: bc.DatabaseURL}
 		} else {
 			log.Warn("BACKUP_SCRATCH_DATABASE_URL is not set: backups are taken but the restore test is off")
 		}

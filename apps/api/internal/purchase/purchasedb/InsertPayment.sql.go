@@ -15,7 +15,7 @@ INSERT INTO purchase_payments (tenant_id, purchase_id, provider, provider_paymen
     transaction_id, gateway_paid_at, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5,
     $6, $7, $8, $9, $10, $10)
-RETURNING id, uuid, tenant_id, purchase_id, provider, provider_payment_id, amount_paise, status, settle_reason, provider_refund_id, transaction_id, gateway_paid_at, refunded_at, created_at, updated_at
+RETURNING id, uuid, tenant_id, purchase_id, provider, provider_payment_id, amount_paise, status, settle_reason, provider_refund_id, transaction_id, gateway_paid_at, refunded_at, created_at, updated_at, retry_key
 `
 
 type InsertPaymentParams struct {
@@ -61,6 +61,7 @@ func (q *Queries) InsertPayment(ctx context.Context, arg InsertPaymentParams) (P
 		&i.RefundedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.RetryKey,
 	)
 	return i, err
 }

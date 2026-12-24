@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { ApiClient } from '../api/api-client';
 import { PurchasePage } from '../core/purchases';
-import { Invoice, DownloadLink, KycAttempt, KycStatus, KycTerms, Statement } from './types';
+import { CustomerProfile, Invoice, DownloadLink, KycAttempt, KycStatus, KycTerms, Statement } from './types';
 
 const id = encodeURIComponent;
 
@@ -9,6 +9,14 @@ const id = encodeURIComponent;
 @Injectable({ providedIn: 'root' })
 export class CustomerExtraApi {
   private readonly api = inject(ApiClient);
+
+  profile(): Promise<CustomerProfile> {
+    return this.api.call('GET', '/v1/profile');
+  }
+
+  saveProfile(profile: CustomerProfile): Promise<CustomerProfile> {
+    return this.api.call('PUT', '/v1/profile', profile);
+  }
 
   kyc(): Promise<KycStatus> {
     return this.api.call('GET', '/v1/kyc');

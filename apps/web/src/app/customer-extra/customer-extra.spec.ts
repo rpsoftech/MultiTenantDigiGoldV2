@@ -66,7 +66,7 @@ const kycApi = <T extends object>(more: T) => ({
 
 describe('customer and staff extra routes', () => {
   it('have browser rendered routes before the catch all', () => {
-    for (const path of ['kyc', 'invoices', 'support', 'admin/support']) {
+    for (const path of ['kyc', 'profile', 'invoices', 'support', 'admin/support']) {
       expect(routes.findIndex((r) => r.path === path)).toBeGreaterThan(-1);
       expect(routes.findIndex((r) => r.path === path)).toBeLessThan(routes.findIndex((r) => r.path === '**'));
       const at = serverRoutes.findIndex((r) => r.path === path);

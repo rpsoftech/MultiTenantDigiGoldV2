@@ -70,14 +70,19 @@ func tenantOf(ctx context.Context) (int64, error) {
 }
 
 func buyerName(first, last *string) string {
+	if name := fullName(first, last); name != "" {
+		return name
+	}
+	return "Customer"
+}
+
+// fullName is empty until the customer gave a name.
+func fullName(first, last *string) string {
 	var parts []string
 	for _, p := range []*string{first, last} {
 		if p != nil && strings.TrimSpace(*p) != "" {
 			parts = append(parts, strings.TrimSpace(*p))
 		}
-	}
-	if len(parts) == 0 {
-		return "Customer"
 	}
 	return strings.Join(parts, " ")
 }
@@ -248,6 +253,11 @@ func (s *Service) IssueInvoice(ctx context.Context, a Actor, transactionUUID str
 		if err != nil {
 			return err
 		}
+		// A GST invoice names its buyer. Checked before a number is taken, so none is used up.
+		buyer := fullName(sale.FirstName, sale.LastName)
+		if buyer == "" {
+			return ErrProfileIncomplete
+		}
 		now := s.now()
 		fy := FiscalYear(now)
 		seq, err := q.NextNumber(ctx, invoicedb.NextNumberParams{TenantID: tenantID, Series: KindInvoice, FiscalYear: fy})
@@ -259,7 +269,7 @@ func (s *Service) IssueInvoice(ctx context.Context, a Actor, transactionUUID str
 			TenantID: tenantID, CustomerID: sale.CustomerID, TransactionID: sale.ID, TransactionUuid: sale.TransactionUuid, Kind: KindInvoice,
 			FiscalYear: fy, Seq: seq, Number: Number(KindInvoice, prof.InvoicePrefix, fy, int(seq)), IssuedAt: now, SupplyAt: sale.CreatedAt,
 			SellerLegalName: prof.LegalName, SellerGstin: prof.Gstin, SellerStateCode: prof.StateCode, SellerAddress: prof.Address,
-			BuyerName: buyerName(sale.FirstName, sale.LastName), BuyerAddress: deref(sale.Address), Metal: sale.Metal, HsnCode: HSN(sale.Metal),
+			BuyerName: buyer, BuyerAddress: deref(sale.Address), Metal: sale.Metal, HsnCode: HSN(sale.Metal),
 			QuantityMg: sale.QuantityMg, RatePaiseG: sale.RatePaiseG, GrossPaise: sale.AmountPaise + sale.DiscountPaise,
 			DiscountPaise: sale.DiscountPaise, TotalPaise: sale.AmountPaise, GstBps: sale.GstBps, TaxablePaise: tax.TaxablePaise,
 			CgstPaise: tax.CGSTPaise, SgstPaise: tax.SGSTPaise, IgstPaise: tax.IGSTPaise,

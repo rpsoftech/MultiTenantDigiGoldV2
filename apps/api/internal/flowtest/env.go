@@ -201,7 +201,7 @@ func New(t *testing.T) *Env {
 		t.Fatal(err)
 	}
 	e.Counter.Now = e.Clock.Now
-	if e.Withdrawal, err = withdrawal.New(d.App, withdrawal.PricingRates{Svc: e.Pricing}, e.Events.Notifier, e.Events.Dispatcher, Secret, Quiet); err != nil {
+	if e.Withdrawal, err = withdrawal.New(d.App, e.Events.Notifier, e.Events.Dispatcher, Secret, Quiet); err != nil {
 		t.Fatal(err)
 	}
 	e.Withdrawal.Now = e.Clock.Now

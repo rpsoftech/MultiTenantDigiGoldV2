@@ -58,9 +58,9 @@ var templates = map[string]Template{
 		Text: "{shop}: your {metal} purchase of {quantity} for {paid} is confirmed on {date}. " +
 			"Reference {reference}. Wallet balance {balance}."},
 	KindReceiptWithdrawal: {Name: "receipt_withdrawal",
-		Params:  []string{"shop", "metal", "quantity", "paid", "date", "reference", "balance"},
+		Params:  []string{"shop", "metal", "quantity", "date", "reference", "balance"},
 		Subject: "Receipt for your {metal} withdrawal",
-		Text: "{shop}: you withdrew {quantity} of {metal} worth {paid} on {date}. " +
+		Text: "{shop}: you withdrew {quantity} of {metal} on {date}. " +
 			"Reference {reference}. Wallet balance {balance}."},
 	KindPurchaseCompleted: {Name: "purchase_completed",
 		Params:  []string{"shop", "metal", "quantity", "paid", "date", "reference"},

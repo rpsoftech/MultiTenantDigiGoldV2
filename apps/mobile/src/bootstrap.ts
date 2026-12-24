@@ -1,11 +1,11 @@
 import { TenantConfig } from '@digigold/config-schema';
 import { ConfigCache } from './cache';
-import { Answer } from './page-config';
+import { Answer, LivePageConfig } from './page-config';
 import { sleep, withRetry } from './retry';
 
 export type Screen =
   | { kind: 'loading' }
-  | { kind: 'ready'; config: TenantConfig }
+  | { kind: 'ready'; config: TenantConfig; sipEnabled?: boolean }
   | { kind: 'not_found' }
   | { kind: 'suspended' }
   | { kind: 'offline'; retry: () => void };
@@ -24,7 +24,7 @@ export interface BootstrapOptions {
 export async function bootstrap(options: BootstrapOptions): Promise<void> {
   const { cache, fetchConfig, show, wait = sleep } = options;
   const cached = await cache.read();
-  show(cached ? { kind: 'ready', config: cached.config } : { kind: 'loading' });
+  show(cached ? ready(cached) : { kind: 'loading' });
 
   let answer: Answer;
   try {
@@ -42,7 +42,11 @@ export async function bootstrap(options: BootstrapOptions): Promise<void> {
   }
   await cache.write(answer.live);
   // Drawing the same pages again would only lose the reader's place.
-  if (!cached || JSON.stringify(cached.config) !== JSON.stringify(answer.live.config)) {
-    show({ kind: 'ready', config: answer.live.config });
+  if (!cached || JSON.stringify(ready(cached)) !== JSON.stringify(ready(answer.live))) {
+    show(ready(answer.live));
   }
+}
+
+function ready({ config, sipEnabled }: LivePageConfig): Screen {
+  return { kind: 'ready', config, sipEnabled };
 }

@@ -10,7 +10,7 @@ import (
 )
 
 const listPaymentsForPurchase = `-- name: ListPaymentsForPurchase :many
-SELECT id, uuid, tenant_id, purchase_id, provider, provider_payment_id, amount_paise, status, settle_reason, provider_refund_id, transaction_id, gateway_paid_at, refunded_at, created_at, updated_at FROM purchase_payments WHERE tenant_id = $1 AND purchase_id = $2 ORDER BY id
+SELECT id, uuid, tenant_id, purchase_id, provider, provider_payment_id, amount_paise, status, settle_reason, provider_refund_id, transaction_id, gateway_paid_at, refunded_at, created_at, updated_at, retry_key FROM purchase_payments WHERE tenant_id = $1 AND purchase_id = $2 ORDER BY id
 `
 
 type ListPaymentsForPurchaseParams struct {
@@ -43,6 +43,7 @@ func (q *Queries) ListPaymentsForPurchase(ctx context.Context, arg ListPaymentsF
 			&i.RefundedAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.RetryKey,
 		); err != nil {
 			return nil, err
 		}

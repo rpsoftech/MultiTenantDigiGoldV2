@@ -176,10 +176,11 @@ func (h handlers) adminList(c fiber.Ctx) error {
 }
 
 func (h handlers) retryRefund(c fiber.Ctx) error {
-	if _, ok := txhttp.IdempotencyKey(c); !ok {
+	key, ok := txhttp.IdempotencyKey(c)
+	if !ok {
 		return txhttp.MissingKey(c)
 	}
-	p, err := h.svc.RetryRefund(c.Context(), principal(c), c.Params("uuid"), c.IP())
+	p, err := h.svc.RetryRefund(c.Context(), principal(c), c.Params("uuid"), key, c.IP())
 	if err != nil {
 		return h.fail(c, err)
 	}

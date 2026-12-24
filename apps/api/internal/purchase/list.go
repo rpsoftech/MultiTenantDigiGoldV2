@@ -100,10 +100,10 @@ func (s *Service) page(ctx context.Context, limit int, cursor string, forStaff b
 }
 
 // RetryRefund asks the worker to return the money of every payment of the purchase whose refund failed. It is safe to
-// repeat: only a payment in refund_failed moves, and the worker's gateway key is the same until the gateway reports
-// another failed refund, so no payment is returned twice. A purchase with a refund already on its way or done answers
-// as it is.
-func (s *Service) RetryRefund(ctx context.Context, p auth.Principal, purchaseUUID, ip string) (Purchase, error) {
+// repeat: a key already used for this purchase changes nothing, only a payment in refund_failed moves, and the worker's
+// gateway key is the same until the gateway reports another failed refund, so no payment is returned twice. A purchase
+// with a refund already on its way or done answers as it is.
+func (s *Service) RetryRefund(ctx context.Context, p auth.Principal, purchaseUUID, key, ip string) (Purchase, error) {
 	tenantID, ok := db.TenantID(ctx)
 	if !ok {
 		return Purchase{}, db.ErrNoTenant
@@ -125,15 +125,20 @@ func (s *Service) RetryRefund(ctx context.Context, p auth.Principal, purchaseUUI
 		if _, err := qs.GetPurchaseByIDForUpdate(ctx, purchasedb.GetPurchaseByIDForUpdateParams{TenantID: tenantID, ID: row.ID}); err != nil {
 			return err
 		}
-		moved, err := qs.RetryFailedRefunds(ctx, purchasedb.RetryFailedRefundsParams{TenantID: tenantID, PurchaseID: row.ID, Now: now})
+		pays, err := qs.ListPaymentsForPurchase(ctx, purchasedb.ListPaymentsForPurchaseParams{TenantID: tenantID, PurchaseID: row.ID})
+		if err != nil {
+			return err
+		}
+		for _, x := range pays {
+			if x.RetryKey != nil && *x.RetryKey == key {
+				return nil // this retry was taken already
+			}
+		}
+		moved, err := qs.RetryFailedRefunds(ctx, purchasedb.RetryFailedRefundsParams{TenantID: tenantID, PurchaseID: row.ID, RetryKey: key, Now: now})
 		if err != nil {
 			return fmt.Errorf("purchase: retry refund: %w", err)
 		}
 		if len(moved) == 0 {
-			pays, err := qs.ListPaymentsForPurchase(ctx, purchasedb.ListPaymentsForPurchaseParams{TenantID: tenantID, PurchaseID: row.ID})
-			if err != nil {
-				return err
-			}
 			for _, x := range pays {
 				if x.Status == "refund_due" || x.Status == "refunded" {
 					return nil

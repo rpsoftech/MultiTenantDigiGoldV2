@@ -1,7 +1,8 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { ApiClient } from '../api/api-client';
 import { TranslatePipe } from '../i18n/translate.pipe';
+import { sipMenuSignal } from '../tenant/sip-availability';
 
 /** Links between the customer's screens, and signing out. */
 @Component({
@@ -9,7 +10,7 @@ import { TranslatePipe } from '../i18n/translate.pipe';
   imports: [RouterLink, RouterLinkActive, TranslatePipe],
   template: `
     <nav [attr.aria-label]="'custnav.label' | t">
-      @for (l of links; track l.path) {
+      @for (l of links(); track l.path) {
         <a [routerLink]="l.path" routerLinkActive="current" ariaCurrentWhenActive="page">{{ l.key | t }}</a>
       }
       <button type="button" class="signout" (click)="signOut()">{{ 'nav.signOut' | t }}</button>
@@ -22,16 +23,19 @@ import { TranslatePipe } from '../i18n/translate.pipe';
   `,
 })
 export class CustomerLinksComponent {
-  readonly links = [
+  private readonly sip = sipMenuSignal();
+  private readonly all = [
     { path: '/vault', key: 'nav.vault' },
     { path: '/buy', key: 'nav.buy' },
     { path: '/sip', key: 'nav.sip' },
     { path: '/withdraw', key: 'nav.withdraw' },
     { path: '/purchases', key: 'purchases.title' },
+    { path: '/profile', key: 'profile.title' },
     { path: '/kyc', key: 'kyc.title' },
     { path: '/invoices', key: 'invoices.title' },
     { path: '/support', key: 'support.title' },
   ];
+  readonly links = computed(() => this.all.filter((l) => l.path !== '/sip' || this.sip()));
   private readonly api = inject(ApiClient);
   private readonly router = inject(Router);
 

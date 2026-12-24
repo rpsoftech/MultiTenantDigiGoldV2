@@ -109,6 +109,8 @@ type versionJSON struct {
 	PublishedAt   *time.Time      `json:"published_at,omitempty"`
 	Live          bool            `json:"live"`
 	Config        json.RawMessage `json:"config,omitempty"`
+	// Only on the live config: whether the web and mobile apps show savings plans.
+	SIPEnabled *bool `json:"sip_enabled,omitempty"`
 }
 
 func toJSON(v Version) versionJSON {
@@ -130,6 +132,8 @@ func (h handlers) live(c fiber.Ctx) error {
 	}
 	out := toJSON(v)
 	out.TenantID = t.UUID
+	sips := !h.svc.SIPDisabled
+	out.SIPEnabled = &sips
 	// A save must show on the next page load.
 	c.Set(fiber.HeaderCacheControl, "no-store")
 	return c.JSON(out)

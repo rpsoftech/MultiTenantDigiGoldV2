@@ -172,3 +172,37 @@ func TestRefundFailedLaterIsRetriedAsANewRefund(t *testing.T) {
 		t.Errorf("%d refunds asked of the gateway, want the failed one and its retry", n)
 	}
 }
+
+// The same retry sent again is the same retry: it asks the gateway nothing, even after the refund it started failed.
+func TestRefundRetryKeyIsUsedOnce(t *testing.T) {
+	w := newPurchaseWorld(t)
+	e := w.e
+	owner := e.Staff(t, e.A, "o@a.test", "owner")
+	p := w.open(t)
+	e.Gateway.SetRefundErr(gateway.ErrRejected)
+	w.mustWebhook(t, rzpEvent("payment.captured", payment("pay_k", p.Str("order_id"), purchaseAmount-1, e.Clock.Now())))
+	e.Events.Settle(t)
+	path := "/v1/admin/purchases/" + p.Str("uuid") + "/retry-refund"
+	retry := func(key string) {
+		t.Helper()
+		if r := e.Call(t, owner, "POST", path, key, nil); r.Status != 200 {
+			t.Fatalf("retry: %d %v", r.Status, r.Body)
+		}
+		e.Events.Settle(t)
+	}
+	key := Key("r")
+	retry(key) // refused again
+	asked := len(e.Gateway.RefundCalls())
+	e.Gateway.SetRefundErr(nil)
+	retry(key)
+	if n := len(e.Gateway.RefundCalls()); n != asked {
+		t.Fatalf("a repeated retry asked the gateway again: %d calls, had %d", n, asked)
+	}
+	if s := w.state(t, p.Str("uuid")).Str("state"); s != "refund_failed" {
+		t.Fatalf("state %s", s)
+	}
+	retry(Key("r")) // a new retry
+	if s := w.state(t, p.Str("uuid")).Str("state"); s != "refunded" {
+		t.Errorf("state after a new retry: %s", s)
+	}
+}

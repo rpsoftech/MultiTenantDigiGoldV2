@@ -83,7 +83,7 @@ package (`<module>db`) is private to it.
 | `ledger` | `wallets`, `ledger_entries`, `transactions`, `payments` | none |
 | `pricing` | `pricing_settings`, `rate_quotes` | none |
 | `counter` | `counter_credit_requests`, `counter_credit_otps` | `ledger`, `pricing`, `auth`, `audit`, `otpgate`, `notifydelivery` |
-| `withdrawal` | `withdrawal_requests` | `ledger`, `pricing`, `auth`, `audit`, `otpgate`, `notifydelivery` |
+| `withdrawal` | `withdrawal_requests` | `ledger`, `auth`, `audit`, `otpgate`, `notifydelivery` |
 | `purchase` | `purchases`, `purchase_payments` | `ledger`, `pricing`, `auth`, `audit`, `notifydelivery`, `tenantconfig` |
 | `sip` | `sips`, `sip_runs` | `ledger`, `pricing`, `auth`, `audit`, `notifydelivery` |
 | `kyc` | `kyc_verifications`, `customer_consents`, `terms_versions` | `auth`, `audit`, `notifydelivery` |
@@ -107,13 +107,15 @@ fails the build.
 1. **No module imports another module's `*db` package.** Generated queries are the module's private data access.
 2. **No module reads or writes another module's tables.** This includes hand-written SQL in strings. Ask the owner.
 3. **Cross-module calls go through a small interface, defined by the caller.** Examples already in the tree: `sip.Quoter`
-   (prices), `withdrawal.PricingRates`, `notifydelivery.Notifier` (queues a message). In process today, HTTP or events
+   (prices), `notifydelivery.Notifier` (queues a message). In process today, HTTP or events
    when split.
 4. **Cross-module side effects go through outbox events.** A module saves an event in its own transaction
    (`events.Save`) and other modules subscribe (`events.EventBus`, see [events.md](events.md)). No call to another module
    after the commit, no external call inside a transaction.
 5. **Money and metal stay in one database transaction.** `ledger`, purchase and withdrawal are never split into
    separate services: moving metal and money together needs one transaction, and a distributed one adds risk for no gain.
+   A withdrawal is a weight: it moves metal only, is posted with no value and no rate, and asks `pricing` for nothing.
+   Any amount set against an order is agreed at the shop and is the shop's responsibility.
 6. A new table needs an owner in `archtest.TableOwner`; a new module directory with queries needs an entry in
    `archtest.Modules`.
 

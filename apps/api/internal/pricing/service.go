@@ -165,6 +165,9 @@ func (s *Service) CreateQuote(ctx context.Context, req QuoteRequest) (Quote, err
 	if err := CheckLimits(set, cust.KYC, amount); err != nil {
 		return Quote{}, err
 	}
+	if set.Mode == Dynamic && qty > MaxOrderQuantityMg {
+		return Quote{}, fmt.Errorf("%w: limit %d mg", ErrOverOrderLimit, MaxOrderQuantityMg)
+	}
 	now := s.now().UTC()
 	q := Quote{
 		Metal: req.Metal, Breakdown: b, GSTBps: gstBps(set), MarginType: marginType(set), MarginValue: marginValue(set),
@@ -196,7 +199,7 @@ func (s *Service) GetQuote(ctx context.Context, customerUUID, quoteUUID string) 
 // IsClientError reports whether err is the caller's doing rather than a server fault.
 func IsClientError(err error) bool {
 	for _, e := range []error{ErrBadMetal, ErrBadRequest, ErrTooLarge, ErrTooSmall, ErrBelowMinimum, ErrKYCRequired,
-		ErrOverLimit, ErrMarketClosed, ErrQuoteNotFound, ErrQuoteExpired, ErrCustomerNotFound, ErrNoSettings} {
+		ErrOverLimit, ErrOverOrderLimit, ErrMarketClosed, ErrQuoteNotFound, ErrQuoteExpired, ErrCustomerNotFound, ErrNoSettings} {
 		if errors.Is(err, e) {
 			return true
 		}

@@ -35,6 +35,6 @@ func wireLedgerFlows(deps *server.Deps, cfg config.Config, pool *db.Pool, prices
 	if deps.Counter, err = counter.New(pool, prices, ev.Notifier, otp, secret, log); err != nil {
 		return err
 	}
-	deps.Withdrawal, err = withdrawal.New(pool, withdrawal.PricingRates{Svc: prices}, ev.Notifier, otp, secret, log)
+	deps.Withdrawal, err = withdrawal.New(pool, ev.Notifier, otp, secret, log)
 	return err
 }

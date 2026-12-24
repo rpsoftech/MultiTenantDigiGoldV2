@@ -2,7 +2,7 @@
 import http from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { checkScreen } from '../../lib/a11y.mjs';
-import { call, creditAtCounter, signInCustomer } from '../../lib/api.mjs';
+import { call, creditAtCounter, nameCustomer, signInCustomer } from '../../lib/api.mjs';
 import { SHOP_HOST } from '../../lib/compose.mjs';
 import { ownerToken, sql } from '../../lib/owner.mjs';
 import { expect, test } from '../../lib/staff.mjs';
@@ -28,6 +28,7 @@ test('invoices: view, download, and a credit note only for a reversed sale', asy
     body: { legal_name: 'Browser Test Jewellers', gstin: '24ABCDE1234F1Z5', state_code: '24', address: '1 Test Road, Rajkot', invoice_prefix: 'BT' },
   });
   const customer = await signInCustomer();
+  await nameCustomer(customer);
   await creditAtCounter(customer, 100_000);
   const transaction = sql(`SELECT t.uuid FROM transactions t JOIN customers c ON c.id = t.customer_id
     WHERE c.uuid = '${customer.tokens.subject.uuid}'`);

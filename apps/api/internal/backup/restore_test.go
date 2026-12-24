@@ -80,7 +80,7 @@ func TestDumpAndRepeatedRestoreAsOrdinaryRoles(t *testing.T) {
 	}
 	scratch := as(scratchRole, "scratch-test", scratchDB)
 	for run := 1; run <= 2; run++ {
-		rep, err := PgRestore{ScratchURL: scratch}.Check(ctx, dump)
+		rep, err := PgRestore{ScratchURL: scratch, LiveURL: d.URL}.Check(ctx, dump)
 		if err != nil || rep.Entries == 0 {
 			t.Fatalf("restore %d: %+v %v", run, rep, err)
 		}

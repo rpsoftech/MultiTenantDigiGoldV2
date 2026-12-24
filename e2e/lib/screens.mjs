@@ -1,6 +1,6 @@
 // Data for the counter desk and customer account screen tests.
 import { randomUUID } from 'node:crypto';
-import { call, codeFrom, signInCustomer } from './api.mjs';
+import { call, codeFrom, nameCustomer, signInCustomer } from './api.mjs';
 import { SHOP_HOST } from './compose.mjs';
 import { sql as psql } from './owner.mjs';
 import { signInStaff } from './staff.mjs';
@@ -8,6 +8,7 @@ import { signInStaff } from './staff.mjs';
 /** A new customer with gold bought at the counter, and the transaction that bought it. */
 export async function richCustomer(amountPaise = 1_000_000) {
   const customer = await signInCustomer();
+  await nameCustomer(customer);
   const { access_token: token } = await signInStaff();
   const body = { customer_uuid: customer.tokens.subject.uuid, metal: 'gold', amount_paise: amountPaise };
   const { result, otp } = await codeFrom(customer.phone, 'counter_credit', () =>
