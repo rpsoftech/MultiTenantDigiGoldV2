@@ -71,4 +71,6 @@ type entryJSON struct {
 	QuantityMg  int64     `json:"quantity_mg"`
 	AmountPaise int64     `json:"amount_paise"`
 	CreatedAt   time.Time `json:"created_at"`
+
+	TransactionUUID string `json:"transaction_uuid,omitempty"`
 }

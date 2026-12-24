@@ -37,6 +37,17 @@ describe('validateConfig', () => {
     expect(errors.some((e) => e.includes('sections[3].type'))).toBe(true);
   });
 
+  it.each(['toString', 'constructor', '__proto__', 'hasOwnProperty'])('reports %s as an unknown type or variant', (name) => {
+    for (const variant of ['x', undefined]) {
+      const c = sampleConfig() as any;
+      c.pages.home.sections = [{ type: name, variant, props: {} }];
+      expect(validateConfig(c).errors).toEqual(['pages.home.sections[0].type is unknown']);
+    }
+    const c = sampleConfig() as any;
+    c.pages.home.sections[0].variant = name;
+    expect(validateConfig(c).errors).toEqual(['pages.home.sections[0].variant must be one of classic, centered, minimal']);
+  });
+
   it('requires props fields', () => {
     const c = sampleConfig() as any;
     c.pages.home.sections[0].props.brandName = '';

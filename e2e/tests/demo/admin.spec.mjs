@@ -61,3 +61,12 @@ test('change password', async ({ page }) => {
   await expect(page.getByRole('alert')).toHaveText('Fill in every field that is not optional.');
   await checkScreen(page, 'demo change password');
 });
+
+test('forgot and reset password', async ({ page }) => {
+  await page.goto('/admin/forgot');
+  await expect(page.getByRole('button', { name: 'Send link' })).toBeVisible();
+  await checkScreen(page, 'demo forgot password');
+  await page.goto('/admin/reset#token=pr_demo');
+  await expect(page.getByRole('button', { name: 'Set password' })).toBeVisible();
+  await checkScreen(page, 'demo reset password');
+});

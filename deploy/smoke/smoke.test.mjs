@@ -1,6 +1,7 @@
 // node --test deploy/smoke/smoke.test.mjs
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { createHmac } from 'node:crypto';
 import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
@@ -18,6 +19,7 @@ const OWNER_TOKEN = 'dga_owner-token-not-to-print';
 const CUSTOMER_TOKEN = 'dga_customer-token-not-to-print';
 const WITHDRAWAL_OTP = '770011';
 const HOOK_SECRET = 'whsec_not-to-print';
+const PAYMENT_SECRET = 'payment-webhook-secret-not-to-print';
 
 const dir = mkdtempSync(join(tmpdir(), 'smoke-'));
 after(() => rmSync(dir, { recursive: true, force: true }));
@@ -30,7 +32,7 @@ let worlds = 0;
 async function world(t, overrides = {}) {
   const logFile = join(dir, `worker-${worlds++}.log`);
   writeFileSync(logFile, '');
-  const w = { prefix: '', requests: [], codes: [], endpoints: [], logFile, seq: 0 };
+  const w = { prefix: '', requests: [], codes: [], endpoints: [], logFile, seq: 0, balance: 0, purchases: new Map(), paid: [] };
   const logCode = (purpose) => {
     const otp = String(100000 + ++w.seq);
     w.codes.push(otp);
@@ -57,14 +59,39 @@ async function world(t, overrides = {}) {
       body.otp === w.last.login ? [200, { access_token: CUSTOMER_TOKEN, subject: { uuid: 'cust' } }] : error(401, 'invalid_otp'),
     'GET /v1/rates': () => [200, { rates: [{ metal: 'gold', available: true, final_rate_paise_g: 700000 }] }],
     'POST /v1/quotes': () => [201, { quantity_mg: 70, final_rate_paise_g: 700000, amount_paise: 50000, mode: 'dynamic' }],
-    'POST /v1/purchases': ({ key }) => once(key, () => ({ uuid: `p-${key}`, checkout_key: 'rzp_test_key' })),
+    'POST /v1/purchases': ({ key }) =>
+      once(key, () => {
+        const p = { uuid: `p-${++w.seq}`, order_id: `order_${w.seq}`, amount_paise: 50000, quantity_mg: 70, state: 'created', checkout_key: 'rzp_test_key' };
+        w.purchases.set(p.uuid, p);
+        return p;
+      }),
+    'GET /v1/purchases/:id': ({ id }) => [200, w.purchases.get(id)],
+    'POST /v1/webhooks/payments/razorpay': ({ text, headers }) => {
+      if (headers['x-razorpay-signature'] !== createHmac('sha256', PAYMENT_SECRET).update(text).digest('hex')) return error(401, 'invalid_webhook');
+      const pay = JSON.parse(text).payload.payment.entity;
+      const p = [...w.purchases.values()].find((x) => x.order_id === pay.order_id);
+      if (p && p.state !== 'paid' && pay.amount === p.amount_paise && pay.currency === 'INR') {
+        Object.assign(p, { state: 'paid', transaction_uuid: `tx-${p.uuid}` });
+        w.balance += p.quantity_mg;
+        w.paid.push(pay.id);
+      } else if (p && w.onRepeat) w.onRepeat(p);
+      return [200, { status: 'applied' }];
+    },
+    'GET /v1/wallet/balance': () => [200, { gold_mg: w.balance, silver_mg: 0 }],
     'POST /v1/counter/credits': ({ key }) => once(key, () => (logCode('counter_credit'), { uuid: 'cc', status: 'pending' })),
     'POST /v1/counter/credits/cc/confirm': ({ body }) =>
-      body.otp === w.last.counter_credit ? [200, { uuid: 'cc', status: 'confirmed', quantity_mg: 70 }] : error(422, 'invalid_otp'),
+      body.otp === w.last.counter_credit ? ((w.balance += 70), [200, { uuid: 'cc', status: 'confirmed', quantity_mg: 70 }]) : error(422, 'invalid_otp'),
     'POST /v1/counter/credits/cc/cancel': () => [200, {}],
-    'POST /v1/withdrawals': ({ body }) => (body.quantity_mg < 0.8 * 70 ? [201, { uuid: 'wd', otp: WITHDRAWAL_OTP }] : error(409, 'on_hold')),
+    'POST /v1/withdrawals': ({ body }) => {
+      w.withdrawing = body.quantity_mg;
+      return body.quantity_mg < 0.8 * 70 ? [201, { uuid: 'wd', otp: WITHDRAWAL_OTP }] : error(409, 'on_hold');
+    },
     'POST /v1/withdrawals/wd/accept': () => [200, {}],
-    'POST /v1/withdrawals/wd/complete': () => [200, { status: 'completed', transaction_uuid: 'tx' }],
+    'POST /v1/withdrawals/wd/complete': () => {
+      w.balance -= w.withdrawing;
+      w.withdrawing = 0;
+      return [200, { status: 'completed', transaction_uuid: 'tx' }];
+    },
     'POST /v1/withdrawals/wd/reject': () => [200, {}],
     'GET /v1/admin/webhooks': () => [200, { items: w.endpoints }],
     'POST /v1/admin/webhooks': ({ body }) => {
@@ -83,12 +110,12 @@ async function world(t, overrides = {}) {
     req.on('end', () => {
       const full = req.url.split('?')[0];
       const path = full.startsWith(w.prefix) ? full.slice(w.prefix.length) : '/not-the-api';
-      const id = /^\/v1\/admin\/webhooks\/([^/]+)/.exec(path)?.[1];
+      const id = /^\/v1\/(?:admin\/webhooks|purchases)\/([^/]+)/.exec(path)?.[1];
       const name = `${req.method} ${id ? path.replace(id, ':id') : path}`;
       w.requests.push({ name, auth: req.headers.authorization, host: req.headers.host, from: req.headers['x-forwarded-for'], text });
       const route = routes[name];
       const [status, body] = route
-        ? route({ body: text ? JSON.parse(text) : {}, key: req.headers['idempotency-key'], id })
+        ? route({ body: text ? JSON.parse(text) : {}, text, headers: req.headers, key: req.headers['idempotency-key'], id })
         : [404, {}];
       res.statusCode = status;
       res.end(typeof body === 'string' ? body : JSON.stringify(body));
@@ -106,6 +133,7 @@ async function world(t, overrides = {}) {
     SMOKE_PHONE: PHONE,
     SMOKE_OTP_LOG_COMMAND: `"${process.execPath}" "${cat}" "${logFile}"`,
     SMOKE_WEBHOOK_URL: 'https://hooks.example.com/smoke',
+    SMOKE_PAYMENT_WEBHOOK_SECRET: PAYMENT_SECRET,
     SMOKE_WAIT_SECONDS: '2',
     SMOKE_POLL_MS: '10',
   };
@@ -119,11 +147,11 @@ async function smoke(w, env = {}) {
   return { code, status, results, output: lines.join('\n'), note: (n) => results.find((r) => r.name === n).note };
 }
 
-const STEPS = ['health', 'sign in (owner)', 'sign in (customer)', 'quote', 'purchase', 'counter credit', 'withdrawal', 'webhook'];
+const STEPS = ['health', 'sign in (owner)', 'sign in (customer)', 'quote', 'purchase', 'payment webhook', 'counter credit', 'withdrawal', 'webhook'];
 const called = (w, name) => w.requests.filter((r) => r.name === name).length;
 
 function assertNoSecrets(w, output) {
-  for (const secret of [PASSWORD, TOTP_SECRET, OWNER_TOKEN, CUSTOMER_TOKEN, WITHDRAWAL_OTP, HOOK_SECRET, PHONE, ...w.codes]) {
+  for (const secret of [PASSWORD, TOTP_SECRET, OWNER_TOKEN, CUSTOMER_TOKEN, WITHDRAWAL_OTP, HOOK_SECRET, PAYMENT_SECRET, PHONE, ...w.codes]) {
     assert.ok(!output.includes(secret), `the output holds a secret: ${secret}`);
   }
 }
@@ -193,6 +221,85 @@ test('live gateway keys fail the purchase', async (t) => {
   const r = await smoke(w);
   assert.equal(r.code, EXIT.failed);
   assert.match(r.note('purchase'), /LIVE/);
+});
+
+test('the payment message is signed, refused when forged, and only sent for a test key', async (t) => {
+  const w = await world(t);
+  assert.equal((await smoke(w)).status['payment webhook'], 'PASS');
+  assert.equal(called(w, 'POST /v1/webhooks/payments/razorpay'), 3);
+  assert.match(w.paid[0], /^pay_smoke_[0-9a-f]{32}$/);
+
+  const none = await smoke(w, { SMOKE_PAYMENT_WEBHOOK_SECRET: '' });
+  assert.equal(none.status['payment webhook'], 'SKIP');
+  assert.equal(none.code, EXIT.incomplete);
+  assert.equal(called(w, 'POST /v1/webhooks/payments/razorpay'), 3);
+
+  for (const checkout_key of ['rzp_live_x', 'key_of_unknown_kind', undefined]) {
+    let asked = 0;
+    const other = await world(t, {
+      'POST /v1/purchases': () => [asked++ ? 200 : 201, { uuid: 'p', order_id: 'o', checkout_key }],
+    });
+    const r = await smoke(other);
+    // Live keys already fail the purchase. Any other key that is not a test key stops here.
+    const live = checkout_key === 'rzp_live_x';
+    assert.deepEqual([r.status.purchase, r.status['payment webhook']], live ? ['FAIL', 'SKIP'] : ['PASS', 'FAIL'], `${checkout_key}`);
+    assert.equal(called(other, 'POST /v1/webhooks/payments/razorpay'), 0, `${checkout_key}`);
+  }
+});
+
+test('a shop that accepts a forged payment message fails', async (t) => {
+  const w = await world(t, { 'POST /v1/webhooks/payments/razorpay': () => [200, { status: 'applied' }] });
+  const r = await smoke(w);
+  assert.equal(r.status['payment webhook'], 'FAIL');
+  assert.match(r.note('payment webhook'), /wrongly signed/);
+  assert.equal(called(w, 'POST /v1/webhooks/payments/razorpay'), 1);
+});
+
+test('a wrong webhook secret fails and says which setting', async (t) => {
+  const w = await world(t);
+  const r = await smoke(w, { SMOKE_PAYMENT_WEBHOOK_SECRET: 'another' });
+  assert.equal(r.status['payment webhook'], 'FAIL');
+  assert.match(r.note('payment webhook'), /SMOKE_PAYMENT_WEBHOOK_SECRET/);
+});
+
+test('a payment message that does not mark the order paid fails', async (t) => {
+  let n = 0;
+  const w = await world(t, {
+    'POST /v1/webhooks/payments/razorpay': () => (++n === 1 ? [401, {}] : [200, { status: 'ignored' }]),
+  });
+  const r = await smoke(w);
+  assert.equal(r.status['payment webhook'], 'FAIL');
+  assert.match(r.note('payment webhook'), /is created after/);
+});
+
+test('a repeated payment message that credits again fails', async (t) => {
+  const again = [
+    [(w) => (p) => (w.balance += p.quantity_mg), /after the repeated message/],
+    [() => (p) => (p.transaction_uuid = 'tx-second'), /credited again/],
+  ];
+  for (const [onRepeat, note] of again) {
+    const w = await world(t);
+    w.onRepeat = onRepeat(w);
+    const r = await smoke(w);
+    assert.equal(r.status['payment webhook'], 'FAIL', r.output);
+    assert.match(r.note('payment webhook'), note);
+  }
+});
+
+test('a balance that does not move with the money fails the step that moved it', async (t) => {
+  // Each stub answers the balance from what the run did so far, wrong by one movement.
+  const cases = [
+    ['payment webhook', (w) => w.balance - (w.paid.length ? 70 : 0), /after the payment/],
+    ['counter credit', (w) => Math.min(w.balance, 70), /after the credit/],
+    ['withdrawal', (w) => w.balance + (w.withdrawing === 0 ? 35 : 0), /after the withdrawal/],
+  ];
+  for (const [step, answer, note] of cases) {
+    let w;
+    w = await world(t, { 'GET /v1/wallet/balance': () => [200, { gold_mg: answer(w), silver_mg: 0 }] });
+    const r = await smoke(w);
+    assert.equal(r.status[step], 'FAIL', `${step}: ${r.output}`);
+    assert.match(r.note(step), note);
+  }
 });
 
 test('a failed confirm cancels the pending counter credit', async (t) => {
