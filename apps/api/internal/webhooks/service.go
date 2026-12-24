@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/audit"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/events"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/secretbox"
@@ -202,6 +203,9 @@ type CreateInput struct {
 // Create registers an endpoint for the current tenant. The signing secret is in the return value and nowhere else:
 // it is stored sealed, never logged, audited or returned again.
 func (s *Service) Create(ctx context.Context, a Actor, in CreateInput) (Endpoint, Secret, error) {
+	if err := auth.CheckNotImpersonating(ctx); err != nil {
+		return Endpoint{}, "", err
+	}
 	tenantID, ok := db.TenantID(ctx)
 	if !ok {
 		return Endpoint{}, "", db.ErrNoTenant
@@ -298,6 +302,9 @@ type UpdateInput struct {
 
 // Update changes an endpoint of the current tenant. The secret is not touched: use RotateSecret.
 func (s *Service) Update(ctx context.Context, a Actor, endpointUUID string, in UpdateInput) (Endpoint, error) {
+	if err := auth.CheckNotImpersonating(ctx); err != nil {
+		return Endpoint{}, err
+	}
 	tenantID, ok := db.TenantID(ctx)
 	if !ok {
 		return Endpoint{}, db.ErrNoTenant
@@ -355,6 +362,9 @@ func (s *Service) Update(ctx context.Context, a Actor, endpointUUID string, in U
 // RotateSecret replaces the signing secret of an endpoint and returns the new one once. The old secret stops being
 // used at once: the next delivery, retries included, is signed with the new one.
 func (s *Service) RotateSecret(ctx context.Context, a Actor, endpointUUID string) (Endpoint, Secret, error) {
+	if err := auth.CheckNotImpersonating(ctx); err != nil {
+		return Endpoint{}, "", err
+	}
 	tenantID, ok := db.TenantID(ctx)
 	if !ok {
 		return Endpoint{}, "", db.ErrNoTenant
@@ -427,6 +437,9 @@ func (s *Service) Delete(ctx context.Context, a Actor, endpointUUID string) erro
 // Test queues a sample delivery (webhook.test) to one endpoint, whatever it is subscribed to. It returns the
 // delivery's uuid.
 func (s *Service) Test(ctx context.Context, a Actor, endpointUUID string) (string, error) {
+	if err := auth.CheckNotImpersonating(ctx); err != nil {
+		return "", err
+	}
 	tenantID, ok := db.TenantID(ctx)
 	if !ok {
 		return "", db.ErrNoTenant

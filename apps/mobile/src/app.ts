@@ -1,9 +1,11 @@
 import { TenantConfig } from '@digigold/config-schema';
 import { Api } from './api';
 import { Screen } from './bootstrap';
+import { checkouts, PaymentCheckout } from './checkout';
 import { button, element } from './dom';
 import { t } from './i18n';
 import { Intent } from './intent';
+import { PurchaseFlow } from './purchase';
 import { home, render } from './render';
 import { balance } from './screens/balance';
 import { buy } from './screens/buy';
@@ -34,14 +36,19 @@ export class App {
   /** Kept across screens: a retry after a lost answer must reuse the key of the first try. */
   private readonly intents = { sip: new Intent(), withdraw: new Intent() };
   private readonly doc: Document;
+  /** Kept across screens too: coming back to a purchase must not start a second one. */
+  private readonly purchase: PurchaseFlow;
   private parts: { top: HTMLElement; hero: HTMLElement; view: HTMLElement; bottom: HTMLElement; nav: HTMLElement } | null = null;
   private turn = 0;
 
   constructor(
     private readonly root: HTMLElement,
     private readonly api: Api,
+    providers: Record<string, PaymentCheckout> = checkouts(root.ownerDocument),
+    now: () => number = Date.now,
   ) {
     this.doc = root.ownerDocument;
+    this.purchase = new PurchaseFlow(api, providers, now);
   }
 
   show(screen: Screen): void {
@@ -100,6 +107,7 @@ export class App {
       doc: this.doc,
       api: this.api,
       intents: this.intents,
+      purchase: this.purchase,
       signedOut: () => again(),
     };
     // A screen the customer has left must not pull them back to it.
@@ -109,9 +117,11 @@ export class App {
   }
 
   private async signOut(): Promise<void> {
-    await this.api.signOut();
+    // Before telling the server, which can take a while: a payment under way must not carry on meanwhile.
     this.intents.sip.done();
     this.intents.withdraw.done();
+    this.purchase.reset();
+    await this.api.signOut();
     await this.open('home');
   }
 }

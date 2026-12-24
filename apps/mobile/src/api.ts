@@ -22,6 +22,7 @@ export class SignedOutError extends Error {
 interface Tokens {
   access: string;
   refresh: string;
+  subject?: string;
 }
 
 export interface ApiOptions {
@@ -64,6 +65,11 @@ export class Api {
   async verifyCode(phone: string, otp: string): Promise<void> {
     await this.checkShop();
     await this.keep(await this.send('/v1/auth/customer/otp/verify', { method: 'POST', body: { phone, otp } }));
+  }
+
+  /** Who is signed in, as the server said at sign in. Null when signed out. */
+  async customer(): Promise<string | null> {
+    return (await this.tokens())?.subject ?? null;
   }
 
   /** Forgets the session on the device even when the server cannot be told. */
@@ -139,16 +145,18 @@ export class Api {
     try {
       const { value } = await this.options.store.get({ key: this.storeKey });
       const t = value ? (JSON.parse(value) as Partial<Tokens>) : null;
-      return t && typeof t.access === 'string' && typeof t.refresh === 'string' ? { access: t.access, refresh: t.refresh } : null;
+      if (!t || typeof t.access !== 'string' || typeof t.refresh !== 'string') return null;
+      return { access: t.access, refresh: t.refresh, subject: typeof t.subject === 'string' ? t.subject : undefined };
     } catch {
       return null;
     }
   }
 
   private async keep(answer: unknown): Promise<void> {
-    const a = answer as { access_token?: unknown; refresh_token?: unknown } | null;
+    const a = answer as { access_token?: unknown; refresh_token?: unknown; subject?: { uuid?: unknown } } | null;
     if (typeof a?.access_token !== 'string' || typeof a.refresh_token !== 'string') throw new ApiError(0, 'bad_answer');
-    const value = JSON.stringify({ access: a.access_token, refresh: a.refresh_token });
+    const subject = typeof a.subject?.uuid === 'string' ? a.subject.uuid : undefined;
+    const value = JSON.stringify({ access: a.access_token, refresh: a.refresh_token, subject });
     await this.options.store.set({ key: this.storeKey, value });
   }
 

@@ -83,6 +83,8 @@ export interface PassbookEntry {
   quantity_mg: number;
   amount_paise?: number;
   created_at: string;
+  /** Present on purchases only: what an invoice is asked for. */
+  transaction_uuid?: string;
 }
 
 export interface Sip {

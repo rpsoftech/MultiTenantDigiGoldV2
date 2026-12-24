@@ -6,17 +6,17 @@ import { TranslatePipe } from '../i18n/translate.pipe';
 import { ErrorBannerComponent } from '../sections/customer/error-banner.component';
 import { CounterApi } from './counter-api';
 import { CLOSED_CODES, COUNTER_ERRORS } from './counter-errors';
-import { CounterNavComponent } from './counter-nav.component';
 import { QueueItem, WithdrawalResult } from './counter-types';
+import { StaffNavComponent } from './staff-nav.component';
 import { staffPage } from './staff-page';
 
 /** The withdrawals waiting at the counter. */
 @Component({
   selector: 'app-counter-queue',
-  imports: [DatePipe, TranslatePipe, ErrorBannerComponent, CounterNavComponent],
+  imports: [DatePipe, TranslatePipe, ErrorBannerComponent, StaffNavComponent],
   template: `
     <main class="cs">
-      <app-counter-nav />
+      <app-staff-nav />
       <h1>{{ 'counter.queueTitle' | t }}</h1>
       <app-error-banner [messageKey]="page.error()" />
       @if (done(); as d) {
@@ -59,9 +59,9 @@ import { staffPage } from './staff-page';
             @if (w.on_hold) {
               <p class="hold">{{ 'counter.onHold' | t }}</p>
             }
-            @if (w.status === 'requested') {
+            @if (w.status === 'requested' && !w.on_hold) {
               <button type="button" class="accept" [disabled]="page.busy()" (click)="accept(w)">{{ 'counter.accept' | t }}</button>
-            } @else if (!w.on_hold) {
+            } @else if (w.status === 'accepted' && !w.on_hold) {
               <form class="complete" (submit)="$event.preventDefault(); complete(w)" novalidate>
                 <label [for]="'code-' + w.uuid">{{ 'counter.code' | t }}</label>
                 <input [id]="'code-' + w.uuid" class="code" inputmode="numeric" maxlength="6" autocomplete="off"

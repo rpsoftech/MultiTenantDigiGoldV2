@@ -6,19 +6,19 @@ import { TranslatePipe } from '../i18n/translate.pipe';
 import { ErrorBannerComponent } from '../sections/customer/error-banner.component';
 import { CounterApi } from './counter-api';
 import { CLOSED_CODES, COUNTER_ERRORS } from './counter-errors';
-import { CounterNavComponent } from './counter-nav.component';
 import { CounterCredit, CustomerMatch } from './counter-types';
 import { CustomerSearchComponent } from './customer-search.component';
+import { StaffNavComponent } from './staff-nav.component';
 import { staffPage } from './staff-page';
 import { Metal } from './staff-types';
 
 /** Staff credit metal to a customer who paid at the counter. The server prices it; this screen only shows the answer. */
 @Component({
   selector: 'app-counter-credit',
-  imports: [DatePipe, TranslatePipe, ErrorBannerComponent, CounterNavComponent, CustomerSearchComponent],
+  imports: [DatePipe, TranslatePipe, ErrorBannerComponent, StaffNavComponent, CustomerSearchComponent],
   template: `
     <main class="cs">
-      <app-counter-nav />
+      <app-staff-nav />
       <h1>{{ 'counter.title' | t }}</h1>
       <app-error-banner [messageKey]="page.error()" />
       @if (credit(); as c) {

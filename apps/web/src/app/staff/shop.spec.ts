@@ -60,7 +60,7 @@ describe('shop screens routing and menu', () => {
     const { f, el, seen } = setup(StaffNavComponent, {});
     await settle(f);
     expect(Array.from(el.querySelectorAll('a'), (a) => a.getAttribute('href'))).toEqual([
-      'dashboard', 'counter', 'withdrawals', 'sips', 'transactions', 'invoices', 'reconciliation', 'fraud', 'support',
+      'dashboard', 'counter', 'withdrawals', 'sips', 'transactions', 'invoices', 'reconciliation', 'invoice-settings', 'fraud', 'support',
       'pricing', 'page-config', 'provider-configs', 'webhooks', 'api-keys', 'staff', 'exports', 'password',
     ].map((p) => `/admin/${p}`));
     translated(el, seen);
@@ -79,6 +79,17 @@ describe('shop screens routing and menu', () => {
       expect(nav).toHaveBeenCalledWith(['/admin/login'], { queryParams: { return: path } });
     }
     for (const call of Object.values(api)) expect(call).not.toHaveBeenCalled();
+  });
+});
+
+describe('DataExportsComponent with a bare error answer', () => {
+  it.each([
+    [404, '⟦shop.error.exportsOff⟧'],
+    [502, '⟦error.generic⟧'],
+  ])('reads a bare %i answer as %s', async (status, message) => {
+    const { f, el } = setup(DataExportsComponent, { exports: vi.fn().mockRejectedValue(new ApiError(status, 'http_error')) });
+    await settle(f);
+    expect(el.textContent).toContain(message);
   });
 });
 

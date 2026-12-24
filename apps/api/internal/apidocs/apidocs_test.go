@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/apidocs"
@@ -12,7 +13,7 @@ import (
 
 func get(t *testing.T, app *fiber.App, path string) (int, string, string) {
 	t.Helper()
-	resp, err := app.Test(httptest.NewRequest("GET", path, nil))
+	resp, err := app.Test(httptest.NewRequest("GET", path, nil), fiber.TestConfig{Timeout: 30 * time.Second, FailOnTimeout: true})
 	if err != nil {
 		t.Fatal(err)
 	}

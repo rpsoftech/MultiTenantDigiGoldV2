@@ -1,7 +1,13 @@
 # Platform (super admin) API
 
 Platform users run the service. Their routes are under `/platform/v1`, are not tenant scoped and are described in
-`api/openapi.yaml`. There are no web screens for them yet.
+`api/openapi.yaml`.
+
+Plain test screens are under `/platform` on any host that serves the web app (normally `PLATFORM_DOMAIN`):
+`/platform/login`, `/platform` (tenants and onboarding), `/platform/tenants/{tenant}` (status, plan, default tenant,
+impersonation) with `/appearance` and `/providers` under it, `/platform/tickets` and `/platform/admins`. The
+impersonation token is shown once and kept in memory only; a reload forgets it, and it then runs out by itself. No
+screen takes that token yet: use it in api calls on the shop's domain.
 
 ## Roles
 
@@ -41,8 +47,18 @@ The session token (`dgp_`) lives one hour and is not refreshed.
 3. Call the shop's routes on the shop's own domain with that token. It acts as the owner.
 4. End it with `DELETE /platform/v1/impersonations/{uuid}` or `POST /v1/auth/logout`.
 
-It stops at once when the platform user signs out or is deactivated. It cannot change anyone's own two factor, and it cannot add or change the shop's staff accounts: that takes an owner of
-the shop in person.
+It stops at once when the platform user signs out or is deactivated.
+
+It cannot leave behind access that outlives it. These answer 403 while impersonating:
+
+- anyone's own password and two factor
+- adding or changing the shop's staff accounts
+- creating API keys
+- creating, changing, rotating and testing webhooks
+- making a download link for an export or an invoice (such a link needs no sign in and can work for a day)
+- setting provider credentials on the shop's routes (a `god` user does that on the platform routes, `/platform/v1/tenants/{tenant}/provider-configs`)
+
+Reading, revoking a key or provider credentials and removing a webhook stay possible.
 
 ## Audit
 

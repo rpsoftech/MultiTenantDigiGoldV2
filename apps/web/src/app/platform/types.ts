@@ -1,0 +1,81 @@
+/** Shapes of the `/platform/v1` answers in `api/openapi.yaml`. */
+export type PlatformRole = 'support' | 'god';
+
+export interface PlatformSession {
+  access_token: string;
+  access_expires_at: string;
+  role: PlatformRole;
+  uuid: string;
+  recovery_codes?: string[];
+}
+
+export interface PlatformMfaStep {
+  mfa: { status: 'required' | 'enrollment_required'; token: string };
+}
+
+export interface PlatformMe {
+  uuid: string;
+  email: string;
+  role: PlatformRole;
+  reverified: boolean;
+}
+
+export interface PlatformAccount {
+  uuid: string;
+  email: string;
+  role: PlatformRole;
+  active: boolean;
+  two_factor: boolean;
+  created_at: string;
+}
+
+export type TenantStatus = 'active' | 'suspended' | 'lapsed';
+export type Plan = 'subscription' | 'per_transaction';
+
+export interface TenantRecord {
+  uuid: string;
+  name: string;
+  status: TenantStatus;
+  plan: Plan;
+  export_until?: string;
+  platform_default: boolean;
+  domains: string[];
+  created_at: string;
+}
+
+export interface Onboarding {
+  name: string;
+  domain: string;
+  owner_email: string;
+  owner_password: string;
+  plan: Plan;
+}
+
+export interface ImpersonationGrant {
+  uuid: string;
+  access_token: string;
+  access_expires_at: string;
+}
+
+export interface PageVersion {
+  version: number;
+  live: boolean;
+  published_at?: string;
+  config?: unknown;
+}
+
+export interface Page<T> {
+  items: T[];
+  next?: string;
+}
+
+export type TicketStatus = 'open' | 'pending' | 'resolved' | 'closed';
+
+export interface PlatformTicket {
+  uuid: string;
+  tenant_uuid?: string;
+  subject: string;
+  status: TicketStatus;
+  last_activity_at: string;
+  messages?: { uuid: string; author_type: string; body: string; created_at: string }[];
+}

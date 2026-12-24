@@ -78,6 +78,33 @@ func TestWalletBalanceAndPassbookComeFromTheLedger(t *testing.T) {
 	}
 }
 
+// The uuid a passbook entry carries is what POST /v1/invoices takes; only a purchase entry has one.
+func TestPassbookNamesThePurchaseBehindAnEntry(t *testing.T) {
+	w := newInvoiceWorld(t, true)
+	e := w.e
+	cust := e.Customer(t, e.A, "9876500001")
+	txn := w.buy(t, cust, 103_000)
+
+	entry := list(t, e.Call(t, cust, "GET", "/v1/wallet/passbook", "", nil), "entries")[0]
+	if entry["transaction_uuid"] != txn || entry["uuid"] == txn {
+		t.Fatalf("purchase entry %v, want transaction %s", entry, txn)
+	}
+	if r := w.issue(t, cust, entry["transaction_uuid"].(string)); r.Status != 201 || r.Str("transaction_uuid") != txn {
+		t.Fatalf("invoice from the entry: %d %v", r.Status, r.Body)
+	}
+
+	// The correction is not a purchase. The entry it corrects still is, so its invoice can still be opened.
+	e.Clock.Advance(time.Minute)
+	w.reverse(t, e.A, txn)
+	entries := list(t, e.Call(t, cust, "GET", "/v1/wallet/passbook", "", nil), "entries")
+	if len(entries) != 2 || entries[0]["kind"] != "reversal" || entries[1]["transaction_uuid"] != txn {
+		t.Fatalf("after the reversal %v", entries)
+	}
+	if _, ok := entries[0]["transaction_uuid"]; ok {
+		t.Fatalf("a reversal names a purchase: %v", entries[0])
+	}
+}
+
 func TestWalletIsOnlyTheSignedInCustomersOwn(t *testing.T) {
 	e := New(t)
 	staff := e.Staff(t, e.A, "counter@a.test", auth.RoleCounterStaff)

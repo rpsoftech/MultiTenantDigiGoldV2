@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/config"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
@@ -217,7 +218,7 @@ func TestAPIServesWithTheWorkerDown(t *testing.T) {
 		req := httptest.NewRequest(method, path, strings.NewReader(body))
 		req.Host = "a.test"
 		req.Header.Set("Content-Type", "application/json")
-		resp, err := app.Test(req)
+		resp, err := app.Test(req, fiber.TestConfig{Timeout: 30 * time.Second, FailOnTimeout: true})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -1,6 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { DomSanitizer, SafeUrl } from '@angular/platform-browser';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiError, errorKey } from '../api/api-error';
 import { TranslatePipe } from '../i18n/translate.pipe';
 import { ErrorBannerComponent } from '../sections/customer/error-banner.component';
@@ -12,7 +12,7 @@ type Step = 'password' | 'code' | 'setup' | 'recovery';
 /** Staff sign in: password, then the authenticator code. A first sign in sets the second step up. */
 @Component({
   selector: 'app-staff-login',
-  imports: [TranslatePipe, ErrorBannerComponent],
+  imports: [RouterLink, TranslatePipe, ErrorBannerComponent],
   template: `
     <main class="cs">
       <h1>{{ 'staff.title' | t }}</h1>
@@ -28,6 +28,7 @@ type Step = 'password' | 'code' | 'setup' | 'recovery';
             <app-error-banner [messageKey]="error()" />
             <button type="submit" [disabled]="busy()">{{ 'staff.signIn' | t }}</button>
           </form>
+          <p><a routerLink="/admin/forgot">{{ 'staff.forgot' | t }}</a></p>
         }
         @case ('code') {
           <p>{{ (recovery() ? 'staff.recoveryHelp' : 'staff.codeHelp') | t }}</p>
@@ -159,7 +160,8 @@ export class StaffLoginComponent {
         this.startAgain();
         this.error.set('error.signInAgain');
       } else {
-        this.error.set(errorKey(e));
+        // These routes answer bad_request only when a field is left empty.
+        this.error.set(e instanceof ApiError && e.code === 'bad_request' ? 'error.requiredFields' : errorKey(e));
       }
     } finally {
       this.busy.set(false);

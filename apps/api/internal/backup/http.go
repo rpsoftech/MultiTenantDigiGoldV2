@@ -28,7 +28,7 @@ func Routes(r fiber.Router, svc *Service, a *auth.Service, log *slog.Logger) {
 	g.Post("", h.create)
 	g.Get("", h.list)
 	g.Get("/:uuid", h.get)
-	g.Post("/:uuid/link", h.link)
+	g.Post("/:uuid/link", auth.RefuseImpersonation, h.link)
 	r.Get("/exports/download", h.download)
 }
 

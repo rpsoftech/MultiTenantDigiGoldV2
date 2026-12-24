@@ -2,11 +2,13 @@ import { Api, ApiError, SignedOutError } from '../api';
 import { button, element } from '../dom';
 import { t } from '../i18n';
 import { Intent } from '../intent';
+import { PurchaseFlow } from '../purchase';
 
 export interface Context {
   doc: Document;
   api: Api;
   intents: { sip: Intent; withdraw: Intent };
+  purchase: PurchaseFlow;
   /** Called when the session has ended: the screen asks the customer to sign in again. */
   signedOut: () => void;
 }
@@ -23,6 +25,22 @@ const MESSAGES: Record<string, string> = {
   tenant_lapsed: 'error.lapsed',
   wrong_shop: 'error.wrongShop',
   no_answer: 'error.network',
+  quote_expired: 'error.priceExpired',
+  lock_expired: 'error.priceExpired',
+  price_moved: 'error.priceMoved',
+  market_closed: 'error.marketClosed',
+  stale_rate: 'error.ratesPaused',
+  rates_unavailable: 'error.ratesPaused',
+  not_configured: 'error.ratesPaused',
+  below_minimum: 'error.belowMinimum',
+  too_small: 'error.belowMinimum',
+  over_limit: 'error.overLimit',
+  kyc_required: 'error.kycRequired',
+  payment_not_configured: 'error.paymentNotConfigured',
+  payment_provider_unavailable: 'error.paymentsUnavailable',
+  gateway_unavailable: 'error.gatewayDown',
+  bad_payment_proof: 'error.badPaymentProof',
+  checkout_failed: 'error.checkoutFailed',
 };
 
 export function message(error: unknown): string {

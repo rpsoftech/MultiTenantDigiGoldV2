@@ -59,7 +59,7 @@ func Routes(r fiber.Router, svc *Service, a *auth.Service) {
 	adm.Get("", h.list(true))
 	adm.Get("/:uuid", h.get(true))
 	adm.Post("/:uuid/credit-note", h.creditNote)
-	adm.Post("/:uuid/download-link", h.link(DocInvoice, true))
+	adm.Post("/:uuid/download-link", auth.RefuseImpersonation, h.link(DocInvoice, true))
 
 	r.Get("/documents/:token", h.download)
 }

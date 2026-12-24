@@ -59,9 +59,10 @@ func (s *Service) ListStaff(ctx context.Context) ([]Member, error) {
 	return out, err
 }
 
-// ownerTx runs fn after checking, under a lock on the tenant's owners, that the caller is still an active owner.
+// ownerTx runs fn after checking, under a lock on the tenant's owners, that the caller is still an active owner. A
+// platform user acting as the shop is refused: staff accounts outlive the impersonation.
 func (s *Service) ownerTx(ctx context.Context, p Principal, fn func(ctx context.Context, tx pgx.Tx, tenantID int64, now time.Time) error) error {
-	if p.Type != SubjectStaff || p.Role != RoleOwner {
+	if p.Type != SubjectStaff || p.Role != RoleOwner || p.Impersonation != nil {
 		return ErrForbidden
 	}
 	tenantID, ok := db.TenantID(ctx)

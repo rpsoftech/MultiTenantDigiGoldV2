@@ -1,5 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
+import { ApiError } from '../api/api-error';
 import { newKey } from '../core/shared';
 import { TranslatePipe } from '../i18n/translate.pipe';
 import { ErrorBannerComponent } from '../sections/customer/error-banner.component';
@@ -9,10 +10,16 @@ import { StaffNavComponent } from './staff-nav.component';
 import { staffPage } from './staff-page';
 
 const KEYS = {
+  exports_off: 'shop.error.exportsOff',
   too_many_pending: 'shop.error.tooManyPending',
   not_ready: 'shop.error.notReady',
   links_off: 'shop.error.linksOff',
   not_found: 'error.alreadyGone',
+};
+
+// A server with no export store has no export routes: they answer with the bare 404 of an unknown path.
+const bare404 = (e: unknown): never => {
+  throw e instanceof ApiError && e.status === 404 && e.code === 'http_error' ? new ApiError(404, 'exports_off') : e;
 };
 
 /** Zip copies of the shop's data: ask for one, wait for the worker, then fetch it with a short lived link. */
@@ -72,13 +79,13 @@ export class DataExportsComponent {
   }
 
   async load(): Promise<void> {
-    await this.page.change(async () => this.items.set(await this.api.exports()));
+    await this.page.change(async () => this.items.set(await this.api.exports().catch(bare404)), KEYS);
   }
 
   async request(): Promise<void> {
     await this.page.change(async () => {
       this.key ??= newKey();
-      const made = await this.api.requestExport(this.key);
+      const made = await this.api.requestExport(this.key).catch(bare404);
       this.key = null;
       this.items.update((l) => [made, ...(l ?? []).filter((x) => x.uuid !== made.uuid)]);
     }, KEYS);
@@ -86,14 +93,14 @@ export class DataExportsComponent {
 
   async check(x: ShopExport): Promise<void> {
     await this.page.change(async () => {
-      const now = await this.api.export(x.uuid);
+      const now = await this.api.export(x.uuid).catch(bare404);
       this.items.update((l) => l && l.map((i) => (i.uuid === now.uuid ? now : i)));
     }, KEYS);
   }
 
   async link(x: ShopExport): Promise<void> {
     await this.page.change(async () => {
-      const url = await this.api.exportLink(x.uuid);
+      const url = await this.api.exportLink(x.uuid).catch(bare404);
       this.links.update((l) => ({ ...l, [x.uuid]: url }));
     }, KEYS);
   }

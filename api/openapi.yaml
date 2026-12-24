@@ -960,6 +960,84 @@ paths:
                   error:
                     code: rate_limited
                     message: too many attempts, try again later
+  /v1/auth/staff/password/forgot:
+    post:
+        tags: [Auth]
+        operationId: staffForgotPassword
+        summary: Ask for a password reset link
+        description: |
+          Emails a single use link to the staff member with this address, if the shop has one. The answer is the same
+          whether or not it does: the account is looked up only when the message is sent. The link works for 30 minutes
+          and points at the shop domain the request was made on.
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffForgotPassword"
+              example: {email: "owner@shop.example"}
+        responses:
+          "202":
+            description: Accepted. A message follows if the account exists.
+          "400":
+            description: The body is invalid or the email is not an address (`bad_request`).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: bad_request
+                    message: invalid request body
+          "429":
+            description: Too many requests (`rate_limited`). The `Retry-After` header says how many seconds to wait. The limits are 5 per email and 20 per client address in 15 minutes, for known and unknown emails alike.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: rate_limited
+                    message: too many attempts, try again later
+  /v1/auth/staff/password/reset:
+    post:
+        tags: [Auth]
+        operationId: staffResetPassword
+        summary: Set a new password with a reset link
+        description: |
+          Takes the token of a reset link and the new password. The token works once, and stops working when the password
+          changes in any other way. Every session and half finished sign in of the account ends. No session is opened:
+          the next sign in asks for the second factor as usual.
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffPasswordReset"
+              example: {token: "pr_token_from_the_link", new_password: "a much better passphrase"}
+        responses:
+          "204":
+            description: The password is changed.
+          "400":
+            description: The body is invalid (`bad_request`), the link is wrong, used or expired (`invalid_reset`), or the password is shorter than 10 characters (`weak_password`, which does not spend the link).
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: invalid_reset
+                    message: the link is wrong, used or expired
+          "429":
+            description: Too many wrong links from this address (`rate_limited`). The limit is 20 in 15 minutes.
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/Error"
+                example:
+                  error:
+                    code: rate_limited
+                    message: too many attempts, try again later
   /v1/auth/customer/otp/request:
     post:
         tags: [Auth]
@@ -2833,6 +2911,8 @@ paths:
 
         Messaging kinds (`whatsapp`, `sms`, `email`) fall back to the platform default tenant's configuration when the tenant
         has none. `payment`, `erp` and `vendor` never fall back: a tenant without its own gateway cannot take online payments.
+
+        A platform user acting as the shop (impersonation) is refused with 403.
       parameters:
         - name: kind
           in: path
@@ -2950,6 +3030,8 @@ paths:
         Returns the full key **once**, in `key`. Only its SHA-256 hash and the public prefix are stored, so a lost key cannot be
         recovered: revoke it and make another. The answer is not cacheable. Send the key as `Authorization: Bearer <key>` (or
         `X-API-Key`) to the routes under `/integration/v1`.
+
+        A platform user acting as the shop (impersonation) is refused with 403.
       security:
         - bearerAuth: []
       requestBody:
@@ -3110,6 +3192,8 @@ paths:
         sender, so no secret needs to travel in the address. At most 20 endpoints per tenant. The signing secret is returned
         **once**, in `secret`, and stored sealed with the platform master key. `event_types` empty means every subscribable
         type. The answer is not cacheable. See docs/webhooks.md for the delivery format and how to verify a signature.
+
+        A platform user acting as the shop (impersonation) is refused with 403.
       security:
         - bearerAuth: []
       requestBody:
@@ -3169,7 +3253,7 @@ paths:
       tags: [Webhooks (tenant)]
       operationId: updateWebhookEndpoint
       summary: Change a webhook endpoint (owner)
-      description: Changes only the fields sent. `status` is `active` or `disabled`; a disabled endpoint gets no new deliveries. The secret is not touched.
+      description: Changes only the fields sent. `status` is `active` or `disabled`; a disabled endpoint gets no new deliveries. The secret is not touched. A platform user acting as the shop (impersonation) is refused with 403.
       parameters:
         - $ref: "#/components/parameters/WebhookUuid"
       security:
@@ -3240,6 +3324,8 @@ paths:
       description: |
         Makes a new secret and returns it once. The old one stops signing at once: the next delivery, retries included, uses
         the new one. Update the receiver first or accept both for a short while.
+
+        A platform user acting as the shop (impersonation) is refused with 403.
       parameters:
         - $ref: "#/components/parameters/WebhookUuid"
       security:
@@ -3268,7 +3354,7 @@ paths:
       tags: [Webhooks (tenant)]
       operationId: testWebhookEndpoint
       summary: Send a test delivery (owner)
-      description: Queues one `webhook.test` delivery to an active endpoint, whatever it is subscribed to.
+      description: Queues one `webhook.test` delivery to an active endpoint, whatever it is subscribed to. A platform user acting as the shop (impersonation) is refused with 403.
       parameters:
         - $ref: "#/components/parameters/WebhookUuid"
       security:
@@ -4209,6 +4295,7 @@ paths:
       tags: [Invoices]
       operationId: createShopInvoiceDownloadLink
       summary: A signed link that downloads one of the shop's documents as a PDF (owner, accountant)
+      description: A platform user acting as the shop (impersonation) is refused with 403.
       parameters:
         - $ref: "#/components/parameters/WebhookUuid"
       security:
@@ -4795,6 +4882,8 @@ paths:
       description: |
         Only for a `completed` export that has not expired. The link works for 15 minutes (never past the export's own
         expiry), on the shop's own domain only. Issuing a link and every download are written to the audit log.
+
+        A platform user acting as the shop (impersonation) is refused with 403.
       parameters:
         - $ref: "#/components/parameters/WebhookUuid"
       security:
@@ -5082,7 +5171,7 @@ paths:
       tags: [Tenant admin]
       operationId: addStaff
       summary: Add a staff account (owner)
-      description: The change is audited. An owner sets up two step sign in at the first login.
+      description: The change is audited. An owner sets up two step sign in at the first login. A platform user acting as the shop (impersonation) is refused with 403.
       security:
         - bearerAuth: []
       requestBody:
@@ -5125,7 +5214,7 @@ paths:
       tags: [Tenant admin]
       operationId: changeStaff
       summary: Change another account's role, active flag or password (owner)
-      description: Send only what changes. A real change signs the account out everywhere and is audited. Nobody can change their own account here, so an active owner always remains.
+      description: Send only what changes. A real change signs the account out everywhere and is audited. Nobody can change their own account here, so an active owner always remains. A platform user acting as the shop (impersonation) is refused with 403.
       security:
         - bearerAuth: []
       parameters:
@@ -5179,7 +5268,7 @@ paths:
       tags: [Tenant admin]
       operationId: resetStaffTotp
       summary: Remove another account's lost authenticator (owner)
-      description: Deletes the authenticator and recovery codes and signs the account out. Audited.
+      description: Deletes the authenticator and recovery codes and signs the account out. Audited. A platform user acting as the shop (impersonation) is refused with 403.
       security:
         - bearerAuth: []
       parameters:
@@ -6562,6 +6651,12 @@ components:
         created_at:
           type: string
           format: date-time
+        transaction_uuid:
+          type: string
+          format: uuid
+          description: |
+            Present on purchases (`buy_counter`, `buy_online`, `sip_buy`) only. Pass it to `POST /v1/invoices` to
+            get the invoice.
     SipRequest:
       type: object
       required: [metal, amount_paise]
@@ -6961,6 +7056,22 @@ components:
       required: [current_password, new_password]
       properties:
         current_password:
+          type: string
+        new_password:
+          type: string
+          minLength: 10
+    StaffForgotPassword:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+    StaffPasswordReset:
+      type: object
+      required: [token, new_password]
+      properties:
+        token:
           type: string
         new_password:
           type: string

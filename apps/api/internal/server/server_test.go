@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/alicebob/miniredis/v2"
 	"github.com/gofiber/fiber/v3"
@@ -49,7 +50,7 @@ func do(t *testing.T, app *fiber.App, method, host, path string) (int, string) {
 	t.Helper()
 	req := httptest.NewRequest(method, path, nil)
 	req.Host = host
-	resp, err := app.Test(req)
+	resp, err := app.Test(req, fiber.TestConfig{Timeout: 30 * time.Second, FailOnTimeout: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -313,7 +314,7 @@ func TestTLSAskNeedsSecret(t *testing.T) {
 		if header != "" {
 			req.Header.Set("X-Internal-Token", header)
 		}
-		resp, err := app.Test(req)
+		resp, err := app.Test(req, fiber.TestConfig{Timeout: 30 * time.Second, FailOnTimeout: true})
 		if err != nil {
 			t.Fatal(err)
 		}

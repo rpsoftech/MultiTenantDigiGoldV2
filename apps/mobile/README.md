@@ -42,13 +42,24 @@ The home page's header and footer stay on every screen; the hero shows on the ho
 | Balance  | yes     | Gold and silver held                                                    |
 | History  | yes     | The passbook, newest first                                              |
 | SIP      | yes     | Lists, starts, pauses, resumes and cancels savings plans                |
-| Buy      | no      | How to buy at the counter, with the current prices. No online buying    |
+| Buy      | no      | Current prices, buying online (sign in needed) and how to buy at the counter   |
 | Withdraw | yes     | Asks for a withdrawal, shows the code for the counter, lists requests   |
 
 Sign in is the mobile number and a one time code. Both tokens are kept with Capacitor Preferences, which is private to
 the app but not encrypted; moving them to the device's secure storage is still to do. Starting a plan and asking to
 withdraw carry an idempotency key that is reused until the server gives a definite answer. The key is held in memory, so
 it does not survive closing the app.
+
+### Buying online
+
+The app follows the web flow: `POST /v1/quotes`, then `POST /v1/purchases` with an idempotency key kept for that price,
+then the gateway checkout of the shop's own account, then `POST /v1/purchases/{uuid}/confirm`. The server prices
+everything, and only its answer says a payment counted. A purchase is held in memory, so it survives changing screens
+but not closing the app; a payment made before the app closed is settled by the gateway's webhook and shows in History.
+
+The checkout is the gateway's web script, loaded when the customer pays. It has not been tried on a phone or emulator.
+To try there: UPI apps may not be offered inside the app's web view, bank and card verification pages may need popups or
+redirects, and the back button may leave the app with the checkout open.
 
 The Android back button is not handled: the screens are changed with the buttons at the top.
 

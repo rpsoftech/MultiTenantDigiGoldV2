@@ -29,6 +29,8 @@ func Register(r fiber.Router, s *Service) {
 	g.Post("/staff/login/totp", s.staffLoginTOTP)
 	g.Post("/staff/login/totp/setup", s.staffLoginTOTPSetup)
 	g.Post("/staff/login/totp/confirm", s.staffLoginTOTPConfirm)
+	g.Post("/staff/password/forgot", s.passwordResetRequest)
+	g.Post("/staff/password/reset", s.passwordReset)
 	g.Post("/customer/otp/request", s.otpRequest)
 	g.Post("/customer/otp/verify", s.otpVerify)
 	g.Post("/refresh", s.refresh)

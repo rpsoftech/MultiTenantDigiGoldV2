@@ -78,9 +78,10 @@ func TestClientRefusesToDialInside(t *testing.T) {
 }
 
 func TestClassify(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), time.Nanosecond)
+	// A deadline already in the past ends the context before this returns. With a short timeout and a sleep, a loaded
+	// machine had not always fired the timer yet.
+	ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
 	defer cancel()
-	time.Sleep(time.Millisecond)
 	if got := classify(ctx.Err()); got != errTimeout {
 		t.Errorf("deadline = %s", got)
 	}

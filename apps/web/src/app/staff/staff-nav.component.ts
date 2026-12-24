@@ -31,6 +31,7 @@ export class StaffNavComponent {
     { path: '/admin/transactions', key: 'menu.transactions' },
     { path: '/admin/invoices', key: 'menu.invoices' },
     { path: '/admin/reconciliation', key: 'menu.reconciliation' },
+    { path: '/admin/invoice-settings', key: 'menu.invoiceSettings' },
     { path: '/admin/fraud', key: 'menu.fraud' },
     { path: '/admin/support', key: 'menu.support' },
     { path: '/admin/pricing', key: 'menu.pricing' },

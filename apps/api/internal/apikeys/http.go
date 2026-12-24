@@ -17,11 +17,13 @@ import (
 //	GET    /admin/api-keys         the keys of the tenant (prefix, scopes, status, last use)
 //	POST   /admin/api-keys         make a key: the full key is returned once
 //	DELETE /admin/api-keys/:uuid   revoke
+//
+// A platform user acting as the shop cannot make a key, which would outlive the session.
 func Routes(r fiber.Router, svc *Service, a *auth.Service, log *slog.Logger) {
 	h := handlers{svc: svc, log: log}
 	g := r.Group("/admin/api-keys", a.RequireAuth(), a.RequireRole(auth.RoleOwner))
 	g.Get("", h.list)
-	g.Post("", h.create)
+	g.Post("", auth.RefuseImpersonation, h.create)
 	g.Delete("/:uuid", h.revoke)
 }
 
