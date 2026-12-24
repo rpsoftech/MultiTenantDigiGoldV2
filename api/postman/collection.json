@@ -19497,7 +19497,7 @@
                 "status"
               ]
             },
-            "description": "Activate, suspend or lapse a tenant (god)\n\nTakes effect on the next request. A suspended tenant is closed; a lapsed one is read only and can export until\n`export_until`, which is required for `lapsed` and refused otherwise."
+            "description": "Activate, suspend or lapse a tenant (god)\n\nTakes effect on the next request. A suspended tenant is closed; a lapsed one is read only and can export until\n`export_until`, which is required for `lapsed` and refused otherwise. Its people can still sign in and refresh\ntokens (no new customer is registered), and the owner can create exports and download links up to that IST day."
           },
           "response": [
             {
@@ -19523,7 +19523,7 @@
                     "status"
                   ]
                 },
-                "description": "Activate, suspend or lapse a tenant (god)\n\nTakes effect on the next request. A suspended tenant is closed; a lapsed one is read only and can export until\n`export_until`, which is required for `lapsed` and refused otherwise."
+                "description": "Activate, suspend or lapse a tenant (god)\n\nTakes effect on the next request. A suspended tenant is closed; a lapsed one is read only and can export until\n`export_until`, which is required for `lapsed` and refused otherwise. Its people can still sign in and refresh\ntokens (no new customer is registered), and the owner can create exports and download links up to that IST day."
               },
               "status": "OK",
               "code": 200,
@@ -19559,7 +19559,7 @@
                     "status"
                   ]
                 },
-                "description": "Activate, suspend or lapse a tenant (god)\n\nTakes effect on the next request. A suspended tenant is closed; a lapsed one is read only and can export until\n`export_until`, which is required for `lapsed` and refused otherwise."
+                "description": "Activate, suspend or lapse a tenant (god)\n\nTakes effect on the next request. A suspended tenant is closed; a lapsed one is read only and can export until\n`export_until`, which is required for `lapsed` and refused otherwise. Its people can still sign in and refresh\ntokens (no new customer is registered), and the owner can create exports and download links up to that IST day."
               },
               "status": "Bad Request",
               "code": 400,
@@ -19595,7 +19595,7 @@
                     "status"
                   ]
                 },
-                "description": "Activate, suspend or lapse a tenant (god)\n\nTakes effect on the next request. A suspended tenant is closed; a lapsed one is read only and can export until\n`export_until`, which is required for `lapsed` and refused otherwise."
+                "description": "Activate, suspend or lapse a tenant (god)\n\nTakes effect on the next request. A suspended tenant is closed; a lapsed one is read only and can export until\n`export_until`, which is required for `lapsed` and refused otherwise. Its people can still sign in and refresh\ntokens (no new customer is registered), and the owner can create exports and download links up to that IST day."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -19626,7 +19626,7 @@
                     "status"
                   ]
                 },
-                "description": "Activate, suspend or lapse a tenant (god)\n\nTakes effect on the next request. A suspended tenant is closed; a lapsed one is read only and can export until\n`export_until`, which is required for `lapsed` and refused otherwise."
+                "description": "Activate, suspend or lapse a tenant (god)\n\nTakes effect on the next request. A suspended tenant is closed; a lapsed one is read only and can export until\n`export_until`, which is required for `lapsed` and refused otherwise. Its people can still sign in and refresh\ntokens (no new customer is registered), and the owner can create exports and download links up to that IST day."
               },
               "status": "Forbidden",
               "code": 403,
@@ -19657,7 +19657,7 @@
                     "status"
                   ]
                 },
-                "description": "Activate, suspend or lapse a tenant (god)\n\nTakes effect on the next request. A suspended tenant is closed; a lapsed one is read only and can export until\n`export_until`, which is required for `lapsed` and refused otherwise."
+                "description": "Activate, suspend or lapse a tenant (god)\n\nTakes effect on the next request. A suspended tenant is closed; a lapsed one is read only and can export until\n`export_until`, which is required for `lapsed` and refused otherwise. Its people can still sign in and refresh\ntokens (no new customer is registered), and the owner can create exports and download links up to that IST day."
               },
               "status": "Not Found",
               "code": 404,
