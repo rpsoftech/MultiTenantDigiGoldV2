@@ -152,12 +152,50 @@ under the name it has), runs `pg_restore --list` and restores it into `BACKUP_SC
 `ALERT backup restore test failed` log line and is tried again at the next tick. Without the scratch URL the backups are
 taken but the restore test is off (a warning says so at start).
 
-The scratch database must be a database used only for this, owned by the role in the URL. The worker refuses a scratch URL
-equal to the live one, and it **drops every schema** of the scratch database before each restore, so never point it at
-anything you want to keep. It compares the text of the URLs only: a second address of the live database is not caught.
+The scratch database must be a database used only for this, owned by the role in the URL. The worker **drops every
+schema** of it before each restore, so never point it at anything you want to keep. It will not empty the live database:
 
-To restore by hand: read the object, open it with the master keys (`backup.OpenBlob`, aad `backup:backup:platform:<key>`),
-write the bytes to a file and run `pg_restore --dbname <new database> file`.
+- At start it refuses a scratch URL with the same text as `DATABASE_URL` or `BACKUP_DATABASE_URL`.
+- Before every drop it asks the server: it takes an advisory lock through each of those two URLs and tries it on the
+  scratch connection. Another host name, address, login or parameter for the same database is caught.
+- When it cannot tell (a live URL cannot be connected), nothing is dropped and the test fails with an `ALERT`.
+- The scratch URL must name the server and database before the `?`: `host`, `hostaddr`, `port`, `dbname` and `service`
+  parameters are refused.
+
+This protects the database of the api and of the backups only. Any other database named there is emptied.
+
+### Restore by hand
+
+The dump holds the rights of `digigold_app` (who may read and write what), but not the roles themselves: roles belong
+to the Postgres server, not to one database.
+
+1. Read the object and open it with the master keys (`backup.OpenBlob`, aad `backup:backup:platform:<key>`), and write
+   the bytes to a file.
+2. On a new server, first create the roles. The owner must have **the same name as before** (the user of `DATABASE_URL`),
+   because the default rights of later tables are stored under it:
+
+   ```sql
+   CREATE ROLE digigold_app NOLOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT;
+   ```
+
+3. Create an empty database and restore into it as that owner:
+   `pg_restore --dbname <new database> --no-owner --exit-on-error file`. Do not add `--no-privileges`.
+4. Run the migrations, then start the api with `DATABASE_ROLE=digigold_app`. A login that is not a superuser also needs
+   `GRANT digigold_app TO <login>`.
+
+**A backup taken before the rights were kept in the dump** restores without them, and the api answers
+`permission denied`. The migrations count as applied, so they do not give the rights again. Copy them from a database
+that the migrations have just built:
+
+```sh
+createdb rights_reference            # then run the migrations against it
+pg_dump --schema-only --no-owner rights_reference | grep -E '^(GRANT|REVOKE|ALTER DEFAULT PRIVILEGES) ' > rights.sql
+psql --dbname <restored database> -f rights.sql
+dropdb rights_reference
+```
+
+Run this after step 3 and before step 4, with the migrations of the release the backup was taken from. A line about a
+table the backup does not have yet fails on its own and can be ignored.
 
 ## Tenant exports (`export.run`)
 
