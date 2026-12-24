@@ -56,6 +56,11 @@ test("every route registered by the server is in the spec", () => {
   for (const m of authSrc.matchAll(/\b(?:g|authed)\.(Get|Post|Put|Patch|Delete)\("([^"]+)"/g)) {
     routes.add(`${m[1].toLowerCase()} /v1/auth${m[2].replace(/:(\w+)/g, "{$1}")}`);
   }
+  // The auth package also mounts the customer profile, on a group g under /profile.
+  const profileSrc = readFileSync(join(apiDir, "..", "apps", "api", "internal", "auth", "profile.go"), "utf8");
+  for (const m of profileSrc.matchAll(/\bg\.(Get|Post|Put|Patch|Delete)\("([^"]*)"/g)) {
+    routes.add(`${m[1].toLowerCase()} /v1/profile${m[2]}`);
+  }
   // Counter credits, withdrawals, KYC and provider credentials mount a group named g under their own prefix.
   for (const [file, prefix] of [["counter", "/v1/counter/credits"], ["withdrawal", "/v1/withdrawals"], ["kyc", "/v1/kyc"], ["tenantconfig", "/v1/admin/provider-configs"], ["purchase", "/v1/purchases"], ["recon", "/v1/admin/reconciliation"]]) {
     const src2 = readFileSync(join(apiDir, "..", "apps", "api", "internal", file, "http.go"), "utf8");

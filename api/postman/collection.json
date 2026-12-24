@@ -9665,6 +9665,273 @@
       ]
     },
     {
+      "name": "Profile",
+      "description": "The signed in customer's own name, address and email. Invoices name the buyer with them.",
+      "item": [
+        {
+          "name": "Your name, address and email (customer)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "profile"
+              ]
+            },
+            "description": "Your name, address and email (customer)\n\nValues you have not given are empty strings."
+          },
+          "response": [
+            {
+              "name": "200 Your profile.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/profile",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "profile"
+                  ]
+                },
+                "description": "Your name, address and email (customer)\n\nValues you have not given are empty strings."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/profile",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "profile"
+                  ]
+                },
+                "description": "Your name, address and email (customer)\n\nValues you have not given are empty strings."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/profile",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "profile"
+                  ]
+                },
+                "description": "Your name, address and email (customer)\n\nValues you have not given are empty strings."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "Save your name, address and email (customer)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "profile"
+              ]
+            },
+            "description": "Save your name, address and email (customer)\n\nReplaces the whole profile: a value you leave out is cleared. Spaces and line breaks are collapsed. `first_name`\nis required. Invoices issued from now on use these values; invoices already issued do not change."
+          },
+          "response": [
+            {
+              "name": "200 The profile as saved.",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/profile",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "profile"
+                  ]
+                },
+                "description": "Save your name, address and email (customer)\n\nReplaces the whole profile: a value you leave out is cleared. Spaces and line breaks are collapsed. `first_name`\nis required. Invoices issued from now on use these values; invoices already issued do not change."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 A missing first name, a value that is too long or an email that is not one (`bad_request`), or a body that is not JSON (`bad_body`).",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/profile",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "profile"
+                  ]
+                },
+                "description": "Save your name, address and email (customer)\n\nReplaces the whole profile: a value you leave out is cleared. Spaces and line breaks are collapsed. `first_name`\nis required. Invoices issued from now on use these values; invoices already issued do not change."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/profile",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "profile"
+                  ]
+                },
+                "description": "Save your name, address and email (customer)\n\nReplaces the whole profile: a value you leave out is cleared. Spaces and line breaks are collapsed. `first_name`\nis required. Invoices issued from now on use these values; invoices already issued do not change."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/profile",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "profile"
+                  ]
+                },
+                "description": "Save your name, address and email (customer)\n\nReplaces the whole profile: a value you leave out is cleared. Spaces and line breaks are collapsed. `first_name`\nis required. Invoices issued from now on use these values; invoices already issued do not change."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "KYC",
       "description": "Customer verification. Only masked values are stored; the full PAN is never kept.",
       "item": [
@@ -25344,6 +25611,39 @@
               "header": [],
               "body": "",
               "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "409 You have not given your name yet (`profile_incomplete`). Save it with `PUT /v1/profile` and ask again. No number is used up.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/invoices",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "invoices"
+                  ]
+                },
+                "description": "Issue the GST invoice of one of your purchases (customer)\n\nMakes the tax invoice of a completed purchase (online, counter or SIP). The server works out the tax from the amount\npaid: the price includes GST, so the taxable value is the amount divided by one plus the rate, rounded half up, and the\ntax is the rest, shared between CGST and SGST. Numbers run without gaps for each shop and financial year (1 April to\n31 March, India time), for example `SHA/2627/000012`.\n\nNo `Idempotency-Key` is needed: a purchase has one invoice, so asking again returns the first one (`200`) and takes no\nnew number. A purchase that the ledger reversed, a withdrawal and another customer's purchase have no invoice."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
             },
             {
               "name": "422 The shop has not saved its invoice details (`invoice_not_configured`), or the transaction has no invoice (`not_invoiceable`).",

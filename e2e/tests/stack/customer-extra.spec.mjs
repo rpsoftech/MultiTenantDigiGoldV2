@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { checkScreen } from '../../lib/a11y.mjs';
-import { call, clearRateLimits, codeFrom, newPhone, signInCustomer } from '../../lib/api.mjs';
+import { call, clearRateLimits, codeFrom, creditAtCounter, newPhone, signInCustomer } from '../../lib/api.mjs';
+import { sql } from '../../lib/owner.mjs';
 import { backdatePurchase, ensureInvoiceDetails, publishTerms, richCustomer, useSessions } from '../../lib/screens.mjs';
 import { expect, signInStaff, test } from '../../lib/staff.mjs';
 
@@ -15,6 +16,7 @@ async function asNewCustomer(page) {
 
 for (const [path, heading] of [
   ['/kyc', 'KYC'],
+  ['/profile', 'Profile'],
   ['/invoices', 'Invoices and statements'],
   ['/support', 'Support'],
 ]) {
@@ -80,6 +82,34 @@ test('kyc: verified meanwhile, and a shop without a KYC provider', async ({ page
   await page.reload();
   await expect(page.getByRole('alert')).toHaveText('KYC is not available at this shop yet.');
   await checkScreen(page, 'kyc: not available');
+});
+
+test('profile: a name is asked for before an invoice, and then saved', async ({ page }) => {
+  await ensureInvoiceDetails();
+  const customer = await signInCustomer();
+  await creditAtCounter(customer, 100_000);
+  const transaction = sql(`SELECT t.uuid FROM transactions t JOIN customers c ON c.id = t.customer_id
+    WHERE c.uuid = '${customer.tokens.subject.uuid}'`);
+  await useSessions(page, { customer });
+  await page.goto('/invoices');
+  await page.getByLabel('Purchase transaction id').fill(transaction);
+  await page.locator('.issue-invoice button').click();
+  await expect(page.getByRole('alert')).toHaveText('Add your name in your profile first, then get the invoice.');
+  await checkScreen(page, 'invoices: no name');
+
+  await page.goto('/profile');
+  const name = page.getByLabel('First name');
+  await expect(name).toHaveValue('');
+  await checkScreen(page, 'profile: empty');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Enter your first name.');
+  await checkScreen(page, 'profile: no name');
+  await name.fill('Asha');
+  await page.getByLabel('Address').fill('12 Lake Road, Pune 411001');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('status')).toHaveText('Saved.');
+  await page.reload();
+  await expect(name).toHaveValue('Asha');
 });
 
 test('invoices: issue one, read it, download it, and a statement of last month', async ({ page }) => {

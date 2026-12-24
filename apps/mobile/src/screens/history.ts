@@ -22,6 +22,7 @@ interface Invoice {
 
 const REFUSALS: Record<string, string> = {
   not_invoiceable: 'error.notInvoiceable',
+  profile_incomplete: 'error.profileIncomplete',
   invoice_not_configured: 'error.invoiceNotConfigured',
 };
 

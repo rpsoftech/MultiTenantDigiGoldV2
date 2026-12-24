@@ -15,6 +15,7 @@ const KEYS = {
   not_found: 'error.notFoundHere',
   invoice_not_configured: 'error.invoiceNotConfigured',
   not_invoiceable: 'error.notInvoiceable',
+  profile_incomplete: 'error.profileIncomplete',
   month_not_ended: 'error.monthNotEnded',
   links_unavailable: 'error.linksUnavailable',
 };
