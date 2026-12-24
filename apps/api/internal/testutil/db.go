@@ -62,10 +62,17 @@ func NewDB(t testing.TB) *DB {
 		admin.Close()
 		t.Fatalf("create database: %v", err)
 	}
+	// Registered before anything else can fail, so no failure leaves the database behind. Cleanups run last in first
+	// out: the pools opened below are closed before the drop.
+	t.Cleanup(func() {
+		cctx, c := context.WithTimeout(context.Background(), 30*time.Second)
+		defer c()
+		_, _ = admin.Exec(cctx, fmt.Sprintf("DROP DATABASE IF EXISTS %s WITH (FORCE)", name))
+		admin.Close()
+	})
 	// A throwaway database has nothing to keep through a server crash, so commits do not wait for the disk. Readers
 	// see the same as before.
 	if _, err := admin.Exec(ctx, "ALTER DATABASE "+name+" SET synchronous_commit = off"); err != nil {
-		admin.Close()
 		t.Fatalf("configure database: %v", err)
 	}
 	u, err := url.Parse(base)
@@ -79,19 +86,13 @@ func NewDB(t testing.TB) *DB {
 	if err != nil {
 		t.Fatalf("connect test db: %v", err)
 	}
+	t.Cleanup(owner.Close)
 	app, err := db.Connect(ctx, testURL, "digigold_app")
 	if err != nil {
 		t.Fatalf("connect app role: %v", err)
 	}
 
-	t.Cleanup(func() {
-		app.Close()
-		owner.Close()
-		cctx, c := context.WithTimeout(context.Background(), 30*time.Second)
-		defer c()
-		_, _ = admin.Exec(cctx, fmt.Sprintf("DROP DATABASE IF EXISTS %s WITH (FORCE)", name))
-		admin.Close()
-	})
+	t.Cleanup(app.Close)
 	return &DB{Admin: owner.Raw(), App: app, URL: testURL}
 }
 
