@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { compose, ENV_FILE, OWNER_EMAIL, OWNER_PASSWORD, RATE_PAISE_G, SHOP_HOST, SHOP_NAME, STATE_DIR } from './lib/compose.mjs';
 
-const SERVICES = ['postgres', 'redis', 'api', 'worker', 'web', 'caddy'];
+const SERVICES = ['postgres', 'redis', 'api', 'worker', 'web', 'caddy', 'gateway'];
 
 function writeEnv() {
   if (existsSync(ENV_FILE)) return;
