@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/apikeys/apikeysdb"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/audit"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenancy"
 )
@@ -85,6 +86,9 @@ func (s *Service) log() *slog.Logger {
 // Create makes a key for the current tenant. The secret is in the return value and nowhere else: it is not stored,
 // logged or audited. Hand it to the caller once.
 func (s *Service) Create(ctx context.Context, a Actor, name string, scopes []string) (Info, Secret, error) {
+	if err := auth.CheckNotImpersonating(ctx); err != nil {
+		return Info{}, "", err
+	}
 	tenantID, ok := db.TenantID(ctx)
 	if !ok {
 		return Info{}, "", db.ErrNoTenant

@@ -10312,7 +10312,7 @@
                 }
               ]
             },
-            "description": "Set or rotate the credentials of a kind (owner)\n\nStores the tenant's own credentials for a kind: `payment`, `whatsapp`, `sms`, `email`, `erp` or `vendor`. A second call for the\nsame kind rotates them. The fields are checked against the provider (unknown fields are refused, `*_url` fields must\nbe public https addresses), encrypted with the platform master key and written with an audit entry. The values are\nwrite-only: no endpoint returns them.\n\nProviders today: `whatsapp` takes `whatsapp_cloud` (`phone_number_id`, `access_token`, `app_secret`) or\n`whatsapp_gateway` (`base_url`, `token`); `email` takes `smtp` (`host`, `from`, optional `port`, `username`,\n`password`); `payment` takes `razorpay` (`key_id`, `key_secret`, optional `webhook_secret`); `erp` takes `jwelly`\n(`base_url`, `api_key`); `vendor` takes `vendor_platform` (`key_id`, `secret`), the shop's key at the vendor platform,\nwhich dynamic price sales are bought with.\n\nMessaging kinds (`whatsapp`, `sms`, `email`) fall back to the platform default tenant's configuration when the tenant\nhas none. `payment`, `erp` and `vendor` never fall back: a tenant without its own gateway cannot take online payments."
+            "description": "Set or rotate the credentials of a kind (owner)\n\nStores the tenant's own credentials for a kind: `payment`, `whatsapp`, `sms`, `email`, `erp` or `vendor`. A second call for the\nsame kind rotates them. The fields are checked against the provider (unknown fields are refused, `*_url` fields must\nbe public https addresses), encrypted with the platform master key and written with an audit entry. The values are\nwrite-only: no endpoint returns them.\n\nProviders today: `whatsapp` takes `whatsapp_cloud` (`phone_number_id`, `access_token`, `app_secret`) or\n`whatsapp_gateway` (`base_url`, `token`); `email` takes `smtp` (`host`, `from`, optional `port`, `username`,\n`password`); `payment` takes `razorpay` (`key_id`, `key_secret`, optional `webhook_secret`); `erp` takes `jwelly`\n(`base_url`, `api_key`); `vendor` takes `vendor_platform` (`key_id`, `secret`), the shop's key at the vendor platform,\nwhich dynamic price sales are bought with.\n\nMessaging kinds (`whatsapp`, `sms`, `email`) fall back to the platform default tenant's configuration when the tenant\nhas none. `payment`, `erp` and `vendor` never fall back: a tenant without its own gateway cannot take online payments.\n\nA platform user acting as the shop (impersonation) is refused with 403."
           },
           "response": [
             {
@@ -10344,7 +10344,7 @@
                     }
                   ]
                 },
-                "description": "Set or rotate the credentials of a kind (owner)\n\nStores the tenant's own credentials for a kind: `payment`, `whatsapp`, `sms`, `email`, `erp` or `vendor`. A second call for the\nsame kind rotates them. The fields are checked against the provider (unknown fields are refused, `*_url` fields must\nbe public https addresses), encrypted with the platform master key and written with an audit entry. The values are\nwrite-only: no endpoint returns them.\n\nProviders today: `whatsapp` takes `whatsapp_cloud` (`phone_number_id`, `access_token`, `app_secret`) or\n`whatsapp_gateway` (`base_url`, `token`); `email` takes `smtp` (`host`, `from`, optional `port`, `username`,\n`password`); `payment` takes `razorpay` (`key_id`, `key_secret`, optional `webhook_secret`); `erp` takes `jwelly`\n(`base_url`, `api_key`); `vendor` takes `vendor_platform` (`key_id`, `secret`), the shop's key at the vendor platform,\nwhich dynamic price sales are bought with.\n\nMessaging kinds (`whatsapp`, `sms`, `email`) fall back to the platform default tenant's configuration when the tenant\nhas none. `payment`, `erp` and `vendor` never fall back: a tenant without its own gateway cannot take online payments."
+                "description": "Set or rotate the credentials of a kind (owner)\n\nStores the tenant's own credentials for a kind: `payment`, `whatsapp`, `sms`, `email`, `erp` or `vendor`. A second call for the\nsame kind rotates them. The fields are checked against the provider (unknown fields are refused, `*_url` fields must\nbe public https addresses), encrypted with the platform master key and written with an audit entry. The values are\nwrite-only: no endpoint returns them.\n\nProviders today: `whatsapp` takes `whatsapp_cloud` (`phone_number_id`, `access_token`, `app_secret`) or\n`whatsapp_gateway` (`base_url`, `token`); `email` takes `smtp` (`host`, `from`, optional `port`, `username`,\n`password`); `payment` takes `razorpay` (`key_id`, `key_secret`, optional `webhook_secret`); `erp` takes `jwelly`\n(`base_url`, `api_key`); `vendor` takes `vendor_platform` (`key_id`, `secret`), the shop's key at the vendor platform,\nwhich dynamic price sales are bought with.\n\nMessaging kinds (`whatsapp`, `sms`, `email`) fall back to the platform default tenant's configuration when the tenant\nhas none. `payment`, `erp` and `vendor` never fall back: a tenant without its own gateway cannot take online payments.\n\nA platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "OK",
               "code": 200,
@@ -10386,7 +10386,7 @@
                     }
                   ]
                 },
-                "description": "Set or rotate the credentials of a kind (owner)\n\nStores the tenant's own credentials for a kind: `payment`, `whatsapp`, `sms`, `email`, `erp` or `vendor`. A second call for the\nsame kind rotates them. The fields are checked against the provider (unknown fields are refused, `*_url` fields must\nbe public https addresses), encrypted with the platform master key and written with an audit entry. The values are\nwrite-only: no endpoint returns them.\n\nProviders today: `whatsapp` takes `whatsapp_cloud` (`phone_number_id`, `access_token`, `app_secret`) or\n`whatsapp_gateway` (`base_url`, `token`); `email` takes `smtp` (`host`, `from`, optional `port`, `username`,\n`password`); `payment` takes `razorpay` (`key_id`, `key_secret`, optional `webhook_secret`); `erp` takes `jwelly`\n(`base_url`, `api_key`); `vendor` takes `vendor_platform` (`key_id`, `secret`), the shop's key at the vendor platform,\nwhich dynamic price sales are bought with.\n\nMessaging kinds (`whatsapp`, `sms`, `email`) fall back to the platform default tenant's configuration when the tenant\nhas none. `payment`, `erp` and `vendor` never fall back: a tenant without its own gateway cannot take online payments."
+                "description": "Set or rotate the credentials of a kind (owner)\n\nStores the tenant's own credentials for a kind: `payment`, `whatsapp`, `sms`, `email`, `erp` or `vendor`. A second call for the\nsame kind rotates them. The fields are checked against the provider (unknown fields are refused, `*_url` fields must\nbe public https addresses), encrypted with the platform master key and written with an audit entry. The values are\nwrite-only: no endpoint returns them.\n\nProviders today: `whatsapp` takes `whatsapp_cloud` (`phone_number_id`, `access_token`, `app_secret`) or\n`whatsapp_gateway` (`base_url`, `token`); `email` takes `smtp` (`host`, `from`, optional `port`, `username`,\n`password`); `payment` takes `razorpay` (`key_id`, `key_secret`, optional `webhook_secret`); `erp` takes `jwelly`\n(`base_url`, `api_key`); `vendor` takes `vendor_platform` (`key_id`, `secret`), the shop's key at the vendor platform,\nwhich dynamic price sales are bought with.\n\nMessaging kinds (`whatsapp`, `sms`, `email`) fall back to the platform default tenant's configuration when the tenant\nhas none. `payment`, `erp` and `vendor` never fall back: a tenant without its own gateway cannot take online payments.\n\nA platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Bad Request",
               "code": 400,
@@ -10428,7 +10428,7 @@
                     }
                   ]
                 },
-                "description": "Set or rotate the credentials of a kind (owner)\n\nStores the tenant's own credentials for a kind: `payment`, `whatsapp`, `sms`, `email`, `erp` or `vendor`. A second call for the\nsame kind rotates them. The fields are checked against the provider (unknown fields are refused, `*_url` fields must\nbe public https addresses), encrypted with the platform master key and written with an audit entry. The values are\nwrite-only: no endpoint returns them.\n\nProviders today: `whatsapp` takes `whatsapp_cloud` (`phone_number_id`, `access_token`, `app_secret`) or\n`whatsapp_gateway` (`base_url`, `token`); `email` takes `smtp` (`host`, `from`, optional `port`, `username`,\n`password`); `payment` takes `razorpay` (`key_id`, `key_secret`, optional `webhook_secret`); `erp` takes `jwelly`\n(`base_url`, `api_key`); `vendor` takes `vendor_platform` (`key_id`, `secret`), the shop's key at the vendor platform,\nwhich dynamic price sales are bought with.\n\nMessaging kinds (`whatsapp`, `sms`, `email`) fall back to the platform default tenant's configuration when the tenant\nhas none. `payment`, `erp` and `vendor` never fall back: a tenant without its own gateway cannot take online payments."
+                "description": "Set or rotate the credentials of a kind (owner)\n\nStores the tenant's own credentials for a kind: `payment`, `whatsapp`, `sms`, `email`, `erp` or `vendor`. A second call for the\nsame kind rotates them. The fields are checked against the provider (unknown fields are refused, `*_url` fields must\nbe public https addresses), encrypted with the platform master key and written with an audit entry. The values are\nwrite-only: no endpoint returns them.\n\nProviders today: `whatsapp` takes `whatsapp_cloud` (`phone_number_id`, `access_token`, `app_secret`) or\n`whatsapp_gateway` (`base_url`, `token`); `email` takes `smtp` (`host`, `from`, optional `port`, `username`,\n`password`); `payment` takes `razorpay` (`key_id`, `key_secret`, optional `webhook_secret`); `erp` takes `jwelly`\n(`base_url`, `api_key`); `vendor` takes `vendor_platform` (`key_id`, `secret`), the shop's key at the vendor platform,\nwhich dynamic price sales are bought with.\n\nMessaging kinds (`whatsapp`, `sms`, `email`) fall back to the platform default tenant's configuration when the tenant\nhas none. `payment`, `erp` and `vendor` never fall back: a tenant without its own gateway cannot take online payments.\n\nA platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -10465,7 +10465,7 @@
                     }
                   ]
                 },
-                "description": "Set or rotate the credentials of a kind (owner)\n\nStores the tenant's own credentials for a kind: `payment`, `whatsapp`, `sms`, `email`, `erp` or `vendor`. A second call for the\nsame kind rotates them. The fields are checked against the provider (unknown fields are refused, `*_url` fields must\nbe public https addresses), encrypted with the platform master key and written with an audit entry. The values are\nwrite-only: no endpoint returns them.\n\nProviders today: `whatsapp` takes `whatsapp_cloud` (`phone_number_id`, `access_token`, `app_secret`) or\n`whatsapp_gateway` (`base_url`, `token`); `email` takes `smtp` (`host`, `from`, optional `port`, `username`,\n`password`); `payment` takes `razorpay` (`key_id`, `key_secret`, optional `webhook_secret`); `erp` takes `jwelly`\n(`base_url`, `api_key`); `vendor` takes `vendor_platform` (`key_id`, `secret`), the shop's key at the vendor platform,\nwhich dynamic price sales are bought with.\n\nMessaging kinds (`whatsapp`, `sms`, `email`) fall back to the platform default tenant's configuration when the tenant\nhas none. `payment`, `erp` and `vendor` never fall back: a tenant without its own gateway cannot take online payments."
+                "description": "Set or rotate the credentials of a kind (owner)\n\nStores the tenant's own credentials for a kind: `payment`, `whatsapp`, `sms`, `email`, `erp` or `vendor`. A second call for the\nsame kind rotates them. The fields are checked against the provider (unknown fields are refused, `*_url` fields must\nbe public https addresses), encrypted with the platform master key and written with an audit entry. The values are\nwrite-only: no endpoint returns them.\n\nProviders today: `whatsapp` takes `whatsapp_cloud` (`phone_number_id`, `access_token`, `app_secret`) or\n`whatsapp_gateway` (`base_url`, `token`); `email` takes `smtp` (`host`, `from`, optional `port`, `username`,\n`password`); `payment` takes `razorpay` (`key_id`, `key_secret`, optional `webhook_secret`); `erp` takes `jwelly`\n(`base_url`, `api_key`); `vendor` takes `vendor_platform` (`key_id`, `secret`), the shop's key at the vendor platform,\nwhich dynamic price sales are bought with.\n\nMessaging kinds (`whatsapp`, `sms`, `email`) fall back to the platform default tenant's configuration when the tenant\nhas none. `payment`, `erp` and `vendor` never fall back: a tenant without its own gateway cannot take online payments.\n\nA platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Forbidden",
               "code": 403,
@@ -10502,7 +10502,7 @@
                     }
                   ]
                 },
-                "description": "Set or rotate the credentials of a kind (owner)\n\nStores the tenant's own credentials for a kind: `payment`, `whatsapp`, `sms`, `email`, `erp` or `vendor`. A second call for the\nsame kind rotates them. The fields are checked against the provider (unknown fields are refused, `*_url` fields must\nbe public https addresses), encrypted with the platform master key and written with an audit entry. The values are\nwrite-only: no endpoint returns them.\n\nProviders today: `whatsapp` takes `whatsapp_cloud` (`phone_number_id`, `access_token`, `app_secret`) or\n`whatsapp_gateway` (`base_url`, `token`); `email` takes `smtp` (`host`, `from`, optional `port`, `username`,\n`password`); `payment` takes `razorpay` (`key_id`, `key_secret`, optional `webhook_secret`); `erp` takes `jwelly`\n(`base_url`, `api_key`); `vendor` takes `vendor_platform` (`key_id`, `secret`), the shop's key at the vendor platform,\nwhich dynamic price sales are bought with.\n\nMessaging kinds (`whatsapp`, `sms`, `email`) fall back to the platform default tenant's configuration when the tenant\nhas none. `payment`, `erp` and `vendor` never fall back: a tenant without its own gateway cannot take online payments."
+                "description": "Set or rotate the credentials of a kind (owner)\n\nStores the tenant's own credentials for a kind: `payment`, `whatsapp`, `sms`, `email`, `erp` or `vendor`. A second call for the\nsame kind rotates them. The fields are checked against the provider (unknown fields are refused, `*_url` fields must\nbe public https addresses), encrypted with the platform master key and written with an audit entry. The values are\nwrite-only: no endpoint returns them.\n\nProviders today: `whatsapp` takes `whatsapp_cloud` (`phone_number_id`, `access_token`, `app_secret`) or\n`whatsapp_gateway` (`base_url`, `token`); `email` takes `smtp` (`host`, `from`, optional `port`, `username`,\n`password`); `payment` takes `razorpay` (`key_id`, `key_secret`, optional `webhook_secret`); `erp` takes `jwelly`\n(`base_url`, `api_key`); `vendor` takes `vendor_platform` (`key_id`, `secret`), the shop's key at the vendor platform,\nwhich dynamic price sales are bought with.\n\nMessaging kinds (`whatsapp`, `sms`, `email`) fall back to the platform default tenant's configuration when the tenant\nhas none. `payment`, `erp` and `vendor` never fall back: a tenant without its own gateway cannot take online payments.\n\nA platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Not Found",
               "code": 404,
@@ -10854,7 +10854,7 @@
                 "api-keys"
               ]
             },
-            "description": "Make an API key (owner)\n\nReturns the full key **once**, in `key`. Only its SHA-256 hash and the public prefix are stored, so a lost key cannot be\nrecovered: revoke it and make another. The answer is not cacheable. Send the key as `Authorization: Bearer <key>` (or\n`X-API-Key`) to the routes under `/integration/v1`."
+            "description": "Make an API key (owner)\n\nReturns the full key **once**, in `key`. Only its SHA-256 hash and the public prefix are stored, so a lost key cannot be\nrecovered: revoke it and make another. The answer is not cacheable. Send the key as `Authorization: Bearer <key>` (or\n`X-API-Key`) to the routes under `/integration/v1`.\n\nA platform user acting as the shop (impersonation) is refused with 403."
           },
           "response": [
             {
@@ -10878,7 +10878,7 @@
                     "api-keys"
                   ]
                 },
-                "description": "Make an API key (owner)\n\nReturns the full key **once**, in `key`. Only its SHA-256 hash and the public prefix are stored, so a lost key cannot be\nrecovered: revoke it and make another. The answer is not cacheable. Send the key as `Authorization: Bearer <key>` (or\n`X-API-Key`) to the routes under `/integration/v1`."
+                "description": "Make an API key (owner)\n\nReturns the full key **once**, in `key`. Only its SHA-256 hash and the public prefix are stored, so a lost key cannot be\nrecovered: revoke it and make another. The answer is not cacheable. Send the key as `Authorization: Bearer <key>` (or\n`X-API-Key`) to the routes under `/integration/v1`.\n\nA platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Created",
               "code": 201,
@@ -10912,7 +10912,7 @@
                     "api-keys"
                   ]
                 },
-                "description": "Make an API key (owner)\n\nReturns the full key **once**, in `key`. Only its SHA-256 hash and the public prefix are stored, so a lost key cannot be\nrecovered: revoke it and make another. The answer is not cacheable. Send the key as `Authorization: Bearer <key>` (or\n`X-API-Key`) to the routes under `/integration/v1`."
+                "description": "Make an API key (owner)\n\nReturns the full key **once**, in `key`. Only its SHA-256 hash and the public prefix are stored, so a lost key cannot be\nrecovered: revoke it and make another. The answer is not cacheable. Send the key as `Authorization: Bearer <key>` (or\n`X-API-Key`) to the routes under `/integration/v1`.\n\nA platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Bad Request",
               "code": 400,
@@ -10946,7 +10946,7 @@
                     "api-keys"
                   ]
                 },
-                "description": "Make an API key (owner)\n\nReturns the full key **once**, in `key`. Only its SHA-256 hash and the public prefix are stored, so a lost key cannot be\nrecovered: revoke it and make another. The answer is not cacheable. Send the key as `Authorization: Bearer <key>` (or\n`X-API-Key`) to the routes under `/integration/v1`."
+                "description": "Make an API key (owner)\n\nReturns the full key **once**, in `key`. Only its SHA-256 hash and the public prefix are stored, so a lost key cannot be\nrecovered: revoke it and make another. The answer is not cacheable. Send the key as `Authorization: Bearer <key>` (or\n`X-API-Key`) to the routes under `/integration/v1`.\n\nA platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -10975,7 +10975,7 @@
                     "api-keys"
                   ]
                 },
-                "description": "Make an API key (owner)\n\nReturns the full key **once**, in `key`. Only its SHA-256 hash and the public prefix are stored, so a lost key cannot be\nrecovered: revoke it and make another. The answer is not cacheable. Send the key as `Authorization: Bearer <key>` (or\n`X-API-Key`) to the routes under `/integration/v1`."
+                "description": "Make an API key (owner)\n\nReturns the full key **once**, in `key`. Only its SHA-256 hash and the public prefix are stored, so a lost key cannot be\nrecovered: revoke it and make another. The answer is not cacheable. Send the key as `Authorization: Bearer <key>` (or\n`X-API-Key`) to the routes under `/integration/v1`.\n\nA platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Forbidden",
               "code": 403,
@@ -11791,7 +11791,7 @@
                 "webhooks"
               ]
             },
-            "description": "Register a webhook endpoint (owner)\n\nThe address must be https, a public host, without credentials, a query string or a fragment: the signature proves the\nsender, so no secret needs to travel in the address. At most 20 endpoints per tenant. The signing secret is returned\n**once**, in `secret`, and stored sealed with the platform master key. `event_types` empty means every subscribable\ntype. The answer is not cacheable. See docs/webhooks.md for the delivery format and how to verify a signature."
+            "description": "Register a webhook endpoint (owner)\n\nThe address must be https, a public host, without credentials, a query string or a fragment: the signature proves the\nsender, so no secret needs to travel in the address. At most 20 endpoints per tenant. The signing secret is returned\n**once**, in `secret`, and stored sealed with the platform master key. `event_types` empty means every subscribable\ntype. The answer is not cacheable. See docs/webhooks.md for the delivery format and how to verify a signature.\n\nA platform user acting as the shop (impersonation) is refused with 403."
           },
           "response": [
             {
@@ -11815,7 +11815,7 @@
                     "webhooks"
                   ]
                 },
-                "description": "Register a webhook endpoint (owner)\n\nThe address must be https, a public host, without credentials, a query string or a fragment: the signature proves the\nsender, so no secret needs to travel in the address. At most 20 endpoints per tenant. The signing secret is returned\n**once**, in `secret`, and stored sealed with the platform master key. `event_types` empty means every subscribable\ntype. The answer is not cacheable. See docs/webhooks.md for the delivery format and how to verify a signature."
+                "description": "Register a webhook endpoint (owner)\n\nThe address must be https, a public host, without credentials, a query string or a fragment: the signature proves the\nsender, so no secret needs to travel in the address. At most 20 endpoints per tenant. The signing secret is returned\n**once**, in `secret`, and stored sealed with the platform master key. `event_types` empty means every subscribable\ntype. The answer is not cacheable. See docs/webhooks.md for the delivery format and how to verify a signature.\n\nA platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Created",
               "code": 201,
@@ -11849,7 +11849,7 @@
                     "webhooks"
                   ]
                 },
-                "description": "Register a webhook endpoint (owner)\n\nThe address must be https, a public host, without credentials, a query string or a fragment: the signature proves the\nsender, so no secret needs to travel in the address. At most 20 endpoints per tenant. The signing secret is returned\n**once**, in `secret`, and stored sealed with the platform master key. `event_types` empty means every subscribable\ntype. The answer is not cacheable. See docs/webhooks.md for the delivery format and how to verify a signature."
+                "description": "Register a webhook endpoint (owner)\n\nThe address must be https, a public host, without credentials, a query string or a fragment: the signature proves the\nsender, so no secret needs to travel in the address. At most 20 endpoints per tenant. The signing secret is returned\n**once**, in `secret`, and stored sealed with the platform master key. `event_types` empty means every subscribable\ntype. The answer is not cacheable. See docs/webhooks.md for the delivery format and how to verify a signature.\n\nA platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Bad Request",
               "code": 400,
@@ -11883,7 +11883,7 @@
                     "webhooks"
                   ]
                 },
-                "description": "Register a webhook endpoint (owner)\n\nThe address must be https, a public host, without credentials, a query string or a fragment: the signature proves the\nsender, so no secret needs to travel in the address. At most 20 endpoints per tenant. The signing secret is returned\n**once**, in `secret`, and stored sealed with the platform master key. `event_types` empty means every subscribable\ntype. The answer is not cacheable. See docs/webhooks.md for the delivery format and how to verify a signature."
+                "description": "Register a webhook endpoint (owner)\n\nThe address must be https, a public host, without credentials, a query string or a fragment: the signature proves the\nsender, so no secret needs to travel in the address. At most 20 endpoints per tenant. The signing secret is returned\n**once**, in `secret`, and stored sealed with the platform master key. `event_types` empty means every subscribable\ntype. The answer is not cacheable. See docs/webhooks.md for the delivery format and how to verify a signature.\n\nA platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -11912,7 +11912,7 @@
                     "webhooks"
                   ]
                 },
-                "description": "Register a webhook endpoint (owner)\n\nThe address must be https, a public host, without credentials, a query string or a fragment: the signature proves the\nsender, so no secret needs to travel in the address. At most 20 endpoints per tenant. The signing secret is returned\n**once**, in `secret`, and stored sealed with the platform master key. `event_types` empty means every subscribable\ntype. The answer is not cacheable. See docs/webhooks.md for the delivery format and how to verify a signature."
+                "description": "Register a webhook endpoint (owner)\n\nThe address must be https, a public host, without credentials, a query string or a fragment: the signature proves the\nsender, so no secret needs to travel in the address. At most 20 endpoints per tenant. The signing secret is returned\n**once**, in `secret`, and stored sealed with the platform master key. `event_types` empty means every subscribable\ntype. The answer is not cacheable. See docs/webhooks.md for the delivery format and how to verify a signature.\n\nA platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Forbidden",
               "code": 403,
@@ -11941,7 +11941,7 @@
                     "webhooks"
                   ]
                 },
-                "description": "Register a webhook endpoint (owner)\n\nThe address must be https, a public host, without credentials, a query string or a fragment: the signature proves the\nsender, so no secret needs to travel in the address. At most 20 endpoints per tenant. The signing secret is returned\n**once**, in `secret`, and stored sealed with the platform master key. `event_types` empty means every subscribable\ntype. The answer is not cacheable. See docs/webhooks.md for the delivery format and how to verify a signature."
+                "description": "Register a webhook endpoint (owner)\n\nThe address must be https, a public host, without credentials, a query string or a fragment: the signature proves the\nsender, so no secret needs to travel in the address. At most 20 endpoints per tenant. The signing secret is returned\n**once**, in `secret`, and stored sealed with the platform master key. `event_types` empty means every subscribable\ntype. The answer is not cacheable. See docs/webhooks.md for the delivery format and how to verify a signature.\n\nA platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Service Unavailable",
               "code": 503,
@@ -12125,7 +12125,7 @@
                 ":uuid"
               ]
             },
-            "description": "Change a webhook endpoint (owner)\n\nChanges only the fields sent. `status` is `active` or `disabled`; a disabled endpoint gets no new deliveries. The secret is not touched."
+            "description": "Change a webhook endpoint (owner)\n\nChanges only the fields sent. `status` is `active` or `disabled`; a disabled endpoint gets no new deliveries. The secret is not touched. A platform user acting as the shop (impersonation) is refused with 403."
           },
           "response": [
             {
@@ -12150,7 +12150,7 @@
                     ":uuid"
                   ]
                 },
-                "description": "Change a webhook endpoint (owner)\n\nChanges only the fields sent. `status` is `active` or `disabled`; a disabled endpoint gets no new deliveries. The secret is not touched."
+                "description": "Change a webhook endpoint (owner)\n\nChanges only the fields sent. `status` is `active` or `disabled`; a disabled endpoint gets no new deliveries. The secret is not touched. A platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "OK",
               "code": 200,
@@ -12185,7 +12185,7 @@
                     ":uuid"
                   ]
                 },
-                "description": "Change a webhook endpoint (owner)\n\nChanges only the fields sent. `status` is `active` or `disabled`; a disabled endpoint gets no new deliveries. The secret is not touched."
+                "description": "Change a webhook endpoint (owner)\n\nChanges only the fields sent. `status` is `active` or `disabled`; a disabled endpoint gets no new deliveries. The secret is not touched. A platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Bad Request",
               "code": 400,
@@ -12220,7 +12220,7 @@
                     ":uuid"
                   ]
                 },
-                "description": "Change a webhook endpoint (owner)\n\nChanges only the fields sent. `status` is `active` or `disabled`; a disabled endpoint gets no new deliveries. The secret is not touched."
+                "description": "Change a webhook endpoint (owner)\n\nChanges only the fields sent. `status` is `active` or `disabled`; a disabled endpoint gets no new deliveries. The secret is not touched. A platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -12250,7 +12250,7 @@
                     ":uuid"
                   ]
                 },
-                "description": "Change a webhook endpoint (owner)\n\nChanges only the fields sent. `status` is `active` or `disabled`; a disabled endpoint gets no new deliveries. The secret is not touched."
+                "description": "Change a webhook endpoint (owner)\n\nChanges only the fields sent. `status` is `active` or `disabled`; a disabled endpoint gets no new deliveries. The secret is not touched. A platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Forbidden",
               "code": 403,
@@ -12280,7 +12280,7 @@
                     ":uuid"
                   ]
                 },
-                "description": "Change a webhook endpoint (owner)\n\nChanges only the fields sent. `status` is `active` or `disabled`; a disabled endpoint gets no new deliveries. The secret is not touched."
+                "description": "Change a webhook endpoint (owner)\n\nChanges only the fields sent. `status` is `active` or `disabled`; a disabled endpoint gets no new deliveries. The secret is not touched. A platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Not Found",
               "code": 404,
@@ -12313,7 +12313,7 @@
                 "rotate-secret"
               ]
             },
-            "description": "Rotate the signing secret (owner)\n\nMakes a new secret and returns it once. The old one stops signing at once: the next delivery, retries included, uses\nthe new one. Update the receiver first or accept both for a short while."
+            "description": "Rotate the signing secret (owner)\n\nMakes a new secret and returns it once. The old one stops signing at once: the next delivery, retries included, uses\nthe new one. Update the receiver first or accept both for a short while.\n\nA platform user acting as the shop (impersonation) is refused with 403."
           },
           "response": [
             {
@@ -12339,7 +12339,7 @@
                     "rotate-secret"
                   ]
                 },
-                "description": "Rotate the signing secret (owner)\n\nMakes a new secret and returns it once. The old one stops signing at once: the next delivery, retries included, uses\nthe new one. Update the receiver first or accept both for a short while."
+                "description": "Rotate the signing secret (owner)\n\nMakes a new secret and returns it once. The old one stops signing at once: the next delivery, retries included, uses\nthe new one. Update the receiver first or accept both for a short while.\n\nA platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "OK",
               "code": 200,
@@ -12375,7 +12375,7 @@
                     "rotate-secret"
                   ]
                 },
-                "description": "Rotate the signing secret (owner)\n\nMakes a new secret and returns it once. The old one stops signing at once: the next delivery, retries included, uses\nthe new one. Update the receiver first or accept both for a short while."
+                "description": "Rotate the signing secret (owner)\n\nMakes a new secret and returns it once. The old one stops signing at once: the next delivery, retries included, uses\nthe new one. Update the receiver first or accept both for a short while.\n\nA platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -12406,7 +12406,7 @@
                     "rotate-secret"
                   ]
                 },
-                "description": "Rotate the signing secret (owner)\n\nMakes a new secret and returns it once. The old one stops signing at once: the next delivery, retries included, uses\nthe new one. Update the receiver first or accept both for a short while."
+                "description": "Rotate the signing secret (owner)\n\nMakes a new secret and returns it once. The old one stops signing at once: the next delivery, retries included, uses\nthe new one. Update the receiver first or accept both for a short while.\n\nA platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Forbidden",
               "code": 403,
@@ -12437,7 +12437,7 @@
                     "rotate-secret"
                   ]
                 },
-                "description": "Rotate the signing secret (owner)\n\nMakes a new secret and returns it once. The old one stops signing at once: the next delivery, retries included, uses\nthe new one. Update the receiver first or accept both for a short while."
+                "description": "Rotate the signing secret (owner)\n\nMakes a new secret and returns it once. The old one stops signing at once: the next delivery, retries included, uses\nthe new one. Update the receiver first or accept both for a short while.\n\nA platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Not Found",
               "code": 404,
@@ -12470,7 +12470,7 @@
                 "test"
               ]
             },
-            "description": "Send a test delivery (owner)\n\nQueues one `webhook.test` delivery to an active endpoint, whatever it is subscribed to."
+            "description": "Send a test delivery (owner)\n\nQueues one `webhook.test` delivery to an active endpoint, whatever it is subscribed to. A platform user acting as the shop (impersonation) is refused with 403."
           },
           "response": [
             {
@@ -12496,7 +12496,7 @@
                     "test"
                   ]
                 },
-                "description": "Send a test delivery (owner)\n\nQueues one `webhook.test` delivery to an active endpoint, whatever it is subscribed to."
+                "description": "Send a test delivery (owner)\n\nQueues one `webhook.test` delivery to an active endpoint, whatever it is subscribed to. A platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "202",
               "code": 202,
@@ -12532,7 +12532,7 @@
                     "test"
                   ]
                 },
-                "description": "Send a test delivery (owner)\n\nQueues one `webhook.test` delivery to an active endpoint, whatever it is subscribed to."
+                "description": "Send a test delivery (owner)\n\nQueues one `webhook.test` delivery to an active endpoint, whatever it is subscribed to. A platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Bad Request",
               "code": 400,
@@ -12568,7 +12568,7 @@
                     "test"
                   ]
                 },
-                "description": "Send a test delivery (owner)\n\nQueues one `webhook.test` delivery to an active endpoint, whatever it is subscribed to."
+                "description": "Send a test delivery (owner)\n\nQueues one `webhook.test` delivery to an active endpoint, whatever it is subscribed to. A platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -12599,7 +12599,7 @@
                     "test"
                   ]
                 },
-                "description": "Send a test delivery (owner)\n\nQueues one `webhook.test` delivery to an active endpoint, whatever it is subscribed to."
+                "description": "Send a test delivery (owner)\n\nQueues one `webhook.test` delivery to an active endpoint, whatever it is subscribed to. A platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Forbidden",
               "code": 403,
@@ -12630,7 +12630,7 @@
                     "test"
                   ]
                 },
-                "description": "Send a test delivery (owner)\n\nQueues one `webhook.test` delivery to an active endpoint, whatever it is subscribed to."
+                "description": "Send a test delivery (owner)\n\nQueues one `webhook.test` delivery to an active endpoint, whatever it is subscribed to. A platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Not Found",
               "code": 404,
@@ -14144,7 +14144,7 @@
                 "staff"
               ]
             },
-            "description": "Add a staff account (owner)\n\nThe change is audited. An owner sets up two step sign in at the first login."
+            "description": "Add a staff account (owner)\n\nThe change is audited. An owner sets up two step sign in at the first login. A platform user acting as the shop (impersonation) is refused with 403."
           },
           "response": [
             {
@@ -14168,7 +14168,7 @@
                     "staff"
                   ]
                 },
-                "description": "Add a staff account (owner)\n\nThe change is audited. An owner sets up two step sign in at the first login."
+                "description": "Add a staff account (owner)\n\nThe change is audited. An owner sets up two step sign in at the first login. A platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Created",
               "code": 201,
@@ -14202,7 +14202,7 @@
                     "staff"
                   ]
                 },
-                "description": "Add a staff account (owner)\n\nThe change is audited. An owner sets up two step sign in at the first login."
+                "description": "Add a staff account (owner)\n\nThe change is audited. An owner sets up two step sign in at the first login. A platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Bad Request",
               "code": 400,
@@ -14236,7 +14236,7 @@
                     "staff"
                   ]
                 },
-                "description": "Add a staff account (owner)\n\nThe change is audited. An owner sets up two step sign in at the first login."
+                "description": "Add a staff account (owner)\n\nThe change is audited. An owner sets up two step sign in at the first login. A platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -14265,7 +14265,7 @@
                     "staff"
                   ]
                 },
-                "description": "Add a staff account (owner)\n\nThe change is audited. An owner sets up two step sign in at the first login."
+                "description": "Add a staff account (owner)\n\nThe change is audited. An owner sets up two step sign in at the first login. A platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Forbidden",
               "code": 403,
@@ -14294,7 +14294,7 @@
                     "staff"
                   ]
                 },
-                "description": "Add a staff account (owner)\n\nThe change is audited. An owner sets up two step sign in at the first login."
+                "description": "Add a staff account (owner)\n\nThe change is audited. An owner sets up two step sign in at the first login. A platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Conflict",
               "code": 409,
@@ -14338,7 +14338,7 @@
                 }
               ]
             },
-            "description": "Change another account's role, active flag or password (owner)\n\nSend only what changes. A real change signs the account out everywhere and is audited. Nobody can change their own account here, so an active owner always remains."
+            "description": "Change another account's role, active flag or password (owner)\n\nSend only what changes. A real change signs the account out everywhere and is audited. Nobody can change their own account here, so an active owner always remains. A platform user acting as the shop (impersonation) is refused with 403."
           },
           "response": [
             {
@@ -14370,7 +14370,7 @@
                     }
                   ]
                 },
-                "description": "Change another account's role, active flag or password (owner)\n\nSend only what changes. A real change signs the account out everywhere and is audited. Nobody can change their own account here, so an active owner always remains."
+                "description": "Change another account's role, active flag or password (owner)\n\nSend only what changes. A real change signs the account out everywhere and is audited. Nobody can change their own account here, so an active owner always remains. A platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "OK",
               "code": 200,
@@ -14412,7 +14412,7 @@
                     }
                   ]
                 },
-                "description": "Change another account's role, active flag or password (owner)\n\nSend only what changes. A real change signs the account out everywhere and is audited. Nobody can change their own account here, so an active owner always remains."
+                "description": "Change another account's role, active flag or password (owner)\n\nSend only what changes. A real change signs the account out everywhere and is audited. Nobody can change their own account here, so an active owner always remains. A platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Bad Request",
               "code": 400,
@@ -14454,7 +14454,7 @@
                     }
                   ]
                 },
-                "description": "Change another account's role, active flag or password (owner)\n\nSend only what changes. A real change signs the account out everywhere and is audited. Nobody can change their own account here, so an active owner always remains."
+                "description": "Change another account's role, active flag or password (owner)\n\nSend only what changes. A real change signs the account out everywhere and is audited. Nobody can change their own account here, so an active owner always remains. A platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -14491,7 +14491,7 @@
                     }
                   ]
                 },
-                "description": "Change another account's role, active flag or password (owner)\n\nSend only what changes. A real change signs the account out everywhere and is audited. Nobody can change their own account here, so an active owner always remains."
+                "description": "Change another account's role, active flag or password (owner)\n\nSend only what changes. A real change signs the account out everywhere and is audited. Nobody can change their own account here, so an active owner always remains. A platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Forbidden",
               "code": 403,
@@ -14528,7 +14528,7 @@
                     }
                   ]
                 },
-                "description": "Change another account's role, active flag or password (owner)\n\nSend only what changes. A real change signs the account out everywhere and is audited. Nobody can change their own account here, so an active owner always remains."
+                "description": "Change another account's role, active flag or password (owner)\n\nSend only what changes. A real change signs the account out everywhere and is audited. Nobody can change their own account here, so an active owner always remains. A platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Not Found",
               "code": 404,
@@ -14570,7 +14570,7 @@
                     }
                   ]
                 },
-                "description": "Change another account's role, active flag or password (owner)\n\nSend only what changes. A real change signs the account out everywhere and is audited. Nobody can change their own account here, so an active owner always remains."
+                "description": "Change another account's role, active flag or password (owner)\n\nSend only what changes. A real change signs the account out everywhere and is audited. Nobody can change their own account here, so an active owner always remains. A platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Conflict",
               "code": 409,
@@ -14615,7 +14615,7 @@
                 }
               ]
             },
-            "description": "Remove another account's lost authenticator (owner)\n\nDeletes the authenticator and recovery codes and signs the account out. Audited."
+            "description": "Remove another account's lost authenticator (owner)\n\nDeletes the authenticator and recovery codes and signs the account out. Audited. A platform user acting as the shop (impersonation) is refused with 403."
           },
           "response": [
             {
@@ -14648,7 +14648,7 @@
                     }
                   ]
                 },
-                "description": "Remove another account's lost authenticator (owner)\n\nDeletes the authenticator and recovery codes and signs the account out. Audited."
+                "description": "Remove another account's lost authenticator (owner)\n\nDeletes the authenticator and recovery codes and signs the account out. Audited. A platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "No Content",
               "code": 204,
@@ -14686,7 +14686,7 @@
                     }
                   ]
                 },
-                "description": "Remove another account's lost authenticator (owner)\n\nDeletes the authenticator and recovery codes and signs the account out. Audited."
+                "description": "Remove another account's lost authenticator (owner)\n\nDeletes the authenticator and recovery codes and signs the account out. Audited. A platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -14724,7 +14724,7 @@
                     }
                   ]
                 },
-                "description": "Remove another account's lost authenticator (owner)\n\nDeletes the authenticator and recovery codes and signs the account out. Audited."
+                "description": "Remove another account's lost authenticator (owner)\n\nDeletes the authenticator and recovery codes and signs the account out. Audited. A platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Forbidden",
               "code": 403,
@@ -14762,7 +14762,7 @@
                     }
                   ]
                 },
-                "description": "Remove another account's lost authenticator (owner)\n\nDeletes the authenticator and recovery codes and signs the account out. Audited."
+                "description": "Remove another account's lost authenticator (owner)\n\nDeletes the authenticator and recovery codes and signs the account out. Audited. A platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Not Found",
               "code": 404,
@@ -14805,7 +14805,7 @@
                     }
                   ]
                 },
-                "description": "Remove another account's lost authenticator (owner)\n\nDeletes the authenticator and recovery codes and signs the account out. Audited."
+                "description": "Remove another account's lost authenticator (owner)\n\nDeletes the authenticator and recovery codes and signs the account out. Audited. A platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Conflict",
               "code": 409,
@@ -23334,7 +23334,7 @@
                 "link"
               ]
             },
-            "description": "A signed download link that expires (owner)\n\nOnly for a `completed` export that has not expired. The link works for 15 minutes (never past the export's own\nexpiry), on the shop's own domain only. Issuing a link and every download are written to the audit log."
+            "description": "A signed download link that expires (owner)\n\nOnly for a `completed` export that has not expired. The link works for 15 minutes (never past the export's own\nexpiry), on the shop's own domain only. Issuing a link and every download are written to the audit log.\n\nA platform user acting as the shop (impersonation) is refused with 403."
           },
           "response": [
             {
@@ -23360,7 +23360,7 @@
                     "link"
                   ]
                 },
-                "description": "A signed download link that expires (owner)\n\nOnly for a `completed` export that has not expired. The link works for 15 minutes (never past the export's own\nexpiry), on the shop's own domain only. Issuing a link and every download are written to the audit log."
+                "description": "A signed download link that expires (owner)\n\nOnly for a `completed` export that has not expired. The link works for 15 minutes (never past the export's own\nexpiry), on the shop's own domain only. Issuing a link and every download are written to the audit log.\n\nA platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "OK",
               "code": 200,
@@ -23396,7 +23396,7 @@
                     "link"
                   ]
                 },
-                "description": "A signed download link that expires (owner)\n\nOnly for a `completed` export that has not expired. The link works for 15 minutes (never past the export's own\nexpiry), on the shop's own domain only. Issuing a link and every download are written to the audit log."
+                "description": "A signed download link that expires (owner)\n\nOnly for a `completed` export that has not expired. The link works for 15 minutes (never past the export's own\nexpiry), on the shop's own domain only. Issuing a link and every download are written to the audit log.\n\nA platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -23427,7 +23427,7 @@
                     "link"
                   ]
                 },
-                "description": "A signed download link that expires (owner)\n\nOnly for a `completed` export that has not expired. The link works for 15 minutes (never past the export's own\nexpiry), on the shop's own domain only. Issuing a link and every download are written to the audit log."
+                "description": "A signed download link that expires (owner)\n\nOnly for a `completed` export that has not expired. The link works for 15 minutes (never past the export's own\nexpiry), on the shop's own domain only. Issuing a link and every download are written to the audit log.\n\nA platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Forbidden",
               "code": 403,
@@ -23458,7 +23458,7 @@
                     "link"
                   ]
                 },
-                "description": "A signed download link that expires (owner)\n\nOnly for a `completed` export that has not expired. The link works for 15 minutes (never past the export's own\nexpiry), on the shop's own domain only. Issuing a link and every download are written to the audit log."
+                "description": "A signed download link that expires (owner)\n\nOnly for a `completed` export that has not expired. The link works for 15 minutes (never past the export's own\nexpiry), on the shop's own domain only. Issuing a link and every download are written to the audit log.\n\nA platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Not Found",
               "code": 404,
@@ -23489,7 +23489,7 @@
                     "link"
                   ]
                 },
-                "description": "A signed download link that expires (owner)\n\nOnly for a `completed` export that has not expired. The link works for 15 minutes (never past the export's own\nexpiry), on the shop's own domain only. Issuing a link and every download are written to the audit log."
+                "description": "A signed download link that expires (owner)\n\nOnly for a `completed` export that has not expired. The link works for 15 minutes (never past the export's own\nexpiry), on the shop's own domain only. Issuing a link and every download are written to the audit log.\n\nA platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Conflict",
               "code": 409,
@@ -23525,7 +23525,7 @@
                     "link"
                   ]
                 },
-                "description": "A signed download link that expires (owner)\n\nOnly for a `completed` export that has not expired. The link works for 15 minutes (never past the export's own\nexpiry), on the shop's own domain only. Issuing a link and every download are written to the audit log."
+                "description": "A signed download link that expires (owner)\n\nOnly for a `completed` export that has not expired. The link works for 15 minutes (never past the export's own\nexpiry), on the shop's own domain only. Issuing a link and every download are written to the audit log.\n\nA platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Service Unavailable",
               "code": 503,
@@ -27289,7 +27289,7 @@
                 "download-link"
               ]
             },
-            "description": "A signed link that downloads one of the shop's documents as a PDF (owner, accountant)"
+            "description": "A signed link that downloads one of the shop's documents as a PDF (owner, accountant)\n\nA platform user acting as the shop (impersonation) is refused with 403."
           },
           "response": [
             {
@@ -27315,7 +27315,7 @@
                     "download-link"
                   ]
                 },
-                "description": "A signed link that downloads one of the shop's documents as a PDF (owner, accountant)"
+                "description": "A signed link that downloads one of the shop's documents as a PDF (owner, accountant)\n\nA platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "OK",
               "code": 200,
@@ -27346,7 +27346,7 @@
                     "download-link"
                   ]
                 },
-                "description": "A signed link that downloads one of the shop's documents as a PDF (owner, accountant)"
+                "description": "A signed link that downloads one of the shop's documents as a PDF (owner, accountant)\n\nA platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Bad Request",
               "code": 400,
@@ -27382,7 +27382,7 @@
                     "download-link"
                   ]
                 },
-                "description": "A signed link that downloads one of the shop's documents as a PDF (owner, accountant)"
+                "description": "A signed link that downloads one of the shop's documents as a PDF (owner, accountant)\n\nA platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -27413,7 +27413,7 @@
                     "download-link"
                   ]
                 },
-                "description": "A signed link that downloads one of the shop's documents as a PDF (owner, accountant)"
+                "description": "A signed link that downloads one of the shop's documents as a PDF (owner, accountant)\n\nA platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Forbidden",
               "code": 403,
@@ -27444,7 +27444,7 @@
                     "download-link"
                   ]
                 },
-                "description": "A signed link that downloads one of the shop's documents as a PDF (owner, accountant)"
+                "description": "A signed link that downloads one of the shop's documents as a PDF (owner, accountant)\n\nA platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Not Found",
               "code": 404,
@@ -27475,7 +27475,7 @@
                     "download-link"
                   ]
                 },
-                "description": "A signed link that downloads one of the shop's documents as a PDF (owner, accountant)"
+                "description": "A signed link that downloads one of the shop's documents as a PDF (owner, accountant)\n\nA platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Service Unavailable",
               "code": 503,

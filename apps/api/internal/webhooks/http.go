@@ -15,6 +15,7 @@ import (
 
 // Routes mounts the owner's endpoints on the tenant scoped /v1 router. The signing secret is in the answer of the
 // create and rotate calls and nowhere else.
+// A platform user acting as the shop cannot create, change, rotate or test an endpoint.
 //
 //	GET    /admin/webhooks                          endpoints (url, types, status, secret hint) and the catalogue
 //	POST   /admin/webhooks                          register an endpoint: the signing secret is returned once
@@ -30,10 +31,10 @@ func Routes(r fiber.Router, svc *Service, a *auth.Service, log *slog.Logger) {
 	owner := []any{a.RequireAuth(), a.RequireRole(auth.RoleOwner)}
 	g := r.Group("/admin/webhooks", owner...)
 	g.Get("", h.list)
-	g.Post("", h.create)
-	g.Patch("/:uuid", h.update)
-	g.Post("/:uuid/rotate-secret", h.rotate)
-	g.Post("/:uuid/test", h.test)
+	g.Post("", auth.RefuseImpersonation, h.create)
+	g.Patch("/:uuid", auth.RefuseImpersonation, h.update)
+	g.Post("/:uuid/rotate-secret", auth.RefuseImpersonation, h.rotate)
+	g.Post("/:uuid/test", auth.RefuseImpersonation, h.test)
 	g.Delete("/:uuid", h.remove)
 	d := r.Group("/admin/webhook-deliveries", owner...)
 	d.Get("", h.deliveries)
