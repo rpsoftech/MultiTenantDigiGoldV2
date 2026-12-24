@@ -78,6 +78,8 @@ const INVOICE_KEYS: Record<string, string> = {
       }
     </section>
   `,
+  // Five columns are tight on a phone: with the usual cell padding the page scrolls sideways at 360px.
+  styles: `@media (max-width: 30rem) { .cs-table th, .cs-table td { padding-inline: 0.25rem; } }`,
 })
 export class PassbookSectionComponent implements OnInit {
   readonly section = input.required<PassbookSection>();
