@@ -11,8 +11,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/audit"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/backup/backupdb"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/changelog/archive"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
