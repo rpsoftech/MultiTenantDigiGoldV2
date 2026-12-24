@@ -82,6 +82,17 @@ describe('shop screens routing and menu', () => {
   });
 });
 
+describe('DataExportsComponent with a bare error answer', () => {
+  it.each([
+    [404, '⟦shop.error.exportsOff⟧'],
+    [502, '⟦error.generic⟧'],
+  ])('reads a bare %i answer as %s', async (status, message) => {
+    const { f, el } = setup(DataExportsComponent, { exports: vi.fn().mockRejectedValue(new ApiError(status, 'http_error')) });
+    await settle(f);
+    expect(el.textContent).toContain(message);
+  });
+});
+
 describe('ShopApi', () => {
   function http() {
     sessionStorage.clear();

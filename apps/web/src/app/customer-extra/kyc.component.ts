@@ -15,8 +15,12 @@ const KEYS = {
   in_progress: 'error.kycInProgress',
   idempotency_key_reused: 'error.kycSubmitAgain',
   no_terms: 'error.noTerms',
-  // The server has no KYC routes until a provider is configured.
-  http_error: 'error.kycUnavailable',
+  unavailable: 'error.kycUnavailable',
+};
+
+// The server has no KYC routes until a provider is configured: they answer with a bare 404.
+const bare404 = (e: unknown): never => {
+  throw e instanceof ApiError && e.status === 404 && e.code === 'http_error' ? new ApiError(404, 'unavailable') : e;
 };
 
 /**
@@ -85,8 +89,8 @@ export class KycComponent {
 
   private async load(): Promise<void> {
     await this.page.attempt(async () => {
-      this.status.set(await this.api.kyc());
-      if (this.status()!.tier !== 'full') this.terms.set(await this.api.kycTerms());
+      this.status.set(await this.api.kyc().catch(bare404));
+      if (this.status()!.tier !== 'full') this.terms.set(await this.api.kycTerms().catch(bare404));
     }, KEYS);
   }
 
@@ -102,7 +106,7 @@ export class KycComponent {
     if (box) box.nativeElement.value = '';
     const ok = await this.page.change(async () => {
       try {
-        await this.api.verifyKyc(pan, terms.version, this.key);
+        await this.api.verifyKyc(pan, terms.version, this.key).catch(bare404);
         this.key = newKey();
       } catch (e) {
         // With no answer the attempt may still exist, so the next try keeps the key. An answer ends it.
@@ -117,8 +121,8 @@ export class KycComponent {
 
   async check(uuid: string): Promise<void> {
     await this.page.change(async () => {
-      const latest = await this.api.kycAttempt(uuid);
-      const status = await this.api.kyc();
+      const latest = await this.api.kycAttempt(uuid).catch(bare404);
+      const status = await this.api.kyc().catch(bare404);
       // A newer attempt may have been made since: the older one never replaces it.
       this.status.set(status.latest?.uuid === latest.uuid ? { ...status, latest } : status);
     }, KEYS);

@@ -102,6 +102,14 @@ describe('KycComponent', () => {
     return s;
   };
 
+  it.each([
+    [404, '⟦error.kycUnavailable⟧'],
+    [502, '⟦error.generic⟧'],
+  ])('reads a bare %i answer as %s', async (status, message) => {
+    const { el } = await open(kycApi({ kyc: vi.fn().mockRejectedValue(new ApiError(status, 'http_error')) }));
+    expect(el.textContent).toContain(message);
+  });
+
   it('empties the PAN before the request leaves and shows only the masked value', async () => {
     let release!: (v: unknown) => void;
     const api = kycApi({ verifyKyc: vi.fn(() => new Promise((r) => (release = r))) });
