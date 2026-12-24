@@ -65,7 +65,8 @@ function checkSection(s: unknown, path: string, errors: string[]): void {
     return;
   }
   const type = s['type'];
-  if (typeof type !== 'string' || !(type in VARIANTS)) {
+  // Own keys only: "in" would also find names such as "toString" that every object inherits.
+  if (typeof type !== 'string' || !Object.prototype.hasOwnProperty.call(VARIANTS, type)) {
     errors.push(`${path}.type is unknown`);
     return;
   }
