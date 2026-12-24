@@ -77,7 +77,8 @@ func (s *Service) HandleWebhook(ctx context.Context, provider string, h http.Hea
 }
 
 // applyRefundEvent follows a refund the gateway reports. A refund we did not ask for (made by the shop in its own
-// dashboard) is not ours to book: it matches no payment in refund_due and changes nothing.
+// dashboard) is not ours to book: it matches no payment in refund_due and changes nothing. A refund can fail after the
+// gateway accepted it, so a failure also applies to a payment recorded as refunded, when it names that refund.
 func (s *Service) applyRefundEvent(ctx context.Context, tenantID int64, provider string, ev gateway.Event) error {
 	var pay purchasedb.PurchasePayment
 	err := s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
@@ -89,11 +90,15 @@ func (s *Service) applyRefundEvent(ctx context.Context, tenantID int64, provider
 	if err != nil {
 		return err
 	}
-	if pay.Status != "refund_due" && pay.Status != "refund_failed" {
+	if ev.Kind == gateway.EventRefundFailed {
+		switch pay.Status {
+		case "refund_due", "refund_failed", "refunded":
+			return s.refundFailedByGateway(ctx, tenantID, pay, ev.RefundID)
+		}
 		return nil
 	}
-	if ev.Kind == gateway.EventRefundFailed {
-		return s.refundFailedByGateway(ctx, tenantID, pay, ev.RefundID)
+	if pay.Status != "refund_due" && pay.Status != "refund_failed" {
+		return nil
 	}
 	return s.finishRefund(ctx, tenantID, pay, ev.RefundID, "webhook")
 }

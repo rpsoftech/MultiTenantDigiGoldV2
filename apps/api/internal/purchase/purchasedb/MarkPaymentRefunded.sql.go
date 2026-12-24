@@ -13,7 +13,8 @@ import (
 const markPaymentRefunded = `-- name: MarkPaymentRefunded :one
 UPDATE purchase_payments SET status = 'refunded', provider_refund_id = $1, refunded_at = $2, updated_at = $2
 WHERE tenant_id = $3 AND id = $4 AND status IN ('refund_due', 'refund_failed')
-RETURNING id, uuid, tenant_id, purchase_id, provider, provider_payment_id, amount_paise, status, settle_reason, provider_refund_id, transaction_id, gateway_paid_at, refunded_at, created_at, updated_at
+  AND provider_refund_id IS DISTINCT FROM $1
+RETURNING id, uuid, tenant_id, purchase_id, provider, provider_payment_id, amount_paise, status, settle_reason, provider_refund_id, transaction_id, gateway_paid_at, refunded_at, created_at, updated_at, retry_key
 `
 
 type MarkPaymentRefundedParams struct {
@@ -23,6 +24,7 @@ type MarkPaymentRefundedParams struct {
 	ID               int64
 }
 
+// A refund that was reported failed never comes back as done under the same id.
 func (q *Queries) MarkPaymentRefunded(ctx context.Context, arg MarkPaymentRefundedParams) (PurchasePayment, error) {
 	row := q.db.QueryRow(ctx, markPaymentRefunded,
 		arg.ProviderRefundID,
@@ -47,6 +49,7 @@ func (q *Queries) MarkPaymentRefunded(ctx context.Context, arg MarkPaymentRefund
 		&i.RefundedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.RetryKey,
 	)
 	return i, err
 }

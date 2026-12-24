@@ -10,7 +10,7 @@ import (
 )
 
 const getPaymentForUpdate = `-- name: GetPaymentForUpdate :one
-SELECT id, uuid, tenant_id, purchase_id, provider, provider_payment_id, amount_paise, status, settle_reason, provider_refund_id, transaction_id, gateway_paid_at, refunded_at, created_at, updated_at FROM purchase_payments WHERE tenant_id = $1 AND uuid = $2 FOR UPDATE
+SELECT id, uuid, tenant_id, purchase_id, provider, provider_payment_id, amount_paise, status, settle_reason, provider_refund_id, transaction_id, gateway_paid_at, refunded_at, created_at, updated_at, retry_key FROM purchase_payments WHERE tenant_id = $1 AND uuid = $2 FOR UPDATE
 `
 
 type GetPaymentForUpdateParams struct {
@@ -37,6 +37,7 @@ func (q *Queries) GetPaymentForUpdate(ctx context.Context, arg GetPaymentForUpda
 		&i.RefundedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.RetryKey,
 	)
 	return i, err
 }

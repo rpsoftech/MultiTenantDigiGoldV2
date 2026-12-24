@@ -179,6 +179,10 @@ func New(d Deps) (*fiber.App, error) {
 		}
 	}
 
+	// Before the /v1 group, so the shop status check does not apply: a payment must be taken whatever happened to the shop.
+	if d.Purchase != nil && d.Auth != nil {
+		purchase.WebhookRoute(app, tenancy.AnyStatus(d.Resolver, d.Logger), d.Purchase)
+	}
 	v1 := app.Group("/v1", tenancy.Middleware(d.Resolver, d.Logger))
 	v1.Get("/tenant", currentTenant)
 	if d.PageConfig != nil {

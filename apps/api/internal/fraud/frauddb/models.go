@@ -1173,6 +1173,7 @@ type PurchasePayment struct {
 	RefundedAt        *time.Time
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
+	RetryKey          *string
 }
 
 type RateQuote struct {

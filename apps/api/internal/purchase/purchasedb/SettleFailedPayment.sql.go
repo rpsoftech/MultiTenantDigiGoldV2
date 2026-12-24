@@ -14,7 +14,7 @@ const settleFailedPayment = `-- name: SettleFailedPayment :one
 UPDATE purchase_payments SET amount_paise = $1, status = $2, settle_reason = $3,
     transaction_id = $4, gateway_paid_at = $5, updated_at = $6
 WHERE tenant_id = $7 AND id = $8 AND status = 'failed'
-RETURNING id, uuid, tenant_id, purchase_id, provider, provider_payment_id, amount_paise, status, settle_reason, provider_refund_id, transaction_id, gateway_paid_at, refunded_at, created_at, updated_at
+RETURNING id, uuid, tenant_id, purchase_id, provider, provider_payment_id, amount_paise, status, settle_reason, provider_refund_id, transaction_id, gateway_paid_at, refunded_at, created_at, updated_at, retry_key
 `
 
 type SettleFailedPaymentParams struct {
@@ -57,6 +57,7 @@ func (q *Queries) SettleFailedPayment(ctx context.Context, arg SettleFailedPayme
 		&i.RefundedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.RetryKey,
 	)
 	return i, err
 }

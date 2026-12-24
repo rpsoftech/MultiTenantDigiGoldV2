@@ -11,19 +11,31 @@ import (
 )
 
 const markPaymentRefundFailed = `-- name: MarkPaymentRefundFailed :one
-UPDATE purchase_payments SET status = 'refund_failed', updated_at = $1
-WHERE tenant_id = $2 AND id = $3 AND status = 'refund_due'
-RETURNING id, uuid, tenant_id, purchase_id, provider, provider_payment_id, amount_paise, status, settle_reason, provider_refund_id, transaction_id, gateway_paid_at, refunded_at, created_at, updated_at
+UPDATE purchase_payments SET status = 'refund_failed', provider_refund_id = COALESCE($1::text, provider_refund_id),
+    refunded_at = NULL, updated_at = $2
+WHERE tenant_id = $3 AND id = $4 AND (
+    (status = 'refund_due' AND ($1::text IS NULL OR provider_refund_id IS DISTINCT FROM $1::text))
+    OR (status = 'refunded' AND provider_refund_id = $1::text)
+    OR (status = 'refund_failed' AND provider_refund_id IS NULL AND $1::text IS NOT NULL))
+RETURNING id, uuid, tenant_id, purchase_id, provider, provider_payment_id, amount_paise, status, settle_reason, provider_refund_id, transaction_id, gateway_paid_at, refunded_at, created_at, updated_at, retry_key
 `
 
 type MarkPaymentRefundFailedParams struct {
+	RefundID *string
 	Now      time.Time
 	TenantID int64
 	ID       int64
 }
 
+// refund_id is the gateway's refund that failed, null when our own tries ran out. A payment recorded as refunded moves
+// only for the very refund it recorded. A late repeat about an earlier failed refund changes nothing.
 func (q *Queries) MarkPaymentRefundFailed(ctx context.Context, arg MarkPaymentRefundFailedParams) (PurchasePayment, error) {
-	row := q.db.QueryRow(ctx, markPaymentRefundFailed, arg.Now, arg.TenantID, arg.ID)
+	row := q.db.QueryRow(ctx, markPaymentRefundFailed,
+		arg.RefundID,
+		arg.Now,
+		arg.TenantID,
+		arg.ID,
+	)
 	var i PurchasePayment
 	err := row.Scan(
 		&i.ID,
@@ -41,6 +53,7 @@ func (q *Queries) MarkPaymentRefundFailed(ctx context.Context, arg MarkPaymentRe
 		&i.RefundedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.RetryKey,
 	)
 	return i, err
 }

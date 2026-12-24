@@ -29,6 +29,7 @@ export class CustomerLinksComponent {
     { path: '/buy', key: 'nav.buy' },
     { path: '/sip', key: 'nav.sip' },
     { path: '/withdraw', key: 'nav.withdraw' },
+    { path: '/purchases', key: 'purchases.title' },
     { path: '/profile', key: 'profile.title' },
     { path: '/kyc', key: 'kyc.title' },
     { path: '/invoices', key: 'invoices.title' },

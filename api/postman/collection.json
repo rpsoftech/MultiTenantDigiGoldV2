@@ -7232,6 +7232,223 @@
       "description": "Online purchases paid through the shop's own payment gateway account. The server prices and locks; the metal is credited once, when the gateway confirms the money.",
       "item": [
         {
+          "name": "The customer's own purchases, newest first",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/purchases?limit=&cursor=",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "purchases"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "description": "The `next_cursor` of the previous page. Pass it back unchanged.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "The customer's own purchases, newest first\n\nSo that a payment that is waiting or refunded can be found again. Another customer's purchases are never listed."
+          },
+          "response": [
+            {
+              "name": "200 A page of purchases.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/purchases?limit=&cursor=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "purchases"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "cursor",
+                      "value": "",
+                      "description": "The `next_cursor` of the previous page. Pass it back unchanged.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "The customer's own purchases, newest first\n\nSo that a payment that is waiting or refunded can be found again. Another customer's purchases are never listed."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 A `limit` or `cursor` that is not valid.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/purchases?limit=&cursor=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "purchases"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "cursor",
+                      "value": "",
+                      "description": "The `next_cursor` of the previous page. Pass it back unchanged.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "The customer's own purchases, newest first\n\nSo that a payment that is waiting or refunded can be found again. Another customer's purchases are never listed."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/purchases?limit=&cursor=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "purchases"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "cursor",
+                      "value": "",
+                      "description": "The `next_cursor` of the previous page. Pass it back unchanged.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "The customer's own purchases, newest first\n\nSo that a payment that is waiting or refunded can be found again. Another customer's purchases are never listed."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/purchases?limit=&cursor=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "purchases"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "cursor",
+                      "value": "",
+                      "description": "The `next_cursor` of the previous page. Pass it back unchanged.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "The customer's own purchases, newest first\n\nSo that a payment that is waiting or refunded can be found again. Another customer's purchases are never listed."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
           "name": "Start an online purchase (customer)",
           "request": {
             "method": "POST",
@@ -8052,6 +8269,576 @@
               },
               "status": "502",
               "code": 502,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Purchases with a failed refund (staff)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/purchases?state=&limit=&cursor=",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "purchases"
+              ],
+              "query": [
+                {
+                  "key": "state",
+                  "value": "",
+                  "description": "",
+                  "disabled": false
+                },
+                {
+                  "key": "limit",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "description": "The `next_cursor` of the previous page. Pass it back unchanged.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Purchases with a failed refund (staff)\n\nThe shop's purchases with a payment in `refund_failed`, newest first. Each payment carries `provider_payment_id`."
+          },
+          "response": [
+            {
+              "name": "200 A page of purchases.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/purchases?state=&limit=&cursor=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "purchases"
+                  ],
+                  "query": [
+                    {
+                      "key": "state",
+                      "value": "",
+                      "description": "",
+                      "disabled": false
+                    },
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "cursor",
+                      "value": "",
+                      "description": "The `next_cursor` of the previous page. Pass it back unchanged.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Purchases with a failed refund (staff)\n\nThe shop's purchases with a payment in `refund_failed`, newest first. Each payment carries `provider_payment_id`."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 No `state=refund_failed`, or a `limit` or `cursor` that is not valid.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/purchases?state=&limit=&cursor=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "purchases"
+                  ],
+                  "query": [
+                    {
+                      "key": "state",
+                      "value": "",
+                      "description": "",
+                      "disabled": false
+                    },
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "cursor",
+                      "value": "",
+                      "description": "The `next_cursor` of the previous page. Pass it back unchanged.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Purchases with a failed refund (staff)\n\nThe shop's purchases with a payment in `refund_failed`, newest first. Each payment carries `provider_payment_id`."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/purchases?state=&limit=&cursor=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "purchases"
+                  ],
+                  "query": [
+                    {
+                      "key": "state",
+                      "value": "",
+                      "description": "",
+                      "disabled": false
+                    },
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "cursor",
+                      "value": "",
+                      "description": "The `next_cursor` of the previous page. Pass it back unchanged.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Purchases with a failed refund (staff)\n\nThe shop's purchases with a payment in `refund_failed`, newest first. Each payment carries `provider_payment_id`."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/purchases?state=&limit=&cursor=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "purchases"
+                  ],
+                  "query": [
+                    {
+                      "key": "state",
+                      "value": "",
+                      "description": "",
+                      "disabled": false
+                    },
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "cursor",
+                      "value": "",
+                      "description": "The `next_cursor` of the previous page. Pass it back unchanged.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Purchases with a failed refund (staff)\n\nThe shop's purchases with a payment in `refund_failed`, newest first. Each payment carries `provider_payment_id`."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "Ask the gateway to refund again (owner)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "",
+                "description": "8 to 100 visible characters."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/purchases/:uuid/retry-refund",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "purchases",
+                ":uuid",
+                "retry-refund"
+              ],
+              "variable": [
+                {
+                  "key": "uuid",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Ask the gateway to refund again (owner)\n\nMoves every payment of the purchase that is in `refund_failed` back to `refund_due` and asks the worker to return\nit. Repeating the call pays nothing twice: a purchase with a refund already on its way or done answers as it is.\nA repeat with the Idempotency-Key of the last retry starts no new try, even when the retried refund has failed\nsince. Only that last key is remembered: a key from an earlier retry, sent after another one, is taken as new. It\nstill pays nothing twice, because only a refund that failed is tried again."
+          },
+          "response": [
+            {
+              "name": "200 The purchase.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "",
+                    "description": "8 to 100 visible characters."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/purchases/:uuid/retry-refund",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "purchases",
+                    ":uuid",
+                    "retry-refund"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Ask the gateway to refund again (owner)\n\nMoves every payment of the purchase that is in `refund_failed` back to `refund_due` and asks the worker to return\nit. Repeating the call pays nothing twice: a purchase with a refund already on its way or done answers as it is.\nA repeat with the Idempotency-Key of the last retry starts no new try, even when the retried refund has failed\nsince. Only that last key is remembered: a key from an earlier retry, sent after another one, is taken as new. It\nstill pays nothing twice, because only a refund that failed is tried again."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 No Idempotency-Key.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "",
+                    "description": "8 to 100 visible characters."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/purchases/:uuid/retry-refund",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "purchases",
+                    ":uuid",
+                    "retry-refund"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Ask the gateway to refund again (owner)\n\nMoves every payment of the purchase that is in `refund_failed` back to `refund_due` and asks the worker to return\nit. Repeating the call pays nothing twice: a purchase with a refund already on its way or done answers as it is.\nA repeat with the Idempotency-Key of the last retry starts no new try, even when the retried refund has failed\nsince. Only that last key is remembered: a key from an earlier retry, sent after another one, is taken as new. It\nstill pays nothing twice, because only a refund that failed is tried again."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "",
+                    "description": "8 to 100 visible characters."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/purchases/:uuid/retry-refund",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "purchases",
+                    ":uuid",
+                    "retry-refund"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Ask the gateway to refund again (owner)\n\nMoves every payment of the purchase that is in `refund_failed` back to `refund_due` and asks the worker to return\nit. Repeating the call pays nothing twice: a purchase with a refund already on its way or done answers as it is.\nA repeat with the Idempotency-Key of the last retry starts no new try, even when the retried refund has failed\nsince. Only that last key is remembered: a key from an earlier retry, sent after another one, is taken as new. It\nstill pays nothing twice, because only a refund that failed is tried again."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "",
+                    "description": "8 to 100 visible characters."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/purchases/:uuid/retry-refund",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "purchases",
+                    ":uuid",
+                    "retry-refund"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Ask the gateway to refund again (owner)\n\nMoves every payment of the purchase that is in `refund_failed` back to `refund_due` and asks the worker to return\nit. Repeating the call pays nothing twice: a purchase with a refund already on its way or done answers as it is.\nA repeat with the Idempotency-Key of the last retry starts no new try, even when the retried refund has failed\nsince. Only that last key is remembered: a key from an earlier retry, sent after another one, is taken as new. It\nstill pays nothing twice, because only a refund that failed is tried again."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 No such purchase in this shop.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "",
+                    "description": "8 to 100 visible characters."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/purchases/:uuid/retry-refund",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "purchases",
+                    ":uuid",
+                    "retry-refund"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Ask the gateway to refund again (owner)\n\nMoves every payment of the purchase that is in `refund_failed` back to `refund_due` and asks the worker to return\nit. Repeating the call pays nothing twice: a purchase with a refund already on its way or done answers as it is.\nA repeat with the Idempotency-Key of the last retry starts no new try, even when the retried refund has failed\nsince. Only that last key is remembered: a key from an earlier retry, sent after another one, is taken as new. It\nstill pays nothing twice, because only a refund that failed is tried again."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "409 `no_failed_refund`: nothing to retry.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "",
+                    "description": "8 to 100 visible characters."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/purchases/:uuid/retry-refund",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "purchases",
+                    ":uuid",
+                    "retry-refund"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Ask the gateway to refund again (owner)\n\nMoves every payment of the purchase that is in `refund_failed` back to `refund_due` and asks the worker to return\nit. Repeating the call pays nothing twice: a purchase with a refund already on its way or done answers as it is.\nA repeat with the Idempotency-Key of the last retry starts no new try, even when the retried refund has failed\nsince. Only that last key is remembered: a key from an earlier retry, sent after another one, is taken as new. It\nstill pays nothing twice, because only a refund that failed is tried again."
+              },
+              "status": "Conflict",
+              "code": 409,
               "header": [
                 {
                   "key": "Content-Type",
@@ -29981,7 +30768,7 @@
                 }
               ]
             },
-            "description": "Payment and refund events from the shop's gateway\n\nCalled by the shop's own payment gateway account. The shop sets this URL, on its own domain, as the webhook URL\nin its gateway dashboard and stores the gateway's webhook secret with its payment credentials. The tenant is the\none that owns the request host; no login is needed. The server checks the signature (Razorpay sends it in\n`X-Razorpay-Signature`) with that tenant's webhook secret before it reads or writes anything.\n\nEvery way of failing the check (no payment configuration, another provider, no webhook secret, a signature made with\nanother shop's secret, a wrong signature) is the same `401 invalid_webhook`.\n\nA verified event for an order the tenant does not know, or one this platform has no use for, is answered `200` with\n`status: ignored`. `payment.captured` credits the metal once per payment id (a repeat is `applied` and changes\nnothing). `payment.failed` is recorded and credits nothing. `refund.processed` and `refund.failed` follow the refunds\nthis platform asked for."
+            "description": "Payment and refund events from the shop's gateway\n\nCalled by the shop's own payment gateway account. The shop sets this URL, on its own domain, as the webhook URL\nin its gateway dashboard and stores the gateway's webhook secret with its payment credentials. The tenant is the\none that owns the request host; no login is needed. The server checks the signature (Razorpay sends it in\n`X-Razorpay-Signature`) with that tenant's webhook secret before it reads or writes anything.\n\nEvery way of failing the check (no payment configuration, another provider, no webhook secret, a signature made with\nanother shop's secret, a wrong signature) is the same `401 invalid_webhook`.\n\nA verified event for an order the tenant does not know, or one this platform has no use for, is answered `200` with\n`status: ignored`. `payment.captured` credits the metal once per payment id (a repeat is `applied` and changes\nnothing). `payment.failed` is recorded and credits nothing. `refund.processed` and `refund.failed` follow the refunds\nthis platform asked for. A `refund.failed` that comes after the refund was recorded moves the payment to\n`refund_failed`. The events are taken whatever the shop's status: a lapsed or suspended shop loses no payment."
           },
           "response": [
             {
@@ -30013,7 +30800,7 @@
                     }
                   ]
                 },
-                "description": "Payment and refund events from the shop's gateway\n\nCalled by the shop's own payment gateway account. The shop sets this URL, on its own domain, as the webhook URL\nin its gateway dashboard and stores the gateway's webhook secret with its payment credentials. The tenant is the\none that owns the request host; no login is needed. The server checks the signature (Razorpay sends it in\n`X-Razorpay-Signature`) with that tenant's webhook secret before it reads or writes anything.\n\nEvery way of failing the check (no payment configuration, another provider, no webhook secret, a signature made with\nanother shop's secret, a wrong signature) is the same `401 invalid_webhook`.\n\nA verified event for an order the tenant does not know, or one this platform has no use for, is answered `200` with\n`status: ignored`. `payment.captured` credits the metal once per payment id (a repeat is `applied` and changes\nnothing). `payment.failed` is recorded and credits nothing. `refund.processed` and `refund.failed` follow the refunds\nthis platform asked for."
+                "description": "Payment and refund events from the shop's gateway\n\nCalled by the shop's own payment gateway account. The shop sets this URL, on its own domain, as the webhook URL\nin its gateway dashboard and stores the gateway's webhook secret with its payment credentials. The tenant is the\none that owns the request host; no login is needed. The server checks the signature (Razorpay sends it in\n`X-Razorpay-Signature`) with that tenant's webhook secret before it reads or writes anything.\n\nEvery way of failing the check (no payment configuration, another provider, no webhook secret, a signature made with\nanother shop's secret, a wrong signature) is the same `401 invalid_webhook`.\n\nA verified event for an order the tenant does not know, or one this platform has no use for, is answered `200` with\n`status: ignored`. `payment.captured` credits the metal once per payment id (a repeat is `applied` and changes\nnothing). `payment.failed` is recorded and credits nothing. `refund.processed` and `refund.failed` follow the refunds\nthis platform asked for. A `refund.failed` that comes after the refund was recorded moves the payment to\n`refund_failed`. The events are taken whatever the shop's status: a lapsed or suspended shop loses no payment."
               },
               "status": "OK",
               "code": 200,
@@ -30055,7 +30842,7 @@
                     }
                   ]
                 },
-                "description": "Payment and refund events from the shop's gateway\n\nCalled by the shop's own payment gateway account. The shop sets this URL, on its own domain, as the webhook URL\nin its gateway dashboard and stores the gateway's webhook secret with its payment credentials. The tenant is the\none that owns the request host; no login is needed. The server checks the signature (Razorpay sends it in\n`X-Razorpay-Signature`) with that tenant's webhook secret before it reads or writes anything.\n\nEvery way of failing the check (no payment configuration, another provider, no webhook secret, a signature made with\nanother shop's secret, a wrong signature) is the same `401 invalid_webhook`.\n\nA verified event for an order the tenant does not know, or one this platform has no use for, is answered `200` with\n`status: ignored`. `payment.captured` credits the metal once per payment id (a repeat is `applied` and changes\nnothing). `payment.failed` is recorded and credits nothing. `refund.processed` and `refund.failed` follow the refunds\nthis platform asked for."
+                "description": "Payment and refund events from the shop's gateway\n\nCalled by the shop's own payment gateway account. The shop sets this URL, on its own domain, as the webhook URL\nin its gateway dashboard and stores the gateway's webhook secret with its payment credentials. The tenant is the\none that owns the request host; no login is needed. The server checks the signature (Razorpay sends it in\n`X-Razorpay-Signature`) with that tenant's webhook secret before it reads or writes anything.\n\nEvery way of failing the check (no payment configuration, another provider, no webhook secret, a signature made with\nanother shop's secret, a wrong signature) is the same `401 invalid_webhook`.\n\nA verified event for an order the tenant does not know, or one this platform has no use for, is answered `200` with\n`status: ignored`. `payment.captured` credits the metal once per payment id (a repeat is `applied` and changes\nnothing). `payment.failed` is recorded and credits nothing. `refund.processed` and `refund.failed` follow the refunds\nthis platform asked for. A `refund.failed` that comes after the refund was recorded moves the payment to\n`refund_failed`. The events are taken whatever the shop's status: a lapsed or suspended shop loses no payment."
               },
               "status": "Unauthorized",
               "code": 401,

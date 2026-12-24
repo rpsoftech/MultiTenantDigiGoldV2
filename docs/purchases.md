@@ -17,6 +17,11 @@ Shop setup: store the gateway keys with `PUT /v1/admin/provider-configs/payment`
 `https://<shop domain>/v1/webhooks/payments/razorpay` for the events `payment.captured`, `payment.failed`,
 `refund.processed` and `refund.failed`.
 
+The signed webhook is taken whatever the shop's status, and the daily reconciliation checks lapsed and suspended shops
+too: a customer who already paid loses nothing when the shop stops.
+
+The customer finds their purchases with `GET /v1/purchases`, newest first.
+
 ## Flow
 
 1. `POST /v1/purchases` (customer, `Idempotency-Key`). The server recalculates the price (`pricing.CreateQuote`), refuses a
@@ -52,10 +57,15 @@ change to the quote lock, not to this module.
 
 Deciding that a payment must be refunded is part of the settle transaction: the payment row goes to `refund_due` and a
 `purchase.refund_requested` event is saved with it. The worker handles the event: it calls the gateway (never inside a
-transaction), using the payment's uuid as the gateway idempotency key, then marks the payment `refunded` and queues the
+transaction), using an idempotency key built from the payment, then marks the payment `refunded` and queues the
 customer's notice. Transient gateway errors are retried with a growing wait; a refusal, or retries used up, marks the payment
 `refund_failed` with an audit row so staff see it. The gateway's `refund.processed` webhook also completes a `refund_due` or
 `refund_failed` payment (a refund staff made by hand), once.
+
+A gateway can accept a refund and report `refund.failed` later. That moves the `refunded` payment to `refund_failed` with an
+audit row. Staff list such payments (`GET /v1/admin/purchases?state=refund_failed`) and the owner retries
+(`POST /v1/admin/purchases/:uuid/retry-refund`). The retry after a reported failure has a new gateway key, and late messages
+about the failed refund change nothing.
 
 ## Vendor purchase
 

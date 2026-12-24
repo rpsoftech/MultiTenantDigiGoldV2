@@ -181,6 +181,8 @@ type PaymentInfo struct {
 	Status      string
 	AmountPaise int64
 	Reason      string
+	// ProviderPaymentID is filled for staff only.
+	ProviderPaymentID string
 }
 
 // Purchase is an online purchase as the API shows it.

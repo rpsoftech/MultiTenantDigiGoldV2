@@ -10,18 +10,20 @@ import { home, render } from './render';
 import { balance } from './screens/balance';
 import { buy } from './screens/buy';
 import { history } from './screens/history';
+import { payments } from './screens/payments';
 import { profile } from './screens/profile';
 import { signIn } from './screens/sign-in';
 import { sip } from './screens/sip';
 import { withdraw } from './screens/withdraw';
 import { Context, View } from './screens/context';
 
-const VIEWS = ['home', 'balance', 'history', 'sip', 'buy', 'withdraw', 'profile'] as const;
+const VIEWS = ['home', 'balance', 'history', 'payments', 'sip', 'buy', 'withdraw', 'profile'] as const;
 type Route = (typeof VIEWS)[number];
 
 const SCREENS: Record<Exclude<Route, 'home'>, { view: View; private: boolean }> = {
   balance: { view: balance, private: true },
   history: { view: history, private: true },
+  payments: { view: payments, private: true },
   sip: { view: sip, private: true },
   buy: { view: buy, private: false },
   withdraw: { view: withdraw, private: true },

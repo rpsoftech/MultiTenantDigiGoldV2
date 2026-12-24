@@ -10,7 +10,7 @@ import (
 )
 
 const getPaymentByProviderID = `-- name: GetPaymentByProviderID :one
-SELECT id, uuid, tenant_id, purchase_id, provider, provider_payment_id, amount_paise, status, settle_reason, provider_refund_id, transaction_id, gateway_paid_at, refunded_at, created_at, updated_at FROM purchase_payments
+SELECT id, uuid, tenant_id, purchase_id, provider, provider_payment_id, amount_paise, status, settle_reason, provider_refund_id, transaction_id, gateway_paid_at, refunded_at, created_at, updated_at, retry_key FROM purchase_payments
 WHERE tenant_id = $1 AND provider = $2 AND provider_payment_id = $3
 `
 
@@ -39,6 +39,7 @@ func (q *Queries) GetPaymentByProviderID(ctx context.Context, arg GetPaymentByPr
 		&i.RefundedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.RetryKey,
 	)
 	return i, err
 }
