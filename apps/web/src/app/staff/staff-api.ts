@@ -104,8 +104,10 @@ export class StaffApi {
     try {
       this.auth.set(await this.send<StaffTokens>('POST', '/v1/auth/refresh', { refresh_token }, false));
       return true;
-    } catch {
-      return false;
+    } catch (e) {
+      // Only a refused refresh token ends the session. No answer or a 5xx says nothing about it.
+      if (e instanceof ApiError && e.status === 401) return false;
+      throw e;
     }
   }
 

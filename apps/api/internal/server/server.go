@@ -152,8 +152,8 @@ func New(d Deps) (*fiber.App, error) {
 	if d.Tracer != nil {
 		app.Use(traceRequests(d.Tracer))
 	}
-	app.Use(recoverer(d.Logger))
 	app.Use(accessLog(d.Logger))
+	app.Use(recoverer(d.Logger)) // inside the access log, so a panic is logged as the 500 the client got
 
 	if d.Notifications != nil {
 		notifydelivery.Mount(app, d.Notifications)
@@ -330,10 +330,23 @@ func accessLog(log *slog.Logger) fiber.Handler {
 		err := c.Next()
 		rid, _ := db.RequestIDFrom(c.Context())
 		log.InfoContext(c.Context(), "request", "request_id", rid,
-			"method", c.Method(), "path", c.Path(), "status", c.Response().StatusCode(),
+			"method", c.Method(), "path", c.Path(), "status", answeredStatus(c, err),
 			"duration_ms", time.Since(start).Milliseconds())
 		return err
 	}
+}
+
+// answeredStatus is the status the client gets, for middleware that looks once c.Next has returned err. The app's
+// error handler writes that response only afterwards, so until then the response still says 200.
+func answeredStatus(c fiber.Ctx, err error) int {
+	if err == nil {
+		return c.Response().StatusCode()
+	}
+	var fe *fiber.Error
+	if errors.As(err, &fe) {
+		return fe.Code
+	}
+	return fiber.StatusInternalServerError
 }
 
 // tlsAsk answers 200 when the domain belongs to a tenant and 404 otherwise. A suspended or lapsed tenant
