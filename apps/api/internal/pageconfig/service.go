@@ -43,6 +43,8 @@ type Actor struct {
 type Service struct {
 	Pool *db.Pool
 	Now  func() time.Time // nil means time.Now
+	// SIPDisabled says in the live config that there are no savings plans, so that the apps hide them.
+	SIPDisabled bool
 }
 
 func (s *Service) now() time.Time {

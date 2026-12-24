@@ -7265,6 +7265,11 @@ components:
         schema_version: { type: integer }
         published_at: { type: string, format: date-time }
         live: { type: boolean }
+        sip_enabled:
+          type: boolean
+          description: >-
+            Live config only. False when the platform takes no savings plans (no SIP provider): the web and mobile apps
+            hide their SIP menus and screens, and `POST /v1/sips` answers `sip_not_available`.
         config:
           $ref: "#/components/schemas/PageConfigDocument"
     LivePageConfig:
