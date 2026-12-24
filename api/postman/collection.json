@@ -6534,7 +6534,7 @@
                 }
               ]
             },
-            "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). The metal is valued at the server's rate: the vendor rate\nin dynamic mode or the fixed rate in fixed mode, before margin and GST, rounded down to a whole paisa. The shop hands\nover the payout itself; the platform never pays anything out.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request. Without a current price (market closed or rates down) the call\nfails with 503 and nothing is debited."
+            "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). A withdrawal is a weight: no rate is asked for and no\nvalue is put on the metal, so it works while the market is closed. The shop hands over the payout itself, and any\namount it sets against an order is agreed at the shop. Use `note` to record that.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request."
           },
           "response": [
             {
@@ -6566,7 +6566,7 @@
                     }
                   ]
                 },
-                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). The metal is valued at the server's rate: the vendor rate\nin dynamic mode or the fixed rate in fixed mode, before margin and GST, rounded down to a whole paisa. The shop hands\nover the payout itself; the platform never pays anything out.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request. Without a current price (market closed or rates down) the call\nfails with 503 and nothing is debited."
+                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). A withdrawal is a weight: no rate is asked for and no\nvalue is put on the metal, so it works while the market is closed. The shop hands over the payout itself, and any\namount it sets against an order is agreed at the shop. Use `note` to record that.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request."
               },
               "status": "OK",
               "code": 200,
@@ -6608,7 +6608,7 @@
                     }
                   ]
                 },
-                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). The metal is valued at the server's rate: the vendor rate\nin dynamic mode or the fixed rate in fixed mode, before margin and GST, rounded down to a whole paisa. The shop hands\nover the payout itself; the platform never pays anything out.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request. Without a current price (market closed or rates down) the call\nfails with 503 and nothing is debited."
+                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). A withdrawal is a weight: no rate is asked for and no\nvalue is put on the metal, so it works while the market is closed. The shop hands over the payout itself, and any\namount it sets against an order is agreed at the shop. Use `note` to record that.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request."
               },
               "status": "Bad Request",
               "code": 400,
@@ -6650,7 +6650,7 @@
                     }
                   ]
                 },
-                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). The metal is valued at the server's rate: the vendor rate\nin dynamic mode or the fixed rate in fixed mode, before margin and GST, rounded down to a whole paisa. The shop hands\nover the payout itself; the platform never pays anything out.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request. Without a current price (market closed or rates down) the call\nfails with 503 and nothing is debited."
+                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). A withdrawal is a weight: no rate is asked for and no\nvalue is put on the metal, so it works while the market is closed. The shop hands over the payout itself, and any\namount it sets against an order is agreed at the shop. Use `note` to record that.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -6687,7 +6687,7 @@
                     }
                   ]
                 },
-                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). The metal is valued at the server's rate: the vendor rate\nin dynamic mode or the fixed rate in fixed mode, before margin and GST, rounded down to a whole paisa. The shop hands\nover the payout itself; the platform never pays anything out.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request. Without a current price (market closed or rates down) the call\nfails with 503 and nothing is debited."
+                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). A withdrawal is a weight: no rate is asked for and no\nvalue is put on the metal, so it works while the market is closed. The shop hands over the payout itself, and any\namount it sets against an order is agreed at the shop. Use `note` to record that.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request."
               },
               "status": "Forbidden",
               "code": 403,
@@ -6724,7 +6724,7 @@
                     }
                   ]
                 },
-                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). The metal is valued at the server's rate: the vendor rate\nin dynamic mode or the fixed rate in fixed mode, before margin and GST, rounded down to a whole paisa. The shop hands\nover the payout itself; the platform never pays anything out.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request. Without a current price (market closed or rates down) the call\nfails with 503 and nothing is debited."
+                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). A withdrawal is a weight: no rate is asked for and no\nvalue is put on the metal, so it works while the market is closed. The shop hands over the payout itself, and any\namount it sets against an order is agreed at the shop. Use `note` to record that.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request."
               },
               "status": "Not Found",
               "code": 404,
@@ -6766,7 +6766,7 @@
                     }
                   ]
                 },
-                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). The metal is valued at the server's rate: the vendor rate\nin dynamic mode or the fixed rate in fixed mode, before margin and GST, rounded down to a whole paisa. The shop hands\nover the payout itself; the platform never pays anything out.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request. Without a current price (market closed or rates down) the call\nfails with 503 and nothing is debited."
+                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). A withdrawal is a weight: no rate is asked for and no\nvalue is put on the metal, so it works while the market is closed. The shop hands over the payout itself, and any\namount it sets against an order is agreed at the shop. Use `note` to record that.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request."
               },
               "status": "Conflict",
               "code": 409,
@@ -6808,7 +6808,7 @@
                     }
                   ]
                 },
-                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). The metal is valued at the server's rate: the vendor rate\nin dynamic mode or the fixed rate in fixed mode, before margin and GST, rounded down to a whole paisa. The shop hands\nover the payout itself; the platform never pays anything out.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request. Without a current price (market closed or rates down) the call\nfails with 503 and nothing is debited."
+                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). A withdrawal is a weight: no rate is asked for and no\nvalue is put on the metal, so it works while the market is closed. The shop hands over the payout itself, and any\namount it sets against an order is agreed at the shop. Use `note` to record that.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request."
               },
               "status": "Gone",
               "code": 410,
@@ -6850,7 +6850,7 @@
                     }
                   ]
                 },
-                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). The metal is valued at the server's rate: the vendor rate\nin dynamic mode or the fixed rate in fixed mode, before margin and GST, rounded down to a whole paisa. The shop hands\nover the payout itself; the platform never pays anything out.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request. Without a current price (market closed or rates down) the call\nfails with 503 and nothing is debited."
+                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). A withdrawal is a weight: no rate is asked for and no\nvalue is put on the metal, so it works while the market is closed. The shop hands over the payout itself, and any\namount it sets against an order is agreed at the shop. Use `note` to record that.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request."
               },
               "status": "Unprocessable Entity",
               "code": 422,
@@ -6892,52 +6892,10 @@
                     }
                   ]
                 },
-                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). The metal is valued at the server's rate: the vendor rate\nin dynamic mode or the fixed rate in fixed mode, before margin and GST, rounded down to a whole paisa. The shop hands\nover the payout itself; the platform never pays anything out.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request. Without a current price (market closed or rates down) the call\nfails with 503 and nothing is debited."
+                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). A withdrawal is a weight: no rate is asked for and no\nvalue is put on the metal, so it works while the market is closed. The shop hands over the payout itself, and any\namount it sets against an order is agreed at the shop. Use `note` to record that.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request."
               },
               "status": "Too Many Requests",
               "code": 429,
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "",
-              "_postman_previewlanguage": "json"
-            },
-            {
-              "name": "503 No current price (`market_closed`, `stale_rate`, `rates_unavailable`).",
-              "originalRequest": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Accept",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/v1/withdrawals/:uuid/complete",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "v1",
-                    "withdrawals",
-                    ":uuid",
-                    "complete"
-                  ],
-                  "variable": [
-                    {
-                      "key": "uuid",
-                      "value": "",
-                      "description": ""
-                    }
-                  ]
-                },
-                "description": "Enter the customer code and debit the wallet (staff)\n\nChecks the code, then writes one negative ledger entry and a completed `withdrawal` transaction with a timestamped\nnote that names the payout (cash, coin or ornament rebate). The metal is valued at the server's rate: the vendor rate\nin dynamic mode or the fixed rate in fixed mode, before margin and GST, rounded down to a whole paisa. The shop hands\nover the payout itself; the platform never pays anything out.\n\nCompleting a completed request with the right code returns the first result and debits nothing. A wrong code counts\nagainst five attempts; the fifth closes the request. Without a current price (market closed or rates down) the call\nfails with 503 and nothing is debited."
-              },
-              "status": "Service Unavailable",
-              "code": 503,
               "header": [
                 {
                   "key": "Content-Type",
@@ -13524,7 +13482,7 @@
                 }
               ]
             },
-            "description": "Movements of a date range as CSV (owner, accountant)\n\nBoth dates are IST days and included, at most 366 days and 50000 rows. The export is audited."
+            "description": "Movements of a date range as CSV (owner, accountant)\n\nBoth dates are IST days and included, at most 366 days and 50000 rows. The export is audited. A withdrawal has a\nweight and no price: its `amount_paise` and `rate_paise_g` columns are empty."
           },
           "response": [
             {
@@ -13563,7 +13521,7 @@
                     }
                   ]
                 },
-                "description": "Movements of a date range as CSV (owner, accountant)\n\nBoth dates are IST days and included, at most 366 days and 50000 rows. The export is audited."
+                "description": "Movements of a date range as CSV (owner, accountant)\n\nBoth dates are IST days and included, at most 366 days and 50000 rows. The export is audited. A withdrawal has a\nweight and no price: its `amount_paise` and `rate_paise_g` columns are empty."
               },
               "status": "OK",
               "code": 200,
@@ -13607,7 +13565,7 @@
                     }
                   ]
                 },
-                "description": "Movements of a date range as CSV (owner, accountant)\n\nBoth dates are IST days and included, at most 366 days and 50000 rows. The export is audited."
+                "description": "Movements of a date range as CSV (owner, accountant)\n\nBoth dates are IST days and included, at most 366 days and 50000 rows. The export is audited. A withdrawal has a\nweight and no price: its `amount_paise` and `rate_paise_g` columns are empty."
               },
               "status": "Bad Request",
               "code": 400,
@@ -13656,7 +13614,7 @@
                     }
                   ]
                 },
-                "description": "Movements of a date range as CSV (owner, accountant)\n\nBoth dates are IST days and included, at most 366 days and 50000 rows. The export is audited."
+                "description": "Movements of a date range as CSV (owner, accountant)\n\nBoth dates are IST days and included, at most 366 days and 50000 rows. The export is audited. A withdrawal has a\nweight and no price: its `amount_paise` and `rate_paise_g` columns are empty."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -13700,7 +13658,7 @@
                     }
                   ]
                 },
-                "description": "Movements of a date range as CSV (owner, accountant)\n\nBoth dates are IST days and included, at most 366 days and 50000 rows. The export is audited."
+                "description": "Movements of a date range as CSV (owner, accountant)\n\nBoth dates are IST days and included, at most 366 days and 50000 rows. The export is audited. A withdrawal has a\nweight and no price: its `amount_paise` and `rate_paise_g` columns are empty."
               },
               "status": "Forbidden",
               "code": 403,

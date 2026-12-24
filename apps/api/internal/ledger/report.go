@@ -139,8 +139,13 @@ func (r Reader) Export(ctx context.Context, w io.Writer, p auth.Principal, from,
 		num := func(n int64) string { return strconv.FormatInt(n, 10) }
 		for _, t := range rows {
 			c := contacts[t.CustomerID]
+			// A withdrawal is a weight: its money columns are empty, not zero. Older ones keep their values.
+			amount, rate := num(t.AmountPaise), num(t.RatePaiseG)
+			if t.Type == TypeWithdrawal && t.RatePaiseG == 0 {
+				amount, rate = "", ""
+			}
 			_ = out.Write([]string{t.CreatedAt.In(ist).Format(time.RFC3339), t.Uuid, t.Type, strconv.FormatBool(t.Reversed),
-				t.PaymentMode, t.Metal, num(t.QuantityMg), num(t.AmountPaise), num(t.DiscountPaise), num(t.RatePaiseG),
+				t.PaymentMode, t.Metal, num(t.QuantityMg), amount, num(t.DiscountPaise), rate,
 				c.UUID, cell(c.Name), cell(c.Phone), cell(t.Note)})
 		}
 		out.Flush()

@@ -50,8 +50,6 @@ export interface WithdrawalResult {
   metal: Metal;
   quantity_mg: number;
   payout_type: string;
-  rate_paise_g?: number;
-  value_paise?: number;
   transaction_uuid?: string;
   balance_mg?: number;
 }

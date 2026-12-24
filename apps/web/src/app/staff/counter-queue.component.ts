@@ -26,12 +26,6 @@ import { staffPage } from './staff-page';
             <div><dt>{{ 'counter.id' | t }}</dt><dd data-value>{{ d.uuid }}</dd></div>
             <div><dt>{{ 'counter.quantity' | t }}</dt><dd>{{ mg(d.quantity_mg) }}</dd></div>
             <div><dt>{{ 'counter.payout' | t }}</dt><dd>{{ 'payout.' + d.payout_type | t }}</dd></div>
-            @if (d.value_paise !== undefined) {
-              <div><dt>{{ 'counter.payoutValue' | t }}</dt><dd class="value">{{ paise(d.value_paise) }}</dd></div>
-            }
-            @if (d.rate_paise_g !== undefined) {
-              <div><dt>{{ 'counter.rate' | t }}</dt><dd>{{ paise(d.rate_paise_g) }}</dd></div>
-            }
             @if (d.balance_mg !== undefined) {
               <div><dt>{{ 'counter.balance' | t }}</dt><dd>{{ mg(d.balance_mg) }}</dd></div>
             }

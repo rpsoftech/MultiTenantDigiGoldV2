@@ -2,8 +2,9 @@
 // code. At the counter, staff accept the request and enter the code, choose how the customer is paid out (cash,
 // coin or an ornament rebate) and the wallet is debited through the ledger with a timestamped note.
 //
-// Nothing here pays anything. The shop hands over cash or goods; the platform only records the metal leaving the
-// wallet. Online selling does not exist.
+// A withdrawal is a weight. Nothing here values or pays anything: the shop hands over cash or goods, any amount it
+// sets against an order is agreed at the shop, and the platform only records the metal leaving the wallet. Online
+// selling does not exist.
 package withdrawal
 
 import (
@@ -26,7 +27,6 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notifydelivery"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/otpdelivery"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/otpgate"
-	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pricing"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/sqlq"
 )
 
@@ -82,38 +82,9 @@ type Risk interface {
 	Publish(ctx context.Context, refs ...events.Ref)
 }
 
-// Rates values redeemed metal. *PricingRates implements it on top of the pricing package.
-type Rates interface {
-	// RedemptionRatePaiseG is the rate per gram, in paise, the metal is valued at when it leaves the wallet.
-	RedemptionRatePaiseG(ctx context.Context, metal string) (int64, error)
-}
-
-// PricingRates values redemption at the tenant's base rate for the metal: the vendor rate in dynamic mode or the
-// fixed rate in fixed mode, before margin and GST. The shop's own selling margin is not paid out on redemption.
-type PricingRates struct{ Svc *pricing.Service }
-
-// RedemptionRatePaiseG implements Rates.
-func (p PricingRates) RedemptionRatePaiseG(ctx context.Context, metal string) (int64, error) {
-	prices, err := p.Svc.Prices(ctx)
-	if err != nil {
-		return 0, err
-	}
-	for _, pr := range prices {
-		if string(pr.Metal) != metal {
-			continue
-		}
-		if pr.Err != nil {
-			return 0, pr.Err
-		}
-		return pr.Breakdown.BaseRatePaiseG, nil
-	}
-	return 0, pricing.ErrNoSettings
-}
-
 // Service runs withdrawals. Every method needs the tenant in its context (db.WithTenantID).
 type Service struct {
-	DB    *db.Pool
-	Rates Rates
+	DB *db.Pool
 	// Notify queues receipts for delivery by the event consumer. One time codes go through OTP, not through it.
 	Notify *notifydelivery.Notifier
 	// OTP queues the delivery of the code to the customer's phone.
@@ -132,14 +103,14 @@ type Service struct {
 }
 
 // New checks the collaborators and returns a service.
-func New(pool *db.Pool, rates Rates, notifier *notifydelivery.Notifier, otp *otpdelivery.Dispatcher, secret []byte, log *slog.Logger) (*Service, error) {
-	if pool == nil || rates == nil || notifier == nil || otp == nil || log == nil {
-		return nil, errors.New("withdrawal: pool, rates, notifier, otp dispatcher and logger are required")
+func New(pool *db.Pool, notifier *notifydelivery.Notifier, otp *otpdelivery.Dispatcher, secret []byte, log *slog.Logger) (*Service, error) {
+	if pool == nil || notifier == nil || otp == nil || log == nil {
+		return nil, errors.New("withdrawal: pool, notifier, otp dispatcher and logger are required")
 	}
 	if len(secret) < 32 {
 		return nil, errors.New("withdrawal: secret must be at least 32 bytes")
 	}
-	return &Service{DB: pool, Rates: rates, Notify: notifier, OTP: otp, Secret: secret, Log: log}, nil
+	return &Service{DB: pool, Notify: notifier, OTP: otp, Secret: secret, Log: log}, nil
 }
 
 func (s *Service) now() time.Time {
@@ -158,20 +129,21 @@ func (s *Service) ttl() time.Duration {
 
 func scope(requestUUID string) string { return "withdrawal:" + requestUUID }
 
-const maxQuantityMg = 10_000_000_000 // 10 tonnes: keeps quantity times rate inside int64
+const maxQuantityMg = 10_000_000_000 // 10 tonnes
 
 // Withdrawal is a redemption request as the API shows it.
 type Withdrawal struct {
-	UUID            string
-	Status          string
-	CustomerUUID    string
-	Metal           string
-	QuantityMg      int64
-	PayoutType      string
-	ExpiresAt       time.Time
-	CreatedAt       time.Time
-	AcceptedAt      *time.Time
-	CompletedAt     *time.Time
+	UUID         string
+	Status       string
+	CustomerUUID string
+	Metal        string
+	QuantityMg   int64
+	PayoutType   string
+	ExpiresAt    time.Time
+	CreatedAt    time.Time
+	AcceptedAt   *time.Time
+	CompletedAt  *time.Time
+	// RatePaiseG and ValuePaise are set only on withdrawals completed while the platform still valued them.
 	RatePaiseG      *int64
 	ValuePaise      *int64
 	Note            string
@@ -533,8 +505,7 @@ type CompleteInput struct {
 }
 
 // check locks the request and decides what Complete may do with it: hand back a finished result (replay), refuse,
-// or neither, which means the code is right and the wallet may be debited. Expiry and the code are decided here, so
-// they come before anything that needs a price. Wrong codes are counted and the last allowed one closes the request.
+// or neither, which means the code is right and the wallet may be debited. Wrong codes are counted and the last allowed one closes the request.
 func (s *Service) check(ctx context.Context, tx pgx.Tx, tenantID int64, now time.Time, p auth.Principal, requestUUID, otp, ip string) (w Withdrawal, replay bool, refuse error, err error) {
 	w, err = scanWithdrawal(tx.QueryRow(ctx, queries.Q("GetWithdrawalForUpdate"), requestUUID))
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -623,12 +594,9 @@ func (s *Service) maxAttempts() int16 {
 }
 
 // Complete checks the customer's code and debits the wallet. The metal leaves the wallet through one negative
-// ledger entry, valued at the server's rate, with a timestamped note naming the payout. Completing a completed
-// request with the right code returns the first result and debits nothing.
-//
-// The order is: state, expiry and code first, then the price, then the debit. A request that is expired or has a
-// wrong code is told so even when no price is available. The price is fetched between two transactions because the
-// rate call needs its own connection and must not run under the wallet lock; the second transaction checks again.
+// ledger entry with no money on it, and a timestamped note naming the payout. No rate is asked for, so it works
+// while the market is closed. Completing a completed request with the right code returns the first result and
+// debits nothing.
 func (s *Service) Complete(ctx context.Context, p auth.Principal, requestUUID string, in CompleteInput, ip string) (Withdrawal, error) {
 	tenantID, ok := db.TenantID(ctx)
 	if !ok {
@@ -642,53 +610,26 @@ func (s *Service) Complete(ctx context.Context, p auth.Principal, requestUUID st
 	}
 
 	var (
-		first  Withdrawal
-		replay bool
-		refuse error
-	)
-	err := s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		var err error
-		first, replay, refuse, err = s.check(ctx, tx, tenantID, s.now(), p, requestUUID, in.OTP, ip)
-		return err
-	})
-	if err != nil {
-		return Withdrawal{}, err
-	}
-	if refuse != nil {
-		return Withdrawal{}, refuse
-	}
-	if replay {
-		return first, nil
-	}
-	rate, err := s.Rates.RedemptionRatePaiseG(ctx, first.Metal)
-	if err != nil {
-		return Withdrawal{}, err
-	}
-
-	var (
 		out    Withdrawal
 		result error
 		ref    events.Ref
 	)
-	err = s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+	err := s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		out, result = Withdrawal{}, nil // a retried transaction starts again
 		now := s.now()
-		w, again, refuse, err := s.check(ctx, tx, tenantID, now, p, requestUUID, in.OTP, ip)
+		w, replay, refuse, err := s.check(ctx, tx, tenantID, now, p, requestUUID, in.OTP, ip)
 		if err != nil {
 			return err
 		}
 		if refuse != nil {
-			result = refuse
+			result = refuse // commit: a wrong code stays counted
 			return nil
 		}
-		if again { // finished by a concurrent call between the two transactions
+		if replay {
 			out = w
 			return nil
 		}
 
-		value := w.QuantityMg * rate / 1000 // whole paise, rounded down: the platform never pays out a fraction it does not hold
-		if value <= 0 {
-			return fmt.Errorf("%w: quantity is worth less than one paisa", ErrBadRequest)
-		}
 		note := fmt.Sprintf("Withdrawal of %d mg %s paid out as %s at the counter on %s, staff %s",
 			w.QuantityMg, w.Metal, payoutLabel(w.PayoutType), now.Format(time.RFC3339), p.SubjectUUID)
 		if in.Note != "" {
@@ -696,8 +637,7 @@ func (s *Service) Complete(ctx context.Context, p auth.Principal, requestUUID st
 		}
 		posted, err := ledger.Post(ctx, tx, ledger.Posting{
 			CustomerID: w.customerID, StaffID: p.StaffID, Metal: w.Metal, Type: ledger.TypeWithdrawal, PaymentMode: "counter",
-			QuantityMg: -w.QuantityMg, ValuePaise: value, PaidPaise: value, RatePaiseG: rate, IP: ip,
-			IdempotencyKey: "withdrawal:" + w.UUID, Note: note, Now: now,
+			QuantityMg: -w.QuantityMg, IP: ip, IdempotencyKey: "withdrawal:" + w.UUID, Note: note, Now: now,
 		})
 		if errors.Is(err, ledger.ErrInsufficientBalance) {
 			result = ErrInsufficientBalance
@@ -706,18 +646,18 @@ func (s *Service) Complete(ctx context.Context, p auth.Principal, requestUUID st
 		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, queries.Q("CompleteWithdrawal"), w.id, posted.TransactionID, now, rate, value, truncate(in.Note, 300)); err != nil {
+		if _, err := tx.Exec(ctx, queries.Q("CompleteWithdrawal"), w.id, posted.TransactionID, now, truncate(in.Note, 300)); err != nil {
 			return fmt.Errorf("withdrawal: complete: %w", err)
 		}
 		if err := audit.Append(ctx, tx, tenantID, now, audit.Entry{
 			ActorType: "staff", ActorID: p.StaffID, Action: "withdrawal_completed", Entity: "withdrawal_request", EntityID: w.id, IP: ip,
-			Detail: map[string]any{"transaction": posted.TransactionUUID, "payout_type": w.PayoutType, "quantity_mg": w.QuantityMg, "value_paise": value},
+			Detail: map[string]any{"transaction": posted.TransactionUUID, "payout_type": w.PayoutType, "quantity_mg": w.QuantityMg},
 		}); err != nil {
 			return err
 		}
 		out = w
 		out.Status, out.CompletedAt, out.TransactionUUID = StatusCompleted, &now, posted.TransactionUUID
-		out.RatePaiseG, out.ValuePaise, out.BalanceMg, out.Note = &rate, &value, &posted.BalanceMg, note
+		out.BalanceMg, out.Note = &posted.BalanceMg, note
 		// The receipt is an event in this transaction: it exists exactly when the withdrawal does.
 		ref, err = s.Notify.Enqueue(ctx, tx, tenantID, s.receiptRequest(out))
 		return err

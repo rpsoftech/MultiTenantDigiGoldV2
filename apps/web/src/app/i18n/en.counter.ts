@@ -51,7 +51,6 @@ export const EN_COUNTER: Record<string, string> = {
   'counter.confirmReject': 'Yes, reject',
   'counter.keep': 'Keep it',
   'counter.done': 'Withdrawal completed',
-  'counter.payoutValue': 'Payout value',
   'counter.close': 'Close',
   'counter.error.customer': 'Find the customer first.',
   'counter.error.phone': 'Enter a valid 10 digit mobile number.',

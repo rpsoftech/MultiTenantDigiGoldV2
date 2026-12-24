@@ -89,6 +89,9 @@ paise as `Rs 1,23,456.78`, milligrams as `1.500 g`, dates in IST.
 | `kyc.verified`, `kyc.rejected` | the result of a KYC attempt | KYC verification (`internal/kyc`) |
 | `support.reply`, `support.status` | the shop answered, or resolved, reopened or closed, the customer's support ticket; carries the subject only, never message text | support tickets (`internal/support`, [support.md](support.md)) |
 
+The withdrawal receipt says the weight only. Its WhatsApp template `receipt_withdrawal` has the fields `shop`, `metal`,
+`quantity`, `date`, `reference`, `balance`. It lost `paid`, so it must be approved again by WhatsApp before release.
+
 Kinds that are about a transaction (`notify.TransactionBacked`) are queued with the transaction uuid. Others (`sip.reminder`, `sip.failed`, `sip.cancelled`)
 carry the customer uuid and display values in `params`; `events.Save` refuses a parameter named like a secret.
 
