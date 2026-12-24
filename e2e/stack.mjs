@@ -20,11 +20,16 @@ function writeEnv() {
     OTP_SENDER: 'log',
     // Lets a customer start a savings plan. No money moves.
     SIP_PROVIDER: 'fake',
+    // Verifies every PAN. Without a provider the server has no KYC routes.
+    KYC_PROVIDER: 'fake',
     PLATFORM_DOMAIN: 'localhost',
     TRUSTED_PROXIES: '10.0.0.0/8,172.16.0.0/12,192.168.0.0/16',
     // Not started here, but the compose files refuse to load without them.
     RATES_INGEST_TOKEN: randomBytes(24).toString('hex'),
     VENDOR_SECRET_KEY: randomBytes(32).toString('base64'),
+    // The owner's provider credentials and webhook signing secrets are sealed with this. Staff keep password only sign in.
+    SECRETS_KEYS: `e2e:${randomBytes(32).toString('base64')}`,
+    STAFF_TOTP_ROLES: 'none',
   };
   mkdirSync(STATE_DIR, { recursive: true });
   writeFileSync(ENV_FILE, Object.entries(values).map(([k, v]) => `${k}=${v}\n`).join(''), { mode: 0o600 });

@@ -160,7 +160,8 @@ export class StaffLoginComponent {
         this.startAgain();
         this.error.set('error.signInAgain');
       } else {
-        this.error.set(errorKey(e));
+        // These routes answer bad_request only when a field is left empty.
+        this.error.set(e instanceof ApiError && e.code === 'bad_request' ? 'error.requiredFields' : errorKey(e));
       }
     } finally {
       this.busy.set(false);

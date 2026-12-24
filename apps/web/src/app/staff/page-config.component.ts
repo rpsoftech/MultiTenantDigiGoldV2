@@ -76,7 +76,7 @@ const pretty = (v: unknown) => JSON.stringify(v, null, 2);
               }
             }
             @if (viewed()?.version === v.version) {
-              <pre data-value>{{ viewed()?.text }}</pre>
+              <pre data-value tabindex="0">{{ viewed()?.text }}</pre>
             }
           </section>
         }
