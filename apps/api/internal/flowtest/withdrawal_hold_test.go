@@ -339,7 +339,9 @@ func TestReleaseAgainstRejectLeavesTheRequestRejected(t *testing.T) {
 			w := holdOne(t, "987653101"+string(rune('0'+i)))
 			e := w.e
 			dismiss := func() Resp { return w.resolve(t, w.owner, w.flag, "dismissed") }
-			reject := func() Resp { return e.Call(t, w.staff, "POST", w.base+"/reject", "", map[string]any{"reason": "customer left"}) }
+			reject := func() Resp {
+				return e.Call(t, w.staff, "POST", w.base+"/reject", "", map[string]any{"reason": "customer left"})
+			}
 			if order == "release first" {
 				slowDecisions(t, e)
 				done := make(chan error, 1)
