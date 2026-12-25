@@ -1,4 +1,5 @@
-import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
 import { BuySection } from '@digigold/config-schema';
 import { ApiClient } from '../../api/api-client';
 import { ApiError, errorKey } from '../../api/api-error';
@@ -7,6 +8,7 @@ import { VAULT_API } from '../../api/vault-api';
 import { CHECKOUTS, CheckoutResult } from '../../checkout/payment-checkout';
 import { NOW } from '../../core/clock';
 import { formatMg, formatPaise, rupeesToPaise } from '../../core/money';
+import { Poller } from '../../core/poller';
 import { isBrowser, newKey } from '../../core/shared';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { CountdownComponent } from './countdown.component';
@@ -28,10 +30,14 @@ import { ErrorBannerComponent } from './error-banner.component';
         <p class="cs-error" role="alert">{{ paused | t }}</p>
       } @else if (rate(); as r) {
         <p class="cs-rate">
-          {{ 'buy.liveRate' | t }}: <strong>{{ money(r.final_rate_paise_g ?? 0) }}</strong> {{ 'buy.perGram' | t }}
+          {{ (old() ? 'buy.oldRate' : 'buy.liveRate') | t }}: <strong>{{ money(r.final_rate_paise_g ?? 0) }}</strong> {{ 'buy.perGram' | t }}
           <small>{{ 'buy.displayOnly' | t }}</small>
         </p>
+        @if (old()) {
+          <p class="cs-error" role="status">{{ 'buy.oldRateNote' | t }}</p>
+        }
       }
+      <app-error-banner [messageKey]="loadError()" />
 
       @if (!quote()) {
         <form (submit)="$event.preventDefault(); getQuote()" novalidate>
@@ -113,6 +119,10 @@ export class BuySectionComponent implements OnInit {
   readonly metal = signal<Metal>('gold');
   readonly amountText = signal('');
   readonly rates = signal<Rate[]>([]);
+  /** The last refresh failed: the price on screen is no longer the live one. */
+  readonly old = signal(false);
+  /** No price has arrived yet, and why. */
+  readonly loadError = signal<string | null>(null);
   readonly quote = signal<Quote | null>(null);
   readonly expired = signal(false);
   readonly busy = signal(false);
@@ -162,15 +172,18 @@ export class BuySectionComponent implements OnInit {
   private readonly checkouts = inject(CHECKOUTS);
   private readonly now = inject(NOW);
   private readonly browser = isBrowser();
+  private readonly document = inject(DOCUMENT);
+  private readonly destroyRef = inject(DestroyRef);
+  /** Asks for the display price again while the page is visible. None during server rendering. */
+  private poller: Poller | null = null;
 
   async ngOnInit(): Promise<void> {
     if (!this.browser) return;
     this.metal.set(this.section().props.metals[0] ?? 'gold');
-    try {
-      this.rates.set(await this.api.rates());
-    } catch (e) {
-      this.formError.set(errorKey(e));
-    }
+    const poller = new Poller(() => this.loadRates(), this.document);
+    this.poller = poller;
+    this.destroyRef.onDestroy(() => poller.stop());
+    await poller.run();
   }
 
   setMetal(m: Metal): void {
@@ -190,7 +203,7 @@ export class BuySectionComponent implements OnInit {
       this.expired.set(q.expired);
     } catch (e) {
       this.formError.set(errorKey(e));
-      if (e instanceof ApiError && e.code === 'market_closed') this.refreshRates();
+      if (e instanceof ApiError && e.code === 'market_closed') void this.poller?.run();
     } finally {
       this.busy.set(false);
     }
@@ -304,7 +317,7 @@ export class BuySectionComponent implements OnInit {
     } else {
       this.error.set(errorKey(e));
     }
-    if (code === 'price_moved' || code === 'market_closed') void this.refreshRates();
+    if (code === 'price_moved' || code === 'market_closed') void this.poller?.run();
   }
 
   private refuse(key: string): void {
@@ -312,11 +325,19 @@ export class BuySectionComponent implements OnInit {
     this.error.set(key);
   }
 
-  private async refreshRates(): Promise<void> {
+  /** Only the display price changes here: a locked quote and what the customer typed stay as they are. */
+  private async loadRates(): Promise<void> {
+    const wasPaused = this.pausedKey() !== null;
     try {
       this.rates.set(await this.api.rates());
-    } catch {
-      /* keep the error already shown */
+    } catch (e) {
+      if (this.rates().length) this.old.set(true);
+      else this.loadError.set(errorKey(e));
+      throw e;
     }
+    this.old.set(false);
+    this.loadError.set(null);
+    // A "market closed" answer to an earlier try no longer holds once a paused metal is priced again.
+    if (wasPaused && this.rate() && ['error.marketClosed', 'error.ratesPaused'].includes(this.formError() ?? '')) this.formError.set(null);
   }
 }

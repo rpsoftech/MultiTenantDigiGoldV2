@@ -168,6 +168,14 @@ checklist:
 
 Do not split `ledger`, purchase or withdrawal this way.
 
+## Prices on screen
+
+Screens show the display price of `GET /v1/rates` and ask for it again while they are open: the web buy screen every 10
+seconds after the last answer, only while the tab is visible, never during server rendering, with longer waits (up to a
+minute) after failures. A price that could not be refreshed is marked as old. Polling is enough for phase 1: no screen
+connects to the Socket.IO rooms of the rate service and the reverse proxy does not route `/socket.io`. A purchase does
+not depend on the screen: the server prices again when the price is locked.
+
 ## Gateway: Caddy path-prefix routing
 
 The reverse proxy stays the one edge (on servers it is the server's own, see deployment.md; Caddy is the sample). There is no Go gateway. A Go gateway is added only if Caddy cannot do something we need (for
