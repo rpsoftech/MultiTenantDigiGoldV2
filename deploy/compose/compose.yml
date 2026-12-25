@@ -1,0 +1,208 @@
+# Shared service definitions.
+#   local:   docker compose -f compose.yml -f compose.local.yml up
+#   servers: docker compose -f compose.server.yml (which extends the services here)
+name: digigold
+
+x-service: &service
+  restart: unless-stopped
+  init: true
+  networks: [internal]
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+
+# Traces and metrics of the api and the worker, off while the endpoint is empty (docs/monitoring.md).
+x-telemetry: &telemetry
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+  OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
+  OTEL_TRACES_SAMPLER: ${OTEL_TRACES_SAMPLER:-parentbased_always_on}
+  OTEL_TRACES_SAMPLER_ARG: ${OTEL_TRACES_SAMPLER_ARG:-1}
+
+# Code and message delivery. The worker sends; the api refuses to start on settings the worker would refuse.
+x-messaging: &messaging
+  OTP_SENDER: ${OTP_SENDER:-}
+  NOTIFY_WHATSAPP_PROVIDER: ${NOTIFY_WHATSAPP_PROVIDER:-}
+  NOTIFY_WHATSAPP_FALLBACK_PROVIDER: ${NOTIFY_WHATSAPP_FALLBACK_PROVIDER:-}
+  NOTIFY_EMAIL_PROVIDER: ${NOTIFY_EMAIL_PROVIDER:-}
+  WHATSAPP_CLOUD_PHONE_NUMBER_ID: ${WHATSAPP_CLOUD_PHONE_NUMBER_ID:-}
+  WHATSAPP_CLOUD_ACCESS_TOKEN: ${WHATSAPP_CLOUD_ACCESS_TOKEN:-}
+  WHATSAPP_CLOUD_APP_SECRET: ${WHATSAPP_CLOUD_APP_SECRET:-}
+  WHATSAPP_CLOUD_API_BASE: ${WHATSAPP_CLOUD_API_BASE:-}
+  WHATSAPP_GATEWAY_BASE_URL: ${WHATSAPP_GATEWAY_BASE_URL:-}
+  WHATSAPP_GATEWAY_TOKEN: ${WHATSAPP_GATEWAY_TOKEN:-}
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_PORT: ${SMTP_PORT:-}
+  SMTP_USERNAME: ${SMTP_USERNAME:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  SMTP_FROM: ${SMTP_FROM:-}
+
+services:
+  api:
+    <<: *service
+    image: ${IMAGE_REGISTRY:-ghcr.io/example}/digigold-api:${IMAGE_TAG:-dev}
+    environment:
+      APP_ENV: ${APP_ENV:?set APP_ENV}
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+      REDIS_URL: ${REDIS_URL:?set REDIS_URL}
+      AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET (at least 32 characters)}
+      DATABASE_ROLE: ${DATABASE_ROLE:-digigold_app}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      <<: [*messaging, *telemetry]
+      RATE_MAX_AGE_SECONDS: ${RATE_MAX_AGE_SECONDS:-30}
+      KYC_PROVIDER: ${KYC_PROVIDER:-}
+      SETU_BASE_URL: ${SETU_BASE_URL:-}
+      SETU_CLIENT_ID: ${SETU_CLIENT_ID:-}
+      SETU_CLIENT_SECRET: ${SETU_CLIENT_SECRET:-}
+      SETU_PRODUCT_INSTANCE_ID: ${SETU_PRODUCT_INSTANCE_ID:-}
+      PLATFORM_DOMAIN: ${PLATFORM_DOMAIN:-localhost}
+      DOMAIN_TARGETS: ${DOMAIN_TARGETS:-}
+      TLS_ASK_TOKEN: ${TLS_ASK_TOKEN:-}
+      SIP_PROVIDER: ${SIP_PROVIDER:-}
+      EVENTS_REDIS_PREFIX: ${EVENTS_REDIS_PREFIX:-}
+      SECRETS_KEYS: ${SECRETS_KEYS:-}
+      STAFF_TOTP_ROLES: ${STAFF_TOTP_ROLES:-}
+      SECRETS_ACTIVE_KEY: ${SECRETS_ACTIVE_KEY:-}
+      BACKUP_STORE: ${BACKUP_STORE:-}
+      BACKUP_DIR: ${BACKUP_DIR:-}
+      BACKUP_MASTER_KEYS: ${BACKUP_MASTER_KEYS:-}
+      BACKUP_ACTIVE_KEY: ${BACKUP_ACTIVE_KEY:-}
+      BACKUP_LINK_SECRET: ${BACKUP_LINK_SECRET:-}
+      BACKUP_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}
+      BACKUP_S3_REGION: ${BACKUP_S3_REGION:-}
+      BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-}
+      BACKUP_S3_ACCESS_KEY_ID: ${BACKUP_S3_ACCESS_KEY_ID:-}
+      BACKUP_S3_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET_ACCESS_KEY:-}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 20s
+
+  # One-off migration run. The "migrate" profile keeps "up" from starting it; deploy.sh runs it with
+  # "compose run --rm migrate" before "up". It needs the database only, as the owner role in DATABASE_URL.
+  # MIGRATIONS_DIR is deliberately not passed: the image sets it (/app/db/migrations) and a server .env must not override it.
+  migrate:
+    <<: *service
+    restart: "no"
+    profiles: [migrate]
+    image: ${IMAGE_REGISTRY:-ghcr.io/example}/digigold-api:${IMAGE_TAG:-dev}
+    entrypoint: ["/usr/local/bin/service"]
+    command: ["migrate"]
+    environment:
+      APP_ENV: ${APP_ENV:?set APP_ENV}
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+
+  # The worker is the api image with another entrypoint: event consumer, outbox recovery and the SIP scheduler.
+  # It serves only /healthz and /readyz, on its own port, and is not reachable from outside.
+  worker:
+    <<: *service
+    image: ${IMAGE_REGISTRY:-ghcr.io/example}/digigold-api:${IMAGE_TAG:-dev}
+    entrypoint: ["/usr/local/bin/worker"]
+    environment:
+      APP_ENV: ${APP_ENV:?set APP_ENV}
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+      REDIS_URL: ${REDIS_URL:?set REDIS_URL}
+      AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET (at least 32 characters)}
+      DATABASE_ROLE: ${DATABASE_ROLE:-digigold_app}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      WORKER_HTTP_ADDR: ":8083"
+      EVENTS_REDIS_PREFIX: ${EVENTS_REDIS_PREFIX:-}
+      SECRETS_KEYS: ${SECRETS_KEYS:-}
+      SECRETS_ACTIVE_KEY: ${SECRETS_ACTIVE_KEY:-}
+      CHANGELOG_ARCHIVE: ${CHANGELOG_ARCHIVE:-}
+      CHANGELOG_ARCHIVE_DIR: ${CHANGELOG_ARCHIVE_DIR:-}
+      CHANGELOG_MASTER_KEYS: ${CHANGELOG_MASTER_KEYS:-}
+      CHANGELOG_ACTIVE_KEY: ${CHANGELOG_ACTIVE_KEY:-}
+      CHANGELOG_HOT_MONTHS: ${CHANGELOG_HOT_MONTHS:-}
+      CHANGELOG_S3_ENDPOINT: ${CHANGELOG_S3_ENDPOINT:-}
+      CHANGELOG_S3_REGION: ${CHANGELOG_S3_REGION:-}
+      CHANGELOG_S3_BUCKET: ${CHANGELOG_S3_BUCKET:-}
+      CHANGELOG_S3_ACCESS_KEY_ID: ${CHANGELOG_S3_ACCESS_KEY_ID:-}
+      CHANGELOG_S3_SECRET_ACCESS_KEY: ${CHANGELOG_S3_SECRET_ACCESS_KEY:-}
+      BACKUP_STORE: ${BACKUP_STORE:-}
+      BACKUP_DIR: ${BACKUP_DIR:-}
+      BACKUP_MASTER_KEYS: ${BACKUP_MASTER_KEYS:-}
+      BACKUP_ACTIVE_KEY: ${BACKUP_ACTIVE_KEY:-}
+      BACKUP_LINK_SECRET: ${BACKUP_LINK_SECRET:-}
+      BACKUP_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}
+      BACKUP_S3_REGION: ${BACKUP_S3_REGION:-}
+      BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-}
+      BACKUP_S3_ACCESS_KEY_ID: ${BACKUP_S3_ACCESS_KEY_ID:-}
+      BACKUP_S3_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET_ACCESS_KEY:-}
+      BACKUP_DATABASE_URL: ${BACKUP_DATABASE_URL:-}
+      BACKUP_SCRATCH_DATABASE_URL: ${BACKUP_SCRATCH_DATABASE_URL:-}
+      <<: [*messaging, *telemetry]
+      SIP_PROVIDER: ${SIP_PROVIDER:-}
+      VENDOR_API_URL: ${VENDOR_API_URL:-http://vendor:8082}
+      RATE_MAX_AGE_SECONDS: ${RATE_MAX_AGE_SECONDS:-30}
+      HEARTBEAT_WORKER_URL: ${HEARTBEAT_WORKER_URL:-}
+      HEARTBEAT_BACKUP_URL: ${HEARTBEAT_BACKUP_URL:-}
+      HEARTBEAT_EXPORT_URL: ${HEARTBEAT_EXPORT_URL:-}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8083/readyz"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 20s
+
+  rates:
+    <<: *service
+    image: ${IMAGE_REGISTRY:-ghcr.io/example}/digigold-rates:${IMAGE_TAG:-dev}
+    environment:
+      APP_ENV: ${APP_ENV:?set APP_ENV}
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+      REDIS_URL: ${REDIS_URL:?set REDIS_URL}
+      RATES_INGEST_TOKEN: ${RATES_INGEST_TOKEN:?set RATES_INGEST_TOKEN}
+      MARKET_HOLIDAYS: ${MARKET_HOLIDAYS:-}
+      RATE_MAX_AGE_SECONDS: ${RATE_MAX_AGE_SECONDS:-30}
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8081/healthz"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 20s
+
+  vendor:
+    <<: *service
+    image: ${IMAGE_REGISTRY:-ghcr.io/example}/digigold-vendor:${IMAGE_TAG:-dev}
+    environment:
+      APP_ENV: ${APP_ENV:?set APP_ENV}
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+      VENDOR_SECRET_KEY: ${VENDOR_SECRET_KEY:?set VENDOR_SECRET_KEY}
+      VENDOR_DB_ROLE: ${DATABASE_ROLE:-digigold_app}
+      VENDOR_OPERATOR_USER: ${VENDOR_OPERATOR_USER:-operator}
+      VENDOR_OPERATOR_PASSWORD: ${VENDOR_OPERATOR_PASSWORD:-}
+      VENDOR_RATES_URL: ${VENDOR_RATES_URL:-http://rates:8081}
+      VENDOR_RATES_TOKEN: ${RATES_INGEST_TOKEN:?set RATES_INGEST_TOKEN}
+      VENDOR_RATE_FEED: ${VENDOR_RATE_FEED:-}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8082/healthz"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 20s
+
+  web:
+    <<: *service
+    image: ${IMAGE_REGISTRY:-ghcr.io/example}/digigold-web:${IMAGE_TAG:-dev}
+    environment:
+      APP_ENV: ${APP_ENV:?set APP_ENV}
+      API_ORIGIN: http://api:8080
+      # The web server answers for this domain and its subdomains, and for domains the api knows.
+      PLATFORM_DOMAIN: ${PLATFORM_DOMAIN:-localhost}
+    healthcheck:
+      # A static file: rendering a page would ask the api for the config of 127.0.0.1, a 404 in its log every time.
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:4000/favicon.ico"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+networks:
+  internal: {}

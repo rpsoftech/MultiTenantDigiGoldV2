@@ -1,0 +1,36 @@
+name: migration-numbers
+
+# Two migration files must never share a number. See scripts/check-migration-numbers.sh for the one allowed pair.
+on:
+  pull_request:
+    paths:
+      - "db/migrations/**"
+      - "scripts/check-migration-numbers.sh"
+      - "scripts/tests/check-migration-numbers_test.sh"
+      - ".github/workflows/migration-numbers.yml"
+  push:
+    branches: [main, "staging/**"]
+    paths:
+      - "db/migrations/**"
+      - "scripts/check-migration-numbers.sh"
+      - "scripts/tests/check-migration-numbers_test.sh"
+      - ".github/workflows/migration-numbers.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: migration-numbers-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  numbers:
+    name: unique-migration-numbers
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test the check
+        run: bash scripts/tests/check-migration-numbers_test.sh
+      - name: No two migrations share a number
+        run: bash scripts/check-migration-numbers.sh

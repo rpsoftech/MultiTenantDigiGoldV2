@@ -1,0 +1,79 @@
+name: Browser tests
+
+on:
+  pull_request:
+    paths:
+      - "e2e/**"
+      - "apps/web/**"
+      - "apps/api/**"
+      - "packages/**"
+      - "db/**"
+      - "deploy/compose/**"
+      - "deploy/caddy/**"
+      - "deploy/docker/**"
+      - "deploy/smoke/smoke.mjs"
+      - "package-lock.json"
+      - ".github/workflows/e2e.yml"
+  push:
+    branches: [main, "staging/**"]
+    paths:
+      - "e2e/**"
+      - "apps/web/**"
+      - "apps/api/**"
+      - "packages/**"
+      - "db/**"
+      - "deploy/compose/**"
+      - "deploy/caddy/**"
+      - "deploy/docker/**"
+      - "deploy/smoke/smoke.mjs"
+      - "package-lock.json"
+      - ".github/workflows/e2e.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            e2e/package-lock.json
+      - name: Install web dependencies
+        run: npm ci
+      - name: Install test dependencies
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Demo data refused, demo build for the tests
+        working-directory: e2e
+        run: npm run build:demo
+      - name: Start the compose stack
+        working-directory: e2e
+        run: npm run up
+      - name: Browser and accessibility tests
+        working-directory: e2e
+        run: npm test
+      - name: Service logs
+        if: failure()
+        run: docker compose -p digigold-e2e logs --no-color --tail 200
+      - name: Report and traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-test-report
+          path: |
+            e2e/playwright-report
+            e2e/test-results
+          retention-days: 7

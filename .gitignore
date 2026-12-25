@@ -1,6 +1,8 @@
 # dependencies
 node_modules/
-vendor/
+/vendor/
+/apps/*/vendor/
+/services/*/vendor/
 
 # build output
 dist/
@@ -27,3 +29,9 @@ Thumbs.db
 # mobile
 android/app/build/
 ios/App/Pods/
+
+# server deploy state and per-server overrides
+/deploy/.release/
+/deploy/compose/compose.proxy.yml
+/backups/
+/changelog/

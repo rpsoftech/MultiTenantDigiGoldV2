@@ -1,0 +1,136 @@
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  background: var(--bg, #ffffff);
+  color: var(--text, #222222);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+header {
+  padding: 1rem 1.5rem;
+  background: var(--primary);
+  color: #fff;
+}
+header.v-centered,
+header.v-minimal {
+  text-align: center;
+}
+section {
+  padding: 3rem 1.5rem;
+}
+section.v-banner {
+  background: var(--primary);
+  color: #fff;
+  text-align: center;
+}
+footer {
+  padding: 1.5rem;
+  border-top: 1px solid #ddd;
+}
+footer.v-simple {
+  text-align: center;
+}
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid #ddd;
+}
+nav details[open] {
+  flex-basis: 100%;
+}
+nav summary {
+  box-sizing: border-box;
+  min-height: 2.75rem;
+  padding: 0.6rem 0.9rem;
+  cursor: pointer;
+}
+nav summary.current {
+  font-weight: bold;
+  text-decoration: underline;
+}
+nav details div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+nav button[aria-current='page'] {
+  background: var(--primary);
+  color: #fff;
+}
+button,
+input,
+select {
+  font: inherit;
+  min-height: 2.75rem;
+  padding: 0 0.9rem;
+}
+section.screen {
+  padding: 1rem 1.5rem 2rem;
+}
+#app {
+  overflow-wrap: anywhere;
+}
+.screen ul {
+  padding: 0;
+  list-style: none;
+}
+.screen li {
+  padding: 0.75rem 0;
+  border-bottom: 1px solid #ddd;
+}
+.screen .body {
+  white-space: pre-wrap;
+}
+.screen .old {
+  opacity: 0.6;
+}
+.card {
+  padding: 0 1rem 0.75rem;
+  margin: 1rem 1.5rem;
+  border: 1px solid #ddd;
+}
+.screen .card {
+  margin: 0 0 1rem;
+}
+textarea {
+  font: inherit;
+  padding: 0.5rem;
+}
+.screen form label {
+  display: block;
+  margin-bottom: 1rem;
+}
+.screen form input,
+.screen form select,
+.screen form textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 0.25rem;
+}
+output {
+  display: block;
+  font-size: 2rem;
+  letter-spacing: 0.3em;
+}
+[hidden] {
+  display: none !important;
+}
+#app > p,
+#app > button {
+  display: block;
+  margin: 2rem auto;
+  padding: 0 1.5rem;
+  text-align: center;
+}
+#app > button {
+  padding: 0.6rem 1.2rem;
+}
+.screen form input[type='checkbox'] {
+  display: inline;
+  width: auto;
+  min-height: 0;
+  margin-right: 0.5rem;
+}

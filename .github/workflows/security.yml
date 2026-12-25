@@ -1,0 +1,80 @@
+name: Security
+
+on:
+  pull_request:
+    branches: [main, "staging/**"]
+    paths:
+      - "**/go.mod"
+      - "**/go.sum"
+      - "**/*.go"
+      - "package.json"
+      - "package-lock.json"
+      - "api/package*.json"
+      - "apps/*/package.json"
+      - "packages/*/package.json"
+      - ".github/workflows/security.yml"
+  push:
+    branches: [main, "staging/**"]
+  schedule:
+    # Advisories appear without any code change, so the whole tree is checked every Monday too.
+    - cron: "30 0 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  govulncheck:
+    name: govulncheck (${{ matrix.module }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [apps/api, services/rates, services/vendor]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the Go minor version
+        id: gover
+        run: echo "minor=$(sed -n 's/^go[[:space:]]\{1,\}\([0-9]\{1,\}\.[0-9]\{1,\}\).*/\1/p' go.mod | head -n1)" >> "$GITHUB_OUTPUT"
+        working-directory: ${{ matrix.module }}
+      - uses: actions/setup-go@v5
+        with:
+          # Standard library advisories are fixed in patch releases, so scan with the newest patch of the
+          # module's minor series instead of the exact version in go.mod.
+          go-version: ${{ steps.gover.outputs.minor }}.x
+          check-latest: true
+          cache-dependency-path: ${{ matrix.module }}/go.sum
+      - name: Install govulncheck
+        run: go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
+      # Fails only when the code calls a vulnerable function, not when a dependency merely contains one.
+      - name: Scan
+        working-directory: ${{ matrix.module }}
+        run: govulncheck ./...
+
+  npm-audit:
+    name: npm audit (${{ matrix.dir }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        dir: [".", api]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Only what ships can block: high and critical advisories in production dependencies. Build and test
+      # tooling (devDependencies) never reaches a running service, so its findings are reported below and
+      # left to the weekly update pull requests instead of failing unrelated work.
+      - name: Gate on high and critical (production dependencies)
+        working-directory: ${{ matrix.dir }}
+        run: npm audit --omit=dev --audit-level=high
+      - name: Report all advisories (not blocking)
+        if: success()
+        working-directory: ${{ matrix.dir }}
+        run: npm audit || true
