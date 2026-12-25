@@ -50,6 +50,13 @@ looked it up in DNS and every address it has is one of the platform's.
 if tenants use it, IPv6) when `PLATFORM_DOMAIN` is behind a CDN or another proxy. No shop can add `PLATFORM_DOMAIN`
 (its subdomains are free) or a host name listed in `DOMAIN_TARGETS`. The api container needs working DNS.
 
+The check proves where a name points, not who owns it. That is enough while only `god` users add domains and the
+addresses belong to this platform alone. Never list addresses that other sites share, such as those of a CDN: any name on
+that CDN would pass. Before shops add domains themselves, ownership needs its own proof, such as a TXT record.
+
+A name the platform uses for itself under `PLATFORM_DOMAIN` (a separate host for the api, for example) is not reserved
+by itself: list it in `DOMAIN_TARGETS`, when it leads to the same server, so that no shop can add it.
+
 ### One domain, no wildcard certificate
 
 The platform and the first shop can share one domain. Nothing else is needed for it:
