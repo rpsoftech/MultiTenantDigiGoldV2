@@ -77,6 +77,26 @@ test.describe('pricing', () => {
   });
 });
 
+/** Drags the handle to the top of the target, with touch events or with the mouse. */
+async function drag(page, handle, target, touch) {
+  const from = await handle.boundingBox();
+  const to = await target.boundingBox();
+  const x = from.x + from.width / 2;
+  const points = Array.from({ length: 8 }, (_, i) => from.y + from.height / 2 + ((to.y + 5 - from.y - from.height / 2) * (i + 1)) / 8);
+  if (!touch) {
+    await page.mouse.move(x, from.y + from.height / 2);
+    await page.mouse.down();
+    for (const y of points) await page.mouse.move(x, y);
+    return page.mouse.up();
+  }
+  const session = await page.context().newCDPSession(page);
+  const send = (type, touchPoints) => session.send('Input.dispatchTouchEvent', { type, touchPoints });
+  await send('touchStart', [{ x, y: from.y + from.height / 2 }]);
+  for (const y of points) await send('touchMove', [{ x, y }]);
+  await send('touchEnd', []);
+  await session.detach();
+}
+
 test.describe('page config', () => {
   let original;
   test.beforeEach(async () => {
@@ -90,8 +110,11 @@ test.describe('page config', () => {
   });
 
   test('check, save, view and restore', async ({ ownerPage: page }) => {
-    await page.goto('/admin/page-config');
     const box = page.getByLabel('Config JSON');
+    /** The editor opens in the visual view. */
+    const json = () => page.getByRole('button', { name: 'JSON', exact: true }).click();
+    await page.goto('/admin/page-config');
+    await json();
     await expect(box).toHaveValue(/"pages"/);
     await checkScreen(page, 'page config');
     const before = await box.inputValue();
@@ -114,6 +137,7 @@ test.describe('page config', () => {
     await expect(page.getByRole('status')).toHaveText('Saved. It is live now.');
     await checkScreen(page, 'page config: saved');
     await page.reload();
+    await json();
     await expect(box).toHaveValue(new RegExp(mark));
 
     // A second version, so there is an older one to view and restore.
@@ -131,6 +155,7 @@ test.describe('page config', () => {
     await older.getByRole('button', { name: 'Restore and publish' }).click();
     await expect(page.getByRole('status')).toHaveText('Restored. It is live now.');
     await page.reload();
+    await json();
     await expect(box).toHaveValue(new RegExp(mark));
 
     // Someone else saves in between.
@@ -141,6 +166,60 @@ test.describe('page config', () => {
     await page.getByRole('button', { name: 'Save and publish' }).click();
     await expect(page.getByRole('alert')).toContainText('Someone saved another version.');
     await checkScreen(page, 'page config: changed elsewhere');
+  });
+
+  test('reorder, save, reload, and a visitor sees it only after the save', async ({ ownerPage: page, hasTouch }) => {
+    const order = (where) =>
+      where.locator('app-page-renderer > div > *').evaluateAll((all) => all.map((el) => el.tagName.split('-')[1].toLowerCase()));
+    const visitor = await page.context().newPage();
+    const visit = async () => {
+      await visitor.goto('/');
+      await expect(visitor.locator('app-hero-section')).toBeVisible();
+      return order(visitor);
+    };
+    const before = await visit();
+    expect(before).toEqual(['header', 'hero', 'footer']);
+
+    await page.goto('/admin/page-config');
+    const cards = page.locator('app-page-config-editor li[data-type]');
+    const listed = () => cards.evaluateAll((all) => all.map((el) => el.dataset.type));
+    const card = (type) => page.locator(`app-page-config-editor li[data-type="${type}"]`);
+    const preview = page.frameLocator('iframe[title="Preview of the unsaved page"]');
+    await expect(preview.locator('app-hero-section')).toBeVisible();
+    await checkScreen(page, 'page config: visual editor');
+
+    // With the keyboard.
+    await card('hero').getByRole('button', { name: 'Move up' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('app-page-config-editor .spoken')).toHaveText('Hero moved to position 1 of 3.');
+    await expect(card('hero').getByRole('button', { name: 'Move down' })).toBeFocused();
+    await expect.poll(() => order(preview)).toEqual(['hero', 'header', 'footer']);
+
+    // By dragging: a finger at phone width, the mouse otherwise.
+    await cards.nth(1).evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await drag(page, card('footer').locator('.handle'), cards.nth(0), hasTouch);
+    await expect.poll(listed).toEqual(['footer', 'hero', 'header']);
+
+    // A field, and the preview shows it.
+    await card('hero').getByRole('button', { name: 'Edit' }).click();
+    await card('hero').getByLabel('Title', { exact: true }).fill('Words of our own');
+    await expect(preview.getByRole('heading', { includeHidden: true, name: 'Words of our own' })).toBeVisible();
+    await checkScreen(page, 'page config: a section open');
+
+    // Nothing is public yet, and leaving asks first.
+    expect(await visit()).toEqual(before);
+    page.once('dialog', (dialog) => dialog.dismiss());
+    await page.getByRole('link', { name: 'Pricing', exact: true }).click();
+    await expect(page).toHaveURL(/\/admin\/page-config$/);
+    expect(await listed()).toEqual(['footer', 'hero', 'header']);
+
+    await page.getByRole('button', { name: 'Save and publish' }).click();
+    await expect(page.getByRole('status')).toHaveText('Saved. It is live now.');
+    expect(await visit()).toEqual(['footer', 'hero', 'header']);
+    await expect(visitor.getByRole('heading', { name: 'Words of our own' })).toBeVisible();
+    await page.reload();
+    await expect.poll(listed).toEqual(['footer', 'hero', 'header']);
+    await visitor.close();
   });
 });
 

@@ -97,6 +97,17 @@ export interface ThemeConfig {
 
 export interface PageConfig {
   sections: SectionConfig[];
+  /**
+   * Sections the owner hid. They are kept apart from `sections`, so nothing that renders a page has to know about
+   * them, including apps installed before there was anything to hide.
+   */
+  hidden?: HiddenSection[];
+}
+
+export interface HiddenSection {
+  /** Its place among all sections of the page, shown and hidden, counted from 0. */
+  at: number;
+  section: SectionConfig;
 }
 
 /** One versioned tenant configuration document. */
