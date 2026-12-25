@@ -44,6 +44,7 @@ const REFUSALS: Record<string, string> = {
   kyc_unavailable: 'error.kycUnavailable',
   name_mismatch: 'kyc.failure.name_mismatch',
   profile_incomplete: 'kyc.failure.profile_incomplete',
+  too_many_attempts: 'error.kycTooMany',
 };
 
 /** A server with no identity provider has no KYC routes at all. */

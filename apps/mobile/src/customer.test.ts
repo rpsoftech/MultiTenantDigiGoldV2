@@ -151,6 +151,17 @@ describe('KYC', () => {
     expect(keys[1]).not.toBe(keys[0]);
   });
 
+  it('says to try again tomorrow after too many refused checks', async () => {
+    const { root } = start({
+      'GET /v1/kyc': [none],
+      'GET /v1/kyc/terms': [terms],
+      'POST /v1/kyc/verifications': [[429, { error: { code: 'too_many_attempts' } }]],
+    });
+    await tap(root, 'KYC');
+    await enterPan(root);
+    await sees(root, 'Too many unsuccessful checks. Try again tomorrow.');
+  });
+
   it('sends nothing without a valid PAN and consent', async () => {
     const { root, server } = start({ 'GET /v1/kyc': [none], 'GET /v1/kyc/terms': [terms] });
     await tap(root, 'KYC');

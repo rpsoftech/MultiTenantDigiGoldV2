@@ -55,6 +55,7 @@ const EN: Record<string, string> = {
   'error.consentNeeded': 'Agree to the terms to continue.',
   'error.alreadyVerified': 'Your KYC is already complete.',
   'error.kycInProgress': 'A check is already running. Try again in a minute.',
+  'error.kycTooMany': 'Too many unsuccessful checks. Try again tomorrow.',
   'error.kycSubmitAgain': 'Please enter the PAN and submit again.',
   'error.noTerms': 'The terms are not published yet, so KYC cannot start.',
   'error.kycUnavailable': 'KYC is not available at this shop yet.',
