@@ -8,6 +8,7 @@ import (
 
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/kyc"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/platform"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/server"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenancy"
@@ -20,7 +21,8 @@ func WirePlatform(deps *server.Deps, pool *db.Pool, log *slog.Logger) {
 		return
 	}
 	svc := &platform.Service{Pool: pool, Auth: deps.Auth, Tenants: tenancy.PGStore{Pool: pool}, Resolver: deps.Resolver,
-		Domains: deps.Domains, PageConfig: deps.PageConfig, Providers: deps.ProviderConfigs, Onboard: onboarder(pool), Log: log}
+		Domains: deps.Domains, Terms: kyc.TermsBook{DB: pool},
+		PageConfig: deps.PageConfig, Providers: deps.ProviderConfigs, Onboard: onboarder(pool), Log: log}
 	deps.Platform = svc
 	if deps.Support != nil && deps.SupportPlatformAuth == nil {
 		deps.SupportPlatformAuth = svc.SupportAuth()

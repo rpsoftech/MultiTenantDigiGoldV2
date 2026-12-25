@@ -118,6 +118,27 @@ test('platform, god: onboard a tenant, look after it, act as its owner', async (
   await domain.getByRole('button', { name: 'Yes, remove it' }).click();
   await expect(domain).toHaveCount(0);
 
+  // KYC terms: published for every shop after a second question, and never a second time. The code entered above
+  // still counts.
+  await nav(page, 'KYC terms');
+  const version = `e2e-${id}`;
+  const publish = page.getByRole('button', { name: 'Publish terms' });
+  const yes = page.getByRole('button', { name: 'Yes, publish' });
+  await page.getByLabel('Version').fill(version);
+  await page.getByLabel('Link to the terms').fill('https://example.test/terms');
+  await publish.click();
+  await expect(page.getByText('This cannot be undone.')).toBeVisible();
+  await checkScreen(page, 'platform: terms');
+  await yes.click();
+  await expect(page.getByRole('row').filter({ hasText: version })).toContainText('Current');
+  await page.getByLabel('Version').fill(version);
+  await page.getByLabel('Link to the terms').fill('https://example.test/terms');
+  await publish.click();
+  await yes.click();
+  await expect(page.getByRole('alert')).toContainText('already published');
+  await nav(page, 'Tenants');
+  await page.getByRole('link', { name: renamed }).click();
+
   // Appearance: the live page config is saved as a new version and an older one restored.
   await page.getByRole('link', { name: 'Appearance' }).click();
   const versions = page.locator('section[data-version]');

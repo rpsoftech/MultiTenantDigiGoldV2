@@ -55,6 +55,8 @@ type Service struct {
 	// Domains says where a shop's domain must point and which names no shop can take.
 	Domains    tenancy.DomainPolicy
 	PageConfig *pageconfig.Service
+	// Terms lists and publishes the terms customers accept before KYC.
+	Terms Terms
 	// Providers serves the provider and vendor settings of a tenant. Nil without SECRETS_KEYS.
 	Providers *tenantconfig.Service
 	// Onboard creates a tenant, its domain and its owner. A repeat with the same values changes nothing. It returns

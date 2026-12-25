@@ -15,11 +15,12 @@ import { TenantAppearanceComponent } from './tenant-appearance.component';
 import { TenantProvidersComponent } from './tenant-providers.component';
 import { TenantComponent } from './tenant.component';
 import { TenantsComponent } from './tenants.component';
+import { TermsComponent } from './terms.component';
 import { TicketsComponent } from './tickets.component';
 import { PlatformSession, TenantRecord } from './types';
 
 const PATHS = [
-  'platform', 'platform/login', 'platform/admins', 'platform/tickets', 'platform/tenants/:tenant',
+  'platform', 'platform/login', 'platform/admins', 'platform/terms', 'platform/tickets', 'platform/tenants/:tenant',
   'platform/tenants/:tenant/appearance', 'platform/tenants/:tenant/providers',
 ];
 const SESSION: PlatformSession = { access_token: 'dgp_x', access_expires_at: '2027-01-01T00:00:00Z', role: 'god', uuid: 'u' };
@@ -78,9 +79,9 @@ describe('platform routing', () => {
   });
 
   it('sends a signed out visitor to the platform sign in, and asks for nothing', async () => {
-    const api = { tenants: vi.fn(), tenant: vi.fn(), me: vi.fn(), tickets: vi.fn(), pageConfig: vi.fn(), providerConfigs: vi.fn() };
+    const api = { terms: vi.fn(), tenants: vi.fn(), tenant: vi.fn(), me: vi.fn(), tickets: vi.fn(), pageConfig: vi.fn(), providerConfigs: vi.fn() };
     const screens: [Type<unknown>, Record<string, unknown>][] = [
-      [TenantsComponent, {}], [TenantComponent, { tenant: 't1' }], [AdminsComponent, {}], [TicketsComponent, {}],
+      [TenantsComponent, {}], [TenantComponent, { tenant: 't1' }], [AdminsComponent, {}], [TicketsComponent, {}], [TermsComponent, {}],
       [TenantAppearanceComponent, { tenant: 't1' }], [TenantProvidersComponent, { tenant: 't1' }],
     ];
     for (const [component, inputs] of screens) {
@@ -114,6 +115,8 @@ describe('PlatformApi', () => {
       [() => a.admins('u2'), 'GET', '/admins?after=u2'],
       [() => a.createAdmin('a@b.c', 'support', 'pw'), 'POST', '/admins', { email: 'a@b.c', role: 'support', password: 'pw' }],
       [() => a.setAdminActive('u2', false), 'PATCH', '/admins/u2', { active: false }],
+      [() => a.terms(), 'GET', '/terms'],
+      [() => a.publishTerms('v1', 'https://x.test/t'), 'POST', '/terms', { version: 'v1', body_url: 'https://x.test/t' }],
       [() => a.tenants(), 'GET', '/tenants'],
       [() => a.tenant('t1'), 'GET', '/tenants/t1'],
       [() => a.setStatus('t1', 'active', '2027-01-31'), 'PUT', '/tenants/t1/status', { status: 'active' }],
@@ -661,5 +664,54 @@ describe('platform screens under slow or failed requests', () => {
     await settle(providers.f);
     expect(q<HTMLInputElement>(providers.el, '#pv-secret').value).toBe('');
     expect(q<HTMLInputElement>(providers.el, '#pv-key_id').value).toBe('k');
+  });
+});
+
+describe('platform KYC terms', () => {
+  const V1 = { version: 'v1', body_url: 'https://example.com/terms', published_at: '2026-12-01T00:00:00Z' };
+
+  it('publishes only after the confirm step', async () => {
+    const api = { terms: vi.fn().mockResolvedValue({ items: [V1] }), publishTerms: vi.fn().mockResolvedValue(V1) };
+    const { f, el, seen } = setup(TermsComponent, api);
+    await settle(f);
+    type(el, '#tm-version', ' v2 ');
+    type(el, '#tm-url', 'https://example.com/terms-2');
+    submit(el, 'form.new-terms');
+    await settle(f);
+    expect(api.publishTerms).not.toHaveBeenCalled();
+    translated(el, seen);
+
+    q(el, 'button.no').click();
+    await settle(f);
+    expect(el.querySelector('button.yes')).toBeNull();
+    submit(el, 'form.new-terms');
+    await settle(f);
+    q(el, 'button.yes').click();
+    await settle(f);
+    expect(api.publishTerms).toHaveBeenCalledWith('v2', 'https://example.com/terms-2');
+    expect(q<HTMLInputElement>(el, '#tm-version').value).toBe('');
+    expect(el.querySelector('[role="status"]')).not.toBeNull();
+  });
+
+  it('asks to confirm again after a value changes, and keeps the values when the server refuses', async () => {
+    const api = {
+      terms: vi.fn().mockResolvedValue({ items: [] }),
+      publishTerms: vi.fn().mockRejectedValue(new ApiError(409, 'terms_exists')),
+    };
+    const { f, el } = setup(TermsComponent, api);
+    await settle(f);
+    type(el, '#tm-version', 'v1');
+    type(el, '#tm-url', 'https://example.com/terms');
+    submit(el, 'form.new-terms');
+    await settle(f);
+    type(el, '#tm-version', 'v3');
+    await settle(f);
+    expect(el.querySelector('button.yes')).toBeNull();
+    submit(el, 'form.new-terms');
+    await settle(f);
+    q(el, 'button.yes').click();
+    await settle(f);
+    expect(el.textContent).toContain('error.platformTermsExists');
+    expect(q<HTMLInputElement>(el, '#tm-version').value).toBe('v3');
   });
 });
