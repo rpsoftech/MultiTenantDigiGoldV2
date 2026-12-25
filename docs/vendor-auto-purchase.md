@@ -30,18 +30,48 @@ vendor call holds up neither the other orders nor the next round for longer than
 
 A sale is never refused or undone because the vendor cannot be reached. It waits, and the shop carries the rate risk
 until the vendor confirms. From the fifth try the worker logs `ALERT vendor purchase delayed` on every try and writes
-one `vendor_order_delayed` audit row. If that write fails, the next try writes it. A missing address or credential behaves the same way. The waiting orders:
+one `vendor_order_delayed` audit row. If that write fails, the next try writes it. A missing address or credential behaves the same way.
 
-```sql
-SELECT tenant_id, transaction_uuid, metal, quantity_mg, status, attempts, last_error, created_at
-FROM vendor_orders WHERE status <> 'confirmed' ORDER BY created_at;
-```
+A `failed` order is not sent again by itself.
 
-A `failed` order is not sent again. After the cause is fixed, an operator sets it back:
+## Seeing the orders
 
-```sql
-UPDATE vendor_orders SET status = 'pending', next_attempt_at = now() WHERE uuid = '<order uuid>' AND status = 'failed';
-```
+The owner and the accountant open **Vendor orders** in the shop admin (`GET /v1/admin/vendor-orders`). It lists the
+waiting and failed orders with the sale, metal, weight, tries, age and why the last try did not buy. It names no
+customer. The dashboard shows how many there are.
+
+| `error_code` | Meaning |
+| --- | --- |
+| `vendor_refused` | The vendor refused the request itself. The order is `failed` |
+| `platform_not_set` | `VENDOR_API_URL` is not set for the worker |
+| `no_credential` | The shop has no usable vendor credential |
+| `credential_refused` | The vendor answered 401 or 403 |
+| `no_rate` | The vendor answered 503: no or stale rate, or it is not available |
+| `vendor_unreachable` | No answer |
+| `vendor_error` | Any other answer |
+
+The full cause is in the worker log and in `vendor_orders.last_error`, for operators.
+
+## The message to the owner
+
+Each time an order becomes `failed`, every active owner of the shop gets one email: the metal, the weight and the sale.
+It is saved in the same database transaction as the change and sent by the worker through the email provider
+(`NOTIFY_EMAIL_PROVIDER`, or the shop's own), tried up to 10 times. Outside production a server without a mail provider
+writes it to the worker log. In production without one it cannot be sent and the event fails with an alert. Staff
+accounts have no phone number, so there is no WhatsApp message and no template to approve. A waiting order sends no
+message.
+
+## Sending a failed order again
+
+After the cause is fixed, the owner presses **Send the order again**
+(`POST /v1/admin/vendor-orders/{uuid}/retry`, with an `Idempotency-Key`). The order goes back to `pending` and the
+worker sends it within a few seconds. Every retry writes a `vendor_order_retried` audit row.
+
+The vendor cannot fill it twice: the key towards it is still `sale:<transaction uuid>`, and the vendor keeps only filled
+orders. A refused one leaves nothing behind, so the same key is judged again, and a filled one is answered with the
+first fill. The rate is the vendor's rate when it fills, as for any late order. The customer's sale does not change.
+
+Two retries at once send one order. A waiting or confirmed order cannot be retried.
 
 ## Setup
 
@@ -51,7 +81,3 @@ UPDATE vendor_orders SET status = 'pending', next_attempt_at = now() WHERE uuid 
    `key_id` and `secret`. A shop never uses another shop's credential.
 
 Do this before the shop sells at a dynamic price.
-
-## Not built yet
-
-- A screen or API route that lists waiting and failed orders.

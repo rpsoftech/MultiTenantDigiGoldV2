@@ -60,7 +60,7 @@ describe('shop screens routing and menu', () => {
     const { f, el, seen } = setup(StaffNavComponent, {});
     await settle(f);
     expect(Array.from(el.querySelectorAll('a'), (a) => a.getAttribute('href'))).toEqual([
-      'dashboard', 'counter', 'withdrawals', 'sips', 'transactions', 'refunds', 'invoices', 'reconciliation', 'invoice-settings', 'fraud', 'support',
+      'dashboard', 'counter', 'withdrawals', 'sips', 'transactions', 'refunds', 'vendor-orders', 'invoices', 'reconciliation', 'invoice-settings', 'fraud', 'support',
       'pricing', 'page-config', 'provider-configs', 'webhooks', 'api-keys', 'staff', 'exports', 'password',
     ].map((p) => `/admin/${p}`));
     translated(el, seen);
@@ -79,6 +79,34 @@ describe('shop screens routing and menu', () => {
       expect(nav).toHaveBeenCalledWith(['/admin/login'], { queryParams: { return: path } });
     }
     for (const call of Object.values(api)) expect(call).not.toHaveBeenCalled();
+  });
+});
+
+describe('the dashboard and vendor orders', () => {
+  const period = { purchases: { count: 0, amount_paise: 0, gold_mg: 0, silver_mg: 0 }, by_type: [] };
+  const metrics = () => vi.fn().mockResolvedValue({ today: period, week: period, month: period, year: period });
+  const show = async (vendorOrders: unknown) => {
+    const api = { metrics: metrics(), vendorOrders };
+    const s = setup(DashboardComponent, api);
+    await settle(s.f);
+    return s;
+  };
+
+  it('counts what waits and failed, with a link to it', async () => {
+    const { el, seen } = await show(vi.fn().mockResolvedValue({ items: [], counts: { waiting: 2, failed: 1 } }));
+    expect(q(el, '.vendor .waiting').textContent).toBe('2');
+    expect(q(el, '.vendor .failed').textContent).toBe('1');
+    expect(q(el, '.vendor a').getAttribute('href')).toBe('/admin/vendor-orders');
+    translated(el, seen);
+  });
+
+  it.each([
+    ['nothing waits', vi.fn().mockResolvedValue({ items: [], counts: { waiting: 0, failed: 0 } })],
+    ['the role may not read them', vi.fn().mockRejectedValue(new ApiError(403, 'forbidden'))],
+  ])('shows no count and no error when %s', async (_, vendorOrders) => {
+    const { el } = await show(vendorOrders);
+    expect(el.querySelector('.vendor')).toBeNull();
+    expect(el.textContent).not.toContain('error.');
   });
 });
 
@@ -160,7 +188,10 @@ describe('shop screens', () => {
       from: at, to: at, purchases: { count: 2, amount_paise: 150000, gold_mg: 1500, silver_mg: 0 },
       by_type: [{ type: 'buy_online', metal: 'gold', count: 2, amount_paise: 150000, quantity_mg: 1500, reversed_count: 1 }],
     };
-    const api = { metrics: vi.fn().mockResolvedValue({ today: period, week: period, month: period, year: period }) };
+    const api = {
+      metrics: vi.fn().mockResolvedValue({ today: period, week: period, month: period, year: period }),
+      vendorOrders: vi.fn().mockResolvedValue({ items: [], counts: { waiting: 0, failed: 0 } }),
+    };
     const { f, el, seen } = setup(DashboardComponent, api);
     await settle(f);
     expect(el.querySelectorAll('section[data-period]')).toHaveLength(4);

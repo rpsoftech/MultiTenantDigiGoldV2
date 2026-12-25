@@ -73,7 +73,7 @@ func openWithdrawal(t *testing.T, e *Env, staff, cust Session) (uuid, otp string
 }
 
 var moneyRoutes = []moneyRoute{
-	purchaseCreateRoute, purchaseConfirmRoute, purchaseWebhookRoute, retryRefundRoute,
+	purchaseCreateRoute, purchaseConfirmRoute, purchaseWebhookRoute, retryRefundRoute, retryVendorOrderRoute,
 	{
 		route: "POST /v1/admin/transactions/:uuid/reverse", replayStatuses: []int{200},
 		setup: func(t *testing.T, e *Env) scenario {

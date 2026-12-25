@@ -2332,6 +2332,106 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /v1/admin/vendor-orders:
+    get:
+      tags: [Tenant admin]
+      operationId: listVendorOrders
+      summary: Vendor orders that are waiting or failed (owner, accountant)
+      description: |
+        The sales whose metal is not bought from the vendor yet, newest first, with the number of all of them. Until an
+        order is bought the shop carries the rate risk of the sale. An order names the sale, never the customer.
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - name: cursor
+          in: query
+          description: The `next_cursor` of the previous page. Pass it back unchanged.
+          schema:
+            type: string
+            format: uuid
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: A page of orders.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorOrderList"
+        "400":
+          description: The limit or the cursor is not valid.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/admin/vendor-orders/{uuid}/retry:
+    post:
+      tags: [Tenant admin]
+      operationId: retryVendorOrder
+      summary: Send a failed vendor order again (owner)
+      description: |
+        Puts a `failed` order back in the queue; the worker sends it. The key towards the vendor is built from the sale
+        and does not change, so the vendor cannot fill the order twice. The vendor prices it at its rate when it fills
+        it, as for any late order; the price of the customer's sale does not change. Two retries at once send one order:
+        the second answers `vendor_order_not_failed`. A repeat with the Idempotency-Key of the last retry starts nothing
+        and answers the order as it is. Only that last key is remembered: a key from an earlier retry, sent after another
+        one, is taken as new.
+      parameters:
+        - name: uuid
+          in: path
+          required: true
+          description: The uuid of the order, from the list.
+          schema:
+            type: string
+            format: uuid
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: 8 to 100 visible characters.
+          schema:
+            type: string
+            minLength: 8
+            maxLength: 100
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The order.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorOrder"
+        "400":
+          description: No Idempotency-Key.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: No such order in this shop.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "`vendor_order_not_failed`: the order is waiting or bought."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /v1/webhooks/payments/{provider}:
     post:
       tags: [Webhooks]
@@ -7106,6 +7206,59 @@ components:
         reason:
           type: string
           description: Why a captured payment is refunded (`amount_mismatch`, `price lock expired`, `duplicate payment`).
+    VendorOrder:
+      type: object
+      description: The metal of one sale that the shop buys from the vendor.
+      required: [uuid, transaction_uuid, metal, quantity_mg, status, attempts, created_at]
+      properties:
+        uuid:
+          type: string
+          format: uuid
+        transaction_uuid:
+          type: string
+          format: uuid
+          description: The sale.
+        metal:
+          type: string
+          enum: [gold, silver]
+        quantity_mg:
+          type: integer
+          format: int64
+        status:
+          type: string
+          enum: [pending, confirmed, failed]
+          description: "`pending` waits and is sent again by itself, `failed` only when the owner asks. A list holds no `confirmed` order."
+        attempts:
+          type: integer
+          description: How often it was sent or tried.
+        error_code:
+          type: string
+          enum: [vendor_refused, platform_not_set, no_credential, credential_refused, no_rate, vendor_unreachable, vendor_error]
+          description: Why the last try did not buy. Absent before the first try and after a retry.
+        created_at:
+          type: string
+          format: date-time
+          description: When the sale was made.
+    VendorOrderList:
+      type: object
+      required: [items, counts]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/VendorOrder"
+        counts:
+          type: object
+          description: All the shop's orders not bought yet, not only this page.
+          required: [waiting, failed]
+          properties:
+            waiting:
+              type: integer
+            failed:
+              type: integer
+        next_cursor:
+          type: string
+          format: uuid
     Purchase:
       type: object
       required: [uuid, state, metal, price_mode, amount_paise, quantity_mg, rate_paise_g, lock_expires_at, created_at, provider, payments]

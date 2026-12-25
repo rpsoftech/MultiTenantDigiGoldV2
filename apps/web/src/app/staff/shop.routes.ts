@@ -8,6 +8,7 @@ export const shopRoutes: Routes = [
   { path: 'admin/sips', canActivate: [sipOnly('/admin/dashboard')], loadComponent: () => import('./shop-sips.component').then((m) => m.ShopSipsComponent) },
   { path: 'admin/transactions', loadComponent: () => import('./transactions.component').then((m) => m.TransactionsComponent) },
   { path: 'admin/refunds', loadComponent: () => import('./failed-refunds.component').then((m) => m.FailedRefundsComponent) },
+  { path: 'admin/vendor-orders', loadComponent: () => import('./vendor-orders.component').then((m) => m.VendorOrdersComponent) },
   { path: 'admin/staff', loadComponent: () => import('./team.component').then((m) => m.TeamComponent) },
   { path: 'admin/exports', loadComponent: () => import('./data-exports.component').then((m) => m.DataExportsComponent) },
 ];

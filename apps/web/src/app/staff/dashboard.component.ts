@@ -1,22 +1,35 @@
 import { Component, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { ApiError } from '../api/api-error';
 import { formatMg, formatPaise } from '../core/money';
 import { TranslatePipe } from '../i18n/translate.pipe';
 import { ErrorBannerComponent } from '../sections/customer/error-banner.component';
 import { ShopApi } from './shop-api';
-import { Metrics } from './shop-types';
+import { Metrics, VendorCounts } from './shop-types';
 import { StaffNavComponent } from './staff-nav.component';
 import { staffPage } from './staff-page';
 
 /** Money and metal that moved today, this week, this month and this year. */
 @Component({
   selector: 'app-dashboard',
-  imports: [TranslatePipe, ErrorBannerComponent, StaffNavComponent],
+  imports: [RouterLink, TranslatePipe, ErrorBannerComponent, StaffNavComponent],
   template: `
     <main class="cs">
       <app-staff-nav />
       <h1>{{ 'metrics.title' | t }}</h1>
       <app-error-banner [messageKey]="page.error()" />
       <button type="button" class="refresh" [disabled]="page.busy()" (click)="load()">{{ 'shop.refresh' | t }}</button>
+      @if (vendor(); as v) {
+        @if (v.waiting || v.failed) {
+          <section class="vendor">
+            <h2><a routerLink="/admin/vendor-orders">{{ 'metrics.vendorOrders' | t }}</a></h2>
+            <dl class="cs-rows">
+              <div><dt>{{ 'vendorOrders.status.pending' | t }}</dt><dd class="waiting" data-value>{{ v.waiting }}</dd></div>
+              <div><dt>{{ 'vendorOrders.status.failed' | t }}</dt><dd class="failed" data-value>{{ v.failed }}</dd></div>
+            </dl>
+          </section>
+        }
+      }
       @if (metrics(); as m) {
         @for (name of periods; track name) {
           <section [attr.data-period]="name">
@@ -67,6 +80,7 @@ export class DashboardComponent {
   readonly paise = formatPaise;
   readonly mg = formatMg;
   readonly metrics = signal<Metrics | null>(null);
+  readonly vendor = signal<VendorCounts | null>(null);
   private readonly api = inject(ShopApi);
   readonly page = staffPage('/admin/dashboard');
 
@@ -75,6 +89,19 @@ export class DashboardComponent {
   }
 
   async load(): Promise<void> {
-    await this.page.change(async () => this.metrics.set(await this.api.metrics()));
+    await this.page.change(async () => {
+      this.metrics.set(await this.api.metrics());
+      this.vendor.set(await this.vendorCounts());
+    });
+  }
+
+  /** Counter staff may see the dashboard but not the vendor orders: for them there is no count. */
+  private async vendorCounts(): Promise<VendorCounts | null> {
+    try {
+      return (await this.api.vendorOrders()).counts;
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 403) return null;
+      throw e;
+    }
   }
 }

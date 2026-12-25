@@ -60,7 +60,7 @@ need none. The order carries the time of its sale, so both belong to the same da
 | Finding | Meaning | Severity |
 | --- | --- | --- |
 | `vendor_order_missing` | A dynamic price sale has no order, so nothing will ever buy it | critical |
-| `vendor_order_failed` | The vendor refused the order. It is not sent again until staff set it back | high |
+| `vendor_order_failed` | The vendor refused the order. It is not sent again until the owner sends it again | high |
 | `vendor_order_pending` | The order was still not bought when the day was reconciled | high |
 | `vendor_order_mismatch` | The order's metal or quantity is not the sale's, or an order has no dynamic price sale behind it | high |
 | `vendor_order_reversed_sale` | The sale was reversed, yet its order was bought or is still to be bought | high |

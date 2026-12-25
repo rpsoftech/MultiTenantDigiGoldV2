@@ -12,14 +12,16 @@ import (
 
 const markRetry = `-- name: MarkRetry :execrows
 UPDATE vendor_orders SET next_attempt_at = $1::timestamptz, lease_until = NULL,
-    last_error = $2::text, updated_at = $3::timestamptz,
-    delay_audited_at = CASE WHEN $4::boolean THEN $3::timestamptz ELSE delay_audited_at END
-WHERE id = $5 AND tenant_id = $6 AND status = 'pending'
+    last_error = $2::text,
+    last_error_code = $3::text, updated_at = $4::timestamptz,
+    delay_audited_at = CASE WHEN $5::boolean THEN $4::timestamptz ELSE delay_audited_at END
+WHERE id = $6 AND tenant_id = $7 AND status = 'pending'
 `
 
 type MarkRetryParams struct {
 	NextAttemptAt time.Time
 	LastError     string
+	LastErrorCode string
 	Now           time.Time
 	AuditDelay    bool
 	ID            int64
@@ -30,6 +32,7 @@ func (q *Queries) MarkRetry(ctx context.Context, arg MarkRetryParams) (int64, er
 	result, err := q.db.Exec(ctx, markRetry,
 		arg.NextAttemptAt,
 		arg.LastError,
+		arg.LastErrorCode,
 		arg.Now,
 		arg.AuditDelay,
 		arg.ID,
