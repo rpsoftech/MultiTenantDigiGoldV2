@@ -2,7 +2,10 @@ import { effect, inject, Injectable } from '@angular/core';
 import { ApiError } from '../api/api-error';
 import { newKey } from '../core/shared';
 import { CLOSED_CODES } from './counter-errors';
-import { CounterCredit, CounterCreditRequest, CustomerMatch, QueueItem, WithdrawalResult } from './counter-types';
+import {
+  AddCustomerAnswer, AddCustomerRequest, AddedCustomer, CounterCredit, CounterCreditRequest, CustomerMatch, QueueItem,
+  WithdrawalResult,
+} from './counter-types';
 import { StaffApi } from './staff-api';
 import { StaffAuthService } from './staff-auth.service';
 
@@ -24,6 +27,15 @@ export class CounterApi {
   /** A lookup, sent as a POST so the number stays out of URLs. */
   searchCustomer(phone: string): Promise<CustomerMatch> {
     return this.staff.call('POST', '/v1/admin/customers/search', { phone });
+  }
+
+  /** The first step of adding a walk-in customer. No money moves, so it carries no key: the phone number is unique. */
+  addCustomer(req: AddCustomerRequest): Promise<AddCustomerAnswer> {
+    return this.staff.call('POST', '/v1/counter/customers', req);
+  }
+
+  confirmCustomer(requestUuid: string, otp: string): Promise<AddedCustomer> {
+    return this.staff.call('POST', `/v1/counter/customers/${encodeURIComponent(requestUuid)}/confirm`, { otp });
   }
 
   createCredit(req: CounterCreditRequest): Promise<CounterCredit> {
