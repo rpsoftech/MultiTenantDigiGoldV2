@@ -301,6 +301,13 @@ func TestPlatformAuditTrail(t *testing.T) {
 	if d, _ := all[4]["detail"].(map[string]any); d["reason"] != "shop asked for help" {
 		t.Fatalf("start: %v", all[4])
 	}
+	// Modules write what they like in a row's detail. The list passes only the keys it knows.
+	if n := e.Count(t, `SELECT count(*) FROM audit_logs WHERE action = 'page_config.save' AND detail ? 'version'`); n != 1 {
+		t.Fatalf("%d saved rows with a detail of their own", n)
+	}
+	if all[2]["detail"] != nil {
+		t.Fatalf("the change shows a detail nobody listed: %v", all[2])
+	}
 	if all[6]["account"] != sup.email || all[6]["actor"] != nil || all[6]["shop"] != nil {
 		t.Fatalf("account row: %v", all[6])
 	}
