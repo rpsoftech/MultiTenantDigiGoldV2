@@ -87,7 +87,8 @@ type Risk interface {
 // Service runs withdrawals. Every method needs the tenant in its context (db.WithTenantID).
 type Service struct {
 	DB *db.Pool
-	// Notify queues receipts for delivery by the event consumer. One time codes go through OTP, not through it.
+	// Notify queues receipts and notices for delivery by the event consumer. One time codes go through OTP, not through
+	// it. It is required: a notice that cannot be queued must fail the change, not be left out in silence.
 	Notify *notifydelivery.Notifier
 	// OTP queues the delivery of the code to the customer's phone.
 	OTP *otpdelivery.Dispatcher

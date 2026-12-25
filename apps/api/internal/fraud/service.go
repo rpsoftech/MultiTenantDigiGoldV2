@@ -728,6 +728,7 @@ func (s *Service) Resolve(ctx context.Context, a Actor, flagUUID, resolution, no
 		already bool
 	)
 	err := s.Pool.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		notices, already = nil, false // a retried transaction starts again
 		q := frauddb.New(tx)
 		f, err := q.LockFlag(ctx, frauddb.LockFlagParams{TenantID: tenantID, Uuid: flagUUID})
 		if err != nil {
