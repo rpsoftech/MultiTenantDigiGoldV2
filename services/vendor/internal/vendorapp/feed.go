@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"sync"
 	"sync/atomic"
 	"time"
 )
@@ -57,6 +58,8 @@ type FeedRunner struct {
 	// MinDelay and MaxDelay bound the pause before connecting again. It doubles while the feed sends
 	// no usable rate. Zero means 1 and 30 seconds.
 	MinDelay, MaxDelay time.Duration
+	// jumping holds the metals whose refused jump has been alerted and that have had no accepted rate since.
+	jumping sync.Map
 }
 
 // Run connects, and connects again whenever the connection ends, until ctx is cancelled.
@@ -105,7 +108,8 @@ func (r *FeedRunner) connect(ctx context.Context) (received bool, err error) {
 
 // publish stores and forwards one rate. A refused or failed rate is logged and the connection stays. usable is false for
 // a rate that makes no sense: a feed that sends nothing else is as broken as a silent one. An older rate, or one the
-// database did not take, says nothing against the feed.
+// database did not take, says nothing against the feed. Nor does a jump: it is well formed, and after a real market
+// move every rate is one until a person confirms it, so the feed must be connected again quickly when it drops.
 func (r *FeedRunner) publish(ctx context.Context, fr FeedRate) (usable bool) {
 	pctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
@@ -114,14 +118,23 @@ func (r *FeedRunner) publish(ctx context.Context, fr FeedRate) (usable bool) {
 		asOf = &fr.AsOf
 	}
 	_, fwdErr, err := r.Service.PublishRate(pctx, "feed:"+r.Name, fr.Metal, fr.RatePaiseG, asOf)
+	var jump *RateJumpError
 	switch {
 	case ctx.Err() != nil:
 	case errors.Is(err, ErrOlderRate): // a newer rate, typed or sent before, stays
 		r.Log.Debug("rate from the feed is older than the published one", "feed", r.Name, "metal", fr.Metal)
+	case errors.As(err, &jump): // nothing is stored or forwarded, so the published rate gets old
+		if _, alerted := r.jumping.LoadOrStore(fr.Metal, true); !alerted {
+			r.Log.Error("ALERT rate from the feed refused: too far from the last published rate", "feed", r.Name,
+				"metal", fr.Metal, "rate_paise_g", jump.RatePaiseG, "last_rate_paise_g", jump.LastPaiseG, "limit_bp", jump.LimitBP)
+		}
 	case err != nil:
 		r.Log.Error("rate from the feed not stored", "feed", r.Name, "metal", fr.Metal, "error", err)
 	case fwdErr != nil:
 		r.Log.Warn("rate stored but not forwarded", "feed", r.Name, "metal", fr.Metal, "error", fwdErr)
+	}
+	if err == nil {
+		r.jumping.Delete(fr.Metal) // the outage is over: the next refused jump alerts again
 	}
 	return !errors.Is(err, ErrBadMetal) && !errors.Is(err, ErrBadRate) && !errors.Is(err, ErrBadTime)
 }

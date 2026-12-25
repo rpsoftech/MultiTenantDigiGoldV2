@@ -316,6 +316,9 @@ paths:
       description: |
         Stores the rate and sends it to the rate service when forwarding is configured. A rate older than the
         latest one for the metal is refused (`older_rate`). A forwarding failure does not undo the stored rate.
+        A rate that differs from the latest one by more than the metal's limit (`VENDOR_GOLD_MAX_JUMP_BP`,
+        `VENDOR_SILVER_MAX_JUMP_BP`) is refused (`rate_jump`) and nothing is stored. To publish it anyway, after
+        checking both rates, send it again with `confirm: true`; this is recorded in the audit trail.
       security: [{ operatorBasic: [] }]
       parameters:
         - { $ref: "#/components/parameters/OperatorGuard" }
@@ -330,6 +333,7 @@ paths:
                 metal: { $ref: "#/components/schemas/Metal" }
                 rate_paise_g: { type: integer, format: int64, minimum: 1, maximum: 100000000 }
                 as_of: { type: string, format: date-time }
+                confirm: { type: boolean, description: Publish a rate beyond the jump limit. }
       responses:
         "201":
           description: Stored.
@@ -346,10 +350,15 @@ paths:
         "401": { $ref: "#/components/responses/OperatorUnauthorized" }
         "403": { $ref: "#/components/responses/OperatorGuardMissing" }
         "409":
-          description: A newer rate is already published (`older_rate`).
+          description: |
+            A newer rate is already published (`older_rate`), or the rate is too far from the last one (`rate_jump`,
+            which also carries both rates and the limit).
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/Error" }
+              schema:
+                oneOf:
+                  - { $ref: "#/components/schemas/RateJumpError" }
+                  - { $ref: "#/components/schemas/Error" }
   /operator/api/tenants/{t}/clients:
     get:
       tags: [Operator]
@@ -657,6 +666,20 @@ components:
         active: { type: boolean }
         created_at: { type: string, format: date-time }
         revoked_at: { type: string, format: date-time }
+    RateJumpError:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, metal, last_rate_paise_g, rate_paise_g, limit_bp]
+          properties:
+            code: { type: string, enum: [rate_jump] }
+            message: { type: string }
+            metal: { $ref: "#/components/schemas/Metal" }
+            last_rate_paise_g: { type: integer, format: int64 }
+            rate_paise_g: { type: integer, format: int64 }
+            limit_bp: { type: integer }
     Error:
       type: object
       required: [error]

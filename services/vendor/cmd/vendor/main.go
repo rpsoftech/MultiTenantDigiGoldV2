@@ -38,7 +38,7 @@ func run() error {
 	}
 	defer pool.Close()
 	box, _ := vendorapp.NewSecretBox(cfg.SecretKey) // checked by LoadConfig
-	svc := &vendorapp.Service{Store: vendorapp.NewStore(pool), Box: box, RateMaxAge: cfg.RateMaxAge}
+	svc := &vendorapp.Service{Store: vendorapp.NewStore(pool), Box: box, RateMaxAge: cfg.RateMaxAge, Jump: cfg.Jump}
 	if cfg.RatesURL != "" {
 		svc.Forwarder = vendorapp.HTTPForwarder{URL: cfg.RatesURL, Token: cfg.RatesToken}
 	}

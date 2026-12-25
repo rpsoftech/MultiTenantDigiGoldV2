@@ -248,6 +248,10 @@ for env in local server; do
   done
   if service "$cfg" vendor | grep -q 'VENDOR_RATE_FEED: fake$'; then
     ok "compose $env vendor gets the rate feed"; else bad "compose $env vendor lacks VENDOR_RATE_FEED"; fi
+  cfg=$(VENDOR_GOLD_MAX_JUMP_BP=250 VENDOR_SILVER_MAX_JUMP_BP=750 dc "$env" config 2>/dev/null || true)
+  if service "$cfg" vendor | grep -q 'VENDOR_GOLD_MAX_JUMP_BP: "250"$' \
+    && service "$cfg" vendor | grep -q 'VENDOR_SILVER_MAX_JUMP_BP: "750"$'; then
+    ok "compose $env vendor gets the rate jump limits"; else bad "compose $env vendor lacks a VENDOR_*_MAX_JUMP_BP"; fi
 done
 if grep -q '^### Hosts the web server answers' docs/deployment.md; then ok "runbook describes the web host check"
 else bad "docs/deployment.md lacks the web host check"; fi
