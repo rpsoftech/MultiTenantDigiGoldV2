@@ -1,6 +1,7 @@
 package flowtest
 
 import (
+	"context"
 	"strings"
 	"testing"
 )
@@ -48,9 +49,15 @@ func TestCustomerProfileIsPrintedOnTheInvoice(t *testing.T) {
 	if n := e.Count(t, `SELECT count(*) FROM invoices WHERE buyer_name = 'Asha Patil' AND buyer_address = '12 Lake Road, Pune 411001'`); n != 1 {
 		t.Errorf("the invoice does not name its buyer: %v", r.Body)
 	}
-	// A later change does not touch an issued invoice.
+	// A later change does not touch an issued invoice. Seeded customers are verified, which locks the name, so this one
+	// is not.
+	if _, err := e.DB.Admin.Exec(context.Background(), `UPDATE customers SET kyc_tier = 'none' WHERE uuid = $1::uuid`, cust.UUID); err != nil {
+		t.Fatal(err)
+	}
 	profile["first_name"] = "Usha"
-	e.Call(t, cust, "PUT", "/v1/profile", "", profile)
+	if r := e.Call(t, cust, "PUT", "/v1/profile", "", profile); r.Status != 200 {
+		t.Fatalf("rename: %d %v", r.Status, r.Body)
+	}
 	if n := e.Count(t, `SELECT count(*) FROM invoices WHERE buyer_name = 'Asha Patil'`); n != 1 {
 		t.Error("an issued invoice changed")
 	}

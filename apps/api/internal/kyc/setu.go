@@ -47,17 +47,20 @@ func NewSetu(cfg SetuConfig) (*Setu, error) {
 // Name implements Verifier.
 func (s *Setu) Name() string { return SetuName }
 
+// setuReply is the documented 200 answer (https://docs.setu.co/api/data/pan). verification is "success" or "failed";
+// data.full_name is the name of the PAN holder. Nothing else of data is read.
 type setuReply struct {
-	Success bool `json:"success"`
-	Data    struct {
-		Status string `json:"status"`
+	Data struct {
+		FullName string `json:"full_name"`
 	} `json:"data"`
-	TraceID string `json:"traceId"`
+	Verification string `json:"verification"`
+	TraceID      string `json:"traceId"`
 }
 
-// VerifyPAN implements Verifier. A 200 answer with a valid status verifies; a 200 with another status or a 422 rejects;
-// every other answer (credentials, quota, wrong URL or request, server trouble) is an error, because they say nothing about the customer. Neither the PAN nor
-// the response body ever goes into an error.
+// VerifyPAN implements Verifier. A 200 answer with verification "success" verifies and carries the holder's name; a
+// 200 with "failed" or a 422 rejects; every other answer (another verdict, credentials, quota, wrong URL or request,
+// server trouble) is an error, because it says nothing about the customer. Neither the PAN, the holder's name nor the
+// response body ever goes into an error.
 func (s *Setu) VerifyPAN(ctx context.Context, req VerifyRequest) (Result, error) {
 	body, err := json.Marshal(map[string]string{"pan": req.PAN, "consent": "Y", "reason": "KYC for digital gold purchase limits"})
 	if err != nil {
@@ -96,11 +99,13 @@ func (s *Setu) VerifyPAN(ctx context.Context, req VerifyRequest) (Result, error)
 	if err := json.Unmarshal(raw, &out); err != nil {
 		return Result{}, errors.New("kyc: setu answer is not understood")
 	}
-	if !out.Success || !strings.EqualFold(out.Data.Status, "valid") {
+	switch {
+	case strings.EqualFold(out.Verification, "failed"):
 		return Result{Verdict: Rejected, ProviderRef: out.TraceID, FailureCode: "invalid_pan"}, nil
-	}
-	if out.TraceID == "" {
+	case !strings.EqualFold(out.Verification, "success"):
+		return Result{}, errors.New("kyc: setu answer is not understood")
+	case out.TraceID == "":
 		return Result{}, errors.New("kyc: setu answer has no trace id")
 	}
-	return Result{Verdict: Verified, ProviderRef: out.TraceID}, nil
+	return Result{Verdict: Verified, ProviderRef: out.TraceID, HolderName: out.Data.FullName}, nil
 }

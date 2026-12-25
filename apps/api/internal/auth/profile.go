@@ -24,7 +24,8 @@ const (
 )
 
 // CustomerProfile is what a customer tells the shop about themselves. The name and address are printed on the
-// invoices issued from then on; invoices already issued keep what they were issued with.
+// invoices issued from then on; invoices already issued keep what they were issued with. KYC compares the name with the
+// PAN holder's, so a verified customer's name stays as it is.
 type CustomerProfile struct {
 	FirstName string `json:"first_name"`
 	LastName  string `json:"last_name"`
@@ -34,6 +35,9 @@ type CustomerProfile struct {
 
 // errBadProfile wraps what is wrong with a profile. The text names the field, never the value.
 var errBadProfile = errors.New("auth: bad profile")
+
+// errNameLocked: KYC verified the name on file.
+var errNameLocked = errors.New("auth: the name was verified and cannot be changed")
 
 // clean joins runs of white space, line breaks included, into one space.
 func clean(s string) string { return strings.Join(strings.Fields(s), " ") }
@@ -92,6 +96,14 @@ func (s *Service) setCustomerProfile(ctx context.Context, customerID int64, p Cu
 		return CustomerProfile{}, err
 	}
 	err = s.db.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		was, err := authdb.New(tx).LockCustomerName(ctx, authdb.LockCustomerNameParams{TenantID: tenantID, ID: customerID})
+		if err != nil {
+			return err
+		}
+		// A customer verified with no first name on file (before names were compared) may still give one.
+		if was.Verified && was.FirstName != "" && (clean(was.FirstName) != p.FirstName || clean(was.LastName) != p.LastName) {
+			return errNameLocked
+		}
 		n, err := authdb.New(tx).UpdateCustomerProfile(ctx, authdb.UpdateCustomerProfileParams{TenantID: tenantID, ID: customerID,
 			FirstName: p.FirstName, LastName: p.LastName, Address: p.Address, Email: p.Email})
 		if err == nil && n != 1 {
@@ -108,7 +120,7 @@ func (s *Service) setCustomerProfile(ctx context.Context, customerID int64, p Cu
 // registerProfile mounts the signed in customer's own profile.
 //
 //	GET /profile   name, address and email; empty strings until the customer gave them
-//	PUT /profile   replace them; first_name is required
+//	PUT /profile   replace them; first_name is required, and after KYC the names must stay as they are
 func registerProfile(r fiber.Router, s *Service) {
 	g := r.Group("/profile", s.RequireAuth(), s.RequireCustomer())
 	g.Get("", s.getCustomerProfile)
@@ -133,6 +145,9 @@ func (s *Service) putCustomerProfile(c fiber.Ctx) error {
 	out, err := s.setCustomerProfile(c.Context(), p.CustomerID, in)
 	if errors.Is(err, errBadProfile) {
 		return httpx.Error(c, fiber.StatusBadRequest, "bad_request", err.Error())
+	}
+	if errors.Is(err, errNameLocked) {
+		return httpx.Error(c, fiber.StatusConflict, "name_locked", "your name was verified with your PAN and cannot be changed")
 	}
 	if err != nil {
 		return s.fail(c, err)

@@ -146,6 +146,27 @@ describe('KycComponent', () => {
     expect(api.verifyKyc).not.toHaveBeenCalled();
   });
 
+  it('says that the name did not match the PAN', async () => {
+    const latest = { ...attempt, status: 'failed', failure_code: 'name_mismatch' };
+    const { el, seen } = await open(kycApi({ kyc: vi.fn().mockResolvedValue({ tier: 'none', latest }) }));
+    expect(el.textContent).toContain('⟦kyc.nameMismatch⟧');
+    translated(el, seen);
+  });
+
+  it.each([
+    [409, 'profile_incomplete', '⟦error.nameBeforeKyc⟧'],
+    [429, 'too_many_attempts', '⟦error.kycTooMany⟧'],
+  ])('explains a %i %s refusal', async (status, code, message) => {
+    const api = kycApi({ verifyKyc: vi.fn().mockRejectedValue(new ApiError(status, code)) });
+    const { f, el } = await open(api);
+    q<HTMLInputElement>(el, '#kyc-consent').click();
+    type(el, '#kyc-pan', PAN);
+    submit(q(el, 'form'));
+    await settle(f);
+    await settle(f);
+    expect(el.textContent).toContain(message);
+  });
+
   it('keeps the idempotency key when there was no answer, and changes it after one', async () => {
     const api = kycApi({
       verifyKyc: vi.fn()

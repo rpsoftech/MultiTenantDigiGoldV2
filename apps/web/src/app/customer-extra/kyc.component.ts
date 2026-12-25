@@ -15,6 +15,8 @@ const KEYS = {
   in_progress: 'error.kycInProgress',
   idempotency_key_reused: 'error.kycSubmitAgain',
   no_terms: 'error.noTerms',
+  profile_incomplete: 'error.nameBeforeKyc',
+  too_many_attempts: 'error.kycTooMany',
   unavailable: 'error.kycUnavailable',
 };
 
@@ -51,6 +53,9 @@ const bare404 = (e: unknown): never => {
               · <code data-value>{{ a.failure_code }}</code>
             }
           </p>
+          @if (s.tier !== 'full' && a.failure_code === 'name_mismatch') {
+            <p class="mismatch" role="status">{{ 'kyc.nameMismatch' | t }}</p>
+          }
           <button type="button" class="check" [disabled]="page.busy()" (click)="check(a.uuid)">{{ 'kyc.check' | t }}</button>
         }
         @if (s.tier !== 'full') {

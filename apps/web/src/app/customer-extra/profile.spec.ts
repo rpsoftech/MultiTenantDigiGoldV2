@@ -54,6 +54,20 @@ describe('profile', () => {
     expect(el.textContent).toContain('error.nameNeeded');
   });
 
+  it('puts a verified name back and keeps the other changes', async () => {
+    const api = { profile: vi.fn().mockResolvedValue(stored), saveProfile: vi.fn().mockRejectedValue(new ApiError(409, 'name_locked')) };
+    const { f, el } = setup(api);
+    await settle(f);
+    type(el, 'first_name', 'Usha');
+    type(el, 'address', '1 New Road');
+    submit(el);
+    await settle(f);
+    await settle(f);
+    expect(el.textContent).toContain('error.nameLocked');
+    expect(el.querySelector<HTMLInputElement>('input[name="first_name"]')!.value).toBe('Asha');
+    expect(el.querySelector<HTMLInputElement>('input[name="address"]')!.value).toBe('1 New Road');
+  });
+
   it('offers no form when the profile could not be read, so nothing is overwritten', async () => {
     const api = { profile: vi.fn().mockRejectedValue(new ApiError(0, 'network')), saveProfile: vi.fn() };
     const { f, el } = setup(api);

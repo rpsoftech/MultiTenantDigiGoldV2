@@ -10589,7 +10589,7 @@
                 "profile"
               ]
             },
-            "description": "Save your name, address and email (customer)\n\nReplaces the whole profile: a value you leave out is cleared. Spaces and line breaks are collapsed. `first_name`\nis required. Invoices issued from now on use these values; invoices already issued do not change."
+            "description": "Save your name, address and email (customer)\n\nReplaces the whole profile: a value you leave out is cleared. Spaces and line breaks are collapsed. `first_name`\nis required. Invoices issued from now on use these values; invoices already issued do not change. After KYC is\nverified, `first_name` and `last_name` must be sent as they are stored; the address and email can still change. A\ncustomer verified with no first name on file may still give a name once."
           },
           "response": [
             {
@@ -10612,7 +10612,7 @@
                     "profile"
                   ]
                 },
-                "description": "Save your name, address and email (customer)\n\nReplaces the whole profile: a value you leave out is cleared. Spaces and line breaks are collapsed. `first_name`\nis required. Invoices issued from now on use these values; invoices already issued do not change."
+                "description": "Save your name, address and email (customer)\n\nReplaces the whole profile: a value you leave out is cleared. Spaces and line breaks are collapsed. `first_name`\nis required. Invoices issued from now on use these values; invoices already issued do not change. After KYC is\nverified, `first_name` and `last_name` must be sent as they are stored; the address and email can still change. A\ncustomer verified with no first name on file may still give a name once."
               },
               "status": "OK",
               "code": 200,
@@ -10645,7 +10645,7 @@
                     "profile"
                   ]
                 },
-                "description": "Save your name, address and email (customer)\n\nReplaces the whole profile: a value you leave out is cleared. Spaces and line breaks are collapsed. `first_name`\nis required. Invoices issued from now on use these values; invoices already issued do not change."
+                "description": "Save your name, address and email (customer)\n\nReplaces the whole profile: a value you leave out is cleared. Spaces and line breaks are collapsed. `first_name`\nis required. Invoices issued from now on use these values; invoices already issued do not change. After KYC is\nverified, `first_name` and `last_name` must be sent as they are stored; the address and email can still change. A\ncustomer verified with no first name on file may still give a name once."
               },
               "status": "Bad Request",
               "code": 400,
@@ -10678,7 +10678,7 @@
                     "profile"
                   ]
                 },
-                "description": "Save your name, address and email (customer)\n\nReplaces the whole profile: a value you leave out is cleared. Spaces and line breaks are collapsed. `first_name`\nis required. Invoices issued from now on use these values; invoices already issued do not change."
+                "description": "Save your name, address and email (customer)\n\nReplaces the whole profile: a value you leave out is cleared. Spaces and line breaks are collapsed. `first_name`\nis required. Invoices issued from now on use these values; invoices already issued do not change. After KYC is\nverified, `first_name` and `last_name` must be sent as they are stored; the address and email can still change. A\ncustomer verified with no first name on file may still give a name once."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -10706,13 +10706,46 @@
                     "profile"
                   ]
                 },
-                "description": "Save your name, address and email (customer)\n\nReplaces the whole profile: a value you leave out is cleared. Spaces and line breaks are collapsed. `first_name`\nis required. Invoices issued from now on use these values; invoices already issued do not change."
+                "description": "Save your name, address and email (customer)\n\nReplaces the whole profile: a value you leave out is cleared. Spaces and line breaks are collapsed. `first_name`\nis required. Invoices issued from now on use these values; invoices already issued do not change. After KYC is\nverified, `first_name` and `last_name` must be sent as they are stored; the address and email can still change. A\ncustomer verified with no first name on file may still give a name once."
               },
               "status": "Forbidden",
               "code": 403,
               "header": [],
               "body": "",
               "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "409 KYC verified the name, so it cannot be changed (`name_locked`). Nothing was saved.",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/profile",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "profile"
+                  ]
+                },
+                "description": "Save your name, address and email (customer)\n\nReplaces the whole profile: a value you leave out is cleared. Spaces and line breaks are collapsed. `first_name`\nis required. Invoices issued from now on use these values; invoices already issued do not change. After KYC is\nverified, `first_name` and `last_name` must be sent as they are stored; the address and email can still change. A\ncustomer verified with no first name on file may still give a name once."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
             }
           ]
         }
@@ -11014,7 +11047,7 @@
                 "verifications"
               ]
             },
-            "description": "Start a KYC verification (customer)\n\nRecords the customer's consent to a terms version with the request IP, then asks the KYC provider to verify the PAN.\nThe PAN is held in memory for that call only; the response and every stored value carry the masked form. The result\nis also sent to the customer as a message. If the provider cannot be reached the attempt ends as `failed` and the\ncustomer may try again with a new key."
+            "description": "Start a KYC verification (customer)\n\nRecords the customer's consent to a terms version with the request IP, then asks the KYC provider to verify the PAN.\nThe PAN is held in memory for that call only; the response and every stored value carry the masked form. The result\nis also sent to the customer as a message. If the provider cannot be reached the attempt ends as `failed` and the\ncustomer may try again with a new key.\n\nThe customer needs a name on their profile first. The name of the PAN holder that the provider answers with is\ncompared with it (case, punctuation and word order do not count, and an initial matches a word that starts with\nit) and is never stored or returned. When it does not match, the attempt ends as `failed` with `name_mismatch` and\nthe tier does not change. Five refused attempts in 24 hours end further ones for that time."
           },
           "response": [
             {
@@ -11043,7 +11076,7 @@
                     "verifications"
                   ]
                 },
-                "description": "Start a KYC verification (customer)\n\nRecords the customer's consent to a terms version with the request IP, then asks the KYC provider to verify the PAN.\nThe PAN is held in memory for that call only; the response and every stored value carry the masked form. The result\nis also sent to the customer as a message. If the provider cannot be reached the attempt ends as `failed` and the\ncustomer may try again with a new key."
+                "description": "Start a KYC verification (customer)\n\nRecords the customer's consent to a terms version with the request IP, then asks the KYC provider to verify the PAN.\nThe PAN is held in memory for that call only; the response and every stored value carry the masked form. The result\nis also sent to the customer as a message. If the provider cannot be reached the attempt ends as `failed` and the\ncustomer may try again with a new key.\n\nThe customer needs a name on their profile first. The name of the PAN holder that the provider answers with is\ncompared with it (case, punctuation and word order do not count, and an initial matches a word that starts with\nit) and is never stored or returned. When it does not match, the attempt ends as `failed` with `name_mismatch` and\nthe tier does not change. Five refused attempts in 24 hours end further ones for that time."
               },
               "status": "OK",
               "code": 200,
@@ -11082,7 +11115,7 @@
                     "verifications"
                   ]
                 },
-                "description": "Start a KYC verification (customer)\n\nRecords the customer's consent to a terms version with the request IP, then asks the KYC provider to verify the PAN.\nThe PAN is held in memory for that call only; the response and every stored value carry the masked form. The result\nis also sent to the customer as a message. If the provider cannot be reached the attempt ends as `failed` and the\ncustomer may try again with a new key."
+                "description": "Start a KYC verification (customer)\n\nRecords the customer's consent to a terms version with the request IP, then asks the KYC provider to verify the PAN.\nThe PAN is held in memory for that call only; the response and every stored value carry the masked form. The result\nis also sent to the customer as a message. If the provider cannot be reached the attempt ends as `failed` and the\ncustomer may try again with a new key.\n\nThe customer needs a name on their profile first. The name of the PAN holder that the provider answers with is\ncompared with it (case, punctuation and word order do not count, and an initial matches a word that starts with\nit) and is never stored or returned. When it does not match, the attempt ends as `failed` with `name_mismatch` and\nthe tier does not change. Five refused attempts in 24 hours end further ones for that time."
               },
               "status": "Created",
               "code": 201,
@@ -11121,7 +11154,7 @@
                     "verifications"
                   ]
                 },
-                "description": "Start a KYC verification (customer)\n\nRecords the customer's consent to a terms version with the request IP, then asks the KYC provider to verify the PAN.\nThe PAN is held in memory for that call only; the response and every stored value carry the masked form. The result\nis also sent to the customer as a message. If the provider cannot be reached the attempt ends as `failed` and the\ncustomer may try again with a new key."
+                "description": "Start a KYC verification (customer)\n\nRecords the customer's consent to a terms version with the request IP, then asks the KYC provider to verify the PAN.\nThe PAN is held in memory for that call only; the response and every stored value carry the masked form. The result\nis also sent to the customer as a message. If the provider cannot be reached the attempt ends as `failed` and the\ncustomer may try again with a new key.\n\nThe customer needs a name on their profile first. The name of the PAN holder that the provider answers with is\ncompared with it (case, punctuation and word order do not count, and an initial matches a word that starts with\nit) and is never stored or returned. When it does not match, the attempt ends as `failed` with `name_mismatch` and\nthe tier does not change. Five refused attempts in 24 hours end further ones for that time."
               },
               "status": "Bad Request",
               "code": 400,
@@ -11160,7 +11193,7 @@
                     "verifications"
                   ]
                 },
-                "description": "Start a KYC verification (customer)\n\nRecords the customer's consent to a terms version with the request IP, then asks the KYC provider to verify the PAN.\nThe PAN is held in memory for that call only; the response and every stored value carry the masked form. The result\nis also sent to the customer as a message. If the provider cannot be reached the attempt ends as `failed` and the\ncustomer may try again with a new key."
+                "description": "Start a KYC verification (customer)\n\nRecords the customer's consent to a terms version with the request IP, then asks the KYC provider to verify the PAN.\nThe PAN is held in memory for that call only; the response and every stored value carry the masked form. The result\nis also sent to the customer as a message. If the provider cannot be reached the attempt ends as `failed` and the\ncustomer may try again with a new key.\n\nThe customer needs a name on their profile first. The name of the PAN holder that the provider answers with is\ncompared with it (case, punctuation and word order do not count, and an initial matches a word that starts with\nit) and is never stored or returned. When it does not match, the attempt ends as `failed` with `name_mismatch` and\nthe tier does not change. Five refused attempts in 24 hours end further ones for that time."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -11194,7 +11227,7 @@
                     "verifications"
                   ]
                 },
-                "description": "Start a KYC verification (customer)\n\nRecords the customer's consent to a terms version with the request IP, then asks the KYC provider to verify the PAN.\nThe PAN is held in memory for that call only; the response and every stored value carry the masked form. The result\nis also sent to the customer as a message. If the provider cannot be reached the attempt ends as `failed` and the\ncustomer may try again with a new key."
+                "description": "Start a KYC verification (customer)\n\nRecords the customer's consent to a terms version with the request IP, then asks the KYC provider to verify the PAN.\nThe PAN is held in memory for that call only; the response and every stored value carry the masked form. The result\nis also sent to the customer as a message. If the provider cannot be reached the attempt ends as `failed` and the\ncustomer may try again with a new key.\n\nThe customer needs a name on their profile first. The name of the PAN holder that the provider answers with is\ncompared with it (case, punctuation and word order do not count, and an initial matches a word that starts with\nit) and is never stored or returned. When it does not match, the attempt ends as `failed` with `name_mismatch` and\nthe tier does not change. Five refused attempts in 24 hours end further ones for that time."
               },
               "status": "Forbidden",
               "code": 403,
@@ -11203,7 +11236,7 @@
               "_postman_previewlanguage": "text"
             },
             {
-              "name": "409 The key was used for a different request (`idempotency_key_reused`), the customer is already verified (`already_verified`), or an attempt is in progress (`in_progress`).",
+              "name": "409 The key was used for a different request (`idempotency_key_reused`), the customer is already verified (`already_verified`), an attempt is in progress (`in_progress`), or the profile has no name (`profile_incomplete`).",
               "originalRequest": {
                 "method": "POST",
                 "header": [
@@ -11228,10 +11261,49 @@
                     "verifications"
                   ]
                 },
-                "description": "Start a KYC verification (customer)\n\nRecords the customer's consent to a terms version with the request IP, then asks the KYC provider to verify the PAN.\nThe PAN is held in memory for that call only; the response and every stored value carry the masked form. The result\nis also sent to the customer as a message. If the provider cannot be reached the attempt ends as `failed` and the\ncustomer may try again with a new key."
+                "description": "Start a KYC verification (customer)\n\nRecords the customer's consent to a terms version with the request IP, then asks the KYC provider to verify the PAN.\nThe PAN is held in memory for that call only; the response and every stored value carry the masked form. The result\nis also sent to the customer as a message. If the provider cannot be reached the attempt ends as `failed` and the\ncustomer may try again with a new key.\n\nThe customer needs a name on their profile first. The name of the PAN holder that the provider answers with is\ncompared with it (case, punctuation and word order do not count, and an initial matches a word that starts with\nit) and is never stored or returned. When it does not match, the attempt ends as `failed` with `name_mismatch` and\nthe tier does not change. Five refused attempts in 24 hours end further ones for that time."
               },
               "status": "Conflict",
               "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "429 Too many refused attempts in the last 24 hours (`too_many_attempts`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "7f3c2a10-5b1e-4c55-9d0e-1a2b3c4d5e6f",
+                    "description": "8 to 100 visible characters. A retry with the same key and body returns the first result and asks the provider nothing."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/kyc/verifications",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "kyc",
+                    "verifications"
+                  ]
+                },
+                "description": "Start a KYC verification (customer)\n\nRecords the customer's consent to a terms version with the request IP, then asks the KYC provider to verify the PAN.\nThe PAN is held in memory for that call only; the response and every stored value carry the masked form. The result\nis also sent to the customer as a message. If the provider cannot be reached the attempt ends as `failed` and the\ncustomer may try again with a new key.\n\nThe customer needs a name on their profile first. The name of the PAN holder that the provider answers with is\ncompared with it (case, punctuation and word order do not count, and an initial matches a word that starts with\nit) and is never stored or returned. When it does not match, the attempt ends as `failed` with `name_mismatch` and\nthe tier does not change. Five refused attempts in 24 hours end further ones for that time."
+              },
+              "status": "Too Many Requests",
+              "code": 429,
               "header": [
                 {
                   "key": "Content-Type",

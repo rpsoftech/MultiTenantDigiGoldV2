@@ -1,4 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
+import { ApiError } from '../api/api-error';
 import { TranslatePipe } from '../i18n/translate.pipe';
 import { ErrorBannerComponent } from '../sections/customer/error-banner.component';
 import { CustomerExtraApi } from './customer-extra-api';
@@ -6,7 +7,7 @@ import { CustomerLinksComponent } from './customer-links.component';
 import { customerScreen } from './customer-screen';
 import { CustomerProfile } from './types';
 
-const KEYS = { bad_request: 'error.invalidProfile', bad_body: 'error.invalidProfile' };
+const KEYS = { bad_request: 'error.invalidProfile', bad_body: 'error.invalidProfile', name_locked: 'error.nameLocked' };
 
 const FIELDS: { name: keyof CustomerProfile; type: string; max: number; autocomplete: string }[] = [
   { name: 'first_name', type: 'text', max: 100, autocomplete: 'given-name' },
@@ -64,8 +65,17 @@ export class ProfileComponent {
     this.saved.set(false);
     if (!profile.first_name.trim()) return this.page.error.set('error.nameNeeded');
     await this.page.change(async () => {
-      this.profile.set(await this.api.saveProfile(profile));
-      this.saved.set(true);
+      try {
+        this.profile.set(await this.api.saveProfile(profile));
+        this.saved.set(true);
+      } catch (e) {
+        // The verified names are put back, so that the next save carries the other changes.
+        if (e instanceof ApiError && e.code === 'name_locked') {
+          const { first_name, last_name } = await this.api.profile();
+          this.profile.set({ ...profile, first_name, last_name });
+        }
+        throw e;
+      }
     }, KEYS);
   }
 }

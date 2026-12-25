@@ -15,6 +15,9 @@ type Fake struct {
 	ProviderName string
 	// Script gives the answer for a request that has no settled answer yet. Nil verifies every PAN.
 	Script func(req VerifyRequest, call int) (Result, error)
+	// Nameless makes a verified answer carry no holder name. Without it, a verified answer that names nobody is given
+	// the customer's own name.
+	Nameless bool
 
 	settled map[string]Result
 	asked   []string
@@ -47,6 +50,9 @@ func (f *Fake) VerifyPAN(_ context.Context, req VerifyRequest) (Result, error) {
 	}
 	if res.Verdict == Verified && res.ProviderRef == "" {
 		res.ProviderRef = fmt.Sprintf("fakekyc_%d", f.calls)
+	}
+	if res.Verdict == Verified && res.HolderName == "" && !f.Nameless {
+		res.HolderName = req.CustomerName
 	}
 	if f.settled == nil {
 		f.settled = map[string]Result{}

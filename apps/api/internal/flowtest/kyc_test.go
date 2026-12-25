@@ -31,12 +31,13 @@ func (e *Env) seedTerms(t *testing.T, version string) {
 	}
 }
 
-// unverified is a customer with no KYC.
+// unverified is a customer with no KYC, with the profile name KYC asks for.
 func (e *Env) unverified(t *testing.T, phone string) Session {
 	t.Helper()
 	c := e.Customer(t, e.A, phone)
 	if _, err := e.DB.Admin.Exec(context.Background(),
-		`UPDATE customers SET kyc_tier = 'none', kyc_provider = NULL, kyc_verified_at = NULL WHERE uuid = $1::uuid`, c.UUID); err != nil {
+		`UPDATE customers SET kyc_tier = 'none', kyc_provider = NULL, kyc_verified_at = NULL, first_name = 'Asha', last_name = 'Patel'
+		 WHERE uuid = $1::uuid`, c.UUID); err != nil {
 		t.Fatal(err)
 	}
 	return c
@@ -422,7 +423,7 @@ func TestKYCTenantIsolation(t *testing.T) {
 	e.seedTerms(t, termsV)
 	a := e.unverified(t, "9876510010")
 	b := e.Customer(t, e.B, "9876510010") // same phone, other tenant: another customer
-	if _, err := e.DB.Admin.Exec(context.Background(), `UPDATE customers SET kyc_tier = 'none', kyc_provider = NULL, kyc_verified_at = NULL WHERE uuid = $1::uuid`, b.UUID); err != nil {
+	if _, err := e.DB.Admin.Exec(context.Background(), `UPDATE customers SET kyc_tier = 'none', kyc_provider = NULL, kyc_verified_at = NULL, first_name = 'Asha' WHERE uuid = $1::uuid`, b.UUID); err != nil {
 		t.Fatal(err)
 	}
 	ra := e.Call(t, a, "POST", "/v1/kyc/verifications", "iso-key-0001", kycBody(panA))

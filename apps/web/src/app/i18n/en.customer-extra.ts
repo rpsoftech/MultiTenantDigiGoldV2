@@ -34,6 +34,7 @@ export const CUSTOMER_EXTRA_EN: Record<string, string> = {
   'kyc.terms': 'Read the terms, version',
   'kyc.consent': 'I agree to the terms and to my PAN being checked.',
   'kyc.verify': 'Verify',
+  'kyc.nameMismatch': 'The name on your profile does not match the name on that PAN. Your KYC is not done. Check your name in your profile and use your own PAN.',
 
   'myInvoices.title': 'Invoices and statements',
   'myInvoices.transaction': 'Purchase transaction id',
@@ -96,6 +97,9 @@ export const CUSTOMER_EXTRA_EN: Record<string, string> = {
 
   'error.invalidProfile': 'Check the name, address and email and try again.',
   'error.nameNeeded': 'Enter your first name.',
+  'error.nameLocked': 'Your name was checked with your PAN and cannot be changed. It has been put back. Save again to keep your other changes.',
+  'error.nameBeforeKyc': 'Add your name in your profile first, as it is on your PAN, then verify.',
+  'error.kycTooMany': 'Too many unsuccessful checks. Try again tomorrow.',
   'error.profileIncomplete': 'Add your name in your profile first, then get the invoice.',
   'error.invalidPan': 'Enter a valid PAN, for example ABCDE1234F.',
   'error.consentNeeded': 'Agree to the terms to continue.',
