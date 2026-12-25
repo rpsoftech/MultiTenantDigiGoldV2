@@ -475,6 +475,11 @@ func (s *Service) finish(ctx context.Context, tenantID int64, p auth.Principal, 
 				AadhaarLast4: nilIfEmpty(aadhaar), Now: &now}); err != nil {
 				return fmt.Errorf("kyc: mark customer: %w", err)
 			}
+			r, err := events.Save(ctx, tx, tenantID, EventVerified, VerifiedPayload{CustomerUUID: p.SubjectUUID, Tier: TierFull, VerifiedAt: now})
+			if err != nil {
+				return fmt.Errorf("kyc: event: %w", err)
+			}
+			refs = append(refs, r)
 		}
 		if err := audit.Append(ctx, tx, tenantID, now, audit.Entry{
 			ActorType: "customer", ActorID: p.CustomerID, Action: "kyc_" + status, Entity: "kyc_verification", EntityID: cur.id, IP: ip,

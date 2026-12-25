@@ -408,6 +408,7 @@ func (s *Service) Confirm(ctx context.Context, p auth.Principal, requestUUID, ot
 		posted  ledger.Posted
 		receipt notifydelivery.Request
 		ref     events.Ref
+		done    events.Ref // counter_credit.completed
 	)
 	err := s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		now := s.now()
@@ -503,7 +504,12 @@ func (s *Service) Confirm(ctx context.Context, p auth.Principal, requestUUID, ot
 		out.BalanceMg = &posted.BalanceMg
 		// The receipt is an event in this transaction: it exists exactly when the credit does.
 		receipt = s.receiptRequest(out)
-		ref, err = s.Notify.Enqueue(ctx, tx, tenantID, receipt)
+		if ref, err = s.Notify.Enqueue(ctx, tx, tenantID, receipt); err != nil {
+			return err
+		}
+		done, err = events.Save(ctx, tx, tenantID, EventCompleted, CompletedPayload{TransactionUUID: posted.TransactionUUID,
+			CreditUUID: c.UUID, CustomerUUID: c.CustomerUUID, Metal: c.Metal, QuantityMg: c.QuantityMg, AmountPaise: c.AmountPaise,
+			CompletedAt: now})
 		return err
 	})
 	if err != nil {
@@ -513,7 +519,7 @@ func (s *Service) Confirm(ctx context.Context, p auth.Principal, requestUUID, ot
 		return Credit{}, result
 	}
 	if !out.Replayed {
-		s.Notify.Publish(ctx, ref)
+		s.Notify.Publish(ctx, ref, done)
 	}
 	return out, nil
 }

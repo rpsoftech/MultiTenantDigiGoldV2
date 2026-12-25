@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { ApiError } from '../api/api-error';
 import { expectAllTranslated, markedTranslation, settle } from '../../testing/dom';
+import { EN } from '../i18n/en';
 import { routes } from '../app.routes';
 import { serverRoutes } from '../app.routes.server';
 import { ApiKeysComponent } from './api-keys.component';
@@ -318,6 +319,29 @@ const hooks = <T extends object>(more: T = {} as T) => ({
 });
 
 describe('WebhooksComponent', () => {
+  it('offers the sale, SIP, withdrawal and KYC events with a name each', async () => {
+    const added = [
+      'purchase.completed', 'purchase.refunded', 'counter_credit.completed', 'sip.executed', 'sip.failed',
+      'withdrawal.completed', 'kyc.verified',
+    ];
+    const createWebhook = vi.fn().mockResolvedValue({ ...hook, secret: 'whsec_NEW' });
+    const api = hooks({
+      webhooks: vi.fn().mockResolvedValue({ items: [], event_types: added.map((type) => ({ type, subscribable: true })) }),
+      createWebhook,
+    });
+    const { f, el, seen } = setup(WebhooksComponent, api);
+    await settle(f);
+    for (const type of added) {
+      expect((EN as Record<string, string>)[`webhooks.event.${type}`], type).toBeTruthy();
+      q<HTMLInputElement>(el, `input[value="${type}"]`).click();
+    }
+    type(el, '#hook-url', 'https://shop.example/in');
+    submit(q(el, 'form'));
+    await settle(f);
+    expect(createWebhook).toHaveBeenCalledWith({ url: 'https://shop.example/in', description: '', event_types: added });
+    translated(el, seen);
+  });
+
   it('adds an address and shows its secret once', async () => {
     const api = hooks({ createWebhook: vi.fn().mockResolvedValue({ ...hook, secret: 'whsec_NEW' }) });
     const { f, el, seen } = setup(WebhooksComponent, api);

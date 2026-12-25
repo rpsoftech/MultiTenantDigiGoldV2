@@ -190,6 +190,11 @@ func (s *Service) finishRefund(ctx context.Context, tenantID int64, pay purchase
 			return err
 		}
 		refs = append(refs, ref)
+		if ref, err = events.Save(ctx, tx, tenantID, EventRefunded, RefundedPayload{PurchaseUUID: pur.Uuid, PaymentUUID: done.Uuid,
+			CustomerUUID: cust, Metal: string(pur.Metal), AmountPaise: done.AmountPaise, RefundedAt: now}); err != nil {
+			return err
+		}
+		refs = append(refs, ref)
 		return audit.Append(ctx, tx, tenantID, now, audit.Entry{
 			ActorType: "system", Action: "purchase_refunded", Entity: "purchase", EntityID: pur.ID, IP: "127.0.0.1",
 			Detail: map[string]any{"payment": done.Uuid, "provider": done.Provider, "refund": refundID, "via": via,

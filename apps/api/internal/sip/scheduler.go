@@ -194,7 +194,7 @@ func (s *Service) delay(ctx context.Context, runUUID string, failed bool) error 
 // transaction. It returns how many runs and reminders it made: zero when the SIP was not due or another scheduler
 // holds it.
 func (s *Service) plan(ctx context.Context, tenantID int64, sipUUID string, now, horizon time.Time) (runs, reminders int, err error) {
-	var ref events.Ref
+	var ref, lost events.Ref
 	err = s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		q := sipdb.New(tx)
 		row, err := q.LockDueSIP(ctx, sipdb.LockDueSIPParams{Uuid: sipUUID, Horizon: &horizon})
@@ -234,6 +234,12 @@ func (s *Service) plan(ctx context.Context, tenantID int64, sipUUID string, now,
 			return nil // planned before: only the move was missing
 		}
 		runs = 1
+		if in.Outcome == RunSkippedLate {
+			if lost, err = events.Save(ctx, tx, tenantID, EventFailed, FailedPayload{SIPUUID: sipUUID, CustomerUUID: row.CustomerUuid,
+				Metal: row.Metal, AmountPaise: row.AmountPaise, Outcome: RunSkippedLate, ScheduledFor: at.UTC(), FailedAt: now}); err != nil {
+				return err
+			}
+		}
 		if in.ReminderSentAt != nil {
 			if ref, err = s.Notices.Enqueue(ctx, tx, tenantID, notifydelivery.Request{
 				Kind: notify.KindSIPReminder, CustomerUUID: row.CustomerUuid,
@@ -249,6 +255,9 @@ func (s *Service) plan(ctx context.Context, tenantID int64, sipUUID string, now,
 	}
 	if reminders > 0 {
 		s.publish(ctx, ref)
+	}
+	if lost.UUID != "" {
+		s.publish(ctx, lost)
 	}
 	return runs, reminders, nil
 }
@@ -306,18 +315,33 @@ func (w *work) move(ctx context.Context, tx pgx.Tx, from, to string, step int32,
 	return n == 1, nil
 }
 
-// settle moves the run to a final state that is not a debit and not a failure.
+// settle moves the run to a final state that is not a debit and not a strike.
 func (w *work) settle(ctx context.Context, to string) (string, error) {
-	var moved bool
+	var (
+		moved bool
+		refs  []events.Ref
+	)
 	err := w.s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		var err error
 		moved, err = w.move(ctx, tx, RunScheduled, to, 0, false, nil, nil, nil, true)
+		if err != nil || !moved || (to != RunSkippedMarket && to != RunSkippedLate) {
+			return err
+		}
+		ref, err := w.failedEvent(ctx, tx, to)
+		refs = append(refs, ref)
 		return err
 	})
 	if err != nil || !moved {
 		return "", err
 	}
+	w.s.publish(ctx, refs...)
 	return to, nil
+}
+
+// failedEvent saves sip.failed for a run that this transaction gives up.
+func (w *work) failedEvent(ctx context.Context, tx pgx.Tx, outcome string) (events.Ref, error) {
+	return events.Save(ctx, tx, w.tenantID, EventFailed, FailedPayload{SIPUUID: w.row.SipUuid, CustomerUUID: w.row.CustomerUuid,
+		Metal: w.row.Metal, AmountPaise: w.row.AmountPaise, Outcome: outcome, ScheduledFor: w.row.ScheduledFor.UTC(), FailedAt: w.s.now()})
 }
 
 // defer records a try that could not go on (no usable rate, market state unknown) and leaves the run for the next
@@ -492,7 +516,8 @@ func (w *work) credit(ctx context.Context, q pricing.Quote, paymentID string) (s
 	var (
 		out   string
 		ref   events.Ref
-		saved bool // this worker wrote the success: only then is there an event to publish
+		done  events.Ref // sip.executed
+		saved bool       // this worker wrote the success: only then is there an event to publish
 	)
 	err := s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		qq := sipdb.New(tx)
@@ -539,6 +564,11 @@ func (w *work) credit(ctx context.Context, q pricing.Quote, paymentID string) (s
 			Kind: notify.KindSIPExecuted, Reference: posted.TransactionUUID}); err != nil {
 			return err
 		}
+		if done, err = events.Save(ctx, tx, w.tenantID, EventExecuted, ExecutedPayload{TransactionUUID: posted.TransactionUUID,
+			SIPUUID: row.SipUuid, CustomerUUID: row.CustomerUuid, Metal: row.Metal, QuantityMg: q.QuantityMg,
+			AmountPaise: row.AmountPaise, ExecutedAt: now}); err != nil {
+			return err
+		}
 		out, saved = RunSuccess, true
 		return audit.Append(ctx, tx, w.tenantID, now, audit.Entry{
 			ActorType: "system", Action: "sip_debit_succeeded", Entity: "sip_run", EntityID: row.ID,
@@ -550,7 +580,7 @@ func (w *work) credit(ctx context.Context, q pricing.Quote, paymentID string) (s
 		return "", err
 	}
 	if saved {
-		s.publish(ctx, ref)
+		s.publish(ctx, ref, done)
 	}
 	return out, nil
 }
@@ -589,6 +619,11 @@ func (w *work) fail(ctx context.Context, from, reason string) (string, error) {
 			return err
 		}
 		refs = append(refs, ref)
+		lost, err := w.failedEvent(ctx, tx, RunFailed)
+		if err != nil {
+			return err
+		}
+		refs = append(refs, lost)
 		if cancelled {
 			ref, err := s.Notices.Enqueue(ctx, tx, w.tenantID, notifydelivery.Request{
 				Kind: notify.KindSIPCancelled, CustomerUUID: row.CustomerUuid,
