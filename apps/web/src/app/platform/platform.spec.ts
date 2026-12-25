@@ -766,7 +766,7 @@ describe('platform passwords and audit', () => {
     const api = {
       me: vi.fn().mockResolvedValue(ME),
       admins: vi.fn().mockResolvedValue({ items: ACCOUNTS }),
-      resetPassword: vi.fn().mockResolvedValue({ temporary_password: 'abcdefgh1234' }),
+      resetPassword: vi.fn().mockResolvedValue({ temporary_password: 'shown-only-once' }),
     };
     const { f, el } = setup(AdminsComponent, api);
     await settle(f);
@@ -777,10 +777,10 @@ describe('platform passwords and audit', () => {
     q(el, '[data-row="u2"] .confirm-reset').click();
     await settle(f);
     expect(api.resetPassword).toHaveBeenCalledExactlyOnceWith('u2');
-    expect(el.querySelector('app-shown-once')!.textContent).toContain('abcdefgh1234');
+    expect(el.querySelector('app-shown-once')!.textContent).toContain('shown-only-once');
     q(el, 'app-shown-once .stored').click();
     await settle(f);
-    expect(el.textContent).not.toContain('abcdefgh1234');
+    expect(el.textContent).not.toContain('shown-only-once');
   });
 
   it('opens the shop panel on the verified primary domain only, without the token in the address', async () => {
