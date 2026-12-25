@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Tests deploy.sh with a fake docker on PATH: the migrate step runs before "up", a failed migration aborts
 # the deploy without touching running containers, and a second deploy is refused while one holds the lock.
-# With local backups or a local change log archive the folder is mounted and checked before anything changes.
+# With local backups, a local change log archive or local uploaded pictures the folder is mounted and checked before
+# anything changes.
 #   deploy/tests/deploy-migrate.sh
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
@@ -17,9 +18,10 @@ mkdir -p "$tmp/bin" "$tmp/root/compose"
 
 # Fake docker. It logs the compose sub command, fails the migrate "run" when FAKE_MIGRATE_FAIL is set, and reports one
 # healthy api container for "ps" unless FAKE_UNHEALTHY is set. "config" prints the backup settings from FAKE_STORE and
-# FAKE_DIR, and the archive settings from FAKE_ARCHIVE and FAKE_ARCHIVE_DIR. A folder check (a "run" with --entrypoint)
-# is logged as "check" and its script is really run, with BACKUP_DIR set to FAKE_HOST_DIR and CHANGELOG_ARCHIVE_DIR to
-# FAKE_ARCHIVE_HOST_DIR, standing in for the mounted folders.
+# FAKE_DIR, the archive settings from FAKE_ARCHIVE and FAKE_ARCHIVE_DIR, and the picture settings from FAKE_MEDIA and
+# FAKE_MEDIA_DIR. A folder check (a "run" with --entrypoint) is logged as "check" and its script is really run, with
+# BACKUP_DIR set to FAKE_HOST_DIR, CHANGELOG_ARCHIVE_DIR to FAKE_ARCHIVE_HOST_DIR and MEDIA_DIR to FAKE_MEDIA_HOST_DIR,
+# standing in for the mounted folders.
 cat > "$tmp/bin/docker" <<'SHIM'
 #!/usr/bin/env bash
 args=" $* "
@@ -34,9 +36,11 @@ case "$sub" in
   config)
     printf '      BACKUP_DIR: %s\n      BACKUP_STORE: %s\n' "${FAKE_DIR:-\"\"}" "${FAKE_STORE:-\"\"}"
     printf '      CHANGELOG_ARCHIVE: %s\n      CHANGELOG_ARCHIVE_DIR: %s\n' "${FAKE_ARCHIVE:-\"\"}" "${FAKE_ARCHIVE_DIR:-\"\"}"
+    printf '      MEDIA_STORE: %s\n      MEDIA_DIR: %s\n' "${FAKE_MEDIA:-\"\"}" "${FAKE_MEDIA_DIR:-\"\"}"
     ;;
   check)
     BACKUP_DIR="${FAKE_HOST_DIR:-/nonexistent}" CHANGELOG_ARCHIVE_DIR="${FAKE_ARCHIVE_HOST_DIR:-/nonexistent}" \
+      MEDIA_DIR="${FAKE_MEDIA_HOST_DIR:-/nonexistent}" \
       sh -c "${!#}" 2> /dev/null || exit 1 ;;
   ps)
     if [[ "$args" == *" -q "* ]]; then echo abc123; exit 0; fi
@@ -215,5 +219,36 @@ if FAKE_UNHEALTHY=1 run_deploy sha-iii > "$tmp/out" 2>&1; then bad "unhealthy de
 if grep '^up tag=sha-hhh ' "$tmp/log" | grep -q 'compose\.changelog\.yml'; then ok "rollback keeps the archive mount"
 else bad "rollback dropped the archive mount"; fi
 unset FAKE_ARCHIVE FAKE_ARCHIVE_DIR FAKE_ARCHIVE_HOST_DIR
+
+# 15. Local uploaded pictures: the mount file is used, and the folder is checked on the api before anything changes.
+rm -f "$tmp/root/.release/"*
+export FAKE_MEDIA=local FAKE_MEDIA_DIR=/var/lib/digigold/media FAKE_MEDIA_HOST_DIR="$tmp/media"
+mkdir -p "$FAKE_MEDIA_HOST_DIR"
+: > "$tmp/log"
+if run_deploy sha-fff > "$tmp/out" 2>&1; then ok "deploy with local pictures succeeds"; else bad "local pictures: $(cat "$tmp/out")"; fi
+c="$(order check)"; m="$(order run)"; u="$(order up)"
+if [[ -n "$c" && -n "$m" && -n "$u" && "$c" -lt "$m" && "$m" -lt "$u" ]]; then ok "pictures check runs before migrate and up"
+else bad "pictures check order (check=$c run=$m up=$u)"; fi
+if grep -q '^check .*--rm --no-deps .*--entrypoint sh api ' "$tmp/log"; then ok "pictures folder is checked on the api"
+else bad "pictures folder must be checked on the api"; fi
+for s in check run up; do
+  if grep "^$s " "$tmp/log" | grep -q 'compose\.media\.yml'; then ok "$s uses the pictures mount"
+  else bad "$s lacks compose.media.yml"; fi
+done
+if [[ -z "$(ls -A "$FAKE_MEDIA_HOST_DIR")" ]]; then ok "pictures check leaves no file"; else bad "pictures check left a file"; fi
+FAKE_MEDIA_HOST_DIR="$tmp/nope" refused "missing pictures folder"
+if grep -q 'uploaded pictures folder not usable' "$tmp/root/.release/history.log"; then ok "refused pictures deploy logged"
+else bad "history log lacks the pictures folder failure"; fi
+if grep -q 'MEDIA_HOST_DIR' "$tmp/out"; then ok "message names the pictures setting"; else bad "message must name MEDIA_HOST_DIR"; fi
+FAKE_MEDIA_DIR="" refused "no MEDIA_DIR"
+FAKE_MEDIA_DIR=relative/path refused "relative MEDIA_DIR"
+FAKE_MEDIA_DIR=/var/lib/digigold/media/.. refused "MEDIA_DIR ending in .."
+export FAKE_STORE=local FAKE_DIR=/var/lib/digigold/backups FAKE_HOST_DIR="$tmp/backups"
+: > "$tmp/log"
+if run_deploy sha-fff > "$tmp/out" 2>&1; then ok "deploy with pictures and backups succeeds"; else bad "pictures and backups: $(cat "$tmp/out")"; fi
+FAKE_MEDIA_DIR=/var/lib/digigold/backups refused "pictures in the backup folder"
+FAKE_MEDIA_DIR=/var/lib/digigold/backups/media refused "pictures inside backups"
+FAKE_MEDIA_DIR=/var/lib/digigold refused "backups inside pictures"
+unset FAKE_STORE FAKE_DIR FAKE_HOST_DIR FAKE_MEDIA FAKE_MEDIA_DIR FAKE_MEDIA_HOST_DIR
 
 exit $fail

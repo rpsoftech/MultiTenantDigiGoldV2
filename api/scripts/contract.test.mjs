@@ -83,6 +83,7 @@ test("every route registered by the server is in the spec", () => {
     ["purchase", "staff", "/v1/admin/purchases"],
     ["ledger", "g", "/v1/wallet"], ["sip", "g", "/v1/sips"],
     ["pageconfig", "g", "/v1/admin/page-config"], ["pageconfig", "r", "/v1"],
+    ["media", "g", "/v1/admin/media"], ["media", "r", "/v1"],
     ["backup", "g", "/v1/admin/exports"], ["backup", "r", "/v1"],
     ["platform", "r", "/platform/v1"],
     ["pageconfig", "pt", "/platform/v1/tenants/{tenant}"], ["tenantconfig", "pt", "/platform/v1/tenants/{tenant}"],

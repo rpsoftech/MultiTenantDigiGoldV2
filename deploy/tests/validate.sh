@@ -362,6 +362,56 @@ for var in CHANGELOG_ARCHIVE CHANGELOG_ARCHIVE_DIR CHANGELOG_ARCHIVE_HOST_DIR CH
   if grep -q "^$var=" .env.example; then ok ".env.example lists $var"; else bad ".env.example lacks $var"; fi
 done
 
+# --- uploaded pictures folder (MEDIA_STORE=local) ---
+
+# The overlay mounts one host folder into the api only, at MEDIA_DIR.
+export MSYS2_ENV_CONV_EXCL='BACKUP_DIR;MEDIA_DIR;MEDIA_HOST_DIR'
+for env in local server; do
+  if [ "$env" = local ]; then files=(--project-directory deploy/compose -f deploy/compose/compose.yml -f deploy/compose/compose.local.yml)
+  else files=(--project-directory deploy/compose -f deploy/compose/compose.server.yml); fi
+  cfg=$(MEDIA_DIR=/srv/md docker compose "${files[@]}" -f deploy/compose/compose.media.yml --profile migrate config 2>/dev/null || true)
+  blk=$(block "$cfg" api)
+  if printf '%s\n' "$blk" | grep -A2 'type: bind' | grep -q 'source: .*opt[/\\]digigold[/\\]media$' \
+    && printf '%s\n' "$blk" | grep -q 'target: /srv/md$' \
+    && printf '%s\n' "$blk" | grep -q 'MEDIA_DIR: /srv/md$'; then
+    ok "compose $env api mounts the pictures folder at MEDIA_DIR"
+  else bad "compose $env api pictures mount"; fi
+  if block "$cfg" worker | grep -q 'image:' && ! { block "$cfg" worker; block "$cfg" migrate; } | grep -q 'volumes:'; then
+    ok "compose $env pictures are not mounted into worker or migrate"; else bad "compose $env pictures mounted beyond the api"; fi
+  cfg=$(MEDIA_DIR=/srv/md MEDIA_HOST_DIR=/mnt/other docker compose "${files[@]}" -f deploy/compose/compose.media.yml config 2>/dev/null || true)
+  if block "$cfg" api | grep -q 'source: .*mnt[/\\]other$'; then
+    ok "compose $env honours MEDIA_HOST_DIR"; else bad "compose $env ignores MEDIA_HOST_DIR"; fi
+  cfg=$(BACKUP_DIR=/srv/bk MEDIA_DIR=/srv/md docker compose "${files[@]}" \
+    -f deploy/compose/compose.backup.yml -f deploy/compose/compose.media.yml config 2>/dev/null || true)
+  blk=$(block "$cfg" api)
+  if printf '%s\n' "$blk" | grep -q 'target: /srv/bk$' && printf '%s\n' "$blk" | grep -q 'target: /srv/md$'; then
+    ok "compose $env api keeps both mounts"; else bad "compose $env api loses a mount with both files"; fi
+  if env -u MEDIA_DIR docker compose "${files[@]}" -f deploy/compose/compose.media.yml config -q 2>/dev/null; then
+    bad "compose $env pictures mount accepted missing MEDIA_DIR"
+  else ok "compose $env pictures mount requires MEDIA_DIR"; fi
+done
+unset MSYS2_ENV_CONV_EXCL
+if grep -q 'create_host_path: false' deploy/compose/compose.media.yml; then ok "docker never creates the pictures folder"
+else bad "compose.media.yml must set create_host_path: false"; fi
+if grep -q 'compose.media.yml' deploy/scripts/deploy.sh; then ok "deploy.sh adds the pictures mount"
+else bad "deploy.sh must add compose.media.yml"; fi
+if grep -q -- '-o 10001 .*/opt/digigold/media' docs/deployment.md; then ok "runbook creates the pictures folder for uid 10001"
+else bad "docs/deployment.md lacks the pictures folder step"; fi
+# The api gets each setting; the worker reads no pictures and gets none.
+media_vars='MEDIA_STORE MEDIA_S3_ENDPOINT MEDIA_S3_REGION MEDIA_S3_BUCKET MEDIA_S3_ACCESS_KEY_ID MEDIA_S3_SECRET_ACCESS_KEY'
+for env in local server; do
+  if [ "$env" = local ]; then files=(--project-directory deploy/compose -f deploy/compose/compose.yml -f deploy/compose/compose.local.yml)
+  else files=(--project-directory deploy/compose -f deploy/compose/compose.server.yml); fi
+  cfg=$(for var in $media_vars; do export "$var=marker-$var"; done; docker compose "${files[@]}" config 2>/dev/null || true)
+  for var in $media_vars; do
+    if block "$cfg" api | grep -q "$var: marker-$var\$" && ! block "$cfg" worker | grep -q "$var:"; then
+      ok "compose $env passes $var to the api only"; else bad "compose $env must pass $var to the api only"; fi
+  done
+done
+for var in $media_vars MEDIA_DIR MEDIA_HOST_DIR; do
+  if grep -q "^$var=" .env.example; then ok ".env.example lists $var"; else bad ".env.example lacks $var"; fi
+done
+
 # --- change log bucket and retention (CHANGELOG_ARCHIVE=s3, CHANGELOG_HOT_MONTHS) ---
 
 # The worker gets each setting; the api ships nothing and gets none.

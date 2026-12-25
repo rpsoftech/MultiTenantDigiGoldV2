@@ -4,9 +4,10 @@
 # Settings and secrets come from .env in that directory or, when there is none, in the repository root.
 # Uses compose/compose.server.yml, plus compose/compose.proxy.yml when the server has one (docs/deployment.md).
 # Pulls images, applies database migrations, restarts the stack, waits for health.
-# With BACKUP_STORE=local the backup folder is mounted (compose.backup.yml), and with CHANGELOG_ARCHIVE=local the
-# change log archive folder (compose.changelog.yml). A one-off container checks that the image user can write to each
-# before anything else happens; a missing or read only folder stops the deploy.
+# With BACKUP_STORE=local the backup folder is mounted (compose.backup.yml), with CHANGELOG_ARCHIVE=local the change
+# log archive folder (compose.changelog.yml), and with MEDIA_STORE=local the uploaded pictures folder
+# (compose.media.yml). A one-off container checks that the image user can write to each before anything else happens; a
+# missing or read only folder stops the deploy.
 # Migrations run in a one-off container of the new image BEFORE any running container is touched; when they
 # fail the deploy stops and the running release keeps serving. Migrations are forward only and must stay
 # compatible with the previous release. When the new stack is unhealthy it rolls back to the previous tag
@@ -112,12 +113,30 @@ if [[ "$archive" == local ]]; then
   fi
   EXTRA_FILES+=(-f "$ROOT/compose/compose.changelog.yml")
 fi
+media_store="$(setting "$config" MEDIA_STORE | tr '[:upper:]' '[:lower:]')"
+if [[ "$media_store" == local ]]; then
+  media_dir="$(setting "$config" MEDIA_DIR)"
+  if [[ "$media_dir" != /?* ]] || has_dot_segment "$media_dir"; then
+    echo "MEDIA_STORE=local needs MEDIA_DIR, an absolute folder path without . or .. ; nothing changed" >&2
+    exit 5
+  fi
+  # The api mounts this folder and the backup folder, so they must not overlap.
+  if [[ "$backup_store" == local ]]; then
+    a="$(printf '%s/' "$media_dir" | tr -s /)"
+    b="$(printf '%s/' "$backup_dir" | tr -s /)"
+    if has_dot_segment "$backup_dir" || [[ "$a" == "$b"* || "$b" == "$a"* ]]; then
+      echo "MEDIA_DIR and BACKUP_DIR must be separate folders, neither inside the other; nothing changed" >&2
+      exit 5
+    fi
+  fi
+  EXTRA_FILES+=(-f "$ROOT/compose/compose.media.yml")
+fi
 
 compose "$TAG" pull
 
 # Check each mounted folder as the image user, in a one-off container, before migrations and "up".
-check_folder() { # args: variable-with-the-container-path name host-setting default-host-folder
-  if ! compose "$TAG" run --rm --no-deps -T --entrypoint sh worker \
+check_folder() { # args: variable-with-the-container-path name host-setting default-host-folder [service]
+  if ! compose "$TAG" run --rm --no-deps -T --entrypoint sh "${5:-worker}" \
     -c "f=\"\$(mktemp \"\$$1/.write-check.XXXXXX\")\" && rm -f \"\$f\""; then
     echo "$(date -u +%FT%TZ) failed $TAG: $2 folder not usable, nothing restarted" >> "$STATE/history.log"
     echo "the $2 folder ($3, default $4) is missing or not writable by the image" >&2
@@ -130,6 +149,9 @@ if [[ "$backup_store" == local ]]; then
 fi
 if [[ "$archive" == local ]]; then
   check_folder CHANGELOG_ARCHIVE_DIR "change log archive" CHANGELOG_ARCHIVE_HOST_DIR /opt/digigold/changelog
+fi
+if [[ "$media_store" == local ]]; then
+  check_folder MEDIA_DIR "uploaded pictures" MEDIA_HOST_DIR /opt/digigold/media api
 fi
 
 # Migrate first. A failure aborts here, before "up", so running containers are not touched.

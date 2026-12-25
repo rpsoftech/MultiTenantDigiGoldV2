@@ -7,7 +7,8 @@ import { TranslatePipe } from '../i18n/translate.pipe';
   imports: [TranslatePipe],
   template: `
     <header class="hdr" [class]="'hdr v-' + section().variant">
-      <a class="brand" href="/">{{ section().props.brandName }}</a>
+      <!-- The logo takes the place of the name, which stays as its text alternative. -->
+      <a class="brand" href="/">@if (section().props.logoUrl; as logo) {<img [src]="logo" [alt]="section().props.brandName" />} @else {<ng-container>{{ section().props.brandName }}</ng-container>}</a>
       @if (section().variant !== 'minimal') {
         <nav>
           @for (l of section().props.links; track $index) {
@@ -23,6 +24,7 @@ import { TranslatePipe } from '../i18n/translate.pipe';
     .hdr.v-minimal { justify-content: center; }
     a { color: inherit; text-decoration: none; margin-left: 1rem; }
     .brand { font-weight: 700; font-size: 1.25rem; margin-left: 0; }
+    .brand img { display: block; max-width: 12rem; max-height: 2.5rem; }
   `,
 })
 export class HeaderSectionComponent {

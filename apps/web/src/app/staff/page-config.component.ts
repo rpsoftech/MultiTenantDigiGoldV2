@@ -8,6 +8,7 @@ import { PageConfigApi, PageConfigVersion } from './page-config-api';
 import { checkConfigText } from './page-config-check';
 import { canonical } from './page-config-draft';
 import { PageConfigEditorComponent } from './page-config-editor.component';
+import { PageConfigMediaApi } from './page-config-media-api';
 import { PageConfigPreviewComponent } from './page-config-preview.component';
 import { StaffNavComponent } from './staff-nav.component';
 import { staffPage } from './staff-page';
@@ -181,12 +182,15 @@ export class PageConfigComponent {
   private readonly injector = inject(Injector);
   private readonly words = inject(TranslationService);
   private readonly api = inject(PageConfigApi);
+  private readonly media = inject(PageConfigMediaApi);
   /** The version last asked to be viewed: an answer for any other one is out of date. */
   private wanted: number | null = null;
   readonly page = staffPage('/admin/page-config');
 
   constructor() {
-    if (this.page.open()) void this.page.attempt(() => this.load());
+    if (!this.page.open()) return;
+    void this.page.attempt(() => this.load());
+    void this.media.refresh();
   }
 
   edit(value: string): void {

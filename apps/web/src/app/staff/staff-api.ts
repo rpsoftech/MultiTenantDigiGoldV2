@@ -79,7 +79,8 @@ export class StaffApi {
     return this.retrying(() => this.sendText(path));
   }
 
-  private async retrying<T>(request: () => Promise<T>): Promise<T> {
+  /** Runs a signed in request with the same answer to a 401 as `call`, also for a screen's own requests. */
+  async retrying<T>(request: () => Promise<T>): Promise<T> {
     try {
       return await request();
     } catch (e) {

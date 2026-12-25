@@ -28,6 +28,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/invoice"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/kyc"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/ledger"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/media"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pageconfig"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pricing"
@@ -152,7 +153,10 @@ type Env struct {
 	Backup      *backup.Service
 	BackupStore *archive.Memory
 	BackupLog   *bytes.Buffer
-	App         *fiber.App
+	// Media takes and serves uploaded pictures, on an in-memory store. Its logs go to ConfigLog.
+	Media      *media.Service
+	MediaStore *archive.Memory
+	App        *fiber.App
 	// Deps is what App was built from. The platform API is wired into it (wiring.WirePlatform).
 	Deps   server.Deps
 	Events *eventstest.World
@@ -259,6 +263,8 @@ func New(t *testing.T) *Env {
 		t.Fatal(err)
 	}
 	e.Support.Now = e.Clock.Now
+	e.MediaStore = archive.NewMemory()
+	e.Media = &media.Service{Pool: d.App, Store: e.MediaStore, Log: cfgLog, Now: e.Clock.Now}
 	e.Deps = server.Deps{
 		Logger: cfgLog, DB: d.App, Auth: e.Auth, Pricing: e.Pricing, Counter: e.Counter, Withdrawal: e.Withdrawal, KYC: e.KYC,
 		ProviderConfigs: e.ProviderConfigs, APIKeys: e.APIKeys, Webhooks: e.Webhooks, Fraud: e.Fraud, Purchase: e.Purchase, Recon: e.Recon, Backup: e.Backup, Support: e.Support, Invoice: e.Invoice,
@@ -267,6 +273,7 @@ func New(t *testing.T) *Env {
 		Wallet:              &ledger.Reader{DB: d.App, Now: e.Clock.Now},
 		Plans:               func(v1 fiber.Router, a *auth.Service) { sip.Routes(v1, e.SIP, "fake", a) },
 		PageConfig:          &pageconfig.Service{Pool: d.App, Now: e.Clock.Now},
+		Media:               e.Media,
 		PricingAdmin:        &pricing.Admin{Pool: d.App, Now: e.Clock.Now},
 		Resolver:            &tenancy.Resolver{Store: tenancy.PGStore{Pool: d.App}},
 	}
