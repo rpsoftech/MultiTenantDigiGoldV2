@@ -1,7 +1,7 @@
 -- name: ListCustomers :many
 -- One page of the shop's customers, newest first. Empty filters match everyone. The name matches anywhere in the full
 -- name, as typed text, not as a pattern.
-SELECT uuid::text AS uuid, trim(concat_ws(' ', first_name, last_name))::text AS name, phone,
+SELECT id, uuid::text AS uuid, trim(concat_ws(' ', first_name, last_name))::text AS name, phone,
        kyc_tier::text AS kyc_tier, created_at
 FROM customers
 WHERE tenant_id = sqlc.arg(tenant_id)::bigint

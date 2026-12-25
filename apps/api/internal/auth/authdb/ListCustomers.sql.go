@@ -11,7 +11,7 @@ import (
 )
 
 const listCustomers = `-- name: ListCustomers :many
-SELECT uuid::text AS uuid, trim(concat_ws(' ', first_name, last_name))::text AS name, phone,
+SELECT id, uuid::text AS uuid, trim(concat_ws(' ', first_name, last_name))::text AS name, phone,
        kyc_tier::text AS kyc_tier, created_at
 FROM customers
 WHERE tenant_id = $1::bigint
@@ -37,6 +37,7 @@ type ListCustomersParams struct {
 }
 
 type ListCustomersRow struct {
+	ID        int64
 	Uuid      string
 	Name      string
 	Phone     string
@@ -66,6 +67,7 @@ func (q *Queries) ListCustomers(ctx context.Context, arg ListCustomersParams) ([
 	for rows.Next() {
 		var i ListCustomersRow
 		if err := rows.Scan(
+			&i.ID,
 			&i.Uuid,
 			&i.Name,
 			&i.Phone,

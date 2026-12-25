@@ -493,6 +493,15 @@ func TestThePhoneFilterIsLimitedAndAudited(t *testing.T) {
 	if n := e.Count(t, `SELECT count(*) FROM audit_logs WHERE action = 'customer_search_blocked'`); n != 1 {
 		t.Errorf("%d rows for the refused lookup", n)
 	}
+	// One of those numbers exists: that lookup, and no other, is recorded against its customer.
+	if n := e.Count(t, `SELECT count(*) FROM audit_logs a JOIN customers c ON c.id = a.entity_id AND a.entity = 'customer'
+		WHERE a.action = 'customer_search' AND a.detail->>'found' = 'true' AND c.phone = '9876500001'`); n != 1 {
+		t.Errorf("%d rows name the customer that was found", n)
+	}
+	if n := e.Count(t, `SELECT count(*) FROM audit_logs WHERE action = 'customer_search' AND entity_id IS NOT NULL
+		AND entity = 'customer'`); n != 1 {
+		t.Errorf("%d lookups name a customer", n)
+	}
 	// Reading the list without a phone is not limited.
 	if r := e.Call(t, accountant, http.MethodPost, custList, "", nil); r.Status != 200 {
 		t.Errorf("list: %d %v", r.Status, r.Body)

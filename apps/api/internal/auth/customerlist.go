@@ -150,6 +150,10 @@ func (s *Service) ListCustomers(ctx context.Context, p Principal, f CustomerFilt
 		if phone == "" {
 			return nil
 		}
+		// As at the counter: the row names the customer the number belongs to.
+		if len(rows) > 0 {
+			entry.Entity, entry.EntityID = "customer", rows[0].ID
+		}
 		entry.Detail["found"] = len(rows) > 0
 		return audit.Append(ctx, tx, tenantID, now, entry)
 	})
