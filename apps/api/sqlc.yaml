@@ -212,3 +212,10 @@ sql:
         <<: *go
         package: withdrawaldb
         out: internal/withdrawal/withdrawaldb
+  - <<: *area
+    queries: internal/media/queries
+    gen:
+      go:
+        <<: *go
+        package: mediadb
+        out: internal/media/mediadb
