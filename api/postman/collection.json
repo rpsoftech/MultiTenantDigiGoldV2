@@ -14383,6 +14383,546 @@
       "description": "The shop's own dashboard numbers, SIP monitor, withdrawal queue, export and staff accounts.",
       "item": [
         {
+          "name": "Vendor orders that are waiting or failed (owner, accountant)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/vendor-orders?limit=&cursor=",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "vendor-orders"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "description": "The `next_cursor` of the previous page. Pass it back unchanged.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Vendor orders that are waiting or failed (owner, accountant)\n\nThe sales whose metal is not bought from the vendor yet, newest first, with the number of all of them. Until an\norder is bought the shop carries the rate risk of the sale. An order names the sale, never the customer."
+          },
+          "response": [
+            {
+              "name": "200 A page of orders.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/vendor-orders?limit=&cursor=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "vendor-orders"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "cursor",
+                      "value": "",
+                      "description": "The `next_cursor` of the previous page. Pass it back unchanged.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Vendor orders that are waiting or failed (owner, accountant)\n\nThe sales whose metal is not bought from the vendor yet, newest first, with the number of all of them. Until an\norder is bought the shop carries the rate risk of the sale. An order names the sale, never the customer."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 The limit or the cursor is not valid.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/vendor-orders?limit=&cursor=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "vendor-orders"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "cursor",
+                      "value": "",
+                      "description": "The `next_cursor` of the previous page. Pass it back unchanged.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Vendor orders that are waiting or failed (owner, accountant)\n\nThe sales whose metal is not bought from the vendor yet, newest first, with the number of all of them. Until an\norder is bought the shop carries the rate risk of the sale. An order names the sale, never the customer."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/vendor-orders?limit=&cursor=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "vendor-orders"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "cursor",
+                      "value": "",
+                      "description": "The `next_cursor` of the previous page. Pass it back unchanged.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Vendor orders that are waiting or failed (owner, accountant)\n\nThe sales whose metal is not bought from the vendor yet, newest first, with the number of all of them. Until an\norder is bought the shop carries the rate risk of the sale. An order names the sale, never the customer."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/vendor-orders?limit=&cursor=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "vendor-orders"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "cursor",
+                      "value": "",
+                      "description": "The `next_cursor` of the previous page. Pass it back unchanged.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Vendor orders that are waiting or failed (owner, accountant)\n\nThe sales whose metal is not bought from the vendor yet, newest first, with the number of all of them. Until an\norder is bought the shop carries the rate risk of the sale. An order names the sale, never the customer."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "Send a failed vendor order again (owner)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "",
+                "description": "8 to 100 visible characters."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/vendor-orders/:uuid/retry",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "vendor-orders",
+                ":uuid",
+                "retry"
+              ],
+              "variable": [
+                {
+                  "key": "uuid",
+                  "value": "",
+                  "description": "The uuid of the order, from the list."
+                }
+              ]
+            },
+            "description": "Send a failed vendor order again (owner)\n\nPuts a `failed` order back in the queue; the worker sends it. The key towards the vendor is built from the sale\nand does not change, so the vendor cannot fill the order twice. The vendor prices it at its rate when it fills\nit, as for any late order; the price of the customer's sale does not change. Two retries at once send one order:\nthe second answers `vendor_order_not_failed`. A repeat with the Idempotency-Key of the last retry starts nothing\nand answers the order as it is. Only that last key is remembered: a key from an earlier retry, sent after another\none, is taken as new."
+          },
+          "response": [
+            {
+              "name": "200 The order.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "",
+                    "description": "8 to 100 visible characters."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/vendor-orders/:uuid/retry",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "vendor-orders",
+                    ":uuid",
+                    "retry"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The uuid of the order, from the list."
+                    }
+                  ]
+                },
+                "description": "Send a failed vendor order again (owner)\n\nPuts a `failed` order back in the queue; the worker sends it. The key towards the vendor is built from the sale\nand does not change, so the vendor cannot fill the order twice. The vendor prices it at its rate when it fills\nit, as for any late order; the price of the customer's sale does not change. Two retries at once send one order:\nthe second answers `vendor_order_not_failed`. A repeat with the Idempotency-Key of the last retry starts nothing\nand answers the order as it is. Only that last key is remembered: a key from an earlier retry, sent after another\none, is taken as new."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 No Idempotency-Key.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "",
+                    "description": "8 to 100 visible characters."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/vendor-orders/:uuid/retry",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "vendor-orders",
+                    ":uuid",
+                    "retry"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The uuid of the order, from the list."
+                    }
+                  ]
+                },
+                "description": "Send a failed vendor order again (owner)\n\nPuts a `failed` order back in the queue; the worker sends it. The key towards the vendor is built from the sale\nand does not change, so the vendor cannot fill the order twice. The vendor prices it at its rate when it fills\nit, as for any late order; the price of the customer's sale does not change. Two retries at once send one order:\nthe second answers `vendor_order_not_failed`. A repeat with the Idempotency-Key of the last retry starts nothing\nand answers the order as it is. Only that last key is remembered: a key from an earlier retry, sent after another\none, is taken as new."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "",
+                    "description": "8 to 100 visible characters."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/vendor-orders/:uuid/retry",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "vendor-orders",
+                    ":uuid",
+                    "retry"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The uuid of the order, from the list."
+                    }
+                  ]
+                },
+                "description": "Send a failed vendor order again (owner)\n\nPuts a `failed` order back in the queue; the worker sends it. The key towards the vendor is built from the sale\nand does not change, so the vendor cannot fill the order twice. The vendor prices it at its rate when it fills\nit, as for any late order; the price of the customer's sale does not change. Two retries at once send one order:\nthe second answers `vendor_order_not_failed`. A repeat with the Idempotency-Key of the last retry starts nothing\nand answers the order as it is. Only that last key is remembered: a key from an earlier retry, sent after another\none, is taken as new."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "",
+                    "description": "8 to 100 visible characters."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/vendor-orders/:uuid/retry",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "vendor-orders",
+                    ":uuid",
+                    "retry"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The uuid of the order, from the list."
+                    }
+                  ]
+                },
+                "description": "Send a failed vendor order again (owner)\n\nPuts a `failed` order back in the queue; the worker sends it. The key towards the vendor is built from the sale\nand does not change, so the vendor cannot fill the order twice. The vendor prices it at its rate when it fills\nit, as for any late order; the price of the customer's sale does not change. Two retries at once send one order:\nthe second answers `vendor_order_not_failed`. A repeat with the Idempotency-Key of the last retry starts nothing\nand answers the order as it is. Only that last key is remembered: a key from an earlier retry, sent after another\none, is taken as new."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 No such order in this shop.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "",
+                    "description": "8 to 100 visible characters."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/vendor-orders/:uuid/retry",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "vendor-orders",
+                    ":uuid",
+                    "retry"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The uuid of the order, from the list."
+                    }
+                  ]
+                },
+                "description": "Send a failed vendor order again (owner)\n\nPuts a `failed` order back in the queue; the worker sends it. The key towards the vendor is built from the sale\nand does not change, so the vendor cannot fill the order twice. The vendor prices it at its rate when it fills\nit, as for any late order; the price of the customer's sale does not change. Two retries at once send one order:\nthe second answers `vendor_order_not_failed`. A repeat with the Idempotency-Key of the last retry starts nothing\nand answers the order as it is. Only that last key is remembered: a key from an earlier retry, sent after another\none, is taken as new."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "409 `vendor_order_not_failed`: the order is waiting or bought.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "",
+                    "description": "8 to 100 visible characters."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/vendor-orders/:uuid/retry",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "vendor-orders",
+                    ":uuid",
+                    "retry"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The uuid of the order, from the list."
+                    }
+                  ]
+                },
+                "description": "Send a failed vendor order again (owner)\n\nPuts a `failed` order back in the queue; the worker sends it. The key towards the vendor is built from the sale\nand does not change, so the vendor cannot fill the order twice. The vendor prices it at its rate when it fills\nit, as for any late order; the price of the customer's sale does not change. Two retries at once send one order:\nthe second answers `vendor_order_not_failed`. A repeat with the Idempotency-Key of the last retry starts nothing\nand answers the order as it is. Only that last key is remembered: a key from an earlier retry, sent after another\none, is taken as new."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
           "name": "Money movements today, this week, month and year (owner, accountant)",
           "request": {
             "method": "GET",

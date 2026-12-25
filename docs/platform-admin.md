@@ -59,7 +59,8 @@ It cannot leave behind access that outlives it. These answer 403 while impersona
 - changing the shop's fraud limits
 - setting provider credentials on the shop's routes (a `god` user does that on the platform routes, `/platform/v1/tenants/{tenant}/provider-configs`)
 
-Reading, revoking a key or provider credentials and removing a webhook stay possible.
+Reading, revoking a key or provider credentials and removing a webhook stay possible. So does the owner's daily work,
+such as reversing a wrong credit and sending a failed vendor order again. The audit row names the platform user.
 
 ## Audit
 

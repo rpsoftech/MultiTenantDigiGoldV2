@@ -171,6 +171,8 @@ func (c *Core) APIDeps() (server.Deps, error) {
 		return deps, err
 	}
 	deps.Recon = newReconReader(c.Pool, log)
+	// The API only reads the orders and queues a retry: the worker's job sends them.
+	deps.VendorOrders = &vendorbuy.Service{DB: c.Pool, Log: log}
 	if deps.Backup, err = newBackup(cfg, c.Pool, log); err != nil {
 		return deps, err
 	}
@@ -268,7 +270,9 @@ func (c *Core) NewWorker() (*Worker, error) {
 	if err := c.Telemetry.ObserveOutbox(consumer.Backlog); err != nil {
 		return nil, err
 	}
-	auth.PasswordResetMailer{DB: c.Pool, Providers: passwordResetProviders(cfg, np, log), Log: log}.Register(consumer)
+	staffMail := passwordResetProviders(cfg, np, log)
+	auth.PasswordResetMailer{DB: c.Pool, Providers: staffMail, Log: log}.Register(consumer)
+	vendorbuy.FailedMailer{DB: c.Pool, Owners: auth.Owners{}, Shops: tenancy.PGStore{Pool: c.Pool}, Providers: staffMail, Log: log}.Register(consumer)
 	notifier := newEventParts(c.Pool, c.Redis, cfg.EventsPrefix, np, log).Notifier
 	if err := registerPurchaseRefunds(consumer, c.Pool, tc, notifier, log); err != nil {
 		return nil, err
@@ -285,6 +289,7 @@ func (c *Core) NewWorker() (*Worker, error) {
 		return nil, err
 	}
 	w.VendorBuys = newVendorBuys(cfg, c.Pool, tc, log)
+	w.VendorBuys.Owners, w.VendorBuys.Bus = auth.Owners{}, &events.Bus{Queue: queueFor(c.Redis, cfg.EventsPrefix), Log: log}
 	w.Partitions = &changelog.Partitions{DB: c.Pool, Log: log, MonthsAhead: changelog.MonthsAhead}
 	if w.Shipper, err = newShipper(cfg, c.Pool, log); err != nil {
 		return nil, err

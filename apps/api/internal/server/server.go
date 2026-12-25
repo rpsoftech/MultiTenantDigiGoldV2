@@ -32,6 +32,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/support"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenancy"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenantconfig"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/vendorbuy"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/webhooks"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/withdrawal"
 	"go.opentelemetry.io/otel/trace"
@@ -77,6 +78,8 @@ type Deps struct {
 	Purchase *purchase.Service
 	// Recon serves the read routes of the daily reconciliation reports under /v1/admin/reconciliation. It needs Auth.
 	Recon *recon.Service
+	// VendorOrders serves the staff routes of the vendor orders under /v1/admin/vendor-orders. It needs Auth.
+	VendorOrders *vendorbuy.Service
 	// Backup serves the tenant export routes under /v1/admin/exports and /v1/exports/download. It needs Auth.
 	Backup *backup.Service
 	// Invoice serves the GST invoices, credit notes and monthly statements under /v1/invoices, /v1/statements,
@@ -228,6 +231,9 @@ func New(d Deps) (*fiber.App, error) {
 	}
 	if d.Recon != nil && d.Auth != nil {
 		recon.Routes(v1, d.Recon, d.Auth)
+	}
+	if d.VendorOrders != nil && d.Auth != nil {
+		vendorbuy.Routes(v1, d.VendorOrders, d.Auth)
 	}
 	if d.Backup != nil && d.Auth != nil {
 		backup.Routes(v1, d.Backup, d.Auth, d.Logger)

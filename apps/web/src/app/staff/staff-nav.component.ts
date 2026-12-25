@@ -32,6 +32,7 @@ export class StaffNavComponent {
     { path: '/admin/sips', key: 'menu.sips' },
     { path: '/admin/transactions', key: 'menu.transactions' },
     { path: '/admin/refunds', key: 'menu.refunds' },
+    { path: '/admin/vendor-orders', key: 'menu.vendorOrders' },
     { path: '/admin/invoices', key: 'menu.invoices' },
     { path: '/admin/reconciliation', key: 'menu.reconciliation' },
     { path: '/admin/invoice-settings', key: 'menu.invoiceSettings' },
