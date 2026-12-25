@@ -1,0 +1,12 @@
+# Uploaded pictures folder for MEDIA_STORE=local. deploy.sh adds this file when the env file turns local storage on; a
+# compose "up" by hand must add it too, or the pictures are written inside the container and lost. See
+# docs/deployment.md. Only the api reads and writes them. The host folder is never created by docker: a missing folder
+# (or an unmounted storage server) is an error, not an empty root owned directory.
+services:
+  api:
+    volumes:
+      - type: bind
+        source: ${MEDIA_HOST_DIR:-/opt/digigold/media}
+        target: ${MEDIA_DIR:?set MEDIA_DIR to an absolute folder path}
+        bind:
+          create_host_path: false
