@@ -19,6 +19,7 @@ const DefaultRunTime = "10:00"
 //
 //	GET  /admin/sips          every plan of the shop, for the owner and the accountant
 //	GET  /admin/sips/summary  the debits of today and tomorrow (IST)
+//	GET  /admin/customers/:uuid/sips  one customer's plans, in pages
 //
 //	POST /sips               start a plan (Idempotency-Key required)
 //	GET  /sips               the customer's plans, newest first
@@ -35,6 +36,7 @@ func Routes(r fiber.Router, svc *Service, provider string, a *auth.Service) {
 	staff := []any{a.RequireAuth(), a.RequireRole(auth.RoleOwner, auth.RoleAccountant)}
 	r.Get("/admin/sips/summary", staff[0], staff[1], h.summary)
 	r.Get("/admin/sips", staff[0], staff[1], h.monitor)
+	r.Get("/admin/customers/:uuid/sips", staff[0], staff[1], h.customerPlans)
 	g := r.Group("/sips", a.RequireAuth(), a.RequireCustomer())
 	g.Post("", h.create)
 	g.Get("", h.list)
