@@ -113,6 +113,7 @@ func (c *Core) APIDeps() (server.Deps, error) {
 	deps.PageConfig = &pageconfig.Service{Pool: c.Pool, SIPDisabled: cfg.SIPProvider == ""}
 	deps.Pricing = newPricing(c.Pool, c.Redis, cfg.RateMaxAge)
 	deps.TLSAskToken = cfg.TLSAskToken
+	deps.Domains = tenancy.DomainPolicy{PlatformDomain: cfg.PlatformDomain, Targets: cfg.DomainTargets}
 	deps.TrustedProxies = cfg.TrustedProxies
 
 	if cfg.AuthSecret == "" {

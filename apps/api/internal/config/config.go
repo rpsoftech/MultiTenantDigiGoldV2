@@ -25,6 +25,8 @@ type Config struct {
 	DatabaseRole    string   // role assumed after connect so row-level security applies
 	RedisURL        string   // empty disables the tenant cache
 	TLSAskToken     string   // shared secret for /internal/tls/ask; empty disables the endpoint
+	PlatformDomain  string   // the platform's own domain; no shop can add it
+	DomainTargets   []string // host names and IP addresses a shop's domain must point to; empty means PlatformDomain
 	TrustedProxies  []string // proxies whose X-Forwarded-For is believed; empty = loopback and private ranges
 	Env             string   // "production" turns on stricter startup checks
 	OTPSender       string   // "log" prints codes to the log (never in production), "provider" sends them through the WhatsApp provider
@@ -198,6 +200,7 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 		DatabaseRole:   get("DATABASE_ROLE", "digigold_app"),
 		RedisURL:       get("REDIS_URL", ""),
 		TLSAskToken:    get("TLS_ASK_TOKEN", ""),
+		PlatformDomain: strings.TrimSpace(get("PLATFORM_DOMAIN", "")),
 		AuthSecret:     get("AUTH_SECRET", ""),
 		StaffTOTPRoles: strings.ToLower(get("STAFF_TOTP_ROLES", "")),
 		Env:            strings.ToLower(get("APP_ENV", "")),
@@ -316,6 +319,18 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 			continue
 		}
 		cfg.TrustedProxies = append(cfg.TrustedProxies, p)
+	}
+
+	for _, t := range strings.Split(get("DOMAIN_TARGETS", ""), ",") {
+		t = strings.TrimSpace(t)
+		if t == "" {
+			continue
+		}
+		if net.ParseIP(t) == nil && strings.ContainsAny(t, ":/ ") {
+			errs = append(errs, fmt.Errorf("DOMAIN_TARGETS: %q is not a host name or an IP address", t))
+			continue
+		}
+		cfg.DomainTargets = append(cfg.DomainTargets, t)
 	}
 
 	var lvl slog.Level

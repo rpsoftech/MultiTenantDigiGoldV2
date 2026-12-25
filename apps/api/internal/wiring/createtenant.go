@@ -4,10 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -16,8 +13,6 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/db"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenancy"
 )
-
-const maxTenantName = 100
 
 var (
 	// ErrInvalidTenantName means the shop name is empty, too long or holds control characters.
@@ -49,9 +44,8 @@ type CreatedTenant struct {
 // again with the same values changes nothing and does not ask for the password, so an existing password is never
 // overwritten. password is called only when something is about to be created.
 func CreateTenant(ctx context.Context, pool *db.Pool, in NewTenant, password func() (string, error)) (CreatedTenant, error) {
-	name := strings.TrimSpace(in.Name)
-	if name == "" || !utf8.ValidString(name) || utf8.RuneCountInString(name) > maxTenantName ||
-		strings.ContainsFunc(name, unicode.IsControl) {
+	name, ok := tenancy.ParseName(in.Name)
+	if !ok {
 		return CreatedTenant{}, ErrInvalidTenantName
 	}
 	domain, err := tenancy.ParseDomain(in.Domain)
@@ -109,6 +103,10 @@ func CreateTenant(ctx context.Context, pool *db.Pool, in NewTenant, password fun
 		// Another run took the domain since the check above.
 		if out, found, err := existingTenant(ctx, pool, store, name, domain, email); found || err != nil {
 			return out, err
+		}
+		// Not verified yet, so it opens no shop, but it is another tenant's.
+		if pgErr.ConstraintName == "tenant_domains_domain_key" {
+			return CreatedTenant{}, ErrDomainTaken
 		}
 	}
 	if err != nil {

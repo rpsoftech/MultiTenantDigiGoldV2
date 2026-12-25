@@ -10,7 +10,18 @@ import { platformPage } from './platform-page';
 import { ReverifyComponent } from './reverify.component';
 import { Plan, TenantRecord, TenantStatus } from './types';
 
-/** One tenant: status, plan, messaging default and impersonation of its owner. */
+const DOMAIN_ERRORS: Record<string, string> = {
+  domain_taken: 'error.domainTaken',
+  platform_domain: 'error.platformDomain',
+  domain_not_pointing: 'error.domainNotPointing',
+  domain_not_verified: 'error.domainNotVerified',
+  last_domain: 'error.lastDomain',
+  primary_domain: 'error.primaryDomain',
+  dns_unavailable: 'error.dnsUnavailable',
+  verification_unavailable: 'error.verificationUnavailable',
+};
+
+/** One tenant: status, plan, messaging default, name, domains and impersonation of its owner. */
 @Component({
   selector: 'app-platform-tenant',
   imports: [RouterLink, TranslatePipe, ErrorBannerComponent, PlatformNavComponent, ReverifyComponent, ShownOnceComponent],
@@ -66,9 +77,55 @@ import { Plan, TenantRecord, TenantStatus } from './types';
         </button>
 
         @if (auth.role() === 'god') {
+          <app-reverify />
+
+          <h2>{{ 'platform.domains.title' | t }}</h2>
+          <p>{{ 'platform.domains.help' | t }}</p>
+          <form class="rename" (submit)="$event.preventDefault(); rename()" novalidate>
+            <label for="tn-name">{{ 'platform.onboard.name' | t }}</label>
+            <input id="tn-name" maxlength="100" autocomplete="off" [value]="name()" (input)="name.set($any($event.target).value)" />
+            <button type="submit" [disabled]="page.busy()">{{ 'platform.domains.rename' | t }}</button>
+          </form>
+          <ul class="domains">
+            @for (d of r.domain_records ?? []; track d.domain) {
+              <li [attr.data-domain]="d.domain">
+                <span data-value [id]="'tn-domain-' + $index">{{ d.domain }}</span> ·
+                {{ (d.verified_at ? 'platform.domains.verified' : 'platform.domains.unverified') | t }}
+                @if (d.primary) {
+                  · {{ 'platform.domains.primary' | t }}
+                }
+                <div>
+                  @if (!d.verified_at) {
+                    <button type="button" class="verify" [disabled]="page.busy()" [attr.aria-describedby]="'tn-domain-' + $index"
+                      (click)="verify(d.domain)">{{ 'platform.domains.verify' | t }}</button>
+                  }
+                  @if (d.verified_at && !d.primary) {
+                    <button type="button" class="make-primary" [disabled]="page.busy()" [attr.aria-describedby]="'tn-domain-' + $index"
+                      (click)="makePrimary(d.domain)">{{ 'platform.domains.makePrimary' | t }}</button>
+                  }
+                  @if (!d.primary) {
+                    @if (removing() === d.domain) {
+                      <p>{{ 'platform.domains.removeHelp' | t }}</p>
+                      <button type="button" class="confirm-remove" [disabled]="page.busy()" [attr.aria-describedby]="'tn-domain-' + $index"
+                        (click)="remove(d.domain)">{{ 'platform.domains.confirmRemove' | t }}</button>
+                    } @else {
+                      <button type="button" class="remove" [disabled]="page.busy()" [attr.aria-describedby]="'tn-domain-' + $index"
+                        (click)="removing.set(d.domain)">{{ 'platform.domains.remove' | t }}</button>
+                    }
+                  }
+                </div>
+              </li>
+            }
+          </ul>
+          <form class="add-domain" (submit)="$event.preventDefault(); addDomain()" novalidate>
+            <label for="tn-new-domain">{{ 'platform.domains.new' | t }}</label>
+            <input id="tn-new-domain" maxlength="253" autocomplete="off" autocapitalize="off" spellcheck="false" [value]="newDomain()"
+              (input)="newDomain.set($any($event.target).value)" />
+            <button type="submit" [disabled]="page.busy()">{{ 'platform.domains.add' | t }}</button>
+          </form>
+
           <h2>{{ 'platform.impersonate.title' | t }}</h2>
           <p>{{ 'platform.impersonate.help' | t }}</p>
-          <app-reverify />
           @if (auth.grant(); as g) {
             @if (g.tenant === r.uuid && !hidden()) {
               <app-shown-once titleKey="platform.impersonate.token" [value]="g.access_token" (stored)="hidden.set(true)" />
@@ -84,6 +141,7 @@ import { Plan, TenantRecord, TenantStatus } from './types';
       }
     </main>
   `,
+  styles: '.domains li { overflow-wrap: anywhere; }',
 })
 export class TenantComponent {
   /** From the route. */
@@ -94,6 +152,10 @@ export class TenantComponent {
   readonly status = signal<TenantStatus>('active');
   readonly exportUntil = signal('');
   readonly plan = signal<Plan>('subscription');
+  readonly name = signal('');
+  readonly newDomain = signal('');
+  /** The domain whose removal waits for a second click. */
+  readonly removing = signal<string | null>(null);
   readonly reason = signal('');
   readonly saved = signal(false);
   readonly hidden = signal(false);
@@ -112,6 +174,8 @@ export class TenantComponent {
   private async open(tenant: string): Promise<void> {
     this.record.set(null);
     this.reason.set('');
+    this.newDomain.set('');
+    this.removing.set(null);
     this.saved.set(false);
     this.hidden.set(false);
     if (!this.page.open()) return;
@@ -134,6 +198,32 @@ export class TenantComponent {
     await this.apply(() => this.api.setPlatformDefault(this.tenant(), !this.record()!.platform_default));
   }
 
+  async rename(): Promise<void> {
+    const name = this.name().trim();
+    if (!name) return this.page.error.set('error.requiredFields');
+    await this.apply(() => this.api.rename(this.tenant(), name));
+  }
+
+  async addDomain(): Promise<void> {
+    const domain = this.newDomain().trim();
+    if (!domain) return this.page.error.set('error.requiredFields');
+    await this.apply(() => this.api.addDomain(this.tenant(), domain));
+    if (this.saved()) this.newDomain.set('');
+  }
+
+  async verify(domain: string): Promise<void> {
+    await this.apply(() => this.api.verifyDomain(this.tenant(), domain));
+  }
+
+  async makePrimary(domain: string): Promise<void> {
+    await this.apply(() => this.api.setPrimaryDomain(this.tenant(), domain));
+  }
+
+  async remove(domain: string): Promise<void> {
+    this.removing.set(null);
+    await this.apply(() => this.api.removeDomain(this.tenant(), domain));
+  }
+
   async start(): Promise<void> {
     const reason = this.reason().trim();
     if (!reason) return this.page.error.set('error.requiredFields');
@@ -154,13 +244,14 @@ export class TenantComponent {
       if (tenant !== this.tenant()) return;
       this.show(r);
       this.saved.set(true);
-    });
+    }, DOMAIN_ERRORS);
   }
 
   private show(r: TenantRecord): void {
     this.record.set(r);
     this.status.set(r.status);
     this.plan.set(r.plan);
+    this.name.set(r.name);
     this.exportUntil.set(r.export_until ?? '');
   }
 }

@@ -21248,7 +21248,7 @@
               "_postman_previewlanguage": "text"
             },
             {
-              "name": "409 `domain_taken` or `platform_account`.",
+              "name": "409 `domain_taken`, `platform_account` or `platform_domain` (a name shops point their domains at).",
               "originalRequest": {
                 "method": "POST",
                 "header": [
@@ -22023,6 +22023,1294 @@
               },
               "status": "Not Found",
               "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Change the shop name (god)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/name",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "v1",
+                "tenants",
+                ":tenant",
+                "name"
+              ]
+            },
+            "description": "Change the shop name (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe shop shows the new name on the next request. Invoices keep the legal name of the invoice settings."
+          },
+          "response": [
+            {
+              "name": "200 The tenant as it is now.",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/name",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "name"
+                  ]
+                },
+                "description": "Change the shop name (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe shop shows the new name on the next request. Invoices keep the legal name of the invoice settings."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 The body or a value is invalid (`bad_body`, `bad_request`).",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/name",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "name"
+                  ]
+                },
+                "description": "Change the shop name (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe shop shows the new name on the next request. Invoices keep the legal name of the invoice settings."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/name",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "name"
+                  ]
+                },
+                "description": "Change the shop name (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe shop shows the new name on the next request. Invoices keep the legal name of the invoice settings."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403 Not a god user (`forbidden`), or the authenticator code is not fresh (`reverify_required`).",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/name",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "name"
+                  ]
+                },
+                "description": "Change the shop name (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe shop shows the new name on the next request. Invoices keep the legal name of the invoice settings."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "404 No such tenant, or the tenant has no such domain (`not_found`).",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/name",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "name"
+                  ]
+                },
+                "description": "Change the shop name (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe shop shows the new name on the next request. Invoices keep the legal name of the invoice settings."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Add a domain (god)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "v1",
+                "tenants",
+                ":tenant",
+                "domains"
+              ]
+            },
+            "description": "Add a domain (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe name is stored in lower case without a port. It must be a host name of at least two labels, with an\ninternational name in its punycode form: no URL, path, wildcard or IP address. It is stored as not verified:\nit does not open the shop and gets no certificate until it is verified. A repeat changes nothing and answers 200."
+          },
+          "response": [
+            {
+              "name": "200 The tenant had it already.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "domains"
+                  ]
+                },
+                "description": "Add a domain (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe name is stored in lower case without a port. It must be a host name of at least two labels, with an\ninternational name in its punycode form: no URL, path, wildcard or IP address. It is stored as not verified:\nit does not open the shop and gets no certificate until it is verified. A repeat changes nothing and answers 200."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "201 Added, not verified.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "domains"
+                  ]
+                },
+                "description": "Add a domain (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe name is stored in lower case without a port. It must be a host name of at least two labels, with an\ninternational name in its punycode form: no URL, path, wildcard or IP address. It is stored as not verified:\nit does not open the shop and gets no certificate until it is verified. A repeat changes nothing and answers 200."
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 The body or a value is invalid (`bad_body`, `bad_request`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "domains"
+                  ]
+                },
+                "description": "Add a domain (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe name is stored in lower case without a port. It must be a host name of at least two labels, with an\ninternational name in its punycode form: no URL, path, wildcard or IP address. It is stored as not verified:\nit does not open the shop and gets no certificate until it is verified. A repeat changes nothing and answers 200."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "domains"
+                  ]
+                },
+                "description": "Add a domain (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe name is stored in lower case without a port. It must be a host name of at least two labels, with an\ninternational name in its punycode form: no URL, path, wildcard or IP address. It is stored as not verified:\nit does not open the shop and gets no certificate until it is verified. A repeat changes nothing and answers 200."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403 Not a god user (`forbidden`), or the authenticator code is not fresh (`reverify_required`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "domains"
+                  ]
+                },
+                "description": "Add a domain (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe name is stored in lower case without a port. It must be a host name of at least two labels, with an\ninternational name in its punycode form: no URL, path, wildcard or IP address. It is stored as not verified:\nit does not open the shop and gets no certificate until it is verified. A repeat changes nothing and answers 200."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "404 No such tenant, or the tenant has no such domain (`not_found`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "domains"
+                  ]
+                },
+                "description": "Add a domain (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe name is stored in lower case without a port. It must be a host name of at least two labels, with an\ninternational name in its punycode form: no URL, path, wildcard or IP address. It is stored as not verified:\nit does not open the shop and gets no certificate until it is verified. A repeat changes nothing and answers 200."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "409 Another tenant has it (`domain_taken`), or it is the platform's own (`platform_domain`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "domains"
+                  ]
+                },
+                "description": "Add a domain (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe name is stored in lower case without a port. It must be a host name of at least two labels, with an\ninternational name in its punycode form: no URL, path, wildcard or IP address. It is stored as not verified:\nit does not open the shop and gets no certificate until it is verified. A repeat changes nothing and answers 200."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Check that a domain points here and verify it (god)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains/:domain/verify",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "v1",
+                "tenants",
+                ":tenant",
+                "domains",
+                ":domain",
+                "verify"
+              ],
+              "variable": [
+                {
+                  "key": "domain",
+                  "value": "",
+                  "description": "A domain of this tenant."
+                }
+              ]
+            },
+            "description": "Check that a domain points here and verify it (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe domain is looked up in DNS. Every address it has must be one of the platform (`DOMAIN_TARGETS`, else\n`PLATFORM_DOMAIN`). A verified domain opens the shop and may get a certificate. Verifying it again answers 200."
+          },
+          "response": [
+            {
+              "name": "200 Verified.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains/:domain/verify",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "domains",
+                    ":domain",
+                    "verify"
+                  ],
+                  "variable": [
+                    {
+                      "key": "domain",
+                      "value": "",
+                      "description": "A domain of this tenant."
+                    }
+                  ]
+                },
+                "description": "Check that a domain points here and verify it (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe domain is looked up in DNS. Every address it has must be one of the platform (`DOMAIN_TARGETS`, else\n`PLATFORM_DOMAIN`). A verified domain opens the shop and may get a certificate. Verifying it again answers 200."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains/:domain/verify",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "domains",
+                    ":domain",
+                    "verify"
+                  ],
+                  "variable": [
+                    {
+                      "key": "domain",
+                      "value": "",
+                      "description": "A domain of this tenant."
+                    }
+                  ]
+                },
+                "description": "Check that a domain points here and verify it (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe domain is looked up in DNS. Every address it has must be one of the platform (`DOMAIN_TARGETS`, else\n`PLATFORM_DOMAIN`). A verified domain opens the shop and may get a certificate. Verifying it again answers 200."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403 Not a god user (`forbidden`), or the authenticator code is not fresh (`reverify_required`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains/:domain/verify",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "domains",
+                    ":domain",
+                    "verify"
+                  ],
+                  "variable": [
+                    {
+                      "key": "domain",
+                      "value": "",
+                      "description": "A domain of this tenant."
+                    }
+                  ]
+                },
+                "description": "Check that a domain points here and verify it (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe domain is looked up in DNS. Every address it has must be one of the platform (`DOMAIN_TARGETS`, else\n`PLATFORM_DOMAIN`). A verified domain opens the shop and may get a certificate. Verifying it again answers 200."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "404 No such tenant, or the tenant has no such domain (`not_found`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains/:domain/verify",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "domains",
+                    ":domain",
+                    "verify"
+                  ],
+                  "variable": [
+                    {
+                      "key": "domain",
+                      "value": "",
+                      "description": "A domain of this tenant."
+                    }
+                  ]
+                },
+                "description": "Check that a domain points here and verify it (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe domain is looked up in DNS. Every address it has must be one of the platform (`DOMAIN_TARGETS`, else\n`PLATFORM_DOMAIN`). A verified domain opens the shop and may get a certificate. Verifying it again answers 200."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "409 The domain has no address here yet (`domain_not_pointing`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains/:domain/verify",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "domains",
+                    ":domain",
+                    "verify"
+                  ],
+                  "variable": [
+                    {
+                      "key": "domain",
+                      "value": "",
+                      "description": "A domain of this tenant."
+                    }
+                  ]
+                },
+                "description": "Check that a domain points here and verify it (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe domain is looked up in DNS. Every address it has must be one of the platform (`DOMAIN_TARGETS`, else\n`PLATFORM_DOMAIN`). A verified domain opens the shop and may get a certificate. Verifying it again answers 200."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "503 The lookup failed (`dns_unavailable`) or no target is configured (`verification_unavailable`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains/:domain/verify",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "domains",
+                    ":domain",
+                    "verify"
+                  ],
+                  "variable": [
+                    {
+                      "key": "domain",
+                      "value": "",
+                      "description": "A domain of this tenant."
+                    }
+                  ]
+                },
+                "description": "Check that a domain points here and verify it (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe domain is looked up in DNS. Every address it has must be one of the platform (`DOMAIN_TARGETS`, else\n`PLATFORM_DOMAIN`). A verified domain opens the shop and may get a certificate. Verifying it again answers 200."
+              },
+              "status": "Service Unavailable",
+              "code": 503,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Make a verified domain the primary one (god)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains/:domain/primary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "v1",
+                "tenants",
+                ":tenant",
+                "domains",
+                ":domain",
+                "primary"
+              ],
+              "variable": [
+                {
+                  "key": "domain",
+                  "value": "",
+                  "description": "A domain of this tenant."
+                }
+              ]
+            },
+            "description": "Make a verified domain the primary one (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nLinks sent to the shop's people, such as password reset links, use the primary domain."
+          },
+          "response": [
+            {
+              "name": "200 The tenant as it is now.",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains/:domain/primary",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "domains",
+                    ":domain",
+                    "primary"
+                  ],
+                  "variable": [
+                    {
+                      "key": "domain",
+                      "value": "",
+                      "description": "A domain of this tenant."
+                    }
+                  ]
+                },
+                "description": "Make a verified domain the primary one (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nLinks sent to the shop's people, such as password reset links, use the primary domain."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains/:domain/primary",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "domains",
+                    ":domain",
+                    "primary"
+                  ],
+                  "variable": [
+                    {
+                      "key": "domain",
+                      "value": "",
+                      "description": "A domain of this tenant."
+                    }
+                  ]
+                },
+                "description": "Make a verified domain the primary one (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nLinks sent to the shop's people, such as password reset links, use the primary domain."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403 Not a god user (`forbidden`), or the authenticator code is not fresh (`reverify_required`).",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains/:domain/primary",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "domains",
+                    ":domain",
+                    "primary"
+                  ],
+                  "variable": [
+                    {
+                      "key": "domain",
+                      "value": "",
+                      "description": "A domain of this tenant."
+                    }
+                  ]
+                },
+                "description": "Make a verified domain the primary one (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nLinks sent to the shop's people, such as password reset links, use the primary domain."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "404 No such tenant, or the tenant has no such domain (`not_found`).",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains/:domain/primary",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "domains",
+                    ":domain",
+                    "primary"
+                  ],
+                  "variable": [
+                    {
+                      "key": "domain",
+                      "value": "",
+                      "description": "A domain of this tenant."
+                    }
+                  ]
+                },
+                "description": "Make a verified domain the primary one (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nLinks sent to the shop's people, such as password reset links, use the primary domain."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "409 The domain is not verified (`domain_not_verified`).",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains/:domain/primary",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "domains",
+                    ":domain",
+                    "primary"
+                  ],
+                  "variable": [
+                    {
+                      "key": "domain",
+                      "value": "",
+                      "description": "A domain of this tenant."
+                    }
+                  ]
+                },
+                "description": "Make a verified domain the primary one (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nLinks sent to the shop's people, such as password reset links, use the primary domain."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Remove a domain (god)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains/:domain",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "v1",
+                "tenants",
+                ":tenant",
+                "domains",
+                ":domain"
+              ],
+              "variable": [
+                {
+                  "key": "domain",
+                  "value": "",
+                  "description": "A domain of this tenant."
+                }
+              ]
+            },
+            "description": "Remove a domain (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe domain stops opening the shop at once. The last domain and the primary one cannot be removed: make\nanother one primary first."
+          },
+          "response": [
+            {
+              "name": "200 The tenant as it is now.",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains/:domain",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "domains",
+                    ":domain"
+                  ],
+                  "variable": [
+                    {
+                      "key": "domain",
+                      "value": "",
+                      "description": "A domain of this tenant."
+                    }
+                  ]
+                },
+                "description": "Remove a domain (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe domain stops opening the shop at once. The last domain and the primary one cannot be removed: make\nanother one primary first."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains/:domain",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "domains",
+                    ":domain"
+                  ],
+                  "variable": [
+                    {
+                      "key": "domain",
+                      "value": "",
+                      "description": "A domain of this tenant."
+                    }
+                  ]
+                },
+                "description": "Remove a domain (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe domain stops opening the shop at once. The last domain and the primary one cannot be removed: make\nanother one primary first."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403 Not a god user (`forbidden`), or the authenticator code is not fresh (`reverify_required`).",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains/:domain",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "domains",
+                    ":domain"
+                  ],
+                  "variable": [
+                    {
+                      "key": "domain",
+                      "value": "",
+                      "description": "A domain of this tenant."
+                    }
+                  ]
+                },
+                "description": "Remove a domain (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe domain stops opening the shop at once. The last domain and the primary one cannot be removed: make\nanother one primary first."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "404 No such tenant, or the tenant has no such domain (`not_found`).",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains/:domain",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "domains",
+                    ":domain"
+                  ],
+                  "variable": [
+                    {
+                      "key": "domain",
+                      "value": "",
+                      "description": "A domain of this tenant."
+                    }
+                  ]
+                },
+                "description": "Remove a domain (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe domain stops opening the shop at once. The last domain and the primary one cannot be removed: make\nanother one primary first."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "409 It is the only domain (`last_domain`) or the primary one (`primary_domain`).",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains/:domain",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "domains",
+                    ":domain"
+                  ],
+                  "variable": [
+                    {
+                      "key": "domain",
+                      "value": "",
+                      "description": "A domain of this tenant."
+                    }
+                  ]
+                },
+                "description": "Remove a domain (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe domain stops opening the shop at once. The last domain and the primary one cannot be removed: make\nanother one primary first."
+              },
+              "status": "Conflict",
+              "code": 409,
               "header": [
                 {
                   "key": "Content-Type",
@@ -30836,7 +32124,7 @@
                 }
               ]
             },
-            "description": "May a certificate be issued for a domain\n\nCalled by the edge proxy before it issues an on-demand certificate. It answers 200 when the\ndomain belongs to a tenant and 404 when it does not. A suspended or lapsed tenant keeps its\ncertificate, so the tenant status is not checked.\n\nThe route exists only when the server has `TLS_ASK_TOKEN` set. The caller sends the same\nsecret in the `X-Internal-Token` header or in the `token` query parameter. A missing or wrong\nsecret gets a plain 404, so the route does not reveal which domains exist."
+            "description": "May a certificate be issued for a domain\n\nCalled by the edge proxy before it issues an on-demand certificate. It answers 200 when the\ndomain is a verified domain of a tenant and 404 when it is not. A suspended or lapsed tenant keeps its\ncertificate, so the tenant status is not checked.\n\nThe route exists only when the server has `TLS_ASK_TOKEN` set. The caller sends the same\nsecret in the `X-Internal-Token` header or in the `token` query parameter. A missing or wrong\nsecret gets a plain 404, so the route does not reveal which domains exist."
           },
           "response": [
             {
@@ -30868,7 +32156,7 @@
                     }
                   ]
                 },
-                "description": "May a certificate be issued for a domain\n\nCalled by the edge proxy before it issues an on-demand certificate. It answers 200 when the\ndomain belongs to a tenant and 404 when it does not. A suspended or lapsed tenant keeps its\ncertificate, so the tenant status is not checked.\n\nThe route exists only when the server has `TLS_ASK_TOKEN` set. The caller sends the same\nsecret in the `X-Internal-Token` header or in the `token` query parameter. A missing or wrong\nsecret gets a plain 404, so the route does not reveal which domains exist."
+                "description": "May a certificate be issued for a domain\n\nCalled by the edge proxy before it issues an on-demand certificate. It answers 200 when the\ndomain is a verified domain of a tenant and 404 when it is not. A suspended or lapsed tenant keeps its\ncertificate, so the tenant status is not checked.\n\nThe route exists only when the server has `TLS_ASK_TOKEN` set. The caller sends the same\nsecret in the `X-Internal-Token` header or in the `token` query parameter. A missing or wrong\nsecret gets a plain 404, so the route does not reveal which domains exist."
               },
               "status": "OK",
               "code": 200,
@@ -30905,7 +32193,7 @@
                     }
                   ]
                 },
-                "description": "May a certificate be issued for a domain\n\nCalled by the edge proxy before it issues an on-demand certificate. It answers 200 when the\ndomain belongs to a tenant and 404 when it does not. A suspended or lapsed tenant keeps its\ncertificate, so the tenant status is not checked.\n\nThe route exists only when the server has `TLS_ASK_TOKEN` set. The caller sends the same\nsecret in the `X-Internal-Token` header or in the `token` query parameter. A missing or wrong\nsecret gets a plain 404, so the route does not reveal which domains exist."
+                "description": "May a certificate be issued for a domain\n\nCalled by the edge proxy before it issues an on-demand certificate. It answers 200 when the\ndomain is a verified domain of a tenant and 404 when it is not. A suspended or lapsed tenant keeps its\ncertificate, so the tenant status is not checked.\n\nThe route exists only when the server has `TLS_ASK_TOKEN` set. The caller sends the same\nsecret in the `X-Internal-Token` header or in the `token` query parameter. A missing or wrong\nsecret gets a plain 404, so the route does not reveal which domains exist."
               },
               "status": "Bad Request",
               "code": 400,
@@ -30947,7 +32235,7 @@
                     }
                   ]
                 },
-                "description": "May a certificate be issued for a domain\n\nCalled by the edge proxy before it issues an on-demand certificate. It answers 200 when the\ndomain belongs to a tenant and 404 when it does not. A suspended or lapsed tenant keeps its\ncertificate, so the tenant status is not checked.\n\nThe route exists only when the server has `TLS_ASK_TOKEN` set. The caller sends the same\nsecret in the `X-Internal-Token` header or in the `token` query parameter. A missing or wrong\nsecret gets a plain 404, so the route does not reveal which domains exist."
+                "description": "May a certificate be issued for a domain\n\nCalled by the edge proxy before it issues an on-demand certificate. It answers 200 when the\ndomain is a verified domain of a tenant and 404 when it is not. A suspended or lapsed tenant keeps its\ncertificate, so the tenant status is not checked.\n\nThe route exists only when the server has `TLS_ASK_TOKEN` set. The caller sends the same\nsecret in the `X-Internal-Token` header or in the `token` query parameter. A missing or wrong\nsecret gets a plain 404, so the route does not reveal which domains exist."
               },
               "status": "Not Found",
               "code": 404,
@@ -30984,7 +32272,7 @@
                     }
                   ]
                 },
-                "description": "May a certificate be issued for a domain\n\nCalled by the edge proxy before it issues an on-demand certificate. It answers 200 when the\ndomain belongs to a tenant and 404 when it does not. A suspended or lapsed tenant keeps its\ncertificate, so the tenant status is not checked.\n\nThe route exists only when the server has `TLS_ASK_TOKEN` set. The caller sends the same\nsecret in the `X-Internal-Token` header or in the `token` query parameter. A missing or wrong\nsecret gets a plain 404, so the route does not reveal which domains exist."
+                "description": "May a certificate be issued for a domain\n\nCalled by the edge proxy before it issues an on-demand certificate. It answers 200 when the\ndomain is a verified domain of a tenant and 404 when it is not. A suspended or lapsed tenant keeps its\ncertificate, so the tenant status is not checked.\n\nThe route exists only when the server has `TLS_ASK_TOKEN` set. The caller sends the same\nsecret in the `X-Internal-Token` header or in the `token` query parameter. A missing or wrong\nsecret gets a plain 404, so the route does not reveal which domains exist."
               },
               "status": "Service Unavailable",
               "code": 503,
