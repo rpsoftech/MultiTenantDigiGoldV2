@@ -70,6 +70,8 @@ tags:
     description: A tenant's vendor and provider settings, managed by a god user.
   - name: Platform impersonation
     description: A god user acting as a tenant's owner, fully audited.
+  - name: Platform audit
+    description: What platform users did, read only.
   - name: Reconciliation
     description: Daily reports that compare the shop's payment gateway with its purchases and ledger. Read only; a finding never changes the ledger.
   - name: Exports
@@ -1200,7 +1202,8 @@ paths:
         operationId: getSession
         summary: Current session
         description: |
-          The signed in staff member or customer and the session the token belongs to.
+          The signed in staff member or customer and the session the token belongs to. For a platform user acting as the
+          shop, `subject.impersonated` is true and `expires_in_seconds` says how long the session has left.
         security:
           - bearerAuth: []
         responses:
@@ -5950,6 +5953,29 @@ paths:
         "409": { description: "Already set up or never started (`already_enrolled`, `not_enrolled`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "429": { description: "Too many attempts (`rate_limited`). `Retry-After` says how long to wait.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "503": { description: "The server has no master keys to check the second factor (`two_factor_unavailable`). Sign in fails closed.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /platform/v1/auth/password:
+    post:
+      tags: [Platform sign in]
+      operationId: changePlatformPassword
+      summary: Change your own platform password (god, support)
+      description: |
+        Needs the current password and, within the last 5 minutes, `/platform/v1/auth/reverify` (else 403
+        `reverify_required`). Your session stays. Every other session of the account, half finished sign ins and the
+        impersonations other sessions started end. The only route, with `me`, `reverify` and `logout`, that an account
+        with `password_change_required` may use. Audited.
+      security:
+        - platformAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [current_password, new_password], properties: { current_password: { type: string, format: password }, new_password: { type: string, format: password, minLength: 10 } } }
+      responses:
+        "204": { description: "Changed." }
+        "400": { description: "`wrong_password`, `weak_password`, `same_password` or `bad_body`.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { description: "Too many wrong current passwords (`rate_limited`). `Retry-After` says how long to wait.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /platform/v1/auth/me:
     get:
       tags: [Platform sign in]
@@ -6094,6 +6120,53 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { description: "No such thing (`not_found`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "409": { description: "`own_account`.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /platform/v1/admins/{uuid}/password-reset:
+    post:
+      tags: [Platform accounts]
+      operationId: resetPlatformPassword
+      summary: Give another platform account a temporary password (god)
+      description: |
+        God users only, after a fresh `/platform/v1/auth/reverify` (else 403 `reverify_required`), never for your own
+        account. The temporary password is returned once. All sessions and impersonations of the account end, and at the
+        next sign in it has to choose a new password before anything else works (403 `password_change_required`). Two
+        factor is not changed. Audited, without the password.
+      security:
+        - platformAuth: []
+      parameters:
+        - { name: uuid, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: "Reset. Not cached.", content: { application/json: { schema: { type: object, required: [temporary_password], properties: { temporary_password: { type: string } } } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: "No such thing (`not_found`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "`own_account`.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /platform/v1/audit:
+    get:
+      tags: [Platform audit]
+      operationId: listPlatformAudit
+      summary: Platform audit list (god)
+      description: |
+        Changes of platform accounts and everything done while acting as a shop, newest first. Read only.
+      security:
+        - platformAuth: []
+      parameters:
+        - { name: after, in: query, required: false, schema: { type: string }, description: "`next` of the page before. An opaque value." }
+        - { $ref: "#/components/parameters/PlatformLimit" }
+      responses:
+        "200": { description: "One page, newest first.", content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/PlatformAuditEntry" } }, next: { type: string, description: "Pass as `after` for the next page. Absent on the last page." } } } } } }
+        "400": { description: "Bad `limit` or `after` (`bad_request`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /platform/v1/shop-panel:
+    get:
+      tags: [Platform impersonation]
+      operationId: getShopPanel
+      summary: What a shop's acting page needs
+      description: |
+        Public. The page that receives an impersonation token on a shop's domain accepts it from this domain only.
+      security: []
+      responses:
+        "200": { description: "The platform's own domain, empty when none is configured.", content: { application/json: { schema: { type: object, required: [platform_domain], properties: { platform_domain: { type: string } } } } } }
   /platform/v1/tenants:
     get:
       tags: [Platform tenants]
@@ -6890,14 +6963,16 @@ components:
         access_expires_at: { type: string, format: date-time }
         role: { type: string, enum: [support, god] }
         uuid: { type: string, format: uuid }
+        password_change_required: { type: boolean, description: Another user reset the password. It has to be changed before anything else. }
         recovery_codes:
           type: array
           items: { type: string }
           description: Only when two factor setup finishes. Shown once.
     PlatformMe:
       type: object
-      required: [uuid, email, role, session, reverified]
+      required: [uuid, email, role, session, reverified, password_change_required]
       properties:
+        password_change_required: { type: boolean }
         uuid: { type: string, format: uuid }
         email: { type: string }
         role: { type: string, enum: [support, god] }
@@ -6920,6 +6995,22 @@ components:
         active: { type: boolean }
         two_factor: { type: boolean }
         created_at: { type: string, format: date-time }
+    PlatformAuditEntry:
+      type: object
+      required: [at, action]
+      properties:
+        at: { type: string, format: date-time }
+        action: { type: string }
+        actor: { type: string, description: "Email of the platform user who acted. Absent for the command line of the server." }
+        account: { type: string, description: "Email of the platform account the action was about." }
+        shop:
+          type: object
+          required: [uuid, name]
+          properties: { uuid: { type: string, format: uuid }, name: { type: string } }
+        detail:
+          type: object
+          description: "Some of: session, reason, method, path, expires_at, email, role, active."
+          additionalProperties: true
     PlatformTenantRecord:
       type: object
       required: [uuid, name, status, plan, platform_default, domains, created_at]
@@ -8025,6 +8116,9 @@ components:
           format: uuid
         subject:
           $ref: "#/components/schemas/Subject"
+        expires_in_seconds:
+          type: integer
+          description: Only for a platform user acting as the shop. Seconds until that session ends.
     Health:
       type: object
       required: [status]
