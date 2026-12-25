@@ -46,8 +46,8 @@ type endFilter struct {
 	// keepSessionID names a platform session whose impersonations stay.
 	keepSessionID int64
 	sessionUUID   string
-	onlyExpired        bool
-	reason, ip         string
+	onlyExpired   bool
+	reason, ip    string
 }
 
 // endImpersonations ends the open sessions that match and writes one audit row for each, exactly once.

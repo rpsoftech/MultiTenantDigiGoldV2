@@ -1,7 +1,6 @@
 -- name: EndImpersonations :many
 -- Ends the open sessions that match. Zero and empty filters match everything; keep_session_id leaves those of one
--- platform session alone; only_expired limits to lapsed ones,
--- whose end time is the time they stopped working.
+-- platform session alone; only_expired limits to lapsed ones, whose end time is the time they stopped working.
 UPDATE impersonation_sessions
 SET ended_at = LEAST(expires_at, sqlc.arg(now)::timestamptz), end_reason = sqlc.arg(reason)::text
 WHERE ended_at IS NULL

@@ -41,8 +41,7 @@ type EndImpersonationsRow struct {
 }
 
 // Ends the open sessions that match. Zero and empty filters match everything; keep_session_id leaves those of one
-// platform session alone; only_expired limits to lapsed ones,
-// whose end time is the time they stopped working.
+// platform session alone; only_expired limits to lapsed ones, whose end time is the time they stopped working.
 func (q *Queries) EndImpersonations(ctx context.Context, arg EndImpersonationsParams) ([]EndImpersonationsRow, error) {
 	rows, err := q.db.Query(ctx, endImpersonations,
 		arg.Now,
