@@ -65,7 +65,8 @@ message.
 
 After the cause is fixed, the owner presses **Send the order again**
 (`POST /v1/admin/vendor-orders/{uuid}/retry`, with an `Idempotency-Key`). The order goes back to `pending` and the
-worker sends it within a few seconds. Every retry writes a `vendor_order_retried` audit row.
+worker sends it within a few seconds. Every retry writes a `vendor_order_retried` audit row. A platform user acting for
+the shop may send it too: the sale it covers exists already and nothing outlives the visit. The audit row names them.
 
 The vendor cannot fill it twice: the key towards it is still `sale:<transaction uuid>`, and the vendor keeps only filled
 orders. A refused one leaves nothing behind, so the same key is judged again, and a filled one is answered with the

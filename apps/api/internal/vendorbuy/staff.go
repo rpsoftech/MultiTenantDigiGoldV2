@@ -102,6 +102,7 @@ func (s *Service) ListOpen(ctx context.Context, limit int, cursor string) (OpenO
 // Retry puts a failed order back in the queue. The job sends it with the same key towards the vendor, built from the
 // sale, so the vendor cannot fill it twice, and the vendor prices it as any late order. It is safe to repeat: the
 // key of the last retry changes nothing, and two retries at once take turns, the second finding the order waiting.
+// A platform user acting for the shop is allowed, and the audit row names them.
 func (s *Service) Retry(ctx context.Context, p auth.Principal, orderUUID, key, ip string) (StaffOrder, error) {
 	tenantID, ok := db.TenantID(ctx)
 	if !ok {

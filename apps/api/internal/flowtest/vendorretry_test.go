@@ -30,6 +30,14 @@ func failedWorld(t *testing.T) (w *vendorWorld, owner Session, path string) {
 	return w, owner, vendorOrders + "/" + items[0]["uuid"].(string) + "/retry"
 }
 
+// FailedVendorOrder is failedWorld for the tests of platform users, which sit in the external test package. It returns
+// the path that sends the order again.
+func FailedVendorOrder(t *testing.T) (e *Env, retryPath string) {
+	t.Helper()
+	w, _, path := failedWorld(t)
+	return w.e, path
+}
+
 // refuse has the vendor refuse the one order that is due.
 func (w *vendorWorld) refuse(t *testing.T) {
 	t.Helper()
