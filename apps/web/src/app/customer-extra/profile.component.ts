@@ -71,8 +71,12 @@ export class ProfileComponent {
       } catch (e) {
         // The verified names are put back, so that the next save carries the other changes.
         if (e instanceof ApiError && e.code === 'name_locked') {
-          const { first_name, last_name } = await this.api.profile();
-          this.profile.set({ ...profile, first_name, last_name });
+          try {
+            const { first_name, last_name } = await this.api.profile();
+            this.profile.set({ ...profile, first_name, last_name });
+          } catch {
+            /* the customer is still told why the save was refused */
+          }
         }
         throw e;
       }

@@ -68,6 +68,22 @@ describe('profile', () => {
     expect(el.querySelector<HTMLInputElement>('input[name="address"]')!.value).toBe('1 New Road');
   });
 
+  it('still says the name is locked when the verified name cannot be read back', async () => {
+    const api = {
+      profile: vi.fn().mockResolvedValueOnce(stored).mockRejectedValue(new ApiError(0, 'network')),
+      saveProfile: vi.fn().mockRejectedValue(new ApiError(409, 'name_locked')),
+    };
+    const { f, el } = setup(api);
+    await settle(f);
+    type(el, 'first_name', 'Usha');
+    submit(el);
+    await settle(f);
+    await settle(f);
+    expect(api.profile).toHaveBeenCalledTimes(2);
+    expect(el.textContent).toContain('error.nameLocked');
+    expect(el.querySelector('form')).not.toBeNull();
+  });
+
   it('offers no form when the profile could not be read, so nothing is overwritten', async () => {
     const api = { profile: vi.fn().mockRejectedValue(new ApiError(0, 'network')), saveProfile: vi.fn() };
     const { f, el } = setup(api);

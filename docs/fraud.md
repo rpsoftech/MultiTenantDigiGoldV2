@@ -24,7 +24,8 @@ The full PAN is not kept and a hash of it is not allowed, so the masked PAN (whi
 only together with the name. Names are compared word by word, ignoring case, punctuation, spacing and order; they do not
 change after KYC ([kyc.md](kyc.md)). `duplicate_account` is at rule version 2 since this comparison. Two accounts of one
 person whose names are written differently (an initial, a middle name left out) pass KYC and are not matched by this
-reason.
+reason. Which letters outside a to z count as part of a word depends on the locale of the database. A name that passed
+KYC matched the name on the PAN, which is in English letters.
 
 Rules are pure functions (`internal/fraud/rules.go`): facts and settings in, findings out, no clock and no database.
 The service gathers the facts, so every rule is tested at its boundaries with a fake clock.
