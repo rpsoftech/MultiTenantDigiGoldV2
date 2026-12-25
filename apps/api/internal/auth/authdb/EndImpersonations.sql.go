@@ -17,7 +17,8 @@ WHERE ended_at IS NULL
   AND ($3::bigint = 0 OR staff_id = $3::bigint)
   AND ($4::bigint = 0 OR platform_session_id = $4::bigint)
   AND ($5::text = '' OR uuid::text = $5::text)
-  AND (NOT $6::bool OR expires_at <= $1::timestamptz)
+  AND platform_session_id <> $6::bigint
+  AND (NOT $7::bool OR expires_at <= $1::timestamptz)
 RETURNING id, uuid::text AS uuid, tenant_id, staff_id, end_reason::text AS end_reason
 `
 
@@ -27,6 +28,7 @@ type EndImpersonationsParams struct {
 	StaffID           int64
 	PlatformSessionID int64
 	SessionUuid       string
+	KeepSessionID     int64
 	OnlyExpired       bool
 }
 
@@ -38,8 +40,8 @@ type EndImpersonationsRow struct {
 	EndReason string
 }
 
-// Ends the open sessions that match. Zero and empty filters match everything; expired_before limits to lapsed ones,
-// whose end time is the time they stopped working.
+// Ends the open sessions that match. Zero and empty filters match everything; keep_session_id leaves those of one
+// platform session alone; only_expired limits to lapsed ones, whose end time is the time they stopped working.
 func (q *Queries) EndImpersonations(ctx context.Context, arg EndImpersonationsParams) ([]EndImpersonationsRow, error) {
 	rows, err := q.db.Query(ctx, endImpersonations,
 		arg.Now,
@@ -47,6 +49,7 @@ func (q *Queries) EndImpersonations(ctx context.Context, arg EndImpersonationsPa
 		arg.StaffID,
 		arg.PlatformSessionID,
 		arg.SessionUuid,
+		arg.KeepSessionID,
 		arg.OnlyExpired,
 	)
 	if err != nil {

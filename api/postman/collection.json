@@ -2792,7 +2792,7 @@
                 "me"
               ]
             },
-            "description": "Current session\n\nThe signed in staff member or customer and the session the token belongs to."
+            "description": "Current session\n\nThe signed in staff member or customer and the session the token belongs to. For a platform user acting as the\nshop, `subject.impersonated` is true and `expires_in_seconds` says how long the session has left."
           },
           "response": [
             {
@@ -2816,7 +2816,7 @@
                     "me"
                   ]
                 },
-                "description": "Current session\n\nThe signed in staff member or customer and the session the token belongs to."
+                "description": "Current session\n\nThe signed in staff member or customer and the session the token belongs to. For a platform user acting as the\nshop, `subject.impersonated` is true and `expires_in_seconds` says how long the session has left."
               },
               "status": "OK",
               "code": 200,
@@ -2850,7 +2850,7 @@
                     "me"
                   ]
                 },
-                "description": "Current session\n\nThe signed in staff member or customer and the session the token belongs to."
+                "description": "Current session\n\nThe signed in staff member or customer and the session the token belongs to. For a platform user acting as the\nshop, `subject.impersonated` is true and `expires_in_seconds` says how long the session has left."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -20530,6 +20530,193 @@
           ]
         },
         {
+          "name": "Change your own platform password (god, support)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/v1/auth/password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "v1",
+                "auth",
+                "password"
+              ]
+            },
+            "description": "Change your own platform password (god, support)\n\nNeeds the current password and, within the last 5 minutes, `/platform/v1/auth/reverify` (else 403\n`reverify_required`). Your session stays. Every other session of the account, half finished sign ins and the\nimpersonations other sessions started end. The only route, with `me`, `reverify` and `logout`, that an account\nwith `password_change_required` may use. Audited."
+          },
+          "response": [
+            {
+              "name": "204 Changed.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/auth/password",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "auth",
+                    "password"
+                  ]
+                },
+                "description": "Change your own platform password (god, support)\n\nNeeds the current password and, within the last 5 minutes, `/platform/v1/auth/reverify` (else 403\n`reverify_required`). Your session stays. Every other session of the account, half finished sign ins and the\nimpersonations other sessions started end. The only route, with `me`, `reverify` and `logout`, that an account\nwith `password_change_required` may use. Audited."
+              },
+              "status": "No Content",
+              "code": 204,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "400 `wrong_password`, `weak_password`, `same_password` or `bad_body`.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/auth/password",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "auth",
+                    "password"
+                  ]
+                },
+                "description": "Change your own platform password (god, support)\n\nNeeds the current password and, within the last 5 minutes, `/platform/v1/auth/reverify` (else 403\n`reverify_required`). Your session stays. Every other session of the account, half finished sign ins and the\nimpersonations other sessions started end. The only route, with `me`, `reverify` and `logout`, that an account\nwith `password_change_required` may use. Audited."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/auth/password",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "auth",
+                    "password"
+                  ]
+                },
+                "description": "Change your own platform password (god, support)\n\nNeeds the current password and, within the last 5 minutes, `/platform/v1/auth/reverify` (else 403\n`reverify_required`). Your session stays. Every other session of the account, half finished sign ins and the\nimpersonations other sessions started end. The only route, with `me`, `reverify` and `logout`, that an account\nwith `password_change_required` may use. Audited."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/auth/password",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "auth",
+                    "password"
+                  ]
+                },
+                "description": "Change your own platform password (god, support)\n\nNeeds the current password and, within the last 5 minutes, `/platform/v1/auth/reverify` (else 403\n`reverify_required`). Your session stays. Every other session of the account, half finished sign ins and the\nimpersonations other sessions started end. The only route, with `me`, `reverify` and `logout`, that an account\nwith `password_change_required` may use. Audited."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "429 Too many wrong current passwords (`rate_limited`). `Retry-After` says how long to wait.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/auth/password",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "auth",
+                    "password"
+                  ]
+                },
+                "description": "Change your own platform password (god, support)\n\nNeeds the current password and, within the last 5 minutes, `/platform/v1/auth/reverify` (else 403\n`reverify_required`). Your session stays. Every other session of the account, half finished sign ins and the\nimpersonations other sessions started end. The only route, with `me`, `reverify` and `logout`, that an account\nwith `password_change_required` may use. Audited."
+              },
+              "status": "Too Many Requests",
+              "code": 429,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
           "name": "Current platform session (god, support)",
           "request": {
             "method": "GET",
@@ -21596,6 +21783,246 @@
                   ]
                 },
                 "description": "Deactivate or activate a platform account (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify` (else 403 `reverify_required`).\nDeactivating ends the account's sessions and impersonations at once. Your own account cannot be changed."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Give another platform account a temporary password (god)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/v1/admins/:uuid/password-reset",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "v1",
+                "admins",
+                ":uuid",
+                "password-reset"
+              ],
+              "variable": [
+                {
+                  "key": "uuid",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Give another platform account a temporary password (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify` (else 403 `reverify_required`), never for your own\naccount. The temporary password is returned once. All sessions and impersonations of the account end, and at the\nnext sign in it has to choose a new password before anything else works (403 `password_change_required`). Two\nfactor is not changed. Audited, without the password."
+          },
+          "response": [
+            {
+              "name": "200 Reset. Not cached.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/admins/:uuid/password-reset",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "admins",
+                    ":uuid",
+                    "password-reset"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Give another platform account a temporary password (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify` (else 403 `reverify_required`), never for your own\naccount. The temporary password is returned once. All sessions and impersonations of the account end, and at the\nnext sign in it has to choose a new password before anything else works (403 `password_change_required`). Two\nfactor is not changed. Audited, without the password."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/admins/:uuid/password-reset",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "admins",
+                    ":uuid",
+                    "password-reset"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Give another platform account a temporary password (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify` (else 403 `reverify_required`), never for your own\naccount. The temporary password is returned once. All sessions and impersonations of the account end, and at the\nnext sign in it has to choose a new password before anything else works (403 `password_change_required`). Two\nfactor is not changed. Audited, without the password."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/admins/:uuid/password-reset",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "admins",
+                    ":uuid",
+                    "password-reset"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Give another platform account a temporary password (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify` (else 403 `reverify_required`), never for your own\naccount. The temporary password is returned once. All sessions and impersonations of the account end, and at the\nnext sign in it has to choose a new password before anything else works (403 `password_change_required`). Two\nfactor is not changed. Audited, without the password."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 No such thing (`not_found`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/admins/:uuid/password-reset",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "admins",
+                    ":uuid",
+                    "password-reset"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Give another platform account a temporary password (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify` (else 403 `reverify_required`), never for your own\naccount. The temporary password is returned once. All sessions and impersonations of the account end, and at the\nnext sign in it has to choose a new password before anything else works (403 `password_change_required`). Two\nfactor is not changed. Audited, without the password."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "409 `own_account`.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/admins/:uuid/password-reset",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "admins",
+                    ":uuid",
+                    "password-reset"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Give another platform account a temporary password (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify` (else 403 `reverify_required`), never for your own\naccount. The temporary password is returned once. All sessions and impersonations of the account end, and at the\nnext sign in it has to choose a new password before anything else works (403 `password_change_required`). Two\nfactor is not changed. Audited, without the password."
               },
               "status": "Conflict",
               "code": 409,
@@ -26040,6 +26467,66 @@
       "description": "A god user acting as a tenant's owner, fully audited.",
       "item": [
         {
+          "name": "What a shop's acting page needs",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/v1/shop-panel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "v1",
+                "shop-panel"
+              ]
+            },
+            "description": "What a shop's acting page needs\n\nPublic. The page that receives an impersonation token on a shop's domain accepts it from this domain only."
+          },
+          "response": [
+            {
+              "name": "200 The platform's own domain, empty when none is configured.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/shop-panel",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "shop-panel"
+                  ]
+                },
+                "description": "What a shop's acting page needs\n\nPublic. The page that receives an impersonation token on a shop's domain accepts it from this domain only."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
           "name": "Act as the tenant's owner (god)",
           "request": {
             "method": "POST",
@@ -26421,6 +26908,204 @@
               ],
               "body": "",
               "_postman_previewlanguage": "json"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Platform audit",
+      "description": "What platform users did, read only.",
+      "item": [
+        {
+          "name": "Platform audit list (god)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/v1/audit?after=",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "v1",
+                "audit"
+              ],
+              "query": [
+                {
+                  "key": "after",
+                  "value": "",
+                  "description": "`next` of the page before. An opaque value.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Platform audit list (god)\n\nChanges of platform accounts and everything done while acting as a shop, newest first. Read only."
+          },
+          "response": [
+            {
+              "name": "200 One page, newest first.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/audit?after=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "audit"
+                  ],
+                  "query": [
+                    {
+                      "key": "after",
+                      "value": "",
+                      "description": "`next` of the page before. An opaque value.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Platform audit list (god)\n\nChanges of platform accounts and everything done while acting as a shop, newest first. Read only."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 Bad `limit` or `after` (`bad_request`).",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/audit?after=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "audit"
+                  ],
+                  "query": [
+                    {
+                      "key": "after",
+                      "value": "",
+                      "description": "`next` of the page before. An opaque value.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Platform audit list (god)\n\nChanges of platform accounts and everything done while acting as a shop, newest first. Read only."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/audit?after=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "audit"
+                  ],
+                  "query": [
+                    {
+                      "key": "after",
+                      "value": "",
+                      "description": "`next` of the page before. An opaque value.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Platform audit list (god)\n\nChanges of platform accounts and everything done while acting as a shop, newest first. Read only."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/audit?after=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "audit"
+                  ],
+                  "query": [
+                    {
+                      "key": "after",
+                      "value": "",
+                      "description": "`next` of the page before. An opaque value.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Platform audit list (god)\n\nChanges of platform accounts and everything done while acting as a shop, newest first. Read only."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
             }
           ]
         }

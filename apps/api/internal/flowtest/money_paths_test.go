@@ -241,6 +241,8 @@ var readOnlyWrites = map[string]string{
 	"POST /platform/v1/auth/login/totp/confirm":                               "platform session and second factor only, covered by platform_test.go",
 	"POST /platform/v1/auth/logout":                                           "platform session only, covered by platform_test.go",
 	"POST /platform/v1/auth/reverify":                                         "platform session only, covered by platform_test.go",
+	"POST /platform/v1/auth/password":                                         "changes the caller's own platform password and ends their other sessions, no balances; covered by platform_account_test.go",
+	"POST /platform/v1/admins/:uuid/password-reset":                           "gives another platform account a temporary password, no balances; god only, covered by platform_account_test.go",
 	"POST /platform/v1/admins":                                                "platform account, no balances; god only, covered by platform_test.go",
 	"PATCH /platform/v1/admins/:uuid":                                         "platform account, no balances; god only, covered by platform_test.go",
 	"POST /platform/v1/terms":                                                 "publishes a KYC terms version, no balances; a repeat changes nothing; god only, covered by terms_test.go",

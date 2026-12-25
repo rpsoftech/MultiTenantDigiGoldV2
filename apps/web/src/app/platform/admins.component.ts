@@ -1,6 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { TranslatePipe } from '../i18n/translate.pipe';
 import { ErrorBannerComponent } from '../sections/customer/error-banner.component';
+import { ShownOnceComponent } from '../staff/shown-once.component';
 import { PlatformApi } from './platform-api';
 import { PlatformNavComponent } from './platform-nav.component';
 import { platformPage } from './platform-page';
@@ -17,7 +18,7 @@ const KEYS = {
 /** Who is signed in, and the platform accounts (god users). */
 @Component({
   selector: 'app-platform-admins',
-  imports: [TranslatePipe, ErrorBannerComponent, PlatformNavComponent, ReverifyComponent],
+  imports: [TranslatePipe, ErrorBannerComponent, PlatformNavComponent, ReverifyComponent, ShownOnceComponent],
   template: `
     <main class="cs">
       <app-platform-nav />
@@ -27,6 +28,10 @@ const KEYS = {
       }
       <app-reverify />
       <app-error-banner [messageKey]="page.error()" />
+      @if (temporary(); as t) {
+        <p>{{ 'platform.admins.temporaryFor' | t }} <span data-value>{{ t.email }}</span></p>
+        <app-shown-once titleKey="platform.admins.temporary" [value]="t.password" (stored)="temporary.set(null)" />
+      }
       @if (accounts(); as list) {
         <table class="cs-table">
           @for (a of list; track a.uuid) {
@@ -38,6 +43,18 @@ const KEYS = {
                 <button type="button" class="toggle" [disabled]="page.busy()" (click)="toggle(a)">
                   {{ (a.active ? 'platform.admins.deactivate' : 'platform.admins.activate') | t }}
                 </button>
+                @if (a.uuid !== me()?.uuid) {
+                  @if (resetting() === a.uuid) {
+                    <p>{{ 'platform.admins.resetHelp' | t }}</p>
+                    <button type="button" class="confirm-reset" [disabled]="page.busy()" (click)="reset(a)">
+                      {{ 'platform.admins.confirmReset' | t }}
+                    </button>
+                  } @else {
+                    <button type="button" class="reset" [disabled]="page.busy()" (click)="resetting.set(a.uuid)">
+                      {{ 'platform.admins.reset' | t }}
+                    </button>
+                  }
+                }
               </td>
             </tr>
           }
@@ -73,6 +90,10 @@ export class AdminsComponent {
   readonly email = signal('');
   readonly password = signal('');
   readonly role = signal<PlatformRole>('support');
+  /** The account whose password reset waits for a second click. */
+  readonly resetting = signal<string | null>(null);
+  /** Held until the user says it is saved, then gone: the server never sends it again. */
+  readonly temporary = signal<{ email: string; password: string } | null>(null);
   readonly page = platformPage();
   private readonly api = inject(PlatformApi);
 
@@ -111,6 +132,14 @@ export class AdminsComponent {
     await this.page.change(async () => {
       await this.api.setAdminActive(a.uuid, !a.active);
       await this.load();
+    }, KEYS);
+  }
+
+  async reset(a: PlatformAccount): Promise<void> {
+    await this.page.change(async () => {
+      const r = await this.api.resetPassword(a.uuid);
+      this.temporary.set({ email: a.email, password: r.temporary_password });
+      this.resetting.set(null);
     }, KEYS);
   }
 
