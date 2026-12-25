@@ -14,10 +14,31 @@ job there checks that file against the platform API routes in both directions.
 | Part | Where |
 | --- | --- |
 | Rate publishing, history, forwarding to the rate service | `Service.PublishRate`, `RateHistory`, `HTTPForwarder` |
+| Automatic rate feed | `RateFeed`, `FeedRunner` |
 | Signed requests (HMAC-SHA256, timestamp, replay window) | `sign.go`, `API.signed` |
 | Idempotent orders | `Service.PlaceOrder` |
 | Settlement statements per tenant | `Service.GenerateSettlement` |
 | Operator panel (`/operator`) | `operator.go`, `panel.html` |
+
+## Rates: the feed and typed rates
+
+Rates arrive in two ways, and both go through `Service.PublishRate`: stored, audited, then forwarded to the rate
+service. So orders fill at the rate the shops' prices were made from.
+
+- **Feed.** `VENDOR_RATE_FEED` names the adapter that sends rates by itself. Empty means no feed, and the service says so
+  at start. The runner connects again after a dropped connection, waiting 1 second and doubling to 30 while nothing
+  arrives. Rates from a feed are stored with `published_by` = `feed:<name>`.
+- **Typed.** The operator panel works as before and is the fallback when the feed is down.
+- **Which wins.** The newest `as_of`. A rate with an older `as_of` than the published one is refused, whoever sends it.
+  So while the feed runs, its next rate replaces a typed one. To price by hand instead, empty `VENDOR_RATE_FEED` and
+  restart the service. `POST /internal/rates` on the rate service follows the same rule, but skips this service: orders
+  keep filling at the rate published here.
+- **The only adapter is `fake`**, which sends gold at 720000 and silver at 9000 paise per gram every 5 seconds. It is
+  for local and staging use and is refused when `APP_ENV=production`. No rate provider is chosen yet. An adapter
+  implements `RateFeed`, registers its name in `rateFeeds` (`internal/vendorapp/feed.go`), returns from `Run` when its
+  connection is dead or quiet for too long, and keeps credentials out of its errors.
+- **Alert.** The rate service raises it when no fresh rate arrives while the market is open
+  ([monitoring](../../docs/monitoring.md#alert-rates)).
 
 ## Rules worth knowing
 

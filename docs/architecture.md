@@ -11,7 +11,7 @@ isolation reason. Not before.
 | API | `apps/api/cmd/api` | Public HTTP API. Saves events, publishes them, never consumes them. `api migrate` applies migrations. | `/healthz`, `/readyz`, `/v1/...` on `HTTP_ADDR` |
 | Worker | `apps/api/cmd/worker` | Event consumer (one time codes, customer messages), the outbox recovery job, the SIP scheduler. | `/healthz`, `/readyz` on `WORKER_HTTP_ADDR` (default `:8083`), not routed by the reverse proxy |
 | Rates | `services/rates` | Vendor rate ingestion and fan-out. | own |
-| Vendor | `services/vendor` | Vendor platform (software only). | own |
+| Vendor | `services/vendor` | Vendor platform (software only). Publishes rates, typed or from its [rate feed](../services/vendor/README.md#rates-the-feed-and-typed-rates). | own |
 | Edge | Reverse proxy of the server (Caddy in local development) | TLS, on-demand certificates for tenant domains, routing. | 80, 443 |
 
 The API and the worker are built from the same parts (`internal/wiring`), and ship in one image (`digigold-api`); the

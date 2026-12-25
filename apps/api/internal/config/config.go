@@ -41,7 +41,10 @@ type Config struct {
 	LogJSON         bool
 	ShutdownTimeout time.Duration
 	TenantCacheTTL  time.Duration
-	Version         string
+	// RateMaxAge is how old the vendor rate may be for a dynamic price while the market is open
+	// (RATE_MAX_AGE_SECONDS). The rate service reads the same setting.
+	RateMaxAge time.Duration
+	Version    string
 	// OTLPEndpoint is OTEL_EXPORTER_OTLP_ENDPOINT, the collector for traces and metrics. Empty turns telemetry off.
 	// It can carry credentials: never log it.
 	OTLPEndpoint string
@@ -327,6 +330,13 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 	}
 	if cfg.TenantCacheTTL, err = duration(get("TENANT_CACHE_TTL", "60s")); err != nil {
 		errs = append(errs, fmt.Errorf("TENANT_CACHE_TTL: %w", err))
+	}
+	// The same rule as the rate service: a silent default would hide a typo in a setting that guards money.
+	rateAge := get("RATE_MAX_AGE_SECONDS", "30")
+	if n, err := strconv.Atoi(strings.TrimSpace(rateAge)); err != nil || n <= 0 {
+		errs = append(errs, fmt.Errorf("RATE_MAX_AGE_SECONDS: want a positive whole number of seconds, got %q", rateAge))
+	} else {
+		cfg.RateMaxAge = time.Duration(n) * time.Second
 	}
 	if v := get("CHANGELOG_HOT_MONTHS", ""); v != "" {
 		if cfg.Changelog.HotMonths, err = strconv.Atoi(v); err != nil || cfg.Changelog.HotMonths < 0 || cfg.Changelog.HotMonths > 120 {

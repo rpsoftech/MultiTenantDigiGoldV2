@@ -34,6 +34,7 @@ func (h HTTP) Handler() http.Handler {
 	}
 	if h.Hub != nil {
 		mux.Handle("/socket.io/", h.Hub.Handler())
+		mux.HandleFunc("GET /ratesz", h.rateStatus)
 	}
 	return mux
 }
@@ -48,6 +49,22 @@ func (h HTTP) ready(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ready"})
+}
+
+// rateStatus is what the monitor asks (docs/monitoring.md). It answers 200 whether the rates are fresh or not: a
+// quiet feed is no reason to restart or take out this service.
+func (h HTTP) rateStatus(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+	defer cancel()
+	stale, err := h.Hub.StaleMetals(ctx)
+	switch {
+	case err != nil:
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"status": "unknown"})
+	case len(stale) > 0:
+		writeJSON(w, http.StatusOK, map[string]any{"status": "stale", "metals": stale})
+	default:
+		writeJSON(w, http.StatusOK, map[string]string{"status": "fresh"})
+	}
 }
 
 type ingestBody struct {
