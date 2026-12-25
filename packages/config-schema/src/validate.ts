@@ -108,6 +108,21 @@ function checkSection(s: unknown, path: string, errors: string[]): void {
   }
 }
 
+/** A hidden section is checked like a shown one, so showing it again cannot make the config invalid. */
+function checkHidden(hidden: unknown, path: string, errors: string[]): void {
+  if (!Array.isArray(hidden)) {
+    errors.push(`${path} must be an array`);
+    return;
+  }
+  hidden.forEach((h, i) => {
+    if (!isObject(h) || !Number.isInteger(h['at']) || (h['at'] as number) < 0) {
+      errors.push(`${path}[${i}] needs a place (at) and a section`);
+    } else {
+      checkSection(h['section'], `${path}[${i}].section`, errors);
+    }
+  });
+}
+
 /** Validate an unknown value against the current tenant config schema. */
 export function validateConfig(input: unknown): ValidationResult {
   const errors: string[] = [];
@@ -135,6 +150,7 @@ export function validateConfig(input: unknown): ValidationResult {
         continue;
       }
       page['sections'].forEach((s, i) => checkSection(s, `pages.${name}.sections[${i}]`, errors));
+      if (page['hidden'] !== undefined) checkHidden(page['hidden'], `pages.${name}.hidden`, errors);
     }
   }
   return { valid: errors.length === 0, errors };

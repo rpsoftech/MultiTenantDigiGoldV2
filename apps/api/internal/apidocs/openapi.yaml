@@ -7556,6 +7556,7 @@ components:
       type: object
       description: |
         Pages made of typed sections with design variants. The rules are in `packages/config-schema`. At most 64 KiB.
+        A hidden section is kept in a page's `hidden` list, not in `sections`, and is checked by the same rules.
       required: [schemaVersion, theme, pages]
       properties:
         schemaVersion: { type: integer, enum: [1] }
@@ -7582,6 +7583,17 @@ components:
                     type: { type: string, enum: [header, hero, footer, balance, passbook, buy, sip, withdrawal] }
                     variant: { type: string }
                     props: { type: object }
+              hidden:
+                type: array
+                items:
+                  type: object
+                  required: [at, section]
+                  properties:
+                    at:
+                      type: integer
+                      minimum: 0
+                      description: Its place among all sections of the page, shown and hidden, counted from 0.
+                    section: { type: object, description: One section, in the same form as in `sections`. }
     PageConfigVersion:
       type: object
       required: [version, schema_version, live]
