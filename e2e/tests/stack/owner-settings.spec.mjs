@@ -221,6 +221,43 @@ test.describe('page config', () => {
     await expect.poll(listed).toEqual(['footer', 'hero', 'header']);
     await visitor.close();
   });
+
+  test('upload a logo: it shows in the preview, and to a visitor only after the save', async ({ ownerPage: page }) => {
+    const visitor = await page.context().newPage();
+    const logo = visitor.locator('app-header-section img');
+    const visit = async () => {
+      await visitor.goto('/');
+      await expect(visitor.locator('app-header-section .brand')).toBeVisible();
+    };
+    await visit();
+    await expect(logo).toHaveCount(0);
+
+    await page.goto('/admin/page-config');
+    const header = page.locator('app-page-config-editor li[data-type="header"]');
+    await header.getByRole('button', { name: 'Edit' }).click();
+    const picker = header.getByLabel('Or upload a logo');
+    const send = (buffer) => picker.setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer });
+
+    await send(Buffer.from('<script>alert(1)</script>'));
+    await expect(header.getByRole('alert')).toHaveText('This file is not a PNG, JPEG or WebP picture.');
+    await expect(header.getByLabel('Logo link')).toHaveValue('');
+
+    // Any real picture will do: a corner of the screen.
+    await send(await page.screenshot({ clip: { x: 0, y: 0, width: 120, height: 40 } }));
+    await expect(header.getByLabel('Logo link')).toHaveValue(/^\/v1\/media\/[0-9a-f-]{36}$/);
+    const width = (where) => where.evaluate((img) => (img.complete ? img.naturalWidth : 0));
+    const preview = page.frameLocator('iframe[title="Preview of the unsaved page"]');
+    await expect.poll(() => width(preview.locator('app-header-section img'))).toBeGreaterThan(0);
+    await checkScreen(page, 'page config: a picture uploaded');
+    await visit();
+    await expect(logo).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Save and publish' }).click();
+    await expect(page.getByRole('status')).toHaveText('Saved. It is live now.');
+    await visit();
+    await expect.poll(() => width(logo)).toBeGreaterThan(0);
+    await visitor.close();
+  });
 });
 
 test.describe('provider accounts', () => {

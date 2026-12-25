@@ -28,7 +28,7 @@ const KEYS: Record<string, string> = {
       @if (error(); as key) {
         <p class="err" role="alert">{{ key | t }}</p>
       }
-      <p class="done" role="status">{{ sent() ? ('pageconfig.upload.done' | t) : '' }}</p>
+      <p class="done" aria-live="polite">{{ sent() ? ('pageconfig.upload.done' | t) : '' }}</p>
     </div>
   `,
   styles: `
