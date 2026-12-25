@@ -251,6 +251,29 @@ describe('a payment the app was closed in the middle of', () => {
   });
 });
 
+describe('the profile of a verified customer', () => {
+  it('puts the verified name back and keeps the other changes', async () => {
+    const stored = { first_name: 'Asha', last_name: 'Patil', address: '12 Lake Road', email: '' };
+    const { root, server } = start({
+      'GET /v1/profile': [[200, stored]],
+      'PUT /v1/profile': [[409, { error: { code: 'name_locked' } }], [200, stored]],
+    });
+    await tap(root, 'Profile');
+    await type(root, 'first_name', 'Usha');
+    await type(root, 'last_name', 'Rao');
+    await type(root, 'address', '1 New Road');
+    await type(root, 'email', 'asha@example.test');
+    submit(root, 'first_name');
+    await sees(root, 'Your name was checked with your PAN and cannot be changed. It has been put back.');
+    expect([input(root, 'first_name').value, input(root, 'last_name').value]).toEqual(['Asha', 'Patil']);
+    expect([input(root, 'address').value, input(root, 'email').value]).toEqual(['1 New Road', 'asha@example.test']);
+    await vi.waitFor(() => expect(find(root, 'Save')!.disabled).toBe(false));
+    submit(root, 'first_name');
+    await sees(root, 'Saved.');
+    expect(server.sent('PUT', '/v1/profile')[1]!.body).toEqual({ ...stored, address: '1 New Road', email: 'asha@example.test' });
+  });
+});
+
 describe('invoices and statements', () => {
   const tax = { taxable_paise: 58252, cgst_paise: 874, sgst_paise: 874, igst_paise: 0 };
   const invoice = {

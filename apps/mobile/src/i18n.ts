@@ -113,6 +113,7 @@ const EN: Record<string, string> = {
   'profile.save': 'Save',
   'profile.saved': 'Saved.',
   'error.nameNeeded': 'Enter your first name.',
+  'error.nameLocked': 'Your name was checked with your PAN and cannot be changed. It has been put back. Save again to keep your other changes.',
   'error.invalidProfile': 'Check the name, address and email and try again.',
   'error.profileIncomplete': 'Add your name in your profile first, then get the invoice.',
   'signIn.title': 'Sign in',
