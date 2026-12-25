@@ -66,6 +66,8 @@ export interface Attempt {
 export class PurchaseFlow {
   attempt: Attempt | null = null;
   busy = false;
+  /** The gateway's window is open, over whatever screen is showing. */
+  paying = false;
   /** What went wrong last, for the screen to explain. */
   error: unknown = null;
   private owner: string | null = null;
@@ -95,6 +97,7 @@ export class PurchaseFlow {
     this.turn++;
     this.attempt = null;
     this.busy = false;
+    this.paying = false;
     this.error = null;
     this.listener();
   }
@@ -164,10 +167,13 @@ export class PurchaseFlow {
       const openedBefore = a.opened;
       try {
         a.opened = true;
+        this.paying = true;
         result = await checkout.open({ key: p.checkout_key, orderId: p.order_id, amountPaise: p.amount_paise, timeoutSeconds: seconds, wanted: current });
       } catch {
         a.opened = openedBefore;
         throw new ApiError(0, 'checkout_failed');
+      } finally {
+        if (current()) this.paying = false;
       }
       if (!current()) return;
       if (!result.paid) {
