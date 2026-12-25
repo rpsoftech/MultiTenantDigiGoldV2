@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { checkScreen } from '../../lib/a11y.mjs';
-import { call, clearRateLimits, codeFrom, creditAtCounter, newPhone, signInCustomer } from '../../lib/api.mjs';
+import { call, clearRateLimits, codeFrom, creditAtCounter, nameCustomer, newPhone, signInCustomer } from '../../lib/api.mjs';
 import { sql } from '../../lib/owner.mjs';
 import { backdatePurchase, ensureInvoiceDetails, publishTerms, richCustomer, useSessions } from '../../lib/screens.mjs';
 import { expect, signInStaff, test } from '../../lib/staff.mjs';
@@ -36,7 +36,7 @@ for (const [path, heading] of [
 }
 
 test('kyc: verify a PAN, which is kept masked', async ({ page }) => {
-  await asNewCustomer(page);
+  const customer = await asNewCustomer(page);
   await page.goto('/kyc');
   await expect(page.locator('.tier')).toHaveText('KYC is not done.');
   const pan = page.getByLabel('PAN', { exact: true });
@@ -53,6 +53,11 @@ test('kyc: verify a PAN, which is kept masked', async ({ page }) => {
 
   await page.getByLabel('I agree to the terms').check();
   await verify.click();
+  await expect(page.getByRole('alert')).toHaveText('Add your name in your profile first, as it is on your PAN, then verify.');
+  await checkScreen(page, 'kyc: no name');
+  await nameCustomer(customer);
+  await pan.fill('abcde1234f');
+  await verify.click();
   await expect(page.locator('.tier')).toHaveText('KYC is complete.');
   await expect(page.locator('.latest')).toContainText('Verified');
   await expect(page.locator('main')).toContainText('XXXXXX234F');
@@ -63,10 +68,26 @@ test('kyc: verify a PAN, which is kept masked', async ({ page }) => {
   await expect(page.getByRole('alert')).toHaveCount(0);
   await page.reload();
   await expect(page.locator('.tier')).toHaveText('KYC is complete.');
+
+  // The verified name stays. The address can still change.
+  await page.goto('/profile');
+  const name = page.getByLabel('First name');
+  await expect(name).toHaveValue('Asha');
+  await name.fill('Usha');
+  await page.getByLabel('Address').fill('1 New Road, Pune');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('alert')).toHaveText(
+    'Your name was checked with your PAN and cannot be changed. It has been put back. Save again to keep your other changes.',
+  );
+  await expect(name).toHaveValue('Asha');
+  await checkScreen(page, 'profile: name locked');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('status')).toHaveText('Saved.');
 });
 
 test('kyc: verified meanwhile, and a shop without a KYC provider', async ({ page }) => {
   const customer = await asNewCustomer(page);
+  await nameCustomer(customer);
   await page.goto('/kyc');
   await page.getByLabel('PAN', { exact: true }).fill('ABCDE1234F');
   await page.getByLabel('I agree to the terms').check();

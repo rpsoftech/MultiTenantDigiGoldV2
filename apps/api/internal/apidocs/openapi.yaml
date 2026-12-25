@@ -2911,7 +2911,9 @@ paths:
       summary: Save your name, address and email (customer)
       description: |
         Replaces the whole profile: a value you leave out is cleared. Spaces and line breaks are collapsed. `first_name`
-        is required. Invoices issued from now on use these values; invoices already issued do not change.
+        is required. Invoices issued from now on use these values; invoices already issued do not change. After KYC is
+        verified, `first_name` and `last_name` must be sent as they are stored; the address and email can still change. A
+        customer verified with no first name on file may still give a name once.
       security:
         - bearerAuth: []
       requestBody:
@@ -2929,6 +2931,12 @@ paths:
                 $ref: "#/components/schemas/CustomerProfile"
         "400":
           description: "A missing first name, a value that is too long or an email that is not one (`bad_request`), or a body that is not JSON (`bad_body`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "KYC verified the name, so it cannot be changed (`name_locked`). Nothing was saved."
           content:
             application/json:
               schema:
@@ -2994,6 +3002,11 @@ paths:
         The PAN is held in memory for that call only; the response and every stored value carry the masked form. The result
         is also sent to the customer as a message. If the provider cannot be reached the attempt ends as `failed` and the
         customer may try again with a new key.
+
+        The customer needs a name on their profile first. The name of the PAN holder that the provider answers with is
+        compared with it (case, punctuation and word order do not count, and an initial matches a word that starts with
+        it) and is never stored or returned. When it does not match, the attempt ends as `failed` with `name_mismatch` and
+        the tier does not change. Five refused attempts in 24 hours end further ones for that time.
       parameters:
         - name: Idempotency-Key
           in: header
@@ -3036,7 +3049,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: "The key was used for a different request (`idempotency_key_reused`), the customer is already verified (`already_verified`), or an attempt is in progress (`in_progress`)."
+          description: "The key was used for a different request (`idempotency_key_reused`), the customer is already verified (`already_verified`), an attempt is in progress (`in_progress`), or the profile has no name (`profile_incomplete`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: "Too many refused attempts in the last 24 hours (`too_many_attempts`)."
           content:
             application/json:
               schema:
@@ -8467,7 +8486,7 @@ components:
           type: string
         failure_code:
           type: string
-          description: Short machine code for `rejected` and `failed`, such as `invalid_pan` or `provider_unavailable`.
+          description: Short machine code for `rejected` and `failed`, such as `invalid_pan`, `name_mismatch` or `provider_unavailable`.
         created_at:
           type: string
           format: date-time

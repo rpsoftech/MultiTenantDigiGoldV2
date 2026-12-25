@@ -43,12 +43,25 @@ var (
 	ErrAlreadyVerified = errors.New("kyc: customer is already verified")
 	ErrInProgress      = errors.New("kyc: a verification is already in progress")
 	ErrNoTerms         = errors.New("kyc: no terms have been published")
+	// ErrProfileIncomplete: there is no name to compare with the PAN holder's.
+	ErrProfileIncomplete = errors.New("kyc: the customer has not given a name")
+	ErrTooManyAttempts   = errors.New("kyc: too many refused attempts")
+)
+
+// A customer gets this many refused answers (a name that does not match, a PAN the provider refuses) inside
+// refusedWindow, so nobody can try name after name against a PAN that is not theirs.
+const (
+	MaxRefusedAttempts = 5
+	refusedWindow      = 24 * time.Hour
 )
 
 const (
 	pendingIndex    = "kyc_verifications_one_pending"
 	maxTermsVersion = 50
 )
+
+// codeNameMismatch: the PAN is real and is not in the customer's name.
+const codeNameMismatch = "name_mismatch"
 
 // Notices queues customer messages in the caller's transaction and publishes them after the commit.
 // *notifydelivery.Notifier implements it.
@@ -275,8 +288,9 @@ func (s *Service) Get(ctx context.Context, p auth.Principal, verificationUUID st
 }
 
 // Start records the customer's consent and a pending attempt, asks the provider outside any transaction, then
-// records the verdict and queues the customer's notification. Calling it again with the same idempotency key and
-// the same PAN, terms version and customer returns the first attempt and asks the provider nothing.
+// records the verdict and queues the customer's notification. A customer needs a name on their profile first, because
+// the PAN holder's name is compared with it, and gets MaxRefusedAttempts refusals a day. Calling it again with the
+// same idempotency key, PAN, terms version and customer returns the first attempt and asks the provider nothing.
 func (s *Service) Start(ctx context.Context, p auth.Principal, in StartInput, ip string) (Verification, error) {
 	if err := in.validate(); err != nil {
 		return Verification{}, err
@@ -296,9 +310,15 @@ func (s *Service) Start(ctx context.Context, p auth.Principal, in StartInput, ip
 	var (
 		cur      Verification
 		replayed bool
+		name     string
 	)
 	err = s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		q := kycdb.New(tx)
+		// Locked first, so a second call of this customer waits and then sees what the first one left.
+		c, err := q.LockCustomerKYC(ctx, p.CustomerID)
+		if err != nil {
+			return fmt.Errorf("kyc: load customer: %w", err)
+		}
 		// A repeat of an earlier call is answered from the first one, before any other rule is looked at.
 		prev, err := q.GetVerificationByKey(ctx, kycdb.GetVerificationByKeyParams{TenantID: tenantID, IdempotencyKey: in.Key})
 		if err == nil {
@@ -316,12 +336,20 @@ func (s *Service) Start(ctx context.Context, p auth.Principal, in StartInput, ip
 		if err != nil {
 			return fmt.Errorf("kyc: load terms: %w", err)
 		}
-		c, err := q.GetCustomerKYC(ctx, p.CustomerID)
-		if err != nil {
-			return fmt.Errorf("kyc: load customer: %w", err)
-		}
 		if c.KycTier == TierFull {
 			return ErrAlreadyVerified
+		}
+		if len(nameWords(c.Name)) == 0 {
+			return ErrProfileIncomplete
+		}
+		name = c.Name
+		refused, err := q.CountRefusedAttempts(ctx, kycdb.CountRefusedAttemptsParams{
+			CustomerID: p.CustomerID, Since: now.Add(-refusedWindow)})
+		if err != nil {
+			return fmt.Errorf("kyc: count refused: %w", err)
+		}
+		if refused >= MaxRefusedAttempts {
+			return ErrTooManyAttempts
 		}
 		consentID, err := q.InsertConsent(ctx, kycdb.InsertConsentParams{
 			TenantID: tenantID, CustomerID: p.CustomerID, TermsVersionID: terms.ID, Now: now, Ip: ip})
@@ -385,13 +413,14 @@ func (s *Service) Start(ctx context.Context, p auth.Principal, in StartInput, ip
 
 	// The provider is asked outside any transaction. The PAN is only in this stack frame and the request value.
 	callCtx, cancel := context.WithTimeout(ctx, s.verifyTimeout())
-	res, verr := verifier.VerifyPAN(callCtx, VerifyRequest{Key: cur.UUID, PAN: in.PAN})
+	res, verr := verifier.VerifyPAN(callCtx, VerifyRequest{Key: cur.UUID, PAN: in.PAN, CustomerName: name})
 	cancel()
 	return s.finish(ctx, tenantID, p, cur, res, verr, ip)
 }
 
 // finish records the provider's answer. An error from the provider is no verdict on the customer: the attempt is
-// closed as failed and nobody is told they were rejected.
+// closed as failed and nobody is told they were rejected. A confirmed PAN raises the tier only when its holder's name
+// matches the name the profile has at that moment; the holder's name goes no further than that comparison.
 func (s *Service) finish(ctx context.Context, tenantID int64, p auth.Principal, cur Verification, res Result, verr error, ip string) (Verification, error) {
 	now := s.now()
 	status, code, ref := StatusFailed, "provider_unavailable", ""
@@ -399,7 +428,7 @@ func (s *Service) finish(ctx context.Context, tenantID int64, p auth.Principal, 
 	switch {
 	case verr != nil:
 		s.Log.WarnContext(ctx, "kyc provider call failed", "provider", cur.Provider, "verification", cur.UUID, "error", verr)
-	case res.Verdict == Verified && res.ProviderRef != "":
+	case res.Verdict == Verified && res.ProviderRef != "" && len(nameWords(res.HolderName)) > 0:
 		status, code, ref = StatusVerified, "", res.ProviderRef
 		if validLast4(res.AadhaarLast4) {
 			aadhaar = res.AadhaarLast4
@@ -416,6 +445,16 @@ func (s *Service) finish(ctx context.Context, tenantID int64, p auth.Principal, 
 	err := s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		refs = nil
 		q := kycdb.New(tx)
+		status, code, aadhaar := status, code, aadhaar
+		if status == StatusVerified {
+			c, err := q.LockCustomerKYC(ctx, p.CustomerID)
+			if err != nil {
+				return fmt.Errorf("kyc: load customer: %w", err)
+			}
+			if !NameMatches(c.Name, res.HolderName) {
+				status, code, aadhaar = StatusFailed, codeNameMismatch, ""
+			}
+		}
 		_, err := q.CompleteVerification(ctx, kycdb.CompleteVerificationParams{
 			ID: cur.id, Status: status, ProviderRef: nilIfEmpty(ref), AadhaarLast4: nilIfEmpty(aadhaar),
 			FailureCode: nilIfEmpty(code), Now: &now})
@@ -464,13 +503,13 @@ func (s *Service) finish(ctx context.Context, tenantID int64, p auth.Principal, 
 	return out, nil
 }
 
-// notice is the message a customer gets for an outcome. A failed attempt (provider down) sends none: the customer
-// sees the status in the response and can try again.
+// notice is the message a customer gets for an outcome. An attempt that failed with no verdict (provider down) sends
+// none: the customer sees the status in the response and can try again.
 func notice(status, code, customerUUID string) (notifydelivery.Request, bool) {
-	switch status {
-	case StatusVerified:
+	switch {
+	case status == StatusVerified:
 		return notifydelivery.Request{Kind: notify.KindKYCVerified, CustomerUUID: customerUUID}, true
-	case StatusRejected:
+	case status == StatusRejected, code == codeNameMismatch:
 		return notifydelivery.Request{Kind: notify.KindKYCRejected, CustomerUUID: customerUUID,
 			Params: map[string]string{"reason": rejectionText(code)}}, true
 	}
@@ -478,8 +517,11 @@ func notice(status, code, customerUUID string) (notifydelivery.Request, bool) {
 }
 
 func rejectionText(code string) string {
-	if code == "invalid_pan" {
+	switch code {
+	case "invalid_pan":
 		return "the PAN could not be verified"
+	case codeNameMismatch:
+		return "the name on your profile does not match the name on the PAN"
 	}
 	return "the verification was not successful"
 }

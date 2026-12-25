@@ -17,7 +17,7 @@ const (
 // Rule versions. Raise one when a rule's logic changes: a flag keeps the version that raised it.
 const (
 	VersionVelocity          = 1
-	VersionDuplicateAccount  = 1
+	VersionDuplicateAccount  = 2
 	VersionUnusualWithdrawal = 1
 )
 

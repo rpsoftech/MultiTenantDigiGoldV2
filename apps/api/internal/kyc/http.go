@@ -129,6 +129,10 @@ func (h handlers) fail(c fiber.Ctx, err error) error {
 		return httpx.Error(c, fiber.StatusConflict, "already_verified", "your KYC is already complete")
 	case errors.Is(err, ErrInProgress):
 		return httpx.Error(c, fiber.StatusConflict, "in_progress", "a verification is already in progress, try again in a minute")
+	case errors.Is(err, ErrProfileIncomplete):
+		return httpx.Error(c, fiber.StatusConflict, "profile_incomplete", "add your name to your profile first")
+	case errors.Is(err, ErrTooManyAttempts):
+		return httpx.Error(c, fiber.StatusTooManyRequests, "too_many_attempts", "too many unsuccessful checks, try again tomorrow")
 	case errors.Is(err, ErrNoTerms):
 		return httpx.Error(c, fiber.StatusNotFound, "no_terms", "no terms have been published yet")
 	case errors.Is(err, auth.ErrForbidden):

@@ -31,7 +31,8 @@ The server needs these set, or some screens cannot be tried.
 
 ## Customer
 
-1. `/kyc`: verify a PAN with the sandbox provider.
+1. `/kyc`: with another name on `/profile`, a sandbox PAN is refused for the name. With the holder's name (the one the
+   sandbox answers with) it verifies, and the name can then no longer be changed.
 2. `/invoices`: get the invoice for a purchase and open the PDF.
 3. `/support`: raise a ticket, reply to it from `/admin/support`, and read the reply.
 

@@ -55,6 +55,18 @@ func TestRegistry(t *testing.T) {
 	}
 }
 
+func TestResultHidesTheHolderName(t *testing.T) {
+	r := Result{Verdict: Verified, ProviderRef: "ref", HolderName: "Zubeida Contractor"}
+	var sb strings.Builder
+	slog.New(slog.NewTextHandler(&sb, nil)).Info("x", "res", r)
+	q := VerifyRequest{Key: "k", PAN: "ABCDE1234F", CustomerName: "Zubeida Contractor"}
+	for _, s := range []string{fmt.Sprint(r), fmt.Sprintf("%+v", r), fmt.Sprintf("%#v", r), sb.String(), fmt.Sprintf("%+v", q), fmt.Sprintf("%#v", q)} {
+		if strings.Contains(s, "Zubeida") {
+			t.Errorf("name printed: %s", s)
+		}
+	}
+}
+
 func TestCleanCode(t *testing.T) {
 	if cleanCode("invalid_pan") != "invalid_pan" || cleanCode("Name Mismatch for ABCDE1234F") != "verification_failed" || cleanCode("") != "verification_failed" {
 		t.Error("cleanCode")
@@ -90,10 +102,22 @@ func setuServer(t *testing.T, status int, body string, seen *http.Header) *Setu 
 func TestSetuVerdicts(t *testing.T) {
 	const pan = "ABCDE1234F"
 	var hdr http.Header
-	ok := setuServer(t, 200, `{"success":true,"data":{"status":"VALID","full_name":"A B"},"traceId":"trace-1"}`, &hdr)
+	// The documented 200 answer for a valid PAN (https://docs.setu.co/api/data/pan).
+	ok := setuServer(t, 200, `{"data":{"aadhaar_seeding_status":"LINKED","category":"Individual","full_name":"John Doe"},`+
+		`"message":"PAN is valid","verification":"SUCCESS","traceId":"trace-1"}`, &hdr)
 	res, err := ok.VerifyPAN(context.Background(), VerifyRequest{Key: "k", PAN: pan})
-	if err != nil || res.Verdict != Verified || res.ProviderRef != "trace-1" {
-		t.Fatalf("valid: %+v %v", res, err)
+	if err != nil || res.Verdict != Verified || res.ProviderRef != "trace-1" || res.HolderName != "John Doe" {
+		t.Fatalf("valid: ref=%q holder=%q verdict=%q %v", res.ProviderRef, res.HolderName, res.Verdict, err)
+	}
+	// The quickstart page writes the verdict in lower case.
+	lower := setuServer(t, 200, `{"data":{"full_name":"John Doe"},"verification":"success","traceId":"trace-2"}`, nil)
+	if res, err := lower.VerifyPAN(context.Background(), VerifyRequest{Key: "k", PAN: pan}); err != nil || res.Verdict != Verified {
+		t.Fatalf("lower case: %v %v", res, err)
+	}
+	// No name in the answer is passed on as no name: the service then verifies nobody.
+	nameless := setuServer(t, 200, `{"data":{"category":"Individual"},"verification":"SUCCESS","traceId":"trace-3"}`, nil)
+	if res, err := nameless.VerifyPAN(context.Background(), VerifyRequest{Key: "k", PAN: pan}); err != nil || res.HolderName != "" {
+		t.Fatalf("nameless: %v %v", res, err)
 	}
 	if hdr.Get("x-client-id") != "cid" || hdr.Get("x-client-secret") != "csecret" || hdr.Get("x-product-instance-id") != "pid" {
 		t.Errorf("credentials not sent: %v", hdr)
@@ -104,18 +128,19 @@ func TestSetuVerdicts(t *testing.T) {
 		verdict Verdict
 		wantErr bool
 	}{
-		"invalid status": {200, `{"success":true,"data":{"status":"INVALID"},"traceId":"t"}`, Rejected, false},
-		"not success":    {200, `{"success":false,"traceId":"t"}`, Rejected, false},
-		"unprocessable":  {422, `{"error":"invalid pan ` + pan + `"}`, Rejected, false},
-		"bad request":    {400, `{"error":"invalid pan ` + pan + `"}`, "", true},
-		"not found":      {404, `{}`, "", true},
-		"method":         {405, `{}`, "", true},
-		"media type":     {415, `{}`, "", true},
-		"unauthorised":   {401, `{"error":"bad secret csecret ` + pan + `"}`, "", true},
-		"rate limited":   {429, `{}`, "", true},
-		"server error":   {503, `<html>` + pan + `</html>`, "", true},
-		"garbage":        {200, `not json ` + pan, "", true},
-		"no trace id":    {200, `{"success":true,"data":{"status":"VALID"}}`, "", true},
+		"invalid pan":   {200, `{"verification":"failed","message":"PAN is invalid"}`, Rejected, false},
+		"other verdict": {200, `{"verification":"pending","traceId":"t"}`, "", true},
+		"no verdict":    {200, `{"success":true,"data":{"status":"VALID"},"traceId":"t"}`, "", true},
+		"unprocessable": {422, `{"error":"invalid pan ` + pan + `"}`, Rejected, false},
+		"bad request":   {400, `{"error":"invalid pan ` + pan + `"}`, "", true},
+		"not found":     {404, `{}`, "", true},
+		"method":        {405, `{}`, "", true},
+		"media type":    {415, `{}`, "", true},
+		"unauthorised":  {401, `{"error":"bad secret csecret ` + pan + `"}`, "", true},
+		"rate limited":  {429, `{}`, "", true},
+		"server error":  {503, `<html>` + pan + `</html>`, "", true},
+		"garbage":       {200, `not json ` + pan, "", true},
+		"no trace id":   {200, `{"verification":"SUCCESS","data":{"full_name":"John Doe"}}`, "", true},
 	}
 	for name, c := range cases {
 		s := setuServer(t, c.status, c.body, nil)

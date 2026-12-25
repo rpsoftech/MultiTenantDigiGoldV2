@@ -2,8 +2,9 @@
 //
 // A customer sends a PAN once. The server holds it in memory for the provider call and never writes it to the
 // database, an event, an audit entry or a log: what is stored is a masked form (six X and the last four characters),
-// the provider's name and the provider's reference. A verified customer moves to the full KYC tier, which raises the
-// per-transaction limit (see pricing.CheckLimits). The customer is told the result by a notification event.
+// the provider's name and the provider's reference. The PAN holder's name that the provider answers with is compared
+// with the customer's profile name and dropped. A customer whose name matches moves to the full KYC tier, which raises
+// the per-transaction limit (see pricing.CheckLimits). The customer is told the result by a notification event.
 package kyc
 
 import (
@@ -34,6 +35,9 @@ type VerifyRequest struct {
 	// PAN is the full number. It lives in memory only; String, GoString and LogValue hide it so a stray log line or
 	// error message cannot print it.
 	PAN string
+	// CustomerName is the name on the customer's profile, for a provider that matches names itself. Setu takes none;
+	// Fake answers with it. String, GoString and LogValue hide it too.
+	CustomerName string
 }
 
 // String hides the number.
@@ -48,12 +52,27 @@ func (r VerifyRequest) LogValue() slog.Value { return slog.StringValue(r.String(
 // Result is the provider's answer. ProviderRef is the provider's own id for the check (required when verified).
 // FailureCode is a short machine code such as "invalid_pan", never free text. AadhaarLast4 is set only when the
 // provider learned it; the provider returns four digits, never the full number.
+//
+// HolderName is the name of the PAN holder. It is compared with the customer's name (NameMatches) and dropped: it is
+// never stored, returned or logged. A verified answer without it verifies nobody.
 type Result struct {
 	Verdict      Verdict
 	ProviderRef  string
 	AadhaarLast4 string
 	FailureCode  string
+	HolderName   string
 }
+
+// String hides the holder's name.
+func (r Result) String() string {
+	return "kyc.Result{verdict=" + string(r.Verdict) + ", ref=" + r.ProviderRef + ", code=" + r.FailureCode + ", holder=<hidden>}"
+}
+
+// GoString hides the holder's name for %#v.
+func (r Result) GoString() string { return r.String() }
+
+// LogValue hides the holder's name for slog.
+func (r Result) LogValue() slog.Value { return slog.StringValue(r.String()) }
 
 // Verifier checks a PAN with a KYC provider. A returned error means the provider could not be reached or answered
 // nonsense: that is no verdict on the customer. A refusal is a Rejected result, not an error. An error must never

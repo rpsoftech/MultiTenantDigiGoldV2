@@ -13,12 +13,19 @@ money, never reverses anything and never makes a request fail.
 | `velocity` | `velocity_withdrawal_requests` | more than `velocity.max_daily_withdrawal_requests` redemption requests in one IST day (the new request counts) | high | yes, `velocity.hold_withdrawals` |
 | `unusual_withdrawal` | `withdrawal_large` | one request above `withdrawal.gold_large_mg` / `silver_large_mg` | high | yes, `withdrawal.hold` |
 | `unusual_withdrawal` | `withdrawal_recent_buy` | a request for at least `withdrawal.recent_buy_percent` of the metal bought in the last `withdrawal.recent_buy_hours` | medium | yes, `withdrawal.hold` |
-| `duplicate_account` | `duplicate_kyc` | two customers of the same tenant have the same masked PAN and the same last four digits of Aadhaar | high | no |
+| `duplicate_account` | `duplicate_kyc` | two customers of the same tenant have the same masked PAN and either the same name or the same last four digits of Aadhaar | high | no |
 | `duplicate_account` | `duplicate_shared_contact` | one customer's phone or WhatsApp number is the other's phone or WhatsApp number | medium | no |
 | `duplicate_account` | `duplicate_shared_email` | the same e-mail address, ignoring case | medium | no |
 
 A count or amount exactly at its limit passes; only above it fires. Every rule has a version (`rule_version`) that goes
 up when its logic changes; a flag keeps the version that raised it.
+
+The full PAN is not kept and a hash of it is not allowed, so the masked PAN (which different people can share) counts
+only together with the name. Names are compared word by word, ignoring case, punctuation, spacing and order; they do not
+change after KYC ([kyc.md](kyc.md)). `duplicate_account` is at rule version 2 since this comparison. Two accounts of one
+person whose names are written differently (an initial, a middle name left out) pass KYC and are not matched by this
+reason. Which letters outside a to z count as part of a word depends on the locale of the database. A name that passed
+KYC matched the name on the PAN, which is in English letters.
 
 Rules are pure functions (`internal/fraud/rules.go`): facts and settings in, findings out, no clock and no database.
 The service gathers the facts, so every rule is tested at its boundaries with a fake clock.

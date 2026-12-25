@@ -12,19 +12,29 @@ import (
 
 const duplicatePairs = `-- name: DuplicatePairs :many
 SELECT n.uuid::text AS newer_uuid, o.uuid::text AS other_uuid, n.id AS newer_id, o.id AS other_id,
-       (n.kyc_pan_masked IS NOT NULL AND n.kyc_aadhaar_last4 IS NOT NULL
-        AND n.kyc_pan_masked = o.kyc_pan_masked AND n.kyc_aadhaar_last4 = o.kyc_aadhaar_last4)::boolean AS same_kyc,
+       k.same_kyc,
        (n.phone = o.phone
         OR (n.whatsapp IS NOT NULL AND n.whatsapp <> '' AND (n.whatsapp = o.phone OR n.whatsapp = o.whatsapp))
         OR (o.whatsapp IS NOT NULL AND o.whatsapp <> '' AND o.whatsapp = n.phone))::boolean AS same_contact,
        (n.email IS NOT NULL AND n.email <> '' AND lower(n.email) = lower(o.email))::boolean AS same_email
 FROM customers n
 JOIN customers o ON o.tenant_id = n.tenant_id AND o.id < n.id
+CROSS JOIN LATERAL (
+  SELECT (CASE WHEN n.kyc_pan_masked = o.kyc_pan_masked THEN
+      COALESCE(n.kyc_aadhaar_last4 = o.kyc_aadhaar_last4, false)
+      OR (
+        ARRAY(SELECT w FROM regexp_split_to_table(lower(regexp_replace(concat_ws(' ', n.first_name, n.last_name), '[''’‘ʼ` + "`" + `´]', '', 'g')), '[^[:alnum:]]+') AS w
+              WHERE w <> '' ORDER BY w)
+        = ARRAY(SELECT w FROM regexp_split_to_table(lower(regexp_replace(concat_ws(' ', o.first_name, o.last_name), '[''’‘ʼ` + "`" + `´]', '', 'g')), '[^[:alnum:]]+') AS w
+                WHERE w <> '' ORDER BY w)
+        AND concat_ws(' ', n.first_name, n.last_name) ~ '[[:alnum:]]'
+      )
+    ELSE false END)::boolean AS same_kyc
+) k
 WHERE n.tenant_id = $1
   AND (n.created_at >= $2 OR n.kyc_verified_at >= $2 OR o.kyc_verified_at >= $2)
   AND (n.id, o.id) > ($3::bigint, $4::bigint)
-  AND ((n.kyc_pan_masked IS NOT NULL AND n.kyc_aadhaar_last4 IS NOT NULL
-        AND n.kyc_pan_masked = o.kyc_pan_masked AND n.kyc_aadhaar_last4 = o.kyc_aadhaar_last4)
+  AND (k.same_kyc
     OR (n.phone = o.phone
         OR (n.whatsapp IS NOT NULL AND n.whatsapp <> '' AND (n.whatsapp = o.phone OR n.whatsapp = o.whatsapp))
         OR (o.whatsapp IS NOT NULL AND o.whatsapp <> '' AND o.whatsapp = n.phone))
@@ -56,9 +66,12 @@ type DuplicatePairsRow struct {
 // pair before the page. Customer accounts are separate per tenant: the join never leaves the tenant, and row-level
 // security repeats it. Only the kind of match leaves the query, never the matched value.
 //
-//	same_kyc      the masked PAN and the last four digits of Aadhaar are both present and equal
+//	same_kyc      the masked PAN is present and equal, and so are the words of the two names (case, punctuation,
+//	              spacing and order aside), or the last four digits of Aadhaar are
 //	same_contact  one customer's phone or WhatsApp number is the other's phone or WhatsApp number
 //	same_email    the e-mail addresses are equal, ignoring case
+//
+// The names are only taken apart for a pair whose masked PAN is already equal.
 func (q *Queries) DuplicatePairs(ctx context.Context, arg DuplicatePairsParams) ([]DuplicatePairsRow, error) {
 	rows, err := q.db.Query(ctx, duplicatePairs,
 		arg.TenantID,
