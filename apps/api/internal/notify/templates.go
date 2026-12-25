@@ -24,6 +24,10 @@ const (
 	KindKYCRejected          = "kyc.rejected"
 	KindSupportReply         = "support.reply"
 	KindSupportStatus        = "support.status"
+
+	// A redemption request the fraud check held: lifted, or closed because nobody decided in time.
+	KindWithdrawalReleased     = "withdrawal.released"
+	KindWithdrawalReviewClosed = "withdrawal.review_closed"
 )
 
 // Template is the fixed wording of one kind. Text holds {name} placeholders filled from the parameters.
@@ -103,6 +107,16 @@ var templates = map[string]Template{
 		Params:  []string{"shop", "subject", "status"},
 		Subject: "Your support request is {status}",
 		Text:    "{shop}: your support request \"{subject}\" is now {status}."},
+	KindWithdrawalReleased: {Name: "withdrawal_released",
+		Params:  []string{"shop", "metal", "quantity"},
+		Subject: "Your {metal} withdrawal is ready",
+		Text: "{shop}: the review of your request to withdraw {quantity} of {metal} is over. Use the new code we sent you " +
+			"at the counter before it expires."},
+	KindWithdrawalReviewClosed: {Name: "withdrawal_review_closed",
+		Params:  []string{"shop", "metal", "quantity"},
+		Subject: "Your {metal} withdrawal request is closed",
+		Text: "{shop}: your request to withdraw {quantity} of {metal} was closed because its review was not finished in time. " +
+			"The {metal} is back in your balance. You can ask again."},
 }
 
 // Kinds lists every kind that has a template.

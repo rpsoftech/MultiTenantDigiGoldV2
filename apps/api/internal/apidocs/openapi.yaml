@@ -1680,10 +1680,15 @@ paths:
       summary: Ask to redeem metal (customer)
       description: |
         The signed in customer asks to redeem metal at the shop counter. The response carries the six digit code once; it is
-        stored as a hash only and is also sent to the customer's phone. The customer shows the code at the counter.
+        stored as a hash only and is also sent to the customer's phone. The customer shows the code at the counter. A held
+        request is the exception, see below.
 
         Open requests hold metal: the quantity requested, plus all open requests, can never exceed the wallet balance. Nothing
         is debited until staff complete the request. A request and its code are valid for 30 minutes.
+
+        A request the fraud check holds answers with `on_hold: true` and no `otp`, and no code is sent. Its metal stays
+        reserved and `expires_at` is the review limit, 7 days. When the shop owner lifts the last hold the request gets
+        its code (sent to the customer's phone, never returned by the API), a fresh 30 minutes and its attempts back. A request nobody decides within 7 days is closed (`expired`), its metal is free and the customer is told.
       parameters:
         - name: Idempotency-Key
           in: header
@@ -1708,7 +1713,7 @@ paths:
               payout_type: cash
       responses:
         "201":
-          description: "Request created. Includes `otp`."
+          description: "Request created. Includes `otp`, unless `on_hold` is true."
           content:
             application/json:
               schema:
@@ -1841,7 +1846,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: "The request is closed (`not_open`)."
+          description: "The request is closed (`not_open`), or on hold for a fraud review (`on_hold`)."
           content:
             application/json:
               schema:
@@ -4934,8 +4939,10 @@ paths:
       operationId: resolveFraudFlag
       summary: Resolve a fraud flag with a note (owner)
       description: |
-        `dismissed` says it was a false alarm and releases a hold on the withdrawal request. `confirmed` says it is real: a hold
-        becomes a block and the request can only be rejected. Neither writes the ledger. A resolved flag cannot be resolved
+        `dismissed` says it was a false alarm and releases a hold on the withdrawal request; when no other flag holds it,
+        the request gets a new code and a fresh time limit and the customer is told. `confirmed` says it is real: a hold
+        becomes a block, the request can only be rejected, and its metal stays reserved no longer than the request's own
+        30 minutes from creation. Neither writes the ledger. A resolved flag cannot be resolved
         again. The decision (reason code, rule version, settings version, inputs, the owner) is recorded and audited.
       parameters:
         - $ref: "#/components/parameters/WebhookUuid"
@@ -8047,7 +8054,7 @@ components:
           type: string
     Withdrawal:
       type: object
-      required: [uuid, status, customer_uuid, metal, quantity_mg, payout_type, expires_at, created_at]
+      required: [uuid, status, customer_uuid, metal, quantity_mg, payout_type, expires_at, created_at, on_hold]
       properties:
         uuid:
           type: string
@@ -8097,9 +8104,12 @@ components:
           type: integer
           format: int64
           description: Wallet balance after the debit. Present on complete.
+        on_hold:
+          type: boolean
+          description: The shop is reviewing the request. It cannot be accepted or completed until that is over.
         otp:
           type: string
-          description: The code. Present only in the response that created the request.
+          description: The code. Present only in the response that created the request, and absent while `on_hold` is true.
     WithdrawalList:
       type: object
       required: [withdrawals]

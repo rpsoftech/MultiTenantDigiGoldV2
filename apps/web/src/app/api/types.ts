@@ -52,6 +52,8 @@ export interface Withdrawal {
   expires_at: string;
   created_at: string;
   completed_at?: string;
+  /** The shop is reviewing the request: it cannot be taken at the counter until that is over. */
+  on_hold?: boolean;
   otp?: string;
 }
 

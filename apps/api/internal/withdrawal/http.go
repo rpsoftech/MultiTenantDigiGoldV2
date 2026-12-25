@@ -55,6 +55,8 @@ type withdrawalJSON struct {
 	TransactionUUID string     `json:"transaction_uuid,omitempty"`
 	Note            string     `json:"note,omitempty"`
 	BalanceMg       *int64     `json:"balance_mg,omitempty"`
+	// OnHold means the shop is reviewing the request.
+	OnHold bool `json:"on_hold"`
 	// OTP is present only in the response that created the request.
 	OTP string `json:"otp,omitempty"`
 }
@@ -64,7 +66,7 @@ func toJSON(w Withdrawal) withdrawalJSON {
 		UUID: w.UUID, Status: w.Status, CustomerUUID: w.CustomerUUID, Metal: w.Metal, QuantityMg: w.QuantityMg,
 		PayoutType: w.PayoutType, ExpiresAt: w.ExpiresAt, CreatedAt: w.CreatedAt, AcceptedAt: w.AcceptedAt,
 		CompletedAt: w.CompletedAt, RatePaiseG: w.RatePaiseG, ValuePaise: w.ValuePaise, TransactionUUID: w.TransactionUUID,
-		Note: w.Note, BalanceMg: w.BalanceMg, OTP: w.OTP,
+		Note: w.Note, BalanceMg: w.BalanceMg, OnHold: w.OnHold, OTP: w.OTP,
 	}
 }
 
