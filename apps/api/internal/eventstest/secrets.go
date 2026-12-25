@@ -10,8 +10,8 @@ import (
 )
 
 var (
-	sixDigits  = regexp.MustCompile(`\b\d{6}\b`)
-	uuidText   = regexp.MustCompile(`[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}`)
+	sixDigits = regexp.MustCompile(`\b\d{6}\b`)
+	uuidText  = regexp.MustCompile(`[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}`)
 	// An amount in paise or a weight in mg is often six digits long. Only an integer under exactly these names is
 	// left out of the search for codes.
 	moneyOrWeight = regexp.MustCompile(`"(amount_paise|quantity_mg)"\s*:\s*\d+`)

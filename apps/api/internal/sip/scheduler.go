@@ -517,7 +517,7 @@ func (w *work) credit(ctx context.Context, q pricing.Quote, paymentID string) (s
 		out   string
 		ref   events.Ref
 		done  events.Ref // sip.executed
-		saved bool // this worker wrote the success: only then is there an event to publish
+		saved bool       // this worker wrote the success: only then is there an event to publish
 	)
 	err := s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		qq := sipdb.New(tx)
