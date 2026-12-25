@@ -18,6 +18,7 @@ const UNLINKED = [
   '', // the shop's public home page
   'login', // where a signed out customer is sent
   'admin/login', // where signed out staff are sent
+  'admin/customers/:uuid', // opened from the customer list and the transaction list
   'admin/forgot', // linked from the staff sign in
   'admin/reset', // opened from the emailed link
   'admin/preview', // demo builds only

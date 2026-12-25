@@ -93,8 +93,8 @@ func maskName(name string) string {
 //
 // It is a POST so that the number stays out of URLs and access logs.
 func registerCustomerSearch(r fiber.Router, s *Service) {
-	g := r.Group("/admin/customers", s.RequireAuth(), s.RequireRole(RoleOwner, RoleCounterStaff))
-	g.Post("/search", func(c fiber.Ctx) error {
+	// The roles are on the route, not on a group: a group would guard every other route under /admin/customers too.
+	r.Post("/admin/customers/search", s.RequireAuth(), s.RequireRole(RoleOwner, RoleCounterStaff), func(c fiber.Ctx) error {
 		var in struct {
 			Phone string `json:"phone"`
 		}

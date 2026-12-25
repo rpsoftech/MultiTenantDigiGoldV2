@@ -97,7 +97,8 @@ package (`<module>db`) is private to it.
 | `vendor` (`services/vendor`) | `vendor_*` | separate Go module, never imported by the API |
 
 Shared infrastructure that every module may use: `config`, `db`, `httpx`, `txhttp`, `sqlq`, `server` (HTTP assembly),
-`wiring` (builds the processes), `apidocs`, and the test helpers. `archtest` holds the boundary rules.
+`wiring` (builds the processes), `apidocs`,
+`paging` (cursors and date ranges of the shop's lists), and the test helpers. `archtest` holds the boundary rules.
 
 The authoritative table ownership is `archtest.TableOwner`. A migration that creates a table without an owner there
 fails the build.

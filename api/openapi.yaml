@@ -5305,6 +5305,97 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /v1/admin/transactions:
+    get:
+      tags: [Tenant admin]
+      operationId: listTransactions
+      summary: Movements, newest first (owner, accountant)
+      description: |
+        The same movements as the CSV export, in pages. Every filter is optional. A `customer` the shop does not have
+        gives an empty page.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: from
+          in: query
+          required: false
+          description: First IST day.
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          required: false
+          description: Last IST day, included.
+          schema: { type: string, format: date }
+        - name: type
+          in: query
+          required: false
+          description: Only this type.
+          schema: { type: string, enum: [buy_online, buy_counter, sip_buy, withdrawal, adjustment] }
+        - name: metal
+          in: query
+          required: false
+          description: Only this metal.
+          schema: { type: string, enum: [gold, silver] }
+        - name: customer
+          in: query
+          required: false
+          description: Only this customer.
+          schema: { type: string, format: uuid }
+        - name: cursor
+          in: query
+          required: false
+          description: "`next_cursor` of the page before. Opaque."
+          schema: { type: string }
+        - name: limit
+          in: query
+          required: false
+          description: Page size. More than 100 is read as 100.
+          schema: { type: integer, minimum: 1, default: 25 }
+      responses:
+        "200":
+          description: A page of movements.
+          headers:
+            Cache-Control: { schema: { type: string, enum: [no-store] } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [uuid, type, metal, quantity_mg, reversed, created_at, customer]
+                      properties:
+                        uuid: { type: string, format: uuid }
+                        type: { type: string, enum: [buy_online, buy_counter, sip_buy, withdrawal, adjustment] }
+                        metal: { type: string, enum: [gold, silver] }
+                        quantity_mg: { type: integer, format: int64 }
+                        amount_paise: { type: integer, format: int64, description: "Absent for a withdrawal, which is a weight." }
+                        rate_paise_g: { type: integer, format: int64, description: "Absent for a withdrawal." }
+                        payment_mode: { type: string }
+                        reversed: { type: boolean }
+                        created_at: { type: string, format: date-time }
+                        customer:
+                          type: object
+                          required: [uuid, name, phone_masked]
+                          properties:
+                            uuid: { type: string, format: uuid }
+                            name: { type: string }
+                            phone_masked: { type: string }
+                  next_cursor: { type: string, description: "Cursor of the next page. Absent on the last page." }
+              example: { items: [ { uuid: 3f2a1b0c-9d8e-4f7a-8b6c-5d4e3f2a1b0c, type: buy_counter, metal: gold, quantity_mg: 800, amount_paise: 600000, rate_paise_g: 750000, payment_mode: cash, reversed: false, created_at: "2026-04-03T12:00:00+05:30", customer: { uuid: 0b7f3c1e-5a2d-4a53-9d4e-2f6c8a1b9e10, name: Asha Shah, phone_masked: "******3210" } } ] }
+        "400":
+          description: "`bad_request` (a filter) or `bad_cursor`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
   /v1/admin/transactions/export:
     get:
       tags: [Tenant admin]
@@ -5498,6 +5589,336 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /v1/admin/customers/list:
+    post:
+      tags: [Tenant admin]
+      operationId: listCustomers
+      summary: The shop's customers, newest first (owner, accountant)
+      description: |
+        A read, sent as a POST so that a name or a number in a filter stays out of URLs and access logs. Every field is
+        optional and so is the body. Phone numbers are masked for every role; email and address are never listed.
+        `phone` is an exact number: it is audited and counts towards the same limit as the counter's search (30 in 15
+        minutes for each staff member).
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, maxLength: 100, description: "Part of the full name, any case." }
+                phone: { type: string, description: "The whole Indian mobile number, with or without +91." }
+                kyc_tier: { type: string, enum: [none, full] }
+                joined_from: { type: string, format: date, description: "First IST day of joining." }
+                joined_to: { type: string, format: date, description: "Last IST day of joining, included." }
+                cursor: { type: string, description: "`next_cursor` of the page before. Opaque." }
+                limit: { type: integer, minimum: 1, default: 25, description: "Page size. More than 100 is read as 100." }
+            example: { name: sha, kyc_tier: full, joined_from: "2026-04-01" }
+      responses:
+        "200":
+          description: A page of customers.
+          headers:
+            Cache-Control: { schema: { type: string, enum: [no-store] } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [uuid, name, phone_masked, kyc_tier, joined_at]
+                      properties:
+                        uuid: { type: string, format: uuid }
+                        name: { type: string, description: "Empty until the customer gave one." }
+                        phone_masked: { type: string }
+                        kyc_tier: { type: string, enum: [none, full] }
+                        joined_at: { type: string, format: date-time }
+                  next_cursor: { type: string, description: "Cursor of the next page. Absent on the last page." }
+              example: { items: [ { uuid: 0b7f3c1e-5a2d-4a53-9d4e-2f6c8a1b9e10, name: Asha Shah, phone_masked: "******3210", kyc_tier: full, joined_at: "2026-04-02T10:15:00+05:30" } ] }
+        "400":
+          description: "`bad_request` (a filter), `bad_cursor` or `invalid_phone`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          description: "`rate_limited`: too many phone lookups."
+          headers:
+            Retry-After: { schema: { type: integer } }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/admin/customers/{uuid}:
+    get:
+      tags: [Tenant admin]
+      operationId: getCustomer
+      summary: One customer (owner, accountant)
+      description: |
+        The phone number is masked for every role. Email and address are sent to the owner only.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: uuid
+          in: path
+          required: true
+          description: The customer's public id.
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: The customer.
+          headers:
+            Cache-Control: { schema: { type: string, enum: [no-store] } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [uuid, name, phone_masked, kyc_tier, joined_at]
+                properties:
+                  uuid: { type: string, format: uuid }
+                  name: { type: string }
+                  phone_masked: { type: string }
+                  kyc_tier: { type: string, enum: [none, full] }
+                  kyc_verified_at: { type: string, format: date-time }
+                  joined_at: { type: string, format: date-time }
+                  email: { type: string, description: "Owner only." }
+                  address: { type: string, description: "Owner only." }
+              example: { uuid: 0b7f3c1e-5a2d-4a53-9d4e-2f6c8a1b9e10, name: Asha Shah, phone_masked: "******3210", kyc_tier: full, joined_at: "2026-04-02T10:15:00+05:30" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "`customer_not_found`: the shop has no such customer."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/admin/customers/{uuid}/phone:
+    post:
+      tags: [Tenant admin]
+      operationId: revealCustomerPhone
+      summary: A customer's full phone number (owner)
+      description: |
+        Writes a `customer_phone_viewed` audit row in the same transaction: without the row, no number. A platform user
+        acting as the shop gets 403.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: uuid
+          in: path
+          required: true
+          description: The customer's public id.
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: The number.
+          headers:
+            Cache-Control: { schema: { type: string, enum: [no-store] } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [phone]
+                properties:
+                  phone: { type: string }
+              example: { phone: "9876543210" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "`customer_not_found`: the shop has no such customer."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/admin/customers/{uuid}/balances:
+    get:
+      tags: [Tenant admin]
+      operationId: getCustomerBalances
+      summary: A customer's gold and silver (owner, accountant)
+      description: |
+        Derived from the ledger, in milligrams.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: uuid
+          in: path
+          required: true
+          description: The customer's public id.
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: The balances.
+          headers:
+            Cache-Control: { schema: { type: string, enum: [no-store] } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [gold_mg, silver_mg]
+                properties:
+                  gold_mg: { type: integer, format: int64 }
+                  silver_mg: { type: integer, format: int64 }
+              example: { gold_mg: 1250, silver_mg: 0 }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "`customer_not_found`: the shop has no such customer."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/admin/customers/{uuid}/sips:
+    get:
+      tags: [Tenant admin]
+      operationId: listCustomerSips
+      summary: A customer's savings plans, newest first (owner, accountant)
+      description: |
+        In pages.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: uuid
+          in: path
+          required: true
+          description: The customer's public id.
+          schema: { type: string, format: uuid }
+        - name: cursor
+          in: query
+          required: false
+          description: "`next_cursor` of the page before. Opaque."
+          schema: { type: string }
+        - name: limit
+          in: query
+          required: false
+          description: Page size. More than 100 is read as 100.
+          schema: { type: integer, minimum: 1, default: 25 }
+      responses:
+        "200":
+          description: A page of plans.
+          headers:
+            Cache-Control: { schema: { type: string, enum: [no-store] } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [uuid, metal, amount_paise, frequency, run_time, status, failure_count, created_at]
+                      properties:
+                        uuid: { type: string, format: uuid }
+                        metal: { type: string, enum: [gold, silver] }
+                        amount_paise: { type: integer, format: int64 }
+                        frequency: { type: string, enum: [daily, weekly, monthly] }
+                        run_time: { type: string }
+                        day_of_week: { type: integer }
+                        day_of_month: { type: integer }
+                        status: { type: string, enum: [active, paused, cancelled] }
+                        failure_count: { type: integer }
+                        next_run_at: { type: string, format: date-time, description: "Active plans only." }
+                        created_at: { type: string, format: date-time }
+                  next_cursor: { type: string, description: "Cursor of the next page. Absent on the last page." }
+              example: { items: [ { uuid: 5c1b9a52-1f4e-4a7b-8c1d-7e2f3a4b5c6d, metal: gold, amount_paise: 100000, frequency: daily, run_time: "10:00", status: active, failure_count: 0, created_at: "2026-04-02T10:20:00+05:30" } ] }
+        "400":
+          description: "`bad_cursor`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "`customer_not_found`: the shop has no such customer."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/admin/customers/{uuid}/withdrawals:
+    get:
+      tags: [Tenant admin]
+      operationId: listCustomerWithdrawals
+      summary: A customer's withdrawal requests, newest first (owner, accountant)
+      description: |
+        In pages. A withdrawal is a weight: it has no value and no rate. Nothing about its code is sent.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: uuid
+          in: path
+          required: true
+          description: The customer's public id.
+          schema: { type: string, format: uuid }
+        - name: cursor
+          in: query
+          required: false
+          description: "`next_cursor` of the page before. Opaque."
+          schema: { type: string }
+        - name: limit
+          in: query
+          required: false
+          description: Page size. More than 100 is read as 100.
+          schema: { type: integer, minimum: 1, default: 25 }
+      responses:
+        "200":
+          description: A page of requests.
+          headers:
+            Cache-Control: { schema: { type: string, enum: [no-store] } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [uuid, status, metal, quantity_mg, payout_type, created_at]
+                      properties:
+                        uuid: { type: string, format: uuid }
+                        status: { type: string, enum: [requested, accepted, completed, rejected, expired], description: "An open request whose time ran out reads as expired." }
+                        metal: { type: string, enum: [gold, silver] }
+                        quantity_mg: { type: integer, format: int64 }
+                        payout_type: { type: string, enum: [cash, coin, ornament_rebate] }
+                        created_at: { type: string, format: date-time }
+                        completed_at: { type: string, format: date-time }
+                  next_cursor: { type: string, description: "Cursor of the next page. Absent on the last page." }
+              example: { items: [ { uuid: 9a8b7c6d-5e4f-4a3b-9c2d-1e0f9a8b7c6d, status: completed, metal: gold, quantity_mg: 500, payout_type: coin, created_at: "2026-04-10T11:00:00+05:30" } ] }
+        "400":
+          description: "`bad_cursor`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "`customer_not_found`: the shop has no such customer."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /v1/admin/customers/search:
     post:
       tags: [Counter]

@@ -107,9 +107,10 @@ test("every route registered by the server is in the spec", () => {
   // router, as r.
   for (const [module, file, variable, prefix] of [
     ["auth", "staffadmin_http.go", "g", "/v1/admin/staff"], ["ledger", "report_http.go", "r", "/v1"],
-    ["auth", "customersearch.go", "g", "/v1/admin/customers"],
+    ["auth", "customersearch.go", "r", "/v1"],
     ["counter", "walkin_http.go", "g", "/v1/counter/customers"],
     ["sip", "http.go", "r", "/v1"], ["withdrawal", "http.go", "r", "/v1"],
+    ["auth", "customerlist.go", "r", "/v1"], ["ledger", "shoplist.go", "r", "/v1"],
   ]) {
     const src4 = readFileSync(join(apiDir, "..", "apps", "api", "internal", module, file), "utf8");
     for (const m of src4.matchAll(new RegExp(`\\b${variable}\\.(Get|Post|Put|Patch|Delete)\\("([^"]*)"`, "g"))) {
