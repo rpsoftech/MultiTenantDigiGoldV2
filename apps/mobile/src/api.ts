@@ -53,6 +53,11 @@ export class Api {
     this.storeKey = `session:${options.tenantId}`;
   }
 
+  /** The full address of a path on the shop's host, for a link the phone opens by itself. */
+  url(path: string): string {
+    return `${this.options.apiOrigin}${path}`;
+  }
+
   async signedIn(): Promise<boolean> {
     return (await this.tokens()) !== null;
   }
@@ -134,7 +139,8 @@ export class Api {
         // Signing out while this ran must not bring the session back.
         if ((await this.tokens()) !== null) await this.keep(answer);
       } catch (error) {
-        if (error instanceof ApiError && error.status === 401) await this.forget();
+        // A renewed session that cannot be stored is over too: the old token must not be presented again.
+        if (error instanceof ApiError && (error.status === 401 || error.code === 'storage_failed')) await this.forget();
         else throw error;
       }
     })().finally(() => (this.refreshing = null));
@@ -157,7 +163,12 @@ export class Api {
     if (typeof a?.access_token !== 'string' || typeof a.refresh_token !== 'string') throw new ApiError(0, 'bad_answer');
     const subject = typeof a.subject?.uuid === 'string' ? a.subject.uuid : undefined;
     const value = JSON.stringify({ access: a.access_token, refresh: a.refresh_token, subject });
-    await this.options.store.set({ key: this.storeKey, value });
+    try {
+      await this.options.store.set({ key: this.storeKey, value });
+    } catch (error) {
+      console.error(error instanceof Error ? error.message : error);
+      throw new ApiError(0, 'storage_failed');
+    }
   }
 
   private async forget(): Promise<void> {
