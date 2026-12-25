@@ -51,7 +51,14 @@ func TestStaleRatesAreAlertedOncePerOutage(t *testing.T) {
 	if got := status(); got != `{"metals":["gold","silver"],"status":"stale"}` {
 		t.Fatalf("no rate at all: %s", got)
 	}
+	// Silver has a rate too, dated far enough ahead never to be the stale one: the rest is about gold.
 	send(0)
+	if got := status(); got != `{"metals":["silver"],"status":"stale"}` {
+		t.Fatalf("gold is fresh, silver never came: %s", got)
+	}
+	if err := store.Save(ctx, Rate{Silver, 90_000, c.Now().Add(time.Hour)}); err != nil {
+		t.Fatal(err)
+	}
 	c.Set(c.Now().Add(89 * time.Second))
 	hub.Maintain(ctx)
 	if got := status(); got != `{"status":"fresh"}` || alerts() != 0 {

@@ -18,7 +18,7 @@ the API recomputes every quote.
 |---|---|
 | `GET /healthz` | liveness |
 | `GET /readyz` | Redis reachable |
-| `GET /ratesz` | for the monitor: `{"status":"fresh"}`, or `{"status":"stale","metals":[...]}` when the market is open and a metal has no fresh rate (or no rate was ever received). 200 in both cases, 503 when Redis cannot be read. |
+| `GET /ratesz` | for the monitor: `{"status":"fresh"}`, or `{"status":"stale","metals":[...]}` when the market is open and a metal has no fresh rate, or never had one. 200 in both cases, 503 when Redis cannot be read. |
 | `POST /internal/rates` | vendor ingest. Needs `X-Internal-Token`. Body `{"metal":"gold","rate_paise_g":7500000,"as_of":"RFC3339"}`. Absent `as_of` means now. 202 accepted, 409 older than stored, 422 invalid. Absent when `RATES_INGEST_TOKEN` is empty. |
 | `/socket.io/` | Socket.IO |
 

@@ -54,8 +54,8 @@ type FeedRunner struct {
 	Feed    RateFeed
 	Service *Service
 	Log     *slog.Logger
-	// MinDelay and MaxDelay bound the pause before connecting again. It doubles while the feed stays silent. Zero
-	// means 1 and 30 seconds.
+	// MinDelay and MaxDelay bound the pause before connecting again. It doubles while the feed sends
+	// no usable rate. Zero means 1 and 30 seconds.
 	MinDelay, MaxDelay time.Duration
 }
 
@@ -97,13 +97,16 @@ func (r *FeedRunner) connect(ctx context.Context) (received bool, err error) {
 		received = got.Load()
 	}()
 	return false, r.Feed.Run(ctx, func(fr FeedRate) {
-		got.Store(true)
-		r.publish(ctx, fr)
+		if r.publish(ctx, fr) {
+			got.Store(true)
+		}
 	})
 }
 
-// publish stores and forwards one rate. A refused or failed rate is logged and the connection stays.
-func (r *FeedRunner) publish(ctx context.Context, fr FeedRate) {
+// publish stores and forwards one rate. A refused or failed rate is logged and the connection stays. usable is false for
+// a rate that makes no sense: a feed that sends nothing else is as broken as a silent one. An older rate, or one the
+// database did not take, says nothing against the feed.
+func (r *FeedRunner) publish(ctx context.Context, fr FeedRate) (usable bool) {
 	pctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	var asOf *time.Time
@@ -120,6 +123,7 @@ func (r *FeedRunner) publish(ctx context.Context, fr FeedRate) {
 	case fwdErr != nil:
 		r.Log.Warn("rate stored but not forwarded", "feed", r.Name, "metal", fr.Metal, "error", fwdErr)
 	}
+	return !errors.Is(err, ErrBadMetal) && !errors.Is(err, ErrBadRate) && !errors.Is(err, ErrBadTime)
 }
 
 // FakeFeed sends a made up price for each metal at an interval. For tests and for local and staging use only.

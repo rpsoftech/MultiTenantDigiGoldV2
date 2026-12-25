@@ -81,13 +81,15 @@ func (s *syncBuffer) delays(t *testing.T) (out []string) {
 func TestFeedRunnerReconnectsWithBackoffAndStops(t *testing.T) {
 	var calls atomic.Int32
 	blocked := make(chan struct{})
-	// Fails four times (one of them a panic), delivers a rate, fails again, then stays connected.
+	// Fails four times (one of them a panic), delivers a rate, delivers only a refused one, then stays connected.
 	feed := feedFunc(func(ctx context.Context, emit func(FeedRate)) error {
 		switch calls.Add(1) {
 		case 2:
 			panic("adapter bug")
 		case 5:
-			emit(FeedRate{Metal: "copper", RatePaiseG: 1}) // refused before the database, but the feed did answer
+			emit(FeedRate{Metal: Gold, RatePaiseG: 720_000})
+		case 6:
+			emit(FeedRate{Metal: "copper", RatePaiseG: 1}) // refused: no reason to connect again at once
 		case 7:
 			close(blocked)
 			<-ctx.Done()
@@ -96,7 +98,7 @@ func TestFeedRunnerReconnectsWithBackoffAndStops(t *testing.T) {
 		return errors.New("connection reset")
 	})
 	logs := &syncBuffer{}
-	r := &FeedRunner{Name: "test", Feed: feed, Service: &Service{}, Log: slog.New(slog.NewJSONHandler(logs, nil)),
+	r := &FeedRunner{Name: "test", Feed: feed, Service: newHarness(t).svc, Log: slog.New(slog.NewJSONHandler(logs, nil)),
 		MinDelay: 2 * time.Millisecond, MaxDelay: 8 * time.Millisecond}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})

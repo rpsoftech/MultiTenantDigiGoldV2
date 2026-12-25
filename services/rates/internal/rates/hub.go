@@ -284,29 +284,22 @@ func (h *Hub) Maintain(ctx context.Context) {
 }
 
 // StaleMetals lists the metals with no fresh rate while the market is open: the rule of rates:stale, read from the
-// store so the answer is right after a restart too. A store that has never held any rate counts as stale.
+// store so the answer is right after a restart too. A metal that has never had a rate counts as stale, also when the
+// other one is fresh.
 func (h *Hub) StaleMetals(ctx context.Context) ([]Metal, error) {
 	m := h.market(ctx)
 	if !m.Open {
 		return nil, nil
 	}
 	var stale []Metal
-	seen := false
 	for _, metal := range Metals {
 		r, ok, err := h.Store.Latest(ctx, metal)
 		if err != nil {
 			return nil, err
 		}
-		if !ok {
-			continue
-		}
-		seen = true
-		if h.stale(r, m) {
+		if !ok || h.stale(r, m) {
 			stale = append(stale, metal)
 		}
-	}
-	if !seen {
-		return Metals, nil
 	}
 	return stale, nil
 }
