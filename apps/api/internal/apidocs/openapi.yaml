@@ -7593,7 +7593,7 @@ components:
                       type: integer
                       minimum: 0
                       description: Its place among all sections of the page, shown and hidden, counted from 0.
-                    section: { type: object, description: One section, in the same form as in `sections`. }
+                    section: { type: object, description: "One section, in the same form as in `sections`." }
     PageConfigVersion:
       type: object
       required: [version, schema_version, live]
