@@ -20,7 +20,7 @@ test('vault', async ({ signedIn: page }) => {
 test('savings plan: start, pause, resume and cancel', async ({ signedIn: page }) => {
   await page.goto('/sip');
   await expect(page.getByRole('heading', { name: 'Savings plan' })).toBeVisible();
-  const amount = page.getByLabel('Amount in rupees per day');
+  const amount = page.getByLabel('Amount in rupees per debit');
   const start = page.getByRole('button', { name: 'Start SIP' });
   const plans = page.getByRole('listitem').filter({ hasText: '₹100.00' });
   await expect(start).toBeEnabled();
@@ -53,6 +53,26 @@ test('savings plan: start, pause, resume and cancel', async ({ signedIn: page })
   await expect(plans).toContainText('Cancelled');
   await expect(plans.getByRole('button')).toHaveCount(0);
   await checkScreen(page, 'sip: cancelled');
+});
+
+test('savings plan: a monthly plan shows its next debit', async ({ signedIn: page }) => {
+  await page.goto('/sip');
+  // An amount no other test uses, so this plan is found among the customer's cancelled ones.
+  const plans = page.getByRole('listitem').filter({ hasText: '₹130.00' }).filter({ hasText: 'Active' });
+  await page.getByLabel('Amount in rupees per debit').fill('130');
+  await expect(page.getByLabel('Day of the month')).toHaveCount(0);
+  await page.getByLabel('How often').selectOption('monthly');
+  await page.getByLabel('Day of the month').selectOption('15');
+  const first = (await page.locator('.cs-first-debit strong').textContent()).trim();
+  await checkScreen(page, 'sip: monthly form');
+
+  await page.getByRole('button', { name: 'Start SIP' }).click();
+  // The date the form promised is the one the server chose.
+  await expect(plans).toContainText(`Every month · on day 15 · Active · Next debit: ${first}`);
+  await checkScreen(page, 'sip: monthly plan');
+  await plans.getByRole('button', { name: 'Cancel plan' }).click();
+  await plans.getByRole('button', { name: 'Yes, cancel this plan' }).click();
+  await expect(plans).toHaveCount(0);
 });
 
 test('buy: a locked price from the server, which expires', async ({ signedIn: page }) => {

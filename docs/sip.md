@@ -6,6 +6,14 @@ A SIP buys a fixed amount of gold or silver on a schedule: daily, weekly (Monday
 Every schedule runs on India time and on weekdays only. A monthly SIP whose day is a Saturday or Sunday debits on the
 following Monday.
 
+## Choosing a plan
+
+The web SIP screen asks for the metal, the amount and how often: every weekday, a weekday of the week, or a day of the
+month (1 to 28). New plans from this screen debit at 10:00 India time, which the screen sends with the request. Before
+the customer confirms, it shows the first debit date. The api has no preview, so the screen works that date out by the
+rules above (`apps/web/src/app/core/sip-date.ts`; keep it equal to `NextRun` in `schedule.go`). A plan that exists shows
+the `next_run_at` of the api. Market holidays are not part of either date.
+
 ## Turning SIPs on
 
 SIPs are off until the platform has a payment provider for them, and the first release ships without them: only the fake

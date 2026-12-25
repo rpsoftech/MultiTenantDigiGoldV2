@@ -86,10 +86,19 @@ export interface PassbookEntry {
   transaction_uuid?: string;
 }
 
+export type SipFrequency = 'daily' | 'weekly' | 'monthly';
+
 export interface Sip {
   uuid: string;
   metal: Metal;
   amount_paise: number;
+  frequency: SipFrequency;
+  /** HH:MM, India time. */
+  run_time: string;
+  /** Weekly plans only, 1 is Monday. */
+  day_of_week?: number;
+  /** Monthly plans only. */
+  day_of_month?: number;
   status: 'active' | 'paused' | 'cancelled';
   next_run_at?: string;
 }
@@ -97,6 +106,12 @@ export interface Sip {
 export interface SipRequest {
   metal: Metal;
   amount_paise: number;
+  frequency: SipFrequency;
+  run_time: string;
+  /** Weekly only, 1 (Monday) to 5 (Friday). */
+  day_of_week?: number;
+  /** Monthly only, 1 to 28. */
+  day_of_month?: number;
 }
 
 /** Give the amount in paise; `displayed_rate_paise_g` is only checked against the server's own rate. */

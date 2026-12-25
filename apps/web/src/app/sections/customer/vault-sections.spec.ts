@@ -78,9 +78,9 @@ describe('passbook', () => {
 
 describe('sip', () => {
   it('lists plans and creates one in paise with an idempotency key', async () => {
-    const createSip = vi.fn().mockResolvedValue({ uuid: 's2', metal: 'silver', amount_paise: 10000, status: 'active' });
+    const createSip = vi.fn().mockResolvedValue({ uuid: 's2', metal: 'silver', amount_paise: 10000, frequency: 'daily', run_time: '10:00', status: 'active' });
     const { f, seen } = make(SipSectionComponent, sipSec, {
-      sips: async () => [{ uuid: 's1', metal: 'gold', amount_paise: 50000, status: 'paused' }],
+      sips: async () => [{ uuid: 's1', metal: 'gold', amount_paise: 50000, frequency: 'daily', run_time: '10:00', status: 'paused' }],
       createSip,
     });
     const el = await settle(f);
@@ -91,7 +91,7 @@ describe('sip', () => {
     input.dispatchEvent(new Event('input'));
     el.querySelector('form')!.dispatchEvent(new Event('submit'));
     await settle(f);
-    expect(createSip.mock.calls[0][0]).toEqual({ metal: 'silver', amount_paise: 10000 });
+    expect(createSip.mock.calls[0][0]).toEqual({ metal: 'silver', amount_paise: 10000, frequency: 'daily', run_time: '10:00' });
     expect(createSip.mock.calls[0][1]).toMatch(/^[0-9a-f-]{36}$/);
     expect(el.querySelectorAll('.cs-list li').length).toBe(2);
     expectAllTranslated(el, seen);
@@ -162,7 +162,7 @@ describe('sip review fixes', () => {
 });
 
 describe('sip changes', () => {
-  const plan = { uuid: 's1', metal: 'gold', amount_paise: 50000, status: 'active' };
+  const plan = { uuid: 's1', metal: 'gold', amount_paise: 50000, frequency: 'daily', run_time: '10:00', status: 'active' };
   const press = async (el: HTMLElement, f: Parameters<typeof settle>[0], label: string) => {
     [...el.querySelectorAll<HTMLButtonElement>('.cs-list button')].find((b) => b.textContent?.includes(label))!.click();
     await settle(f);
@@ -193,6 +193,96 @@ describe('sip changes', () => {
     await press(el, f, 'sip.pause');
     expect(el.textContent).toContain('⟦error.network⟧');
     expect(el.textContent).toContain('⟦sip.status.active⟧');
+  });
+});
+
+describe('sip schedule', () => {
+  const choose = async (el: HTMLElement, f: Parameters<typeof settle>[0], id: string, value: string) => {
+    const s = el.querySelector<HTMLSelectElement>(id)!;
+    s.value = value;
+    s.dispatchEvent(new Event('change'));
+    await settle(f);
+  };
+  const start = async (el: HTMLElement, f: Parameters<typeof settle>[0]) => {
+    const i = el.querySelector<HTMLInputElement>('#sip-amount')!;
+    i.value = '100';
+    i.dispatchEvent(new Event('input'));
+    el.querySelector('form')!.dispatchEvent(new Event('submit'));
+    await settle(f);
+  };
+  const open = async (createSip = vi.fn().mockReturnValue(new Promise(() => {}))) => {
+    const made = make(SipSectionComponent, sipSec, { sips: async () => [], createSip });
+    return { ...made, el: await settle(made.f), createSip };
+  };
+
+  it('shows a day field only when the frequency needs one', async () => {
+    const { f, el, seen } = await open();
+    const shown = () => [!!el.querySelector('#sip-weekday'), !!el.querySelector('#sip-day')];
+    expect(shown()).toEqual([false, false]);
+    await choose(el, f, '#sip-frequency', 'weekly');
+    expect(shown()).toEqual([true, false]);
+    expect(el.querySelectorAll('#sip-weekday option').length).toBe(5);
+    await choose(el, f, '#sip-frequency', 'monthly');
+    expect(shown()).toEqual([false, true]);
+    expect(el.querySelectorAll('#sip-day option').length).toBe(28);
+    expectAllTranslated(el, seen);
+  });
+
+  it('a weekly plan sends its weekday and no day of the month', async () => {
+    const { f, el, createSip } = await open();
+    await choose(el, f, '#sip-frequency', 'monthly');
+    await choose(el, f, '#sip-day', '20');
+    await choose(el, f, '#sip-frequency', 'weekly');
+    await choose(el, f, '#sip-weekday', '4');
+    await start(el, f);
+    expect(createSip.mock.calls[0][0]).toStrictEqual({ metal: 'silver', amount_paise: 10000, frequency: 'weekly', run_time: '10:00', day_of_week: 4 });
+  });
+
+  it('a monthly plan sends its day of the month and no weekday', async () => {
+    const { f, el, createSip } = await open();
+    await choose(el, f, '#sip-frequency', 'monthly');
+    await choose(el, f, '#sip-day', '28');
+    await start(el, f);
+    expect(createSip.mock.calls[0][0]).toStrictEqual({ metal: 'silver', amount_paise: 10000, frequency: 'monthly', run_time: '10:00', day_of_month: 28 });
+  });
+
+  it('shows the first debit and its time before the customer confirms', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-25T12:00:00+05:30'));
+    const { f, el } = await open();
+    const first = () => el.querySelector('.cs-first-debit')!.textContent!;
+    expect(first()).toMatch(/Mon, 28 Dec,? 2026, 10:00/);
+    await choose(el, f, '#sip-frequency', 'monthly');
+    await choose(el, f, '#sip-day', '15');
+    expect(first()).toMatch(/Fri, 15 Jan,? 2027, 10:00/);
+    vi.restoreAllMocks();
+  });
+
+  it('a changed schedule is a new request with a new key', async () => {
+    const createSip = vi.fn().mockRejectedValue(new ApiError(0, 'network'));
+    const { f, el } = await open(createSip);
+    await start(el, f);
+    await choose(el, f, '#sip-frequency', 'weekly');
+    el.querySelector('form')!.dispatchEvent(new Event('submit'));
+    await settle(f);
+    expect(createSip.mock.calls[1][1]).not.toBe(createSip.mock.calls[0][1]);
+  });
+
+  it('lists frequency, day and next debit', async () => {
+    const base = { metal: 'gold', amount_paise: 50000, run_time: '10:00', status: 'active' };
+    const { f, seen } = make(SipSectionComponent, sipSec, {
+      sips: async () => [
+        { ...base, uuid: 'w', frequency: 'weekly', day_of_week: 3, next_run_at: '2026-12-30T04:30:00Z' },
+        { ...base, uuid: 'm', frequency: 'monthly', day_of_month: 5, next_run_at: '2027-01-05T04:30:00Z' },
+      ],
+    });
+    const [weekly, monthly] = [...(await settle(f)).querySelectorAll('.cs-list li')].map((li) => li.textContent!);
+    expect(weekly).toContain('⟦sip.frequency.weekly⟧');
+    expect(weekly).toContain('⟦sip.weekday.3⟧');
+    expect(weekly).toMatch(/30 Dec,? 2026, 10:00/);
+    expect(monthly).toContain('⟦sip.frequency.monthly⟧');
+    expect(monthly).toContain('⟦sip.onDay⟧ 5');
+    expect(monthly).toMatch(/5 Jan,? 2027, 10:00/);
+    expectAllTranslated(f.nativeElement, seen);
   });
 });
 
