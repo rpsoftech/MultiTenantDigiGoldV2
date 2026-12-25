@@ -71,3 +71,8 @@ are untouched. The ids stay opaque to clients; do not rely on their order or tim
 
 - Policy `uuid_lookup` on `tenants` opens the one row whose uuid equals `app.lookup_uuid`, for the mobile app's page
   config route, which has no domain to resolve. Like `domain_lookup`, it is set for that single query only.
+
+## Domain verification (0047)
+
+- A domain resolves to its tenant only when `tenant_domains.verified_at` is set. 0047 sets it on every domain that
+  existed and makes `now()` the default. Only the platform route that adds a domain writes NULL.

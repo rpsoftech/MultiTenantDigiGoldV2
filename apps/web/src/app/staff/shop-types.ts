@@ -107,3 +107,26 @@ export interface Reversal {
   quantity_mg: number;
   balance_mg: number;
 }
+
+/** A sale's metal that the vendor has not sold to the shop yet. */
+export interface VendorOrder {
+  uuid: string;
+  transaction_uuid: string;
+  metal: Metal;
+  quantity_mg: number;
+  status: 'pending' | 'confirmed' | 'failed';
+  attempts: number;
+  error_code?: string;
+  created_at: string;
+}
+
+export interface VendorCounts {
+  waiting: number;
+  failed: number;
+}
+
+export interface VendorOrderPage {
+  items: VendorOrder[];
+  counts: VendorCounts;
+  next_cursor?: string;
+}

@@ -18,7 +18,10 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/ledger"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenancy"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenantconfig"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/testutil"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/vendorbuy"
@@ -118,7 +121,10 @@ func newVendorWorld(t *testing.T) *vendorWorld {
 	e := New(t)
 	w := &vendorWorld{e: e, v: newFakeVendor(t), log: &bytes.Buffer{}, secret: "vendor-secret-a"}
 	w.svc = &vendorbuy.Service{DB: e.DB.App, Creds: e.ProviderConfigs, BaseURL: w.v.srv.URL, Now: e.Clock.Now,
-		Log: slog.New(slog.NewTextHandler(w.log, nil)), Backoff: func(int) time.Duration { return time.Minute }}
+		Log: slog.New(slog.NewTextHandler(w.log, nil)), Backoff: func(int) time.Duration { return time.Minute },
+		Owners: auth.Owners{}, Bus: e.Events.Bus}
+	vendorbuy.FailedMailer{DB: e.DB.App, Owners: auth.Owners{}, Shops: tenancy.PGStore{Pool: e.DB.App},
+		Providers: []notify.Provider{e.Notify}, Log: Quiet}.Register(e.Events.Consumer)
 	w.staff = e.Staff(t, e.A, "v@a.test", "counter_staff")
 	w.cust = e.Customer(t, e.A, "9876530001")
 	return w

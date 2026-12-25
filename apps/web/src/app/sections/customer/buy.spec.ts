@@ -1,3 +1,4 @@
+import { PLATFORM_ID } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { BuySection } from '@digigold/config-schema';
 import { ApiClient } from '../../api/api-client';
@@ -383,5 +384,91 @@ describe('BuySectionComponent review fixes', () => {
     expect(createQuote).toHaveBeenCalledTimes(1);
     release(quote);
     await first;
+  });
+});
+
+describe('BuySectionComponent moving price', () => {
+  beforeEach(() => {
+    t = 0;
+    vi.useFakeTimers();
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const priced = (final_rate_paise_g: number) => [{ metal: 'gold', available: true, final_rate_paise_g }];
+  const pass = async (f: any, ms: number) => {
+    await vi.advanceTimersByTimeAsync(ms);
+    await settle(f);
+  };
+  const rateLine = (f: any) => (f.nativeElement as HTMLElement).querySelector('.cs-rate')?.textContent ?? '';
+
+  it('the price changes while the screen is open, and typing is not disturbed', async () => {
+    const rates = vi.fn().mockResolvedValueOnce(openRates).mockResolvedValue(priced(744444));
+    const { f } = setup({ api: { rates } });
+    await settle(f);
+    await type(f, '#buy-amount', '12');
+    const input = (f.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#buy-amount')!;
+    await pass(f, 10_000);
+    expect(rateLine(f)).toContain('₹7,444.44');
+    expect((f.nativeElement as HTMLElement).querySelector('#buy-amount')).toBe(input);
+    expect(input.value).toBe('12');
+  });
+
+  it('a locked price does not move with the live one', async () => {
+    const rates = vi.fn().mockResolvedValueOnce(openRates).mockResolvedValue(priced(744444));
+    const { f } = await quoted({ api: { rates } });
+    await pass(f, 10_000);
+    const locked = (f.nativeElement as HTMLElement).querySelector('dl')!.textContent!;
+    expect(locked).toContain('₹7,333.33');
+    expect(locked).not.toContain('₹7,444.44');
+  });
+
+  it('after a lost connection the price is marked old, then recovers', async () => {
+    const rates = vi.fn().mockResolvedValueOnce(openRates).mockRejectedValueOnce(new ApiError(0, 'network')).mockResolvedValue(priced(744444));
+    const { f, seen } = setup({ api: { rates } });
+    await settle(f);
+    await pass(f, 10_000);
+    expect(rateLine(f)).toContain('⟦buy.oldRate⟧');
+    expect(rateLine(f)).not.toContain('⟦buy.liveRate⟧');
+    expect(text(f)).toContain('⟦buy.oldRateNote⟧');
+    expectAllTranslated(f.nativeElement, seen);
+    await pass(f, 20_000);
+    expect(rateLine(f)).toContain('⟦buy.liveRate⟧');
+    expect(rateLine(f)).toContain('₹7,444.44');
+    expect(text(f)).not.toContain('⟦buy.oldRateNote⟧');
+  });
+
+  it('a first load that fails says why and clears when a price arrives', async () => {
+    const rates = vi.fn().mockRejectedValueOnce(new ApiError(0, 'network')).mockResolvedValue(openRates);
+    const { f } = setup({ api: { rates } });
+    await settle(f);
+    expect(text(f)).toContain('⟦error.network⟧');
+    await pass(f, 20_000);
+    expect(text(f)).not.toContain('⟦error.network⟧');
+    expect(rateLine(f)).toContain('₹7,333.33');
+  });
+
+  it('a market that closes takes the price off the screen', async () => {
+    const rates = vi.fn().mockResolvedValueOnce(openRates).mockResolvedValue([{ metal: 'gold', available: false, reason: 'market_closed' }]);
+    const { f } = setup({ api: { rates } });
+    await settle(f);
+    await pass(f, 10_000);
+    expect(rateLine(f)).toBe('');
+    expect(text(f)).toContain('⟦error.marketClosed⟧');
+  });
+
+  it('stops asking once the screen is gone', async () => {
+    const { f, api } = setup();
+    await settle(f);
+    f.destroy();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(api.rates).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks nothing during server rendering', async () => {
+    TestBed.overrideProvider(PLATFORM_ID, { useValue: 'server' });
+    const { f, api } = setup();
+    await settle(f);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(api.rates).not.toHaveBeenCalled();
   });
 });

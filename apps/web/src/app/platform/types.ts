@@ -40,7 +40,16 @@ export interface TenantRecord {
   export_until?: string;
   platform_default: boolean;
   domains: string[];
+  /** Only in answers about one tenant. */
+  domain_records?: TenantDomain[];
   created_at: string;
+}
+
+export interface TenantDomain {
+  domain: string;
+  primary: boolean;
+  /** Null until the domain is verified: until then it serves nothing. */
+  verified_at: string | null;
 }
 
 export interface Onboarding {
@@ -62,6 +71,12 @@ export interface PageVersion {
   live: boolean;
   published_at?: string;
   config?: unknown;
+}
+
+export interface TermsVersion {
+  version: string;
+  body_url: string;
+  published_at: string;
 }
 
 export interface Page<T> {

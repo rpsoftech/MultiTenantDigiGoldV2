@@ -19,7 +19,7 @@ test('balance and passbook with entries', async ({ page }) => {
 
 test('savings plan with a plan', async ({ page }) => {
   await page.goto('/sip');
-  await page.getByLabel('Amount in rupees per day').fill('100');
+  await page.getByLabel('Amount in rupees per debit').fill('100');
   await page.getByRole('button', { name: 'Start SIP' }).click();
   await expect(page.getByRole('listitem').filter({ hasText: 'Active' })).toContainText('₹100.00');
   await checkScreen(page, 'demo sip');

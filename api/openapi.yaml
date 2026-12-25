@@ -60,6 +60,8 @@ tags:
     description: Sign in of platform users (`support`, `god`). Not tenant scoped. Two factor is mandatory.
   - name: Platform accounts
     description: The platform's own staff. God users only.
+  - name: Platform terms
+    description: The terms customers of every shop accept before KYC. God users only; a published version never changes.
   - name: Platform tenants
     description: Onboarding, status and plans of tenants.
   - name: Platform appearance
@@ -1319,7 +1321,7 @@ paths:
       summary: May a certificate be issued for a domain
       description: |
         Called by the edge proxy before it issues an on-demand certificate. It answers 200 when the
-        domain belongs to a tenant and 404 when it does not. A suspended or lapsed tenant keeps its
+        domain is a verified domain of a tenant and 404 when it is not. A suspended or lapsed tenant keeps its
         certificate, so the tenant status is not checked.
 
         The route exists only when the server has `TLS_ASK_TOKEN` set. The caller sends the same
@@ -1680,10 +1682,15 @@ paths:
       summary: Ask to redeem metal (customer)
       description: |
         The signed in customer asks to redeem metal at the shop counter. The response carries the six digit code once; it is
-        stored as a hash only and is also sent to the customer's phone. The customer shows the code at the counter.
+        stored as a hash only and is also sent to the customer's phone. The customer shows the code at the counter. A held
+        request is the exception, see below.
 
         Open requests hold metal: the quantity requested, plus all open requests, can never exceed the wallet balance. Nothing
         is debited until staff complete the request. A request and its code are valid for 30 minutes.
+
+        A request the fraud check holds answers with `on_hold: true` and no `otp`, and no code is sent. Its metal stays
+        reserved and `expires_at` is the review limit, 7 days. When the shop owner lifts the last hold the request gets
+        its code (sent to the customer's phone, never returned by the API), a fresh 30 minutes and its attempts back. A request nobody decides within 7 days is closed (`expired`), its metal is free and the customer is told.
       parameters:
         - name: Idempotency-Key
           in: header
@@ -1708,7 +1715,7 @@ paths:
               payout_type: cash
       responses:
         "201":
-          description: "Request created. Includes `otp`."
+          description: "Request created. Includes `otp`, unless `on_hold` is true."
           content:
             application/json:
               schema:
@@ -1841,7 +1848,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: "The request is closed (`not_open`)."
+          description: "The request is closed (`not_open`), or on hold for a fraud review (`on_hold`)."
           content:
             application/json:
               schema:
@@ -2328,6 +2335,106 @@ paths:
                 $ref: "#/components/schemas/Error"
         "409":
           description: "`no_failed_refund`: nothing to retry."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/admin/vendor-orders:
+    get:
+      tags: [Tenant admin]
+      operationId: listVendorOrders
+      summary: Vendor orders that are waiting or failed (owner, accountant)
+      description: |
+        The sales whose metal is not bought from the vendor yet, newest first, with the number of all of them. Until an
+        order is bought the shop carries the rate risk of the sale. An order names the sale, never the customer.
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - name: cursor
+          in: query
+          description: The `next_cursor` of the previous page. Pass it back unchanged.
+          schema:
+            type: string
+            format: uuid
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: A page of orders.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorOrderList"
+        "400":
+          description: The limit or the cursor is not valid.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/admin/vendor-orders/{uuid}/retry:
+    post:
+      tags: [Tenant admin]
+      operationId: retryVendorOrder
+      summary: Send a failed vendor order again (owner)
+      description: |
+        Puts a `failed` order back in the queue; the worker sends it. The key towards the vendor is built from the sale
+        and does not change, so the vendor cannot fill the order twice. The vendor prices it at its rate when it fills
+        it, as for any late order; the price of the customer's sale does not change. Two retries at once send one order:
+        the second answers `vendor_order_not_failed`. A repeat with the Idempotency-Key of the last retry starts nothing
+        and answers the order as it is. Only that last key is remembered: a key from an earlier retry, sent after another
+        one, is taken as new.
+      parameters:
+        - name: uuid
+          in: path
+          required: true
+          description: The uuid of the order, from the list.
+          schema:
+            type: string
+            format: uuid
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: 8 to 100 visible characters.
+          schema:
+            type: string
+            minLength: 8
+            maxLength: 100
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The order.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorOrder"
+        "400":
+          description: No Idempotency-Key.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: No such order in this shop.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "`vendor_order_not_failed`: the order is waiting or bought."
           content:
             application/json:
               schema:
@@ -2865,7 +2972,7 @@ paths:
       tags: [KYC]
       operationId: getKycTerms
       summary: Terms version to accept
-      description: The newest published terms. The customer accepts this version when starting a verification.
+      description: The newest published terms. The customer accepts this version when starting a verification; an older one is refused.
       security:
         - bearerAuth: []
       responses:
@@ -4853,8 +4960,10 @@ paths:
       operationId: resolveFraudFlag
       summary: Resolve a fraud flag with a note (owner)
       description: |
-        `dismissed` says it was a false alarm and releases a hold on the withdrawal request. `confirmed` says it is real: a hold
-        becomes a block and the request can only be rejected. Neither writes the ledger. A resolved flag cannot be resolved
+        `dismissed` says it was a false alarm and releases a hold on the withdrawal request; when no other flag holds it,
+        the request gets a new code and a fresh time limit and the customer is told. `confirmed` says it is real: a hold
+        becomes a block, the request can only be rejected, and its metal stays reserved no longer than the request's own
+        30 minutes from creation. Neither writes the ledger. A resolved flag cannot be resolved
         again. The decision (reason code, rule version, settings version, inputs, the owner) is recorded and audited.
       parameters:
         - $ref: "#/components/parameters/WebhookUuid"
@@ -5418,13 +5527,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                required: [uuid, name_masked, phone_masked, kyc_tier]
-                properties:
-                  uuid: { type: string, format: uuid }
-                  name_masked: { type: string, description: "First letter of each word of the name. Empty when no name was given." }
-                  phone_masked: { type: string }
-                  kyc_tier: { type: string, enum: [none, full] }
+                $ref: "#/components/schemas/CustomerMatch"
               example: { uuid: 0b7f3c1e-5a2d-4a53-9d4e-2f6c8a1b9e10, name_masked: "A*** S***", phone_masked: "******3210", kyc_tier: none }
         "400":
           description: "`bad_request` or `invalid_phone`."
@@ -5446,6 +5549,178 @@ paths:
           description: "`rate_limited`. Retry-After says when to try again."
           headers:
             Retry-After: { schema: { type: integer }, description: Seconds until another search is allowed. }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/counter/customers:
+    post:
+      tags: [Counter]
+      operationId: addWalkInCustomer
+      summary: Add a walk-in customer, step one (owner, counter staff)
+      description: |
+        Takes the phone number and the name of a customer at the counter. The number is first looked up like a customer
+        search: it counts towards the same limit of 30 in 15 minutes per staff member and writes the same audit entry.
+        A number that already has an account answers 200 with that customer; nothing about the account changes and no
+        code is sent. A new number gets a six digit code and answers 202: the account is created only when the code is
+        entered, on the confirm route. The code cannot be used to sign in or for anything else.
+
+        Codes are also limited to 100 in 15 minutes per shop, and per number as sign in codes are (5 in 15 minutes,
+        at least 30 seconds apart, counted together with them).
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone, first_name]
+              properties:
+                phone: { type: string, description: "Indian mobile number, with or without +91." }
+                first_name: { type: string, maxLength: 100 }
+                last_name: { type: string, maxLength: 100 }
+            example: { phone: "9876543210", first_name: Asha, last_name: Patil }
+      responses:
+        "200":
+          description: The number has an account. The customer, masked.
+          headers:
+            Cache-Control: { schema: { type: string, enum: [no-store] } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, customer]
+                properties:
+                  status: { type: string, enum: [existing] }
+                  customer:
+                    $ref: "#/components/schemas/CustomerMatch"
+              example: { status: existing, customer: { uuid: 0b7f3c1e-5a2d-4a53-9d4e-2f6c8a1b9e10, name_masked: "A*** P***", phone_masked: "******3210", kyc_tier: none } }
+        "202":
+          description: A code was sent to the number. No account exists yet.
+          headers:
+            Cache-Control: { schema: { type: string, enum: [no-store] } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, request_uuid, expires_at]
+                properties:
+                  status: { type: string, enum: [code_sent] }
+                  request_uuid: { type: string, format: uuid }
+                  expires_at: { type: string, format: date-time }
+              example: { status: code_sent, request_uuid: 5f0a9c52-9a43-4f55-8f53-0b7d3c1a2e11, expires_at: "2026-12-25T10:05:00Z" }
+        "400":
+          description: "`bad_body`, `invalid_phone`, or `bad_request` for a missing or too long name."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`forbidden` (accountant or customer), `tenant_lapsed` or `tenant_suspended`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: "`rate_limited`. Retry-After says when to try again."
+          headers:
+            Retry-After: { schema: { type: integer }, description: Seconds until another try is allowed. }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          description: "`otp_send_failed`. The code could not be queued and nothing was saved."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/counter/customers/{uuid}/confirm:
+    post:
+      tags: [Counter]
+      operationId: confirmWalkInCustomer
+      summary: Add a walk-in customer, step two (owner, counter staff)
+      description: |
+        Staff enter the code the customer reads out. The right code creates the account; signing in later with the same
+        number opens it. A number that got an account after step one answers 200 with that account, unchanged. A code
+        works once and lasts 5 minutes; five wrong codes lock the request. A wrong or unused code leaves no account.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: uuid
+          in: path
+          required: true
+          description: The `request_uuid` of step one.
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [otp]
+              properties:
+                otp: { type: string }
+            example: { otp: "123456" }
+      responses:
+        "201":
+          description: The account was created.
+          headers:
+            Cache-Control: { schema: { type: string, enum: [no-store] } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, customer]
+                properties:
+                  status: { type: string, enum: [added] }
+                  customer:
+                    $ref: "#/components/schemas/CustomerMatch"
+              example: { status: added, customer: { uuid: 0b7f3c1e-5a2d-4a53-9d4e-2f6c8a1b9e10, name_masked: "A*** P***", phone_masked: "******3210", kyc_tier: none } }
+        "200":
+          description: The number already had an account.
+          headers:
+            Cache-Control: { schema: { type: string, enum: [no-store] } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, customer]
+                properties:
+                  status: { type: string, enum: [existing] }
+                  customer:
+                    $ref: "#/components/schemas/CustomerMatch"
+        "400":
+          description: "`bad_body`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`forbidden` (accountant or customer), `tenant_lapsed` or `tenant_suspended`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "410":
+          description: "`otp_expired`: expired, already used, or not a request of this shop."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: "`invalid_otp`: wrong code."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: "`otp_locked`: too many wrong codes."
           content:
             application/json:
               schema:
@@ -5721,6 +5996,43 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "429": { description: "Too many attempts (`rate_limited`). `Retry-After` says how long to wait.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "503": { description: "The server has no master keys to check the second factor (`two_factor_unavailable`). Sign in fails closed.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /platform/v1/terms:
+    get:
+      tags: [Platform terms]
+      operationId: listPlatformTerms
+      summary: List published KYC terms (god)
+      security:
+        - platformAuth: []
+      responses:
+        "200": { description: "Every version, the current one first.", content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/PlatformTerms" } } } } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [Platform terms]
+      operationId: publishPlatformTerms
+      summary: Publish a KYC terms version (god)
+      description: |
+        God users only, after a fresh `/platform/v1/auth/reverify` (else 403 `reverify_required`).
+        The version becomes current for every shop at once. It cannot be edited or deleted. Consents to earlier
+        versions stay; a new verification must accept the current one. The publish is audited.
+      security:
+        - platformAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version, body_url]
+              properties:
+                version: { type: string, maxLength: 50, pattern: "^[A-Za-z0-9.-]+$" }
+                body_url: { type: string, format: uri, maxLength: 500, description: "An https link to the text." }
+      responses:
+        "201": { description: "Published.", content: { application/json: { schema: { $ref: "#/components/schemas/PlatformTerms" } } } }
+        "400": { description: "The body or a value is invalid (`bad_body`, `bad_request`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { description: "`terms_exists`: the version is already published.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /platform/v1/admins:
     get:
       tags: [Platform accounts]
@@ -5817,7 +6129,7 @@ paths:
         "400": { description: "The body or a value is invalid (`bad_body`, `bad_request`, `weak_password`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
-        "409": { description: "`domain_taken` or `platform_account`.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "`domain_taken`, `platform_account` or `platform_domain` (a name shops point their domains at).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /platform/v1/tenants/{tenant}:
     get:
       tags: [Platform tenants]
@@ -5901,6 +6213,118 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { description: "No such thing (`not_found`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /platform/v1/tenants/{tenant}/name:
+    put:
+      tags: [Platform tenants]
+      operationId: renamePlatformTenant
+      summary: Change the shop name (god)
+      description: |
+        God users only, after a fresh `/platform/v1/auth/reverify`. Audited.
+        The shop shows the new name on the next request. Invoices keep the legal name of the invoice settings.
+      security:
+        - platformAuth: []
+      parameters:
+        - { $ref: "#/components/parameters/PlatformTenant" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [name], properties: { name: { type: string, minLength: 1, maxLength: 100 } } }
+            example: { name: Example Jewellers }
+      responses:
+        "200": { description: "The tenant as it is now.", content: { application/json: { schema: { $ref: "#/components/schemas/PlatformTenantRecord" } } } }
+        "400": { description: "The body or a value is invalid (`bad_body`, `bad_request`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { description: "Not a god user (`forbidden`), or the authenticator code is not fresh (`reverify_required`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { description: "No such tenant, or the tenant has no such domain (`not_found`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /platform/v1/tenants/{tenant}/domains:
+    post:
+      tags: [Platform tenants]
+      operationId: addTenantDomain
+      summary: Add a domain (god)
+      description: |
+        God users only, after a fresh `/platform/v1/auth/reverify`. Audited.
+        The name is stored in lower case without a port. It must be a host name of at least two labels, with an
+        international name in its punycode form: no URL, path, wildcard or IP address. It is stored as not verified:
+        it does not open the shop and gets no certificate until it is verified. A repeat changes nothing and answers 200.
+      security:
+        - platformAuth: []
+      parameters:
+        - { $ref: "#/components/parameters/PlatformTenant" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [domain], properties: { domain: { type: string } } }
+            example: { domain: shop.example.com }
+      responses:
+        "200": { description: "The tenant had it already.", content: { application/json: { schema: { $ref: "#/components/schemas/PlatformTenantRecord" } } } }
+        "201": { description: "Added, not verified.", content: { application/json: { schema: { $ref: "#/components/schemas/PlatformTenantRecord" } } } }
+        "400": { description: "The body or a value is invalid (`bad_body`, `bad_request`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { description: "Not a god user (`forbidden`), or the authenticator code is not fresh (`reverify_required`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { description: "No such tenant, or the tenant has no such domain (`not_found`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "Another tenant has it (`domain_taken`), or it is the platform's own (`platform_domain`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /platform/v1/tenants/{tenant}/domains/{domain}/verify:
+    post:
+      tags: [Platform tenants]
+      operationId: verifyTenantDomain
+      summary: Check that a domain points here and verify it (god)
+      description: |
+        God users only, after a fresh `/platform/v1/auth/reverify`. Audited.
+        The domain is looked up in DNS. Every address it has must be one of the platform (`DOMAIN_TARGETS`, else
+        `PLATFORM_DOMAIN`). A verified domain opens the shop and may get a certificate. Verifying it again answers 200.
+      security:
+        - platformAuth: []
+      parameters:
+        - { $ref: "#/components/parameters/PlatformTenant" }
+        - { name: domain, in: path, required: true, schema: { type: string }, description: A domain of this tenant. }
+      responses:
+        "200": { description: "Verified.", content: { application/json: { schema: { $ref: "#/components/schemas/PlatformTenantRecord" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { description: "Not a god user (`forbidden`), or the authenticator code is not fresh (`reverify_required`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { description: "No such tenant, or the tenant has no such domain (`not_found`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "The domain has no address here yet (`domain_not_pointing`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { description: "The lookup failed (`dns_unavailable`) or no target is configured (`verification_unavailable`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /platform/v1/tenants/{tenant}/domains/{domain}/primary:
+    put:
+      tags: [Platform tenants]
+      operationId: setPrimaryTenantDomain
+      summary: Make a verified domain the primary one (god)
+      description: |
+        God users only, after a fresh `/platform/v1/auth/reverify`. Audited.
+        Links sent to the shop's people, such as password reset links, use the primary domain.
+      security:
+        - platformAuth: []
+      parameters:
+        - { $ref: "#/components/parameters/PlatformTenant" }
+        - { name: domain, in: path, required: true, schema: { type: string }, description: A domain of this tenant. }
+      responses:
+        "200": { description: "The tenant as it is now.", content: { application/json: { schema: { $ref: "#/components/schemas/PlatformTenantRecord" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { description: "Not a god user (`forbidden`), or the authenticator code is not fresh (`reverify_required`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { description: "No such tenant, or the tenant has no such domain (`not_found`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "The domain is not verified (`domain_not_verified`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /platform/v1/tenants/{tenant}/domains/{domain}:
+    delete:
+      tags: [Platform tenants]
+      operationId: removeTenantDomain
+      summary: Remove a domain (god)
+      description: |
+        God users only, after a fresh `/platform/v1/auth/reverify`. Audited.
+        The domain stops opening the shop at once. The last domain and the primary one cannot be removed: make
+        another one primary first.
+      security:
+        - platformAuth: []
+      parameters:
+        - { $ref: "#/components/parameters/PlatformTenant" }
+        - { name: domain, in: path, required: true, schema: { type: string }, description: A domain of this tenant. }
+      responses:
+        "200": { description: "The tenant as it is now.", content: { application/json: { schema: { $ref: "#/components/schemas/PlatformTenantRecord" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { description: "Not a god user (`forbidden`), or the authenticator code is not fresh (`reverify_required`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { description: "No such tenant, or the tenant has no such domain (`not_found`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "It is the only domain (`last_domain`) or the primary one (`primary_domain`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /platform/v1/tenants/{tenant}/impersonations:
     post:
       tags: [Platform impersonation]
@@ -6315,6 +6739,15 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
   schemas:
+    CustomerMatch:
+      type: object
+      description: What staff see of a customer they looked up or added.
+      required: [uuid, name_masked, phone_masked, kyc_tier]
+      properties:
+        uuid: { type: string, format: uuid }
+        name_masked: { type: string, description: "First letter of each word of the name. Empty when no name was given." }
+        phone_masked: { type: string }
+        kyc_tier: { type: string, enum: [none, full] }
     Reversal:
       type: object
       required: [transaction_uuid, entry_uuid, metal, quantity_mg, balance_mg]
@@ -6470,6 +6903,13 @@ components:
         role: { type: string, enum: [support, god] }
         session: { type: string, format: uuid }
         reverified: { type: boolean, description: The authenticator code was entered again in the last 5 minutes. }
+    PlatformTerms:
+      type: object
+      required: [version, body_url, published_at]
+      properties:
+        version: { type: string }
+        body_url: { type: string, format: uri }
+        published_at: { type: string, format: date-time }
     PlatformAccount:
       type: object
       required: [uuid, email, role, active, two_factor, created_at]
@@ -6492,7 +6932,18 @@ components:
         platform_default: { type: boolean }
         domains:
           type: array
+          description: The primary one first. It includes domains that are not verified.
           items: { type: string }
+        domain_records:
+          type: array
+          description: The state of each domain. Only in answers about one tenant, not in the list.
+          items:
+            type: object
+            required: [domain, primary, verified_at]
+            properties:
+              domain: { type: string }
+              primary: { type: boolean }
+              verified_at: { type: string, format: date-time, nullable: true, description: Null until the domain is verified. }
         created_at: { type: string, format: date-time }
     ImpersonationGrant:
       type: object
@@ -7125,6 +7576,59 @@ components:
         reason:
           type: string
           description: Why a captured payment is refunded (`amount_mismatch`, `price lock expired`, `duplicate payment`).
+    VendorOrder:
+      type: object
+      description: The metal of one sale that the shop buys from the vendor.
+      required: [uuid, transaction_uuid, metal, quantity_mg, status, attempts, created_at]
+      properties:
+        uuid:
+          type: string
+          format: uuid
+        transaction_uuid:
+          type: string
+          format: uuid
+          description: The sale.
+        metal:
+          type: string
+          enum: [gold, silver]
+        quantity_mg:
+          type: integer
+          format: int64
+        status:
+          type: string
+          enum: [pending, confirmed, failed]
+          description: "`pending` waits and is sent again by itself, `failed` only when the owner asks. A list holds no `confirmed` order."
+        attempts:
+          type: integer
+          description: How often it was sent or tried.
+        error_code:
+          type: string
+          enum: [vendor_refused, platform_not_set, no_credential, credential_refused, no_rate, vendor_unreachable, vendor_error]
+          description: Why the last try did not buy. Absent before the first try and after a retry.
+        created_at:
+          type: string
+          format: date-time
+          description: When the sale was made.
+    VendorOrderList:
+      type: object
+      required: [items, counts]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/VendorOrder"
+        counts:
+          type: object
+          description: All the shop's orders not bought yet, not only this page.
+          required: [waiting, failed]
+          properties:
+            waiting:
+              type: integer
+            failed:
+              type: integer
+        next_cursor:
+          type: string
+          format: uuid
     Purchase:
       type: object
       required: [uuid, state, metal, price_mode, amount_paise, quantity_mg, rate_paise_g, lock_expires_at, created_at, provider, payments]
@@ -7575,6 +8079,7 @@ components:
       type: object
       description: |
         Pages made of typed sections with design variants. The rules are in `packages/config-schema`. At most 64 KiB.
+        A hidden section is kept in a page's `hidden` list, not in `sections`, and is checked by the same rules.
       required: [schemaVersion, theme, pages]
       properties:
         schemaVersion: { type: integer, enum: [1] }
@@ -7601,6 +8106,17 @@ components:
                     type: { type: string, enum: [header, hero, footer, balance, passbook, buy, sip, withdrawal] }
                     variant: { type: string }
                     props: { type: object }
+              hidden:
+                type: array
+                items:
+                  type: object
+                  required: [at, section]
+                  properties:
+                    at:
+                      type: integer
+                      minimum: 0
+                      description: Its place among all sections of the page, shown and hidden, counted from 0.
+                    section: { type: object, description: "One section, in the same form as in `sections`." }
     PageConfigVersion:
       type: object
       required: [version, schema_version, live]
@@ -7778,7 +8294,7 @@ components:
           type: string
     Withdrawal:
       type: object
-      required: [uuid, status, customer_uuid, metal, quantity_mg, payout_type, expires_at, created_at]
+      required: [uuid, status, customer_uuid, metal, quantity_mg, payout_type, expires_at, created_at, on_hold]
       properties:
         uuid:
           type: string
@@ -7828,9 +8344,12 @@ components:
           type: integer
           format: int64
           description: Wallet balance after the debit. Present on complete.
+        on_hold:
+          type: boolean
+          description: The shop is reviewing the request. It cannot be accepted or completed until that is over.
         otp:
           type: string
-          description: The code. Present only in the response that created the request.
+          description: The code. Present only in the response that created the request, and absent while `on_hold` is true.
     WithdrawalList:
       type: object
       required: [withdrawals]

@@ -5,7 +5,7 @@ Platform users run the service. Their routes are under `/platform/v1`, are not t
 
 Plain test screens are under `/platform` on any host that serves the web app (normally `PLATFORM_DOMAIN`):
 `/platform/login`, `/platform` (tenants and onboarding), `/platform/tenants/{tenant}` (status, plan, default tenant,
-impersonation) with `/appearance` and `/providers` under it, `/platform/tickets` and `/platform/admins`. The
+impersonation) with `/appearance` and `/providers` under it, `/platform/tickets`, `/platform/terms` and `/platform/admins`. The
 impersonation token is shown once and kept in memory only; a reload forgets it, and it then runs out by itself. No
 screen takes that token yet: use it in api calls on the shop's domain.
 
@@ -14,7 +14,7 @@ screen takes that token yet: use it in api calls on the shop's domain.
 | Role | May |
 | --- | --- |
 | `support` | see tenants, change a tenant's appearance (page config), work support tickets raised to the platform |
-| `god` | all of that, plus onboard tenants, set status and plan, manage provider settings and platform accounts, and impersonate |
+| `god` | all of that, plus onboard tenants, set status and plan, change shop names and domains, manage provider settings and platform accounts, publish [KYC terms](kyc.md#terms), and impersonate |
 
 Platform accounts are for platform staff only, never shop owners. An email that any shop uses cannot become a platform
 account, and a platform email cannot be added as shop staff.
@@ -59,7 +59,34 @@ It cannot leave behind access that outlives it. These answer 403 while impersona
 - changing the shop's fraud limits
 - setting provider credentials on the shop's routes (a `god` user does that on the platform routes, `/platform/v1/tenants/{tenant}/provider-configs`)
 
-Reading, revoking a key or provider credentials and removing a webhook stay possible.
+Reading, revoking a key or provider credentials and removing a webhook stay possible. So does the owner's daily work,
+such as reversing a wrong credit and sending a failed vendor order again. The audit row names the platform user.
+
+## Shop name and domains
+
+On the tenant screen, or `PUT .../name` and `.../domains` under `/platform/v1/tenants/{tenant}`. God users only, after
+`/platform/v1/auth/reverify`: a domain decides where password reset links go.
+
+To move a shop to a new domain:
+
+1. Add it. It is stored as not verified: it does not open the shop and gets no certificate. A domain that another shop
+   has, verified or not, is refused, and so are the platform's own names.
+2. Point its DNS at the platform (a CNAME to the platform's host name, or the same A and AAAA records).
+3. Verify it. Every address the name has must be one of `DOMAIN_TARGETS` (default: `PLATFORM_DOMAIN`, see
+   [deployment.md](deployment.md#tenant-domains)). One address elsewhere, an old AAAA record for example, refuses it.
+4. Make it primary. Password reset links use the primary domain from then on.
+5. Remove the old one, if it should stop working. The primary domain and the last one cannot be removed.
+
+Before removing a domain, move what was set up on it: payment gateway and message provider callback addresses, systems
+that call `/integration/v1` there, and mobile app builds that use it as their api address. A removed domain can be added
+to another shop. Sessions belong to a tenant, not to a domain, so none carries over.
+
+The domain given at onboarding (`create-tenant` or `POST /platform/v1/tenants`) is verified without a lookup. A change
+works at once in every api process: the cached tenant is dropped after it. The web server remembers for up to a minute
+that a host it rendered is known (its api calls on a removed domain fail at once).
+
+Renaming changes what the shop's pages and messages show. Invoices use the legal name of the invoice settings, and
+issued invoices never change.
 
 ## Audit
 
@@ -67,6 +94,9 @@ Rows are in `audit_logs` of the tenant, with the platform user as `actor_id`:
 
 | Action | When |
 | --- | --- |
+| `tenant_renamed` | the old and new name |
+| `tenant_domain_added`, `tenant_domain_verified`, `tenant_domain_removed` | the domain |
+| `tenant_primary_domain_changed` | the old and new primary domain |
 | `impersonation_start` | with the reason and expiry |
 | `impersonation_request` | method and path of every request, written before it runs |
 | actions of the request | stamped `god_impersonation` with the platform user by a database trigger |

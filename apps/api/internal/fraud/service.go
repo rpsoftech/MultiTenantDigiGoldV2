@@ -64,9 +64,24 @@ type Publisher interface {
 	Publish(ctx context.Context, refs ...events.Ref) error
 }
 
+// Requests is the owner of the redemption requests a flag can hold. withdrawal.Service implements it. Without one a
+// decision changes the flag only.
+type Requests interface {
+	// PrepareRelease readies the release of a held request before the decision's transaction. apply runs in it once the
+	// flag is dismissed, finish after it, always, and says whether it committed.
+	PrepareRelease(ctx context.Context, requestUUID string) (apply func(context.Context, pgx.Tx) error, finish func(context.Context, bool), err error)
+	// Block runs in the transaction that confirmed a flag. It returns the events to publish after the commit.
+	Block(ctx context.Context, tx pgx.Tx, requestUUID string) ([]events.Ref, error)
+	// CloseUnreviewed closes those of the undecided requests that waited too long. It returns the events to publish
+	// after the commit.
+	CloseUnreviewed(ctx context.Context, tx pgx.Tx, requestUUIDs []string) ([]events.Ref, error)
+}
+
 // Service runs the checks and the review.
 type Service struct {
 	Pool *db.Pool
+	// Requests is told what a person decided about a held request, and closes the ones nobody decided.
+	Requests Requests
 	// Bus publishes saved events after the commit. A failure costs nothing: the recovery job republishes them.
 	Bus Publisher
 	Log *slog.Logger
@@ -285,6 +300,42 @@ func (s *Service) OnHold(ctx context.Context, tx pgx.Tx, requestUUID string) (bo
 	return held, nil
 }
 
+// Undecided reports whether the request still waits for a decision: a flag holds it and none was confirmed.
+func (s *Service) Undecided(ctx context.Context, tx pgx.Tx, requestUUID string) (bool, error) {
+	tenantID, ok := db.TenantID(ctx)
+	if !ok {
+		return false, db.ErrNoTenant
+	}
+	ids, err := frauddb.New(tx).UndecidedSubjects(ctx, frauddb.UndecidedSubjectsParams{TenantID: tenantID, SubjectUuid: requestUUID})
+	if err != nil {
+		return false, fmt.Errorf("fraud: undecided check: %w", err)
+	}
+	return len(ids) > 0, nil
+}
+
+// closeUnreviewed closes the tenant's held requests that nobody decided in time (withdrawal.ReviewLimit). The flag
+// stays open for the review; only the request is closed.
+func (s *Service) closeUnreviewed(ctx context.Context, tenantID int64) error {
+	if s.Requests == nil {
+		return nil
+	}
+	var refs []events.Ref
+	err := s.Pool.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		refs = nil
+		ids, err := frauddb.New(tx).UndecidedSubjects(ctx, frauddb.UndecidedSubjectsParams{TenantID: tenantID})
+		if err != nil || len(ids) == 0 {
+			return err
+		}
+		refs, err = s.Requests.CloseUnreviewed(ctx, tx, ids)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	s.Publish(ctx, refs...)
+	return nil
+}
+
 // HeldAmong tells which of the redemption requests a flag holds or blocks, in one read.
 func (s *Service) HeldAmong(ctx context.Context, tx pgx.Tx, requestUUIDs []string) (map[string]bool, error) {
 	tenantID, ok := db.TenantID(ctx)
@@ -309,7 +360,8 @@ type ScanResult struct {
 }
 
 // Scan runs the checks that need no request, once, for every active tenant: velocity of customers that moved money
-// today and duplicate accounts among customers that joined or were verified inside the lookback. A tenant that fails is
+// today and duplicate accounts among customers that joined or were verified inside the lookback. It also closes held
+// requests that nobody decided in time. A tenant that fails is
 // logged and skipped. Running it again over the same facts raises nothing new.
 func (s *Service) Scan(ctx context.Context) (ScanResult, error) {
 	ctx = db.WithActor(ctx, db.Actor{Kind: db.ActorSystem, Ref: "fraud.scan"})
@@ -328,6 +380,9 @@ func (s *Service) Scan(ctx context.Context) (ScanResult, error) {
 	}
 	var res ScanResult
 	for _, id := range ids {
+		if err := s.closeUnreviewed(db.WithTenantID(ctx, id), id); err != nil {
+			s.log().ErrorContext(ctx, "closing unreviewed held requests failed for a tenant", "tenant", id, "error", err)
+		}
 		n, err := s.scanTenant(db.WithTenantID(ctx, id), id)
 		if err != nil {
 			s.log().ErrorContext(ctx, "fraud scan failed for a tenant, skipped", "tenant", id, "error", err)
@@ -627,8 +682,9 @@ type Actor struct {
 }
 
 // Resolve closes an open flag with a note. "dismissed" says it was a false alarm and releases a hold, so staff can go
-// on with the request. "confirmed" says it is real: a hold becomes a block and the request cannot be accepted or
-// completed, only rejected. Neither touches the ledger. A resolved flag cannot be resolved again.
+// on with the request; when it was the last hold, the request gets a new code and a fresh time limit. "confirmed" says
+// it is real: a hold becomes a block and the request cannot be accepted or completed, only rejected. Neither touches
+// the ledger. A resolved flag cannot be resolved again.
 func (s *Service) Resolve(ctx context.Context, a Actor, flagUUID, resolution, note string) (Flag, error) {
 	tenantID, ok := db.TenantID(ctx)
 	if !ok {
@@ -648,12 +704,31 @@ func (s *Service) Resolve(ctx context.Context, a Actor, flagUUID, resolution, no
 	case a.StaffID <= 0:
 		return Flag{}, fmt.Errorf("%w: a staff member is required", ErrBadInput)
 	}
+	release := func(context.Context, pgx.Tx) error { return nil }
+	committed := false
+	if resolution == StatusDismissed && s.Requests != nil {
+		// What a flag holds never changes while it is open, so reading it before the transaction is safe.
+		flag, err := s.Get(ctx, flagUUID)
+		if err != nil {
+			return Flag{}, err
+		}
+		if flag.Status == StatusOpen && flag.Hold == HoldHeld && flag.SubjectUUID != "" {
+			apply, finish, err := s.Requests.PrepareRelease(ctx, flag.SubjectUUID)
+			if err != nil {
+				return Flag{}, fmt.Errorf("fraud: resolve: %w", err)
+			}
+			release = apply
+			defer func() { finish(ctx, committed) }()
+		}
+	}
 	now := s.now()
 	var (
 		ref     events.Ref
+		notices []events.Ref
 		already bool
 	)
 	err := s.Pool.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		notices, already = nil, false // a retried transaction starts again
 		q := frauddb.New(tx)
 		f, err := q.LockFlag(ctx, frauddb.LockFlagParams{TenantID: tenantID, Uuid: flagUUID})
 		if err != nil {
@@ -684,6 +759,16 @@ func (s *Service) Resolve(ctx context.Context, a Actor, flagUUID, resolution, no
 			Detail: map[string]any{"flag": flagUUID, "rule": f.Rule, "reason_code": f.ReasonCode, "hold": hold}}); err != nil {
 			return err
 		}
+		switch {
+		case hold == HoldReleased:
+			if err := release(ctx, tx); err != nil {
+				return err
+			}
+		case hold == HoldBlocked && s.Requests != nil:
+			if notices, err = s.Requests.Block(ctx, tx, f.SubjectUuid); err != nil {
+				return err
+			}
+		}
 		ref, err = events.SaveV(ctx, tx, tenantID, EventResolved, EventVersion, ResolvedPayload{FlagUUID: flagUUID, Rule: f.Rule,
 			ReasonCode: f.ReasonCode, Resolution: resolution, Hold: hold, SubjectUUID: f.SubjectUuid, ResolvedAt: now})
 		return err
@@ -697,7 +782,8 @@ func (s *Service) Resolve(ctx context.Context, a Actor, flagUUID, resolution, no
 	if already {
 		return Flag{}, ErrAlreadyResolved
 	}
-	s.Publish(ctx, ref)
+	committed = true
+	s.Publish(ctx, append(notices, ref)...)
 	return s.Get(ctx, flagUUID)
 }
 

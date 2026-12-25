@@ -8,6 +8,7 @@
 //     after the call or two workers give one vendor order.
 //   - A sale is never given up on. Anything that can pass (network, stale rate, missing or wrong credential) is
 //     retried with a growing wait and raises an alert. Only a refusal of the request itself marks the order failed.
+//     The shop's owners are told, and an owner can send it again with the same key (staff.go).
 package vendorbuy
 
 import (
@@ -38,6 +39,10 @@ type Service struct {
 	Creds   Credentials // nil means no shop has a credential: orders wait
 	BaseURL string
 	Log     *slog.Logger
+	// Owners finds who is told when an order fails. Nil means nobody is.
+	Owners Owners
+	// Bus publishes those messages after the commit. Nil leaves them to the event recovery job.
+	Bus *events.Bus
 
 	HTTP *http.Client     // nil means a client that follows no redirect
 	Now  func() time.Time // nil means time.Now
@@ -194,6 +199,7 @@ func (s *Service) send(ctx context.Context, tenantID int64, uuid string, res *Ti
 	action := ""
 	// The delay is audited once. The mark is written with the audit row, so a lost write is made up on a later try.
 	auditDelay := o.Attempts >= alertAfter && !o.DelayAudited
+	var refs []events.Ref
 	err = s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		q := vendorbuydb.New(tx)
 		var n int64
@@ -207,14 +213,19 @@ func (s *Service) send(ctx context.Context, tenantID int64, uuid string, res *Ti
 		case errors.Is(callErr, errRejected):
 			action = "vendor_order_failed"
 			detail["error"] = clip(callErr.Error())
-			n, err = q.MarkFailed(ctx, vendorbuydb.MarkFailedParams{LastError: clip(callErr.Error()), Now: now, ID: o.ID, TenantID: tenantID})
+			n, err = q.MarkFailed(ctx, vendorbuydb.MarkFailedParams{LastError: clip(callErr.Error()),
+				LastErrorCode: errorCode(callErr), Now: now, ID: o.ID, TenantID: tenantID})
+			if err == nil && n > 0 {
+				// Saved with the change, so each time an order fails it is told once.
+				refs, err = s.tellOwners(ctx, tx, tenantID, o.Uuid)
+			}
 		default:
 			if auditDelay {
 				action = "vendor_order_delayed"
 				detail["error"] = clip(callErr.Error())
 			}
 			n, err = q.MarkRetry(ctx, vendorbuydb.MarkRetryParams{NextAttemptAt: now.Add(s.backoff(int(o.Attempts))),
-				LastError: clip(callErr.Error()), AuditDelay: auditDelay, Now: now, ID: o.ID, TenantID: tenantID})
+				LastError: clip(callErr.Error()), LastErrorCode: errorCode(callErr), AuditDelay: auditDelay, Now: now, ID: o.ID, TenantID: tenantID})
 		}
 		if err != nil || n == 0 || action == "" {
 			if n == 0 {
@@ -228,6 +239,9 @@ func (s *Service) send(ctx context.Context, tenantID int64, uuid string, res *Ti
 	if err != nil {
 		// The lease runs out, the order is claimed again and the same key returns the same vendor order.
 		return fmt.Errorf("record: %w", err)
+	}
+	if s.Bus != nil && len(refs) > 0 {
+		_ = s.Bus.Publish(ctx, refs...) // a failure is logged by the bus and the recovery job picks the event up
 	}
 
 	log := s.Log.With("order", o.Uuid, "transaction", o.TransactionUuid, "tenant", tenantID, "attempts", o.Attempts)
@@ -251,14 +265,14 @@ func (s *Service) send(ctx context.Context, tenantID int64, uuid string, res *Ti
 // call resolves the shop's credential and places the order. It holds no transaction.
 func (s *Service) call(ctx context.Context, o vendorbuydb.ClaimOrderRow) (vendorOrder, error) {
 	if s.BaseURL == "" {
-		return vendorOrder{}, errors.New("vendorbuy: VENDOR_API_URL is not set")
+		return vendorOrder{}, fmt.Errorf("%w: VENDOR_API_URL is not set", errPlatformNotSet)
 	}
 	if s.Creds == nil {
-		return vendorOrder{}, errors.New("vendorbuy: SECRETS_KEYS is not set, so there are no vendor credentials")
+		return vendorOrder{}, fmt.Errorf("%w: SECRETS_KEYS is not set, so there are no vendor credentials", errNoCredential)
 	}
 	r, err := s.Creds.Resolve(ctx, tenantconfig.KindVendor)
 	if err != nil {
-		return vendorOrder{}, fmt.Errorf("vendorbuy: vendor credential: %w", err)
+		return vendorOrder{}, fmt.Errorf("%w: %w", errNoCredential, err)
 	}
 	return s.placeOrder(ctx, r.Creds["key_id"], r.Creds["secret"], "sale:"+o.TransactionUuid,
 		orderRequest{Metal: string(o.Metal), QuantityMg: o.QuantityMg, Reference: o.TransactionUuid})

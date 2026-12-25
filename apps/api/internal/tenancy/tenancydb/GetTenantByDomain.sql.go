@@ -13,7 +13,7 @@ import (
 const getTenantByDomain = `-- name: GetTenantByDomain :one
 SELECT t.id, t.uuid::text AS uuid, t.name, t.status::text AS status, t.export_until
 FROM tenant_domains d JOIN tenants t ON t.id = d.tenant_id
-WHERE d.domain = $1
+WHERE d.domain = $1 AND d.verified_at IS NOT NULL
 `
 
 type GetTenantByDomainRow struct {
@@ -24,6 +24,7 @@ type GetTenantByDomainRow struct {
 	ExportUntil *time.Time
 }
 
+// Only a verified domain opens a shop: one that was added and not yet checked resolves to nothing.
 func (q *Queries) GetTenantByDomain(ctx context.Context, domain string) (GetTenantByDomainRow, error) {
 	row := q.db.QueryRow(ctx, getTenantByDomain, domain)
 	var i GetTenantByDomainRow

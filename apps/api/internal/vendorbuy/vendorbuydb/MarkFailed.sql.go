@@ -12,20 +12,23 @@ import (
 
 const markFailed = `-- name: MarkFailed :execrows
 UPDATE vendor_orders SET status = 'failed', lease_until = NULL, last_error = $1::text,
-    updated_at = $2::timestamptz
-WHERE id = $3 AND tenant_id = $4 AND status = 'pending'
+    last_error_code = $2::text,
+    updated_at = $3::timestamptz
+WHERE id = $4 AND tenant_id = $5 AND status = 'pending'
 `
 
 type MarkFailedParams struct {
-	LastError string
-	Now       time.Time
-	ID        int64
-	TenantID  int64
+	LastError     string
+	LastErrorCode string
+	Now           time.Time
+	ID            int64
+	TenantID      int64
 }
 
 func (q *Queries) MarkFailed(ctx context.Context, arg MarkFailedParams) (int64, error) {
 	result, err := q.db.Exec(ctx, markFailed,
 		arg.LastError,
+		arg.LastErrorCode,
 		arg.Now,
 		arg.ID,
 		arg.TenantID,

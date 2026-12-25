@@ -55,6 +55,8 @@ func otpKind(p Purpose) (string, bool) {
 		return KindOTPCounterCredit, true
 	case PurposeWithdrawal:
 		return KindOTPWithdrawal, true
+	case PurposeCounterCustomer:
+		return KindOTPCounterCustomer, true
 	}
 	return "", false
 }

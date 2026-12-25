@@ -3,6 +3,7 @@ package pageconfig
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"regexp"
 	"slices"
 	"sort"
@@ -105,6 +106,26 @@ func (c *checker) pages(v any) {
 		for i, s := range sections {
 			c.section(s, fmt.Sprintf("pages.%s.sections[%d]", name, i))
 		}
+		if hidden, ok := page["hidden"]; ok {
+			c.hidden(hidden, fmt.Sprintf("pages.%s.hidden", name))
+		}
+	}
+}
+
+// hidden checks the sections the owner hid like shown ones, so showing one again cannot make the config invalid.
+func (c *checker) hidden(v any, path string) {
+	list, ok := v.([]any)
+	if !ok {
+		c.fail("%s must be an array", path)
+		return
+	}
+	for i, item := range list {
+		entry, _ := item.(map[string]any)
+		if at, ok := entry["at"].(float64); !ok || at < 0 || at != math.Trunc(at) {
+			c.fail("%s[%d] needs a place (at) and a section", path, i)
+			continue
+		}
+		c.section(entry["section"], fmt.Sprintf("%s[%d].section", path, i))
 	}
 }
 

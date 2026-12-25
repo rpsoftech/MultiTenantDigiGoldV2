@@ -24,6 +24,7 @@ const fakeApi = () => ({
   restore: vi.fn().mockResolvedValue(version(3, 'Old Shop')),
 });
 
+/** The screen opens in the visual view; the tests of the JSON box switch to it first. */
 async function setup(api = fakeApi(), signedIn = true) {
   sessionStorage.clear();
   const seen = new Set<string>();
@@ -39,6 +40,9 @@ async function setup(api = fakeApi(), signedIn = true) {
   const nav = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
   const f = TestBed.createComponent(PageConfigComponent);
   const el = await settle(f);
+  // Not there for a signed out or refused visitor.
+  el.querySelector<HTMLButtonElement>('.view-json')?.click();
+  await settle(f);
   const box = () => el.querySelector<HTMLTextAreaElement>('textarea')!;
   const paste = async (text: string) => {
     box().value = text;

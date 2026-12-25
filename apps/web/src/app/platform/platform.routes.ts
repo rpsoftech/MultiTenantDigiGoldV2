@@ -6,6 +6,7 @@ export const platformRoutes: Routes = [
   { path: 'platform/login', loadComponent: () => import('./platform-login.component').then((m) => m.PlatformLoginComponent) },
   { path: 'platform', pathMatch: 'full', loadComponent: () => import('./tenants.component').then((m) => m.TenantsComponent) },
   { path: 'platform/admins', loadComponent: () => import('./admins.component').then((m) => m.AdminsComponent) },
+  { path: 'platform/terms', loadComponent: () => import('./terms.component').then((m) => m.TermsComponent) },
   { path: 'platform/tickets', loadComponent: () => import('./tickets.component').then((m) => m.TicketsComponent) },
   { path: 'platform/tenants/:tenant', loadComponent: () => import('./tenant.component').then((m) => m.TenantComponent) },
   {

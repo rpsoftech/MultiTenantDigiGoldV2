@@ -32,6 +32,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/telemetry"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenancy"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/vendorbuy"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/withdrawal"
 )
 
 // Core is what both processes share: configuration, logger, database pool and (optional) Redis.
@@ -111,8 +112,9 @@ func (c *Core) APIDeps() (server.Deps, error) {
 	// The public read needs no sign in, so it is served whether or not authentication is on.
 	// Without a SIP provider no plan can be started (sip_not_available), and the apps are told to hide them.
 	deps.PageConfig = &pageconfig.Service{Pool: c.Pool, SIPDisabled: cfg.SIPProvider == ""}
-	deps.Pricing = newPricing(c.Pool, c.Redis)
+	deps.Pricing = newPricing(c.Pool, c.Redis, cfg.RateMaxAge)
 	deps.TLSAskToken = cfg.TLSAskToken
+	deps.Domains = tenancy.DomainPolicy{PlatformDomain: cfg.PlatformDomain, Targets: cfg.DomainTargets}
 	deps.TrustedProxies = cfg.TrustedProxies
 
 	if cfg.AuthSecret == "" {
@@ -163,6 +165,7 @@ func (c *Core) APIDeps() (server.Deps, error) {
 	deps.Fraud = newFraud(cfg, c.Pool, c.Redis, log)
 	if deps.Withdrawal != nil {
 		deps.Withdrawal.Risk = deps.Fraud
+		deps.Fraud.Requests = deps.Withdrawal // a decision on a held request releases or blocks it
 	}
 	if err := wirePurchase(&deps, c.Pool, deps.Pricing, tc, ev, log); err != nil {
 		return deps, err
@@ -171,6 +174,8 @@ func (c *Core) APIDeps() (server.Deps, error) {
 		return deps, err
 	}
 	deps.Recon = newReconReader(c.Pool, log)
+	// The API only reads the orders and queues a retry: the worker's job sends them.
+	deps.VendorOrders = &vendorbuy.Service{DB: c.Pool, Log: log}
 	if deps.Backup, err = newBackup(cfg, c.Pool, log); err != nil {
 		return deps, err
 	}
@@ -268,7 +273,9 @@ func (c *Core) NewWorker() (*Worker, error) {
 	if err := c.Telemetry.ObserveOutbox(consumer.Backlog); err != nil {
 		return nil, err
 	}
-	auth.PasswordResetMailer{DB: c.Pool, Providers: passwordResetProviders(cfg, np, log), Log: log}.Register(consumer)
+	staffMail := passwordResetProviders(cfg, np, log)
+	auth.PasswordResetMailer{DB: c.Pool, Providers: staffMail, Log: log}.Register(consumer)
+	vendorbuy.FailedMailer{DB: c.Pool, Owners: auth.Owners{}, Shops: tenancy.PGStore{Pool: c.Pool}, Providers: staffMail, Log: log}.Register(consumer)
 	notifier := newEventParts(c.Pool, c.Redis, cfg.EventsPrefix, np, log).Notifier
 	if err := registerPurchaseRefunds(consumer, c.Pool, tc, notifier, log); err != nil {
 		return nil, err
@@ -285,11 +292,14 @@ func (c *Core) NewWorker() (*Worker, error) {
 		return nil, err
 	}
 	w.VendorBuys = newVendorBuys(cfg, c.Pool, tc, log)
+	w.VendorBuys.Owners, w.VendorBuys.Bus = auth.Owners{}, &events.Bus{Queue: queueFor(c.Redis, cfg.EventsPrefix), Log: log}
 	w.Partitions = &changelog.Partitions{DB: c.Pool, Log: log, MonthsAhead: changelog.MonthsAhead}
 	if w.Shipper, err = newShipper(cfg, c.Pool, log); err != nil {
 		return nil, err
 	}
 	w.Fraud = newFraud(cfg, c.Pool, c.Redis, log)
+	// fraud.scan closes held requests nobody decided. That needs the database and a message, not codes.
+	w.Fraud.Requests = &withdrawal.Service{DB: c.Pool, Notify: notifier, Log: log}
 	if w.Recon, err = newReconJob(c.Pool, tc, log); err != nil {
 		return nil, err
 	}
@@ -369,7 +379,7 @@ func (c *Core) newSIP(np notifyParts) (*sip.Service, error) {
 	if err := reg.Register(&sip.Fake{}); err != nil {
 		return nil, err
 	}
-	prices := newPricing(c.Pool, c.Redis)
+	prices := newPricing(c.Pool, c.Redis, cfg.RateMaxAge)
 	cal := sip.MarketCalendar{Rates: pricing.RedisSource{Client: c.Redis}}
 	ev := newEventParts(c.Pool, c.Redis, cfg.EventsPrefix, np, c.Log)
 	return sip.New(c.Pool, prices, reg, cal, ev.Notifier, c.Log)

@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { WithdrawalSection } from '@digigold/config-schema';
 import { ApiClient } from '../../api/api-client';
 import { ApiError } from '../../api/api-error';
+import { CustomerAuthService } from '../../auth/customer-auth.service';
 import { NOW } from '../../core/clock';
 import { WithdrawalSectionComponent } from './withdrawal.component';
 import { expectAllTranslated, markedTranslation, settle } from '../../../testing/dom';
@@ -146,5 +147,42 @@ describe('WithdrawalSectionComponent review fixes', () => {
     expect(createWithdrawal).toHaveBeenCalledTimes(1);
     release(created);
     await first;
+  });
+});
+
+describe('WithdrawalSectionComponent under review', () => {
+  const held = { ...created, on_hold: true };
+  const mount = (api: object, signedIn: boolean) => {
+    const seen = new Set<string>();
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: ApiClient, useValue: api },
+        { provide: CustomerAuthService, useValue: { signedIn: () => signedIn } },
+        { provide: NOW, useValue: () => 0 },
+        markedTranslation(seen),
+      ],
+    });
+    const f = TestBed.createComponent(WithdrawalSectionComponent);
+    f.componentRef.setInput('section', section);
+    return { f, seen, el: f.nativeElement as HTMLElement };
+  };
+
+  it('a held request says it is under review and shows no code', async () => {
+    const { f, el, seen } = mount({ createWithdrawal: vi.fn().mockResolvedValue(held) }, false);
+    await settle(f);
+    await fill(f, '2.5');
+    expect(el.textContent).toContain('⟦withdrawal.underReview⟧');
+    expect(el.querySelector('.cs-otp')).toBeNull();
+    expect(el.querySelector('[role=timer]')).toBeNull();
+    expectAllTranslated(el, seen);
+  });
+
+  it('lists only the requests still under review on opening the screen', async () => {
+    const listWithdrawals = vi.fn().mockResolvedValue([held, { ...created, uuid: 'w2', on_hold: false }]);
+    const { f, el, seen } = mount({ listWithdrawals }, true);
+    await settle(f);
+    expect(el.textContent).toContain('⟦withdrawal.underReviewTitle⟧');
+    expect(el.querySelectorAll('.cs-held li').length).toBe(1);
+    expectAllTranslated(el, seen);
   });
 });

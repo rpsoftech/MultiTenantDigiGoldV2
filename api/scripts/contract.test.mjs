@@ -79,6 +79,7 @@ test("every route registered by the server is in the spec", () => {
     ["webhooks", "g", "/v1/admin/webhooks"], ["webhooks", "d", "/v1/admin/webhook-deliveries"], ["webhooks", "ig", "/integration/v1"],
     ["support", "g", "/v1/support"], ["support", "pg", "/platform/v1/support"],
     ["fraud", "g", "/v1/admin/fraud"],
+    ["vendorbuy", "g", "/v1/admin/vendor-orders"],
     ["purchase", "staff", "/v1/admin/purchases"],
     ["ledger", "g", "/v1/wallet"], ["sip", "g", "/v1/sips"],
     ["pageconfig", "g", "/v1/admin/page-config"], ["pageconfig", "r", "/v1"],
@@ -107,6 +108,7 @@ test("every route registered by the server is in the spec", () => {
   for (const [module, file, variable, prefix] of [
     ["auth", "staffadmin_http.go", "g", "/v1/admin/staff"], ["ledger", "report_http.go", "r", "/v1"],
     ["auth", "customersearch.go", "g", "/v1/admin/customers"],
+    ["counter", "walkin_http.go", "g", "/v1/counter/customers"],
     ["sip", "http.go", "r", "/v1"], ["withdrawal", "http.go", "r", "/v1"],
   ]) {
     const src4 = readFileSync(join(apiDir, "..", "apps", "api", "internal", module, file), "utf8");

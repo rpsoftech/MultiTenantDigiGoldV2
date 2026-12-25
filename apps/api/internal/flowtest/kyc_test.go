@@ -391,7 +391,7 @@ func TestKYCOnePendingAndStaleExpiry(t *testing.T) {
 	e.Clock.Set(time.Now().UTC().Truncate(time.Second))
 	// An attempt that was started and never completed.
 	if _, err := e.DB.Admin.Exec(context.Background(), `
-		INSERT INTO terms_versions (version, body_url) VALUES ('old', 'x') ON CONFLICT DO NOTHING`); err != nil {
+		INSERT INTO terms_versions (version, body_url, published_at) VALUES ('old', 'x', now() - interval '1 day') ON CONFLICT DO NOTHING`); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.DB.Admin.Exec(context.Background(), `

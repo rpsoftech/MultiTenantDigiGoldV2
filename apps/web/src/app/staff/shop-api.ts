@@ -2,7 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { API_BASE_URL } from '../api/api-client';
 import { StaffApi } from './staff-api';
 import { PurchasePage, PurchaseRow } from '../core/purchases';
-import { Metrics, NewStaff, Reversal, ShopExport, SipFilter, SipPage, SipSummary, StaffChange, StaffMember } from './shop-types';
+import { Metrics, NewStaff, Reversal, ShopExport, SipFilter, SipPage, SipSummary, StaffChange, StaffMember, VendorOrder, VendorOrderPage } from './shop-types';
 
 /** The routes behind the shop screens. Every one is signed in as staff. */
 @Injectable({ providedIn: 'root' })
@@ -34,6 +34,17 @@ export class ShopApi {
 
   retryRefund(uuid: string, key: string): Promise<PurchaseRow> {
     return this.api.call<PurchaseRow>('POST', `/v1/admin/purchases/${encodeURIComponent(uuid)}/retry-refund`, undefined, {
+      'Idempotency-Key': key,
+    });
+  }
+
+  vendorOrders(cursor = ''): Promise<VendorOrderPage> {
+    const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
+    return this.api.call<VendorOrderPage>('GET', `/v1/admin/vendor-orders${query}`);
+  }
+
+  retryVendorOrder(uuid: string, key: string): Promise<VendorOrder> {
+    return this.api.call<VendorOrder>('POST', `/v1/admin/vendor-orders/${encodeURIComponent(uuid)}/retry`, undefined, {
       'Idempotency-Key': key,
     });
   }

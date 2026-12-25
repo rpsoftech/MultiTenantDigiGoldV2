@@ -7,8 +7,12 @@ import { PurchaseFlow } from '../purchase';
 export interface Context {
   doc: Document;
   api: Api;
-  intents: { sip: Intent; withdraw: Intent };
+  intents: { sip: Intent; withdraw: Intent; kyc: Intent; ticket: Intent; reply: Intent };
   purchase: PurchaseFlow;
+  /** Opens another screen. */
+  go: (screen: 'buy' | 'kyc' | 'profile') => void;
+  /** A screen showing one thing in place of its list says how to close it, so that back returns to the list. */
+  deeper: (close: (() => void) | null) => void;
   /** Called when the session has ended: the screen asks the customer to sign in again. */
   signedOut: () => void;
 }
@@ -42,6 +46,7 @@ const MESSAGES: Record<string, string> = {
   gateway_unavailable: 'error.gatewayDown',
   bad_payment_proof: 'error.badPaymentProof',
   checkout_failed: 'error.checkoutFailed',
+  storage_failed: 'error.storage',
 };
 
 export function message(error: unknown): string {
@@ -103,4 +108,35 @@ export function list<T>(answer: unknown, key: string): T[] {
   const items = (answer as Record<string, unknown> | null)?.[key];
   if (!Array.isArray(items)) throw new ApiError(0, 'bad_answer');
   return items as T[];
+}
+
+/** The first page of a list, with a button for the next one for as long as there is one. */
+export async function paged(
+  context: Context,
+  page: (cursor: string) => Promise<{ rows: HTMLElement[]; next: string }>,
+  emptyKey: string,
+): Promise<Node[]> {
+  const { doc } = context;
+  const first = await page('');
+  if (first.rows.length === 0) return [element(doc, 'p', t(emptyKey))];
+  const rows = element(doc, 'ul', undefined, first.rows);
+  const line = notice(doc);
+  let next = first.next;
+  const more = button(doc, t('history.more'), async () => {
+    // A second tap must not add the same page twice.
+    if (more.disabled) return;
+    more.disabled = true;
+    line.textContent = '';
+    try {
+      const older = await page(next);
+      rows.append(...older.rows);
+      next = older.next;
+      if (!next) more.remove();
+    } catch (error) {
+      fail(context, line, error);
+    } finally {
+      more.disabled = false;
+    }
+  });
+  return next ? [rows, more, line] : [rows];
 }

@@ -36,10 +36,27 @@ export const profile: View = (context) => {
         line.textContent = t('profile.saved');
       } catch (error) {
         if (error instanceof ApiError && error.code === 'bad_request') line.textContent = t('error.invalidProfile');
+        else if (error instanceof ApiError && error.code === 'name_locked') await restoreName(line, inputs);
         else fail(context, line, error);
       }
     });
     return [element(doc, 'p', t('profile.why')), entry, line];
   });
+  /** Puts the verified names back, so that the next save carries the other changes. */
+  async function restoreName(line: HTMLElement, inputs: { input: HTMLInputElement }[]): Promise<void> {
+    try {
+      const stored = (await api.authed('/v1/profile')) as Record<string, unknown> | null;
+      for (const { input } of inputs) {
+        if (input.name !== 'first_name' && input.name !== 'last_name') continue;
+        const name = stored?.[input.name];
+        if (typeof name !== 'string') throw new ApiError(0, 'bad_answer');
+        input.value = name;
+      }
+      line.textContent = t('error.nameLocked');
+    } catch (error) {
+      fail(context, line, error);
+    }
+  }
+
   return screen(doc, 'profile.title', [body]);
 };

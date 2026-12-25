@@ -8,6 +8,9 @@ import { OtpIssued, Quote, QuoteRequest, Rate, Tokens, Withdrawal, WithdrawalReq
 /** Origin of the API. Empty means same origin: the tenant is then identified by the domain. */
 export const API_BASE_URL = new InjectionToken<string>('API_BASE_URL', { providedIn: 'root', factory: () => '' });
 
+/** A price request that does not answer is given up, so the screen can say the price is old. */
+export const RATES_TIMEOUT_MS = 8_000;
+
 /**
  * Typed client for the routes that exist in `api/openapi.yaml`. Prices in every answer are the
  * server's and are passed through untouched.
@@ -18,8 +21,12 @@ export class ApiClient {
   private readonly base = inject(API_BASE_URL);
   private readonly auth = inject(CustomerAuthService);
 
-  rates(): Promise<Rate[]> {
-    return this.call<{ rates: Rate[] }>('GET', '/v1/rates', undefined, false).then((r) => r.rates);
+  async rates(): Promise<Rate[]> {
+    try {
+      return (await firstValueFrom(this.http.get<{ rates: Rate[] }>(`${this.base}/v1/rates`, { timeout: RATES_TIMEOUT_MS }))).rates;
+    } catch (e) {
+      throw toApiError(e);
+    }
   }
 
   createQuote(req: QuoteRequest): Promise<Quote> {

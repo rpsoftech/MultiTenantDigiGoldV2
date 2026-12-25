@@ -314,13 +314,6 @@ func (s *Service) Start(ctx context.Context, p auth.Principal, in StartInput, ip
 	)
 	err = s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		q := kycdb.New(tx)
-		terms, err := q.GetTermsByVersion(ctx, in.TermsVersion)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return fmt.Errorf("%w: terms_version", ErrBadRequest)
-		}
-		if err != nil {
-			return fmt.Errorf("kyc: load terms: %w", err)
-		}
 		// Locked first, so a second call of this customer waits and then sees what the first one left.
 		c, err := q.LockCustomerKYC(ctx, p.CustomerID)
 		if err != nil {
@@ -334,6 +327,14 @@ func (s *Service) Start(ctx context.Context, p auth.Principal, in StartInput, ip
 		}
 		if !errors.Is(err, pgx.ErrNoRows) {
 			return fmt.Errorf("kyc: load by key: %w", err)
+		}
+		// Only the current version can be accepted: a newer publish retires the older ones for new attempts.
+		terms, err := q.GetCurrentTerms(ctx)
+		if errors.Is(err, pgx.ErrNoRows) || (err == nil && terms.Version != in.TermsVersion) {
+			return fmt.Errorf("%w: terms_version", ErrBadRequest)
+		}
+		if err != nil {
+			return fmt.Errorf("kyc: load terms: %w", err)
 		}
 		if c.KycTier == TierFull {
 			return ErrAlreadyVerified

@@ -1562,6 +1562,8 @@ type VendorOrder struct {
 	DelayAuditedAt    *time.Time
 	ConfirmedAt       *time.Time
 	UpdatedAt         time.Time
+	RetryKey          *string
+	LastErrorCode     *string
 }
 
 type VendorPurchase struct {

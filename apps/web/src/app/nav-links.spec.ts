@@ -21,6 +21,7 @@ const UNLINKED = [
   'admin/forgot', // linked from the staff sign in
   'admin/reset', // opened from the emailed link
   'admin/preview', // demo builds only
+  'admin/page-config/preview', // the inside of the page editor's preview frame
   '**',
 ];
 
