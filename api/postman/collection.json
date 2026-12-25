@@ -15746,6 +15746,378 @@
           ]
         },
         {
+          "name": "Movements, newest first (owner, accountant)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/transactions?from=&to=&type=&metal=&customer=&cursor=&limit=",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "transactions"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "",
+                  "description": "First IST day.",
+                  "disabled": true
+                },
+                {
+                  "key": "to",
+                  "value": "",
+                  "description": "Last IST day, included.",
+                  "disabled": true
+                },
+                {
+                  "key": "type",
+                  "value": "",
+                  "description": "Only this type.",
+                  "disabled": true
+                },
+                {
+                  "key": "metal",
+                  "value": "",
+                  "description": "Only this metal.",
+                  "disabled": true
+                },
+                {
+                  "key": "customer",
+                  "value": "",
+                  "description": "Only this customer.",
+                  "disabled": true
+                },
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "description": "`next_cursor` of the page before. Opaque.",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "",
+                  "description": "Page size. More than 100 is read as 100.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Movements, newest first (owner, accountant)\n\nThe same movements as the CSV export, in pages. Every filter is optional. A `customer` the shop does not have\ngives an empty page."
+          },
+          "response": [
+            {
+              "name": "200 A page of movements.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/transactions?from=&to=&type=&metal=&customer=&cursor=&limit=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "transactions"
+                  ],
+                  "query": [
+                    {
+                      "key": "from",
+                      "value": "",
+                      "description": "First IST day.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "to",
+                      "value": "",
+                      "description": "Last IST day, included.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "type",
+                      "value": "",
+                      "description": "Only this type.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "metal",
+                      "value": "",
+                      "description": "Only this metal.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "customer",
+                      "value": "",
+                      "description": "Only this customer.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "cursor",
+                      "value": "",
+                      "description": "`next_cursor` of the page before. Opaque.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "Page size. More than 100 is read as 100.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Movements, newest first (owner, accountant)\n\nThe same movements as the CSV export, in pages. Every filter is optional. A `customer` the shop does not have\ngives an empty page."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"items\": [\n    {\n      \"uuid\": \"3f2a1b0c-9d8e-4f7a-8b6c-5d4e3f2a1b0c\",\n      \"type\": \"buy_counter\",\n      \"metal\": \"gold\",\n      \"quantity_mg\": 800,\n      \"amount_paise\": 600000,\n      \"rate_paise_g\": 750000,\n      \"payment_mode\": \"cash\",\n      \"reversed\": false,\n      \"created_at\": \"2026-04-03T12:00:00+05:30\",\n      \"customer\": {\n        \"uuid\": \"0b7f3c1e-5a2d-4a53-9d4e-2f6c8a1b9e10\",\n        \"name\": \"Asha Shah\",\n        \"phone_masked\": \"******3210\"\n      }\n    }\n  ]\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 `bad_request` (a filter) or `bad_cursor`.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/transactions?from=&to=&type=&metal=&customer=&cursor=&limit=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "transactions"
+                  ],
+                  "query": [
+                    {
+                      "key": "from",
+                      "value": "",
+                      "description": "First IST day.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "to",
+                      "value": "",
+                      "description": "Last IST day, included.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "type",
+                      "value": "",
+                      "description": "Only this type.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "metal",
+                      "value": "",
+                      "description": "Only this metal.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "customer",
+                      "value": "",
+                      "description": "Only this customer.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "cursor",
+                      "value": "",
+                      "description": "`next_cursor` of the page before. Opaque.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "Page size. More than 100 is read as 100.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Movements, newest first (owner, accountant)\n\nThe same movements as the CSV export, in pages. Every filter is optional. A `customer` the shop does not have\ngives an empty page."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/transactions?from=&to=&type=&metal=&customer=&cursor=&limit=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "transactions"
+                  ],
+                  "query": [
+                    {
+                      "key": "from",
+                      "value": "",
+                      "description": "First IST day.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "to",
+                      "value": "",
+                      "description": "Last IST day, included.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "type",
+                      "value": "",
+                      "description": "Only this type.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "metal",
+                      "value": "",
+                      "description": "Only this metal.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "customer",
+                      "value": "",
+                      "description": "Only this customer.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "cursor",
+                      "value": "",
+                      "description": "`next_cursor` of the page before. Opaque.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "Page size. More than 100 is read as 100.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Movements, newest first (owner, accountant)\n\nThe same movements as the CSV export, in pages. Every filter is optional. A `customer` the shop does not have\ngives an empty page."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/transactions?from=&to=&type=&metal=&customer=&cursor=&limit=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "transactions"
+                  ],
+                  "query": [
+                    {
+                      "key": "from",
+                      "value": "",
+                      "description": "First IST day.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "to",
+                      "value": "",
+                      "description": "Last IST day, included.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "type",
+                      "value": "",
+                      "description": "Only this type.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "metal",
+                      "value": "",
+                      "description": "Only this metal.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "customer",
+                      "value": "",
+                      "description": "Only this customer.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "cursor",
+                      "value": "",
+                      "description": "`next_cursor` of the page before. Opaque.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "Page size. More than 100 is read as 100.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Movements, newest first (owner, accountant)\n\nThe same movements as the CSV export, in pages. Every filter is optional. A `customer` the shop does not have\ngives an empty page."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
           "name": "Movements of a date range as CSV (owner, accountant)",
           "request": {
             "method": "GET",
@@ -16900,6 +17272,1432 @@
               "header": [],
               "body": "",
               "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "The shop's customers, newest first (owner, accountant)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/customers/list",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "customers",
+                "list"
+              ]
+            },
+            "description": "The shop's customers, newest first (owner, accountant)\n\nA read, sent as a POST so that a name or a number in a filter stays out of URLs and access logs. Every field is\noptional and so is the body. Phone numbers are masked for every role; email and address are never listed.\n`phone` is an exact number: it is audited and counts towards the same limit as the counter's search (30 in 15\nminutes for each staff member)."
+          },
+          "response": [
+            {
+              "name": "200 A page of customers.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/customers/list",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "customers",
+                    "list"
+                  ]
+                },
+                "description": "The shop's customers, newest first (owner, accountant)\n\nA read, sent as a POST so that a name or a number in a filter stays out of URLs and access logs. Every field is\noptional and so is the body. Phone numbers are masked for every role; email and address are never listed.\n`phone` is an exact number: it is audited and counts towards the same limit as the counter's search (30 in 15\nminutes for each staff member)."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"items\": [\n    {\n      \"uuid\": \"0b7f3c1e-5a2d-4a53-9d4e-2f6c8a1b9e10\",\n      \"name\": \"Asha Shah\",\n      \"phone_masked\": \"******3210\",\n      \"kyc_tier\": \"full\",\n      \"joined_at\": \"2026-04-02T10:15:00+05:30\"\n    }\n  ]\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 `bad_request` (a filter), `bad_cursor` or `invalid_phone`.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/customers/list",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "customers",
+                    "list"
+                  ]
+                },
+                "description": "The shop's customers, newest first (owner, accountant)\n\nA read, sent as a POST so that a name or a number in a filter stays out of URLs and access logs. Every field is\noptional and so is the body. Phone numbers are masked for every role; email and address are never listed.\n`phone` is an exact number: it is audited and counts towards the same limit as the counter's search (30 in 15\nminutes for each staff member)."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/customers/list",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "customers",
+                    "list"
+                  ]
+                },
+                "description": "The shop's customers, newest first (owner, accountant)\n\nA read, sent as a POST so that a name or a number in a filter stays out of URLs and access logs. Every field is\noptional and so is the body. Phone numbers are masked for every role; email and address are never listed.\n`phone` is an exact number: it is audited and counts towards the same limit as the counter's search (30 in 15\nminutes for each staff member)."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/customers/list",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "customers",
+                    "list"
+                  ]
+                },
+                "description": "The shop's customers, newest first (owner, accountant)\n\nA read, sent as a POST so that a name or a number in a filter stays out of URLs and access logs. Every field is\noptional and so is the body. Phone numbers are masked for every role; email and address are never listed.\n`phone` is an exact number: it is audited and counts towards the same limit as the counter's search (30 in 15\nminutes for each staff member)."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "429 `rate_limited`: too many phone lookups.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/customers/list",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "customers",
+                    "list"
+                  ]
+                },
+                "description": "The shop's customers, newest first (owner, accountant)\n\nA read, sent as a POST so that a name or a number in a filter stays out of URLs and access logs. Every field is\noptional and so is the body. Phone numbers are masked for every role; email and address are never listed.\n`phone` is an exact number: it is audited and counts towards the same limit as the counter's search (30 in 15\nminutes for each staff member)."
+              },
+              "status": "Too Many Requests",
+              "code": 429,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "One customer (owner, accountant)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/customers/:uuid",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "customers",
+                ":uuid"
+              ],
+              "variable": [
+                {
+                  "key": "uuid",
+                  "value": "",
+                  "description": "The customer's public id."
+                }
+              ]
+            },
+            "description": "One customer (owner, accountant)\n\nThe phone number is masked for every role. Email and address are sent to the owner only."
+          },
+          "response": [
+            {
+              "name": "200 The customer.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/customers/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "customers",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The customer's public id."
+                    }
+                  ]
+                },
+                "description": "One customer (owner, accountant)\n\nThe phone number is masked for every role. Email and address are sent to the owner only."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"uuid\": \"0b7f3c1e-5a2d-4a53-9d4e-2f6c8a1b9e10\",\n  \"name\": \"Asha Shah\",\n  \"phone_masked\": \"******3210\",\n  \"kyc_tier\": \"full\",\n  \"joined_at\": \"2026-04-02T10:15:00+05:30\"\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/customers/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "customers",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The customer's public id."
+                    }
+                  ]
+                },
+                "description": "One customer (owner, accountant)\n\nThe phone number is masked for every role. Email and address are sent to the owner only."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/customers/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "customers",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The customer's public id."
+                    }
+                  ]
+                },
+                "description": "One customer (owner, accountant)\n\nThe phone number is masked for every role. Email and address are sent to the owner only."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 `customer_not_found`: the shop has no such customer.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/customers/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "customers",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The customer's public id."
+                    }
+                  ]
+                },
+                "description": "One customer (owner, accountant)\n\nThe phone number is masked for every role. Email and address are sent to the owner only."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "A customer's full phone number (owner)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/customers/:uuid/phone",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "customers",
+                ":uuid",
+                "phone"
+              ],
+              "variable": [
+                {
+                  "key": "uuid",
+                  "value": "",
+                  "description": "The customer's public id."
+                }
+              ]
+            },
+            "description": "A customer's full phone number (owner)\n\nWrites a `customer_phone_viewed` audit row in the same transaction: without the row, no number. A platform user\nacting as the shop gets 403."
+          },
+          "response": [
+            {
+              "name": "200 The number.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/customers/:uuid/phone",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "customers",
+                    ":uuid",
+                    "phone"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The customer's public id."
+                    }
+                  ]
+                },
+                "description": "A customer's full phone number (owner)\n\nWrites a `customer_phone_viewed` audit row in the same transaction: without the row, no number. A platform user\nacting as the shop gets 403."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"phone\": \"9876543210\"\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/customers/:uuid/phone",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "customers",
+                    ":uuid",
+                    "phone"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The customer's public id."
+                    }
+                  ]
+                },
+                "description": "A customer's full phone number (owner)\n\nWrites a `customer_phone_viewed` audit row in the same transaction: without the row, no number. A platform user\nacting as the shop gets 403."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/customers/:uuid/phone",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "customers",
+                    ":uuid",
+                    "phone"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The customer's public id."
+                    }
+                  ]
+                },
+                "description": "A customer's full phone number (owner)\n\nWrites a `customer_phone_viewed` audit row in the same transaction: without the row, no number. A platform user\nacting as the shop gets 403."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 `customer_not_found`: the shop has no such customer.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/customers/:uuid/phone",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "customers",
+                    ":uuid",
+                    "phone"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The customer's public id."
+                    }
+                  ]
+                },
+                "description": "A customer's full phone number (owner)\n\nWrites a `customer_phone_viewed` audit row in the same transaction: without the row, no number. A platform user\nacting as the shop gets 403."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "A customer's gold and silver (owner, accountant)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/customers/:uuid/balances",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "customers",
+                ":uuid",
+                "balances"
+              ],
+              "variable": [
+                {
+                  "key": "uuid",
+                  "value": "",
+                  "description": "The customer's public id."
+                }
+              ]
+            },
+            "description": "A customer's gold and silver (owner, accountant)\n\nDerived from the ledger, in milligrams."
+          },
+          "response": [
+            {
+              "name": "200 The balances.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/customers/:uuid/balances",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "customers",
+                    ":uuid",
+                    "balances"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The customer's public id."
+                    }
+                  ]
+                },
+                "description": "A customer's gold and silver (owner, accountant)\n\nDerived from the ledger, in milligrams."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"gold_mg\": 1250,\n  \"silver_mg\": 0\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/customers/:uuid/balances",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "customers",
+                    ":uuid",
+                    "balances"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The customer's public id."
+                    }
+                  ]
+                },
+                "description": "A customer's gold and silver (owner, accountant)\n\nDerived from the ledger, in milligrams."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/customers/:uuid/balances",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "customers",
+                    ":uuid",
+                    "balances"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The customer's public id."
+                    }
+                  ]
+                },
+                "description": "A customer's gold and silver (owner, accountant)\n\nDerived from the ledger, in milligrams."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 `customer_not_found`: the shop has no such customer.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/customers/:uuid/balances",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "customers",
+                    ":uuid",
+                    "balances"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The customer's public id."
+                    }
+                  ]
+                },
+                "description": "A customer's gold and silver (owner, accountant)\n\nDerived from the ledger, in milligrams."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "A customer's savings plans, newest first (owner, accountant)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/customers/:uuid/sips?cursor=&limit=",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "customers",
+                ":uuid",
+                "sips"
+              ],
+              "query": [
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "description": "`next_cursor` of the page before. Opaque.",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "",
+                  "description": "Page size. More than 100 is read as 100.",
+                  "disabled": true
+                }
+              ],
+              "variable": [
+                {
+                  "key": "uuid",
+                  "value": "",
+                  "description": "The customer's public id."
+                }
+              ]
+            },
+            "description": "A customer's savings plans, newest first (owner, accountant)\n\nIn pages."
+          },
+          "response": [
+            {
+              "name": "200 A page of plans.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/customers/:uuid/sips?cursor=&limit=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "customers",
+                    ":uuid",
+                    "sips"
+                  ],
+                  "query": [
+                    {
+                      "key": "cursor",
+                      "value": "",
+                      "description": "`next_cursor` of the page before. Opaque.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "Page size. More than 100 is read as 100.",
+                      "disabled": true
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The customer's public id."
+                    }
+                  ]
+                },
+                "description": "A customer's savings plans, newest first (owner, accountant)\n\nIn pages."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"items\": [\n    {\n      \"uuid\": \"5c1b9a52-1f4e-4a7b-8c1d-7e2f3a4b5c6d\",\n      \"metal\": \"gold\",\n      \"amount_paise\": 100000,\n      \"frequency\": \"daily\",\n      \"run_time\": \"10:00\",\n      \"status\": \"active\",\n      \"failure_count\": 0,\n      \"created_at\": \"2026-04-02T10:20:00+05:30\"\n    }\n  ]\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 `bad_cursor`.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/customers/:uuid/sips?cursor=&limit=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "customers",
+                    ":uuid",
+                    "sips"
+                  ],
+                  "query": [
+                    {
+                      "key": "cursor",
+                      "value": "",
+                      "description": "`next_cursor` of the page before. Opaque.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "Page size. More than 100 is read as 100.",
+                      "disabled": true
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The customer's public id."
+                    }
+                  ]
+                },
+                "description": "A customer's savings plans, newest first (owner, accountant)\n\nIn pages."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/customers/:uuid/sips?cursor=&limit=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "customers",
+                    ":uuid",
+                    "sips"
+                  ],
+                  "query": [
+                    {
+                      "key": "cursor",
+                      "value": "",
+                      "description": "`next_cursor` of the page before. Opaque.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "Page size. More than 100 is read as 100.",
+                      "disabled": true
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The customer's public id."
+                    }
+                  ]
+                },
+                "description": "A customer's savings plans, newest first (owner, accountant)\n\nIn pages."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/customers/:uuid/sips?cursor=&limit=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "customers",
+                    ":uuid",
+                    "sips"
+                  ],
+                  "query": [
+                    {
+                      "key": "cursor",
+                      "value": "",
+                      "description": "`next_cursor` of the page before. Opaque.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "Page size. More than 100 is read as 100.",
+                      "disabled": true
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The customer's public id."
+                    }
+                  ]
+                },
+                "description": "A customer's savings plans, newest first (owner, accountant)\n\nIn pages."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 `customer_not_found`: the shop has no such customer.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/customers/:uuid/sips?cursor=&limit=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "customers",
+                    ":uuid",
+                    "sips"
+                  ],
+                  "query": [
+                    {
+                      "key": "cursor",
+                      "value": "",
+                      "description": "`next_cursor` of the page before. Opaque.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "Page size. More than 100 is read as 100.",
+                      "disabled": true
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The customer's public id."
+                    }
+                  ]
+                },
+                "description": "A customer's savings plans, newest first (owner, accountant)\n\nIn pages."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "A customer's withdrawal requests, newest first (owner, accountant)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/customers/:uuid/withdrawals?cursor=&limit=",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "customers",
+                ":uuid",
+                "withdrawals"
+              ],
+              "query": [
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "description": "`next_cursor` of the page before. Opaque.",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "",
+                  "description": "Page size. More than 100 is read as 100.",
+                  "disabled": true
+                }
+              ],
+              "variable": [
+                {
+                  "key": "uuid",
+                  "value": "",
+                  "description": "The customer's public id."
+                }
+              ]
+            },
+            "description": "A customer's withdrawal requests, newest first (owner, accountant)\n\nIn pages. A withdrawal is a weight: it has no value and no rate. Nothing about its code is sent."
+          },
+          "response": [
+            {
+              "name": "200 A page of requests.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/customers/:uuid/withdrawals?cursor=&limit=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "customers",
+                    ":uuid",
+                    "withdrawals"
+                  ],
+                  "query": [
+                    {
+                      "key": "cursor",
+                      "value": "",
+                      "description": "`next_cursor` of the page before. Opaque.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "Page size. More than 100 is read as 100.",
+                      "disabled": true
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The customer's public id."
+                    }
+                  ]
+                },
+                "description": "A customer's withdrawal requests, newest first (owner, accountant)\n\nIn pages. A withdrawal is a weight: it has no value and no rate. Nothing about its code is sent."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"items\": [\n    {\n      \"uuid\": \"9a8b7c6d-5e4f-4a3b-9c2d-1e0f9a8b7c6d\",\n      \"status\": \"completed\",\n      \"metal\": \"gold\",\n      \"quantity_mg\": 500,\n      \"payout_type\": \"coin\",\n      \"created_at\": \"2026-04-10T11:00:00+05:30\"\n    }\n  ]\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 `bad_cursor`.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/customers/:uuid/withdrawals?cursor=&limit=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "customers",
+                    ":uuid",
+                    "withdrawals"
+                  ],
+                  "query": [
+                    {
+                      "key": "cursor",
+                      "value": "",
+                      "description": "`next_cursor` of the page before. Opaque.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "Page size. More than 100 is read as 100.",
+                      "disabled": true
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The customer's public id."
+                    }
+                  ]
+                },
+                "description": "A customer's withdrawal requests, newest first (owner, accountant)\n\nIn pages. A withdrawal is a weight: it has no value and no rate. Nothing about its code is sent."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/customers/:uuid/withdrawals?cursor=&limit=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "customers",
+                    ":uuid",
+                    "withdrawals"
+                  ],
+                  "query": [
+                    {
+                      "key": "cursor",
+                      "value": "",
+                      "description": "`next_cursor` of the page before. Opaque.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "Page size. More than 100 is read as 100.",
+                      "disabled": true
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The customer's public id."
+                    }
+                  ]
+                },
+                "description": "A customer's withdrawal requests, newest first (owner, accountant)\n\nIn pages. A withdrawal is a weight: it has no value and no rate. Nothing about its code is sent."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/customers/:uuid/withdrawals?cursor=&limit=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "customers",
+                    ":uuid",
+                    "withdrawals"
+                  ],
+                  "query": [
+                    {
+                      "key": "cursor",
+                      "value": "",
+                      "description": "`next_cursor` of the page before. Opaque.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "Page size. More than 100 is read as 100.",
+                      "disabled": true
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The customer's public id."
+                    }
+                  ]
+                },
+                "description": "A customer's withdrawal requests, newest first (owner, accountant)\n\nIn pages. A withdrawal is a weight: it has no value and no rate. Nothing about its code is sent."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 `customer_not_found`: the shop has no such customer.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/customers/:uuid/withdrawals?cursor=&limit=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "customers",
+                    ":uuid",
+                    "withdrawals"
+                  ],
+                  "query": [
+                    {
+                      "key": "cursor",
+                      "value": "",
+                      "description": "`next_cursor` of the page before. Opaque.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "Page size. More than 100 is read as 100.",
+                      "disabled": true
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The customer's public id."
+                    }
+                  ]
+                },
+                "description": "A customer's withdrawal requests, newest first (owner, accountant)\n\nIn pages. A withdrawal is a weight: it has no value and no rate. Nothing about its code is sent."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
             }
           ]
         },

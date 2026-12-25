@@ -57,6 +57,7 @@ It cannot leave behind access that outlives it. These answer 403 while impersona
 - creating, changing, rotating and testing webhooks
 - making a download link for an export or an invoice (such a link needs no sign in and can work for a day)
 - changing the shop's fraud limits
+- seeing a customer's full phone number on the customer page (only the shop's owner does; the lists stay readable)
 - setting provider credentials on the shop's routes (a `god` user does that on the platform routes, `/platform/v1/tenants/{tenant}/provider-configs`)
 
 Reading, revoking a key or provider credentials and removing a webhook stay possible. So does the owner's daily work,

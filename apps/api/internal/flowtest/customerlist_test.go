@@ -377,9 +377,13 @@ func TestPagesNeitherRepeatNorSkipWhileRowsArrive(t *testing.T) {
 	}
 	want = ids()
 	mustExec(t, e, `UPDATE transactions SET created_at = '2026-03-04T05:06:07Z' WHERE uuid = ANY($1::uuid[])`, want[1:4])
+	// A movement is stamped with the service's clock, which stands still here: what arrives must be later, as it is for real.
 	got = pages(t, func(cursor string) flowtest.Resp {
 		return e.Call(t, owner, http.MethodGet, txnList+"?limit=2&cursor="+cursor, "", nil)
-	}, func(int) { e.Fund(t, owner, c, "gold", 100_000) })
+	}, func(int) {
+		e.Clock.Advance(time.Second)
+		e.Fund(t, owner, c, "gold", 100_000)
+	})
 	sameRows(t, "transactions", got, want)
 
 	// Plans and requests of one customer page the same way.
@@ -498,6 +502,7 @@ func TestThePhoneFilterIsLimitedAndAudited(t *testing.T) {
 func TestTransactionListFilters(t *testing.T) {
 	e := flowtest.New(t)
 	a := seedShop(t, e, e.A, "9876500001")
+	e.Clock.Advance(time.Second)
 	e.Fund(t, a.owner, a.customer, "silver", 600_000)
 	all := listOf(t, e.Call(t, a.owner, http.MethodGet, txnList, "", nil))
 	if len(all) != 2 || all[0]["metal"] != "silver" || all[1]["metal"] != "gold" {
