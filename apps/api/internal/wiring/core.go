@@ -32,6 +32,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/telemetry"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenancy"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/vendorbuy"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/withdrawal"
 )
 
 // Core is what both processes share: configuration, logger, database pool and (optional) Redis.
@@ -163,6 +164,7 @@ func (c *Core) APIDeps() (server.Deps, error) {
 	deps.Fraud = newFraud(cfg, c.Pool, c.Redis, log)
 	if deps.Withdrawal != nil {
 		deps.Withdrawal.Risk = deps.Fraud
+		deps.Fraud.Requests = deps.Withdrawal // a decision on a held request releases or blocks it
 	}
 	if err := wirePurchase(&deps, c.Pool, deps.Pricing, tc, ev, log); err != nil {
 		return deps, err
@@ -290,6 +292,8 @@ func (c *Core) NewWorker() (*Worker, error) {
 		return nil, err
 	}
 	w.Fraud = newFraud(cfg, c.Pool, c.Redis, log)
+	// fraud.scan closes held requests nobody decided. That needs the database and a message, not codes.
+	w.Fraud.Requests = &withdrawal.Service{DB: c.Pool, Notify: notifier, Log: log}
 	if w.Recon, err = newReconJob(c.Pool, tc, log); err != nil {
 		return nil, err
 	}

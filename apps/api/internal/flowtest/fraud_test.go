@@ -95,7 +95,15 @@ func TestUnusualWithdrawalIsHeldAndTheLedgerStaysUntouched(t *testing.T) {
 		t.Fatalf("accept after release: %d %v", ac.Status, ac.Body)
 	}
 	e.Clock.Advance(time.Minute)
-	if co := e.Call(t, staff, "POST", base+"/complete", "", map[string]any{"otp": cr.Str("otp")}); co.Status != 200 || co.Str("status") != "completed" {
+	// The release issued a new code: the one from before the review no longer works.
+	code, ok := e.Notify.LastCode()
+	if !ok || code.OTP == cr.Str("otp") {
+		t.Fatal("no new code after release")
+	}
+	if co := e.Call(t, staff, "POST", base+"/complete", "", map[string]any{"otp": cr.Str("otp")}); co.Status != 422 || co.ErrCode() != "invalid_otp" {
+		t.Fatalf("old code after release: %d %v", co.Status, co.Body)
+	}
+	if co := e.Call(t, staff, "POST", base+"/complete", "", map[string]any{"otp": code.OTP}); co.Status != 200 || co.Str("status") != "completed" {
 		t.Fatalf("complete after release: %d %v", co.Status, co.Body)
 	}
 	if ledgerRows(e, t) != rows+1 || e.BalanceMg(t, cust.UUID, "gold") != bal-9000 {

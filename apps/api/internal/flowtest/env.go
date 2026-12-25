@@ -253,7 +253,7 @@ func New(t *testing.T) *Env {
 	e.Backup = &backup.Service{DB: d.App, Store: e.BackupStore, Keys: bkKeys, LinkSecret: []byte("link-secret-for-tests-0123456789abcdef"),
 		Log: slog.New(slog.NewTextHandler(e.BackupLog, &slog.HandlerOptions{Level: slog.LevelDebug})), Now: e.Clock.Now}
 	e.Invoice = &invoice.Service{DB: d.App, Log: cfgLog, Signer: invoice.Signer{Key: invoice.DeriveKey(Secret)}, Now: e.Clock.Now}
-	e.Fraud = &fraud.Service{Pool: d.App, Bus: e.Events.Bus, Log: cfgLog, Now: e.Clock.Now}
+	e.Fraud = &fraud.Service{Pool: d.App, Bus: e.Events.Bus, Log: cfgLog, Now: e.Clock.Now, Requests: e.Withdrawal}
 	if e.Support, err = support.New(d.App, e.Events.Notifier, cfgLog); err != nil {
 		t.Fatal(err)
 	}

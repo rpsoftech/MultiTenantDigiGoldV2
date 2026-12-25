@@ -1,8 +1,10 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+import { Component, computed, inject, input, PLATFORM_ID, signal } from '@angular/core';
 import { PayoutType, WithdrawalSection } from '@digigold/config-schema';
 import { ApiClient } from '../../api/api-client';
 import { errorKey } from '../../api/api-error';
 import { Metal, Withdrawal } from '../../api/types';
+import { CustomerAuthService } from '../../auth/customer-auth.service';
 import { formatMg, gramsToMg } from '../../core/money';
 import { newKey } from '../../core/shared';
 import { TranslatePipe } from '../../i18n/translate.pipe';
@@ -11,7 +13,8 @@ import { ErrorBannerComponent } from './error-banner.component';
 
 /**
  * Redeem at the counter. The server returns a one time code once; the customer reads it out at the
- * counter and staff complete the request. Nothing is debited until then.
+ * counter and staff complete the request. Nothing is debited until then. A request the shop is reviewing
+ * shows that instead of a code: a new code is sent by message when the review is over.
  */
 @Component({
   selector: 'app-withdrawal-section',
@@ -20,15 +23,29 @@ import { ErrorBannerComponent } from './error-banner.component';
     <section [class]="'cs v-' + section().variant" aria-labelledby="wd-h">
       <h2 id="wd-h">{{ section().props.titleKey | t }}</h2>
       @if (created(); as w) {
-        <p>{{ 'withdrawal.showCode' | t }}</p>
-        <p class="cs-otp" role="status" [attr.aria-label]="'withdrawal.code' | t">{{ w.otp }}</p>
-        <p>{{ mg(w.quantity_mg) }} · {{ 'metal.' + w.metal | t }} · {{ 'payout.' + w.payout_type | t }}</p>
-        @if (!codeExpired()) {
-          <app-countdown [durationMs]="ttlMs()" labelKey="withdrawal.codeEnds" (expired)="codeExpired.set(true)" />
+        @if (w.on_hold) {
+          <p role="status">{{ 'withdrawal.underReview' | t }}</p>
+          <p>{{ mg(w.quantity_mg) }} · {{ 'metal.' + w.metal | t }} · {{ 'payout.' + w.payout_type | t }}</p>
+        } @else {
+          <p>{{ 'withdrawal.showCode' | t }}</p>
+          <p class="cs-otp" role="status" [attr.aria-label]="'withdrawal.code' | t">{{ w.otp }}</p>
+          <p>{{ mg(w.quantity_mg) }} · {{ 'metal.' + w.metal | t }} · {{ 'payout.' + w.payout_type | t }}</p>
+          @if (!codeExpired()) {
+            <app-countdown [durationMs]="ttlMs()" labelKey="withdrawal.codeEnds" (expired)="codeExpired.set(true)" />
+          }
+          <app-error-banner [messageKey]="codeExpired() ? 'error.codeExpired' : null" />
         }
-        <app-error-banner [messageKey]="codeExpired() ? 'error.codeExpired' : null" />
         <button type="button" (click)="reset()">{{ 'withdrawal.another' | t }}</button>
       } @else {
+        @if (held().length) {
+          <h3>{{ 'withdrawal.underReviewTitle' | t }}</h3>
+          <p>{{ 'withdrawal.underReview' | t }}</p>
+          <ul class="cs-held">
+            @for (h of held(); track h.uuid) {
+              <li>{{ mg(h.quantity_mg) }} · {{ 'metal.' + h.metal | t }} · {{ 'payout.' + h.payout_type | t }}</li>
+            }
+          </ul>
+        }
         <form (submit)="$event.preventDefault(); submit()" novalidate>
           <label for="wd-metal">{{ 'buy.metal' | t }}</label>
           <select id="wd-metal" (change)="metal.set($any($event.target).value); changed()">
@@ -66,8 +83,25 @@ export class WithdrawalSectionComponent {
     const w = this.created();
     return w ? Math.max(0, Date.parse(w.expires_at) - Date.parse(w.created_at)) : 0;
   });
+  /** The customer's requests the shop is still reviewing. */
+  readonly held = signal<Withdrawal[]>([]);
   private readonly api = inject(ApiClient);
+  private readonly auth = inject(CustomerAuthService);
+  private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   private key = newKey();
+
+  constructor() {
+    void this.loadHeld();
+  }
+
+  private async loadHeld(): Promise<void> {
+    if (!this.browser || !this.auth.signedIn()) return;
+    try {
+      this.held.set((await this.api.listWithdrawals()).filter((w) => w.on_hold));
+    } catch {
+      /* the list is extra: asking to withdraw still works and reports its own errors */
+    }
+  }
 
   /** A changed request is a different request, so it needs a new idempotency key. */
   changed(): void {
@@ -104,5 +138,6 @@ export class WithdrawalSectionComponent {
     this.metal.set(null);
     this.payout.set(null);
     this.key = newKey();
+    void this.loadHeld();
   }
 }

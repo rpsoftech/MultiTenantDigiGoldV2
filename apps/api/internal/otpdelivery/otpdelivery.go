@@ -272,7 +272,8 @@ func (h *handler) failed(ctx context.Context, ev events.Event, _ error) error {
 			}
 			action = "counter_credit_send_failed"
 		default:
-			// The customer has the code in the response that created the request. Only record the failure.
+			// The customer has the code in the response that created the request. Only record the failure. (A code
+			// issued when a fraud hold was lifted has no such response: the customer has to ask again.)
 			action = "withdrawal_code_send_failed"
 		}
 		detail, _ := json.Marshal(map[string]any{"event": ev.UUID, "challenge": p.ChallengeID})

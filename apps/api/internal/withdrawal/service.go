@@ -76,6 +76,8 @@ type Risk interface {
 	AssessRequest(ctx context.Context, tx pgx.Tx, customerID int64, requestUUID, metal string, quantityMg int64, now time.Time) ([]events.Ref, error)
 	// OnHold reports whether the request is held or blocked.
 	OnHold(ctx context.Context, tx pgx.Tx, requestUUID string) (bool, error)
+	// Undecided reports whether the request still waits for a decision: held, and no flag on it confirmed.
+	Undecided(ctx context.Context, tx pgx.Tx, requestUUID string) (bool, error)
 	// HeldAmong is OnHold for many requests in one read; a request that is not held is absent.
 	HeldAmong(ctx context.Context, tx pgx.Tx, requestUUIDs []string) (map[string]bool, error)
 	// Publish announces the events AssessRequest returned, after the commit.
@@ -152,6 +154,8 @@ type Withdrawal struct {
 	OTP string
 	// Replayed is true when an earlier call with the same idempotency key already did the work.
 	Replayed bool
+	// OnHold means the shop is reviewing the request: it cannot be taken at the counter until that is over.
+	OnHold bool
 	// BalanceMg is the wallet balance after completion. Set by Complete only.
 	BalanceMg *int64
 
@@ -273,7 +277,7 @@ func (s *Service) Create(ctx context.Context, p auth.Principal, in CreateInput, 
 			}
 			w.Replayed = true
 			out = w
-			return nil
+			return s.markHeld(ctx, tx, now, &out)
 		} else if !errors.Is(err, pgx.ErrNoRows) {
 			return fmt.Errorf("withdrawal: find by key: %w", err)
 		}
@@ -311,6 +315,9 @@ func (s *Service) Create(ctx context.Context, p auth.Principal, in CreateInput, 
 			if riskEvent, err = s.Risk.AssessRequest(ctx, tx, p.CustomerID, requestUUID, in.Metal, in.QuantityMg, now); err != nil {
 				return err
 			}
+			if err := s.holdForReview(ctx, tx, now, id, &out); err != nil {
+				return err
+			}
 		}
 		if codeHeld {
 			if ref, err = s.OTP.Enqueue(ctx, tx, tenantID, notify.PurposeWithdrawal, requestUUID); err != nil {
@@ -345,8 +352,10 @@ func (s *Service) Get(ctx context.Context, p auth.Principal, requestUUID string)
 	var w Withdrawal
 	err := s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		var err error
-		w, err = scanWithdrawal(tx.QueryRow(ctx, queries.Q("GetWithdrawal"), requestUUID))
-		return err
+		if w, err = scanWithdrawal(tx.QueryRow(ctx, queries.Q("GetWithdrawal"), requestUUID)); err != nil {
+			return err
+		}
+		return s.markHeld(ctx, tx, s.now(), &w)
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Withdrawal{}, ErrNotFound
@@ -388,7 +397,15 @@ func (s *Service) List(ctx context.Context, p auth.Principal, status string, lim
 			}
 			out = append(out, w)
 		}
-		return rows.Err()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		rows.Close()
+		all := make([]*Withdrawal, len(out))
+		for i := range out {
+			all[i] = &out[i]
+		}
+		return s.markHeld(ctx, tx, s.now(), all...)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("withdrawal: list: %w", err)
@@ -398,7 +415,7 @@ func (s *Service) List(ctx context.Context, p auth.Principal, status string, lim
 
 // lockOpen loads a request for update and settles an expired one. It returns the request and, when the caller must
 // stop, the reason. A nil reason means the request is open (requested or accepted) and unexpired.
-func (s *Service) lockOpen(ctx context.Context, tx pgx.Tx, tenantID int64, now time.Time, p auth.Principal, requestUUID, ip string) (Withdrawal, error, error) {
+func (s *Service) lockOpen(ctx context.Context, tx pgx.Tx, tenantID int64, now time.Time, p auth.Principal, requestUUID, ip string, notices *[]events.Ref) (Withdrawal, error, error) {
 	w, err := scanWithdrawal(tx.QueryRow(ctx, queries.Q("GetWithdrawalForUpdate"), requestUUID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Withdrawal{}, ErrNotFound, nil
@@ -410,7 +427,7 @@ func (s *Service) lockOpen(ctx context.Context, tx pgx.Tx, tenantID int64, now t
 		return w, ErrNotOpen, nil
 	}
 	if !now.Before(w.ExpiresAt) {
-		if err := s.close(ctx, tx, tenantID, now, p, w, StatusExpired, "withdrawal_expired", ip); err != nil {
+		if err := s.expireFound(ctx, tx, tenantID, now, p, w, ip, notices); err != nil {
 			return w, nil, err
 		}
 		return w, ErrOTPExpired, nil
@@ -473,12 +490,14 @@ func (s *Service) staffStep(ctx context.Context, p auth.Principal, requestUUID, 
 		return Withdrawal{}, auth.ErrForbidden
 	}
 	var (
-		out    Withdrawal
-		result error
+		out     Withdrawal
+		result  error
+		notices []events.Ref
 	)
 	err := s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		notices = nil // a retried transaction starts again
 		now := s.now()
-		w, reason, err := s.lockOpen(ctx, tx, tenantID, now, p, requestUUID, ip)
+		w, reason, err := s.lockOpen(ctx, tx, tenantID, now, p, requestUUID, ip, &notices)
 		if err != nil {
 			return err
 		}
@@ -492,6 +511,7 @@ func (s *Service) staffStep(ctx context.Context, p auth.Principal, requestUUID, 
 	if err != nil {
 		return Withdrawal{}, err
 	}
+	s.publishNotices(ctx, notices)
 	if result != nil {
 		return Withdrawal{}, result
 	}
@@ -506,7 +526,7 @@ type CompleteInput struct {
 
 // check locks the request and decides what Complete may do with it: hand back a finished result (replay), refuse,
 // or neither, which means the code is right and the wallet may be debited. Wrong codes are counted and the last allowed one closes the request.
-func (s *Service) check(ctx context.Context, tx pgx.Tx, tenantID int64, now time.Time, p auth.Principal, requestUUID, otp, ip string) (w Withdrawal, replay bool, refuse error, err error) {
+func (s *Service) check(ctx context.Context, tx pgx.Tx, tenantID int64, now time.Time, p auth.Principal, requestUUID, otp, ip string, notices *[]events.Ref) (w Withdrawal, replay bool, refuse error, err error) {
 	w, err = scanWithdrawal(tx.QueryRow(ctx, queries.Q("GetWithdrawalForUpdate"), requestUUID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return w, false, ErrNotFound, nil
@@ -519,6 +539,10 @@ func (s *Service) check(ctx context.Context, tx pgx.Tx, tenantID int64, now time
 		// A held request is told so before its code is looked at: a wrong code is not counted against it.
 		if err := s.checkHold(ctx, tx, w); err != nil {
 			if errors.Is(err, ErrOnHold) {
+				// A held request can run out too: of review time, or of its own once the flag is confirmed.
+				if !now.Before(w.ExpiresAt) {
+					return w, false, ErrOTPExpired, s.expireFound(ctx, tx, tenantID, now, p, w, ip, notices)
+				}
 				return w, false, err, nil
 			}
 			return w, false, nil, err
@@ -610,14 +634,15 @@ func (s *Service) Complete(ctx context.Context, p auth.Principal, requestUUID st
 	}
 
 	var (
-		out    Withdrawal
-		result error
-		ref    events.Ref
+		out     Withdrawal
+		result  error
+		ref     events.Ref
+		notices []events.Ref
 	)
 	err := s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		out, result = Withdrawal{}, nil // a retried transaction starts again
+		out, result, notices = Withdrawal{}, nil, nil // a retried transaction starts again
 		now := s.now()
-		w, replay, refuse, err := s.check(ctx, tx, tenantID, now, p, requestUUID, in.OTP, ip)
+		w, replay, refuse, err := s.check(ctx, tx, tenantID, now, p, requestUUID, in.OTP, ip, &notices)
 		if err != nil {
 			return err
 		}
@@ -665,6 +690,7 @@ func (s *Service) Complete(ctx context.Context, p auth.Principal, requestUUID st
 	if err != nil {
 		return Withdrawal{}, err
 	}
+	s.publishNotices(ctx, notices)
 	if result != nil {
 		return Withdrawal{}, result
 	}

@@ -157,8 +157,15 @@ test('withdrawal queue: a held request says so and cannot be taken', async ({ pa
   const customer = await richCustomer();
   const staff = await signInStaff();
   await useSessions(page, { customer, staff });
-  // Nearly everything bought today, which the fraud check holds.
-  await askToRedeem(page, '1.3');
+  // Nearly everything bought today, which the fraud check holds: the customer is told, and gets no code.
+  await page.goto('/withdraw');
+  await page.getByLabel('Quantity in grams').fill('1.3');
+  await page.getByRole('button', { name: 'Get code' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'The shop is reviewing this request' })).toBeVisible();
+  await expect(page.locator('.cs-otp')).toHaveCount(0);
+  await checkScreen(page, 'withdraw: under review');
+  await page.reload();
+  await expect(page.locator('.cs-held li')).toContainText('1.300 g');
   await page.goto('/admin/withdrawals');
   const mine = page.locator('section[data-withdrawal]').filter({ hasText: customer.phone });
   await expect(mine.locator('.hold')).toHaveText('On hold for fraud review');

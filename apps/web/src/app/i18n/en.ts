@@ -126,6 +126,9 @@ Object.assign(EN, {
   'withdrawal.code': 'Your code',
   'withdrawal.codeEnds': 'Code valid for',
   'withdrawal.another': 'New request',
+  'withdrawal.underReviewTitle': 'Under review',
+  'withdrawal.underReview':
+    'The shop is reviewing this request. The metal stays reserved for it, and we will send you a message with a new code when it is ready.',
   'error.generic': 'Something went wrong. Please try again.',
   'error.network': 'We could not reach the server. Check your connection and try again.',
   'error.quoteExpired': 'This price has expired. Get a new price to continue.',

@@ -209,6 +209,10 @@ func TestAPIServesWithTheWorkerDown(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// A hold works both ways: the request asks the check, and the owner's decision reaches the request.
+	if deps.Withdrawal == nil || deps.Withdrawal.Risk == nil || deps.Fraud.Requests == nil {
+		t.Fatal("withdrawals and the fraud review are not wired to each other")
+	}
 	app, err := server.New(deps)
 	if err != nil {
 		t.Fatal(err)
@@ -440,6 +444,9 @@ func TestWorkerListsEveryJobItRuns(t *testing.T) {
 	}
 	if got := strings.Join(w.Jobs(), ","); got != "events.consume,events.recover,vendor.orders,changelog.partitions,fraud.scan" {
 		t.Fatalf("jobs %s", got)
+	}
+	if w.Fraud.Requests == nil {
+		t.Fatal("fraud.scan cannot close held requests nobody decided")
 	}
 	e.cfg.SIPProvider = "fake"
 	c2 := e.open(t)
