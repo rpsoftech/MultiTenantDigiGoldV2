@@ -1680,15 +1680,15 @@ paths:
       summary: Ask to redeem metal (customer)
       description: |
         The signed in customer asks to redeem metal at the shop counter. The response carries the six digit code once; it is
-        stored as a hash only and is also sent to the customer's phone. The customer shows the code at the counter.
+        stored as a hash only and is also sent to the customer's phone. The customer shows the code at the counter. A held
+        request is the exception, see below.
 
         Open requests hold metal: the quantity requested, plus all open requests, can never exceed the wallet balance. Nothing
         is debited until staff complete the request. A request and its code are valid for 30 minutes.
 
-        A request the fraud check holds answers with `on_hold: true`: the code in this response cannot be used. Its metal
-        stays reserved and `expires_at` is the review limit, 7 days. When the shop owner lifts the last hold the request
-        gets a new code (sent to the customer's phone, never returned by the API), a fresh 30 minutes and its attempts
-        back. A request nobody decides within 7 days is closed (`expired`), its metal is free and the customer is told.
+        A request the fraud check holds answers with `on_hold: true` and no `otp`, and no code is sent. Its metal stays
+        reserved and `expires_at` is the review limit, 7 days. When the shop owner lifts the last hold the request gets
+        its code (sent to the customer's phone, never returned by the API), a fresh 30 minutes and its attempts back. A request nobody decides within 7 days is closed (`expired`), its metal is free and the customer is told.
       parameters:
         - name: Idempotency-Key
           in: header
@@ -1713,7 +1713,7 @@ paths:
               payout_type: cash
       responses:
         "201":
-          description: "Request created. Includes `otp`."
+          description: "Request created. Includes `otp`, unless `on_hold` is true."
           content:
             application/json:
               schema:
@@ -7821,7 +7821,7 @@ components:
           description: The shop is reviewing the request. It cannot be accepted or completed until that is over.
         otp:
           type: string
-          description: The code. Present only in the response that created the request.
+          description: The code. Present only in the response that created the request, and absent while `on_hold` is true.
     WithdrawalList:
       type: object
       required: [withdrawals]

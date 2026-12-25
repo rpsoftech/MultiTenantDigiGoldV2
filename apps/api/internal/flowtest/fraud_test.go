@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/testutil"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/webhooks"
 )
@@ -71,6 +72,7 @@ func TestUnusualWithdrawalIsHeldAndTheLedgerStaysUntouched(t *testing.T) {
 		t.Fatalf("flag: %v", f)
 	}
 	base := "/v1/withdrawals/" + cr.Str("uuid")
+	before := e.plantCode(t, e.A, cr.Str("uuid")) // a held request is handed none
 
 	if ac := e.Call(t, staff, "POST", base+"/accept", "", nil); ac.Status != 409 || ac.ErrCode() != "on_hold" {
 		t.Fatalf("accept while held: %d %v", ac.Status, ac.Body)
@@ -97,10 +99,10 @@ func TestUnusualWithdrawalIsHeldAndTheLedgerStaysUntouched(t *testing.T) {
 	e.Clock.Advance(time.Minute)
 	// The release issued a new code: the one from before the review no longer works.
 	code, ok := e.Notify.LastCode()
-	if !ok || code.OTP == cr.Str("otp") {
+	if !ok || code.Purpose != notify.PurposeWithdrawal {
 		t.Fatal("no new code after release")
 	}
-	if co := e.Call(t, staff, "POST", base+"/complete", "", map[string]any{"otp": cr.Str("otp")}); co.Status != 422 || co.ErrCode() != "invalid_otp" {
+	if co := e.Call(t, staff, "POST", base+"/complete", "", map[string]any{"otp": before}); co.Status != 422 || co.ErrCode() != "invalid_otp" {
 		t.Fatalf("old code after release: %d %v", co.Status, co.Body)
 	}
 	if co := e.Call(t, staff, "POST", base+"/complete", "", map[string]any{"otp": code.OTP}); co.Status != 200 || co.Str("status") != "completed" {
@@ -122,12 +124,13 @@ func TestConfirmedFlagBlocksTheRequestAndItCanBeRejected(t *testing.T) {
 		t.Fatalf("confirm: %d %v", rs.Status, rs.Body)
 	}
 	base := "/v1/withdrawals/" + cr.Str("uuid")
+	code := e.plantCode(t, e.A, cr.Str("uuid")) // a held request is handed none
 	for _, step := range []string{"/accept"} {
 		if r := e.Call(t, staff, "POST", base+step, "", nil); r.Status != 409 || r.ErrCode() != "on_hold" {
 			t.Fatalf("%s while blocked: %d %v", step, r.Status, r.Body)
 		}
 	}
-	if r := e.Call(t, staff, "POST", base+"/complete", "", map[string]any{"otp": cr.Str("otp")}); r.Status != 409 || r.ErrCode() != "on_hold" {
+	if r := e.Call(t, staff, "POST", base+"/complete", "", map[string]any{"otp": code}); r.Status != 409 || r.ErrCode() != "on_hold" {
 		t.Fatalf("complete with the right code while blocked: %d %v", r.Status, r.Body)
 	}
 	if r := e.Call(t, staff, "POST", base+"/reject", "", map[string]any{"reason": "fraud review"}); r.Status != 200 || r.Str("status") != "rejected" {

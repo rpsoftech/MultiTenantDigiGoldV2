@@ -150,7 +150,7 @@ type Withdrawal struct {
 	ValuePaise      *int64
 	Note            string
 	TransactionUUID string
-	// OTP is the plaintext code. It is set only on the response that created the request.
+	// OTP is the plaintext code. It is set only on the response that created the request, and not while it is held.
 	OTP string
 	// Replayed is true when an earlier call with the same idempotency key already did the work.
 	Replayed bool
@@ -212,7 +212,8 @@ func (in CreateInput) validate() error {
 	return nil
 }
 
-// Create records a redemption request for the signed in customer and returns it with the plaintext code, once.
+// Create records a redemption request for the signed in customer and returns it with the plaintext code, once. A
+// request the fraud check holds gets no code, in the answer or by message: lifting the hold issues one.
 // The code is hashed in the database. Metal already promised to open requests cannot be requested again, so
 // a customer can never have more redemptions open than they own.
 // Calling it again with the same idempotency key returns the first request, without the code, and changes nothing.
@@ -319,7 +320,7 @@ func (s *Service) Create(ctx context.Context, p auth.Principal, in CreateInput, 
 				return err
 			}
 		}
-		if codeHeld {
+		if codeHeld && !out.OnHold {
 			if ref, err = s.OTP.Enqueue(ctx, tx, tenantID, notify.PurposeWithdrawal, requestUUID); err != nil {
 				return err
 			}
@@ -339,7 +340,7 @@ func (s *Service) Create(ctx context.Context, p auth.Principal, in CreateInput, 
 	if queued {
 		s.OTP.Publish(ctx, ref)
 	} else if codeHeld {
-		s.OTP.Drop(ctx, requestUUID) // a replay: nothing will deliver it
+		s.OTP.Drop(ctx, requestUUID) // a replay or a held request: nothing will deliver it
 	}
 	return out, nil
 }

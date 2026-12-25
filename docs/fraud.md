@@ -54,6 +54,9 @@ A flag raised for a redemption request may hold it (`hold = held`). While a requ
 `complete` answer `409 on_hold`, before the one time code is looked at and without counting a wrong code. `reject` still
 works. A hold never touches the wallet or the ledger. The customer sees the request as under review (`on_hold`).
 
+**A request held when it is made hands out no code**: none in the answer and none by message. A release always issues a
+new one, so a first code could never be used.
+
 **While held, the request's own time limit (30 minutes) does not run.** It gets the review limit instead: 7 days from
 the request (`withdrawal.ReviewLimit`). Its metal stays reserved all that time, so the same metal cannot be promised
 twice.
@@ -62,7 +65,7 @@ The owner lifts a hold by resolving the flag:
 
 | Resolution | Flag status | Hold | The request |
 | --- | --- | --- | --- |
-| `dismissed` (false alarm) | `dismissed` | `released` | when no other flag holds or blocks it: a new code, a fresh time limit, attempts start again. The old code stops working. The customer gets the code and a `withdrawal.released` message. |
+| `dismissed` (false alarm) | `dismissed` | `released` | when no other flag holds or blocks it: a code, a fresh time limit, attempts start again. Any code from before stops working. The customer gets the code and a `withdrawal.released` message. |
 | `confirmed` (real) | `confirmed` | `blocked` | cannot be accepted or completed, only rejected. The metal is reserved no longer than without a hold: until 30 minutes after the request, or not at all when that has passed (the request is closed at once). |
 
 - Several flags can hold one request. Only the last dismissal releases it. A confirmed flag is final: a later dismissal
@@ -72,7 +75,7 @@ The owner lifts a hold by resolving the flag:
   request earlier close it the same way. The flag stays open for the review; dismissing it then brings nothing back.
   (The reservation ends by itself at the limit, also where no job runs.)
 - A dismissal covers that request only. A later request is judged again.
-- The decision, the change to the request and the messages are one transaction. The new code is made and held before it
+- The decision, the change to the request and the messages are one transaction. The code of a release is made and held before it
   and published after it, like every withdrawal code; it is in no log, event or database row in plain form. When it
   cannot be held the dismissal fails and can be tried again. Decisions on one request wait for each other on its row, as
   do `reject`, the counter steps and the job.

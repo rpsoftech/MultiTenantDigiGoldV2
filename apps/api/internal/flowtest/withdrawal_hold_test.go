@@ -7,8 +7,23 @@ import (
 	"testing"
 	"time"
 
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notify"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/testutil"
 )
+
+// plantCode stores a code of the test's choosing for the request. A held request is handed no code, so this is how a
+// test has one that was valid before the review: the release must replace it, and a hold must answer before it is
+// looked at.
+func (e *Env) plantCode(t *testing.T, tn testutil.Tenant, requestUUID string) string {
+	t.Helper()
+	const code = "before-review" // never equal to a code the service makes
+	if _, err := e.DB.Admin.Exec(context.Background(), `UPDATE withdrawal_requests SET otp_hash = $1 WHERE uuid = $2::uuid`,
+		auth.HashOTP(Secret, tn.ID, "withdrawal:"+requestUUID, code), requestUUID); err != nil {
+		t.Fatal(err)
+	}
+	return code
+}
 
 // heldWorld is a fraudWorld with one request of 9 g out of the 10 g just bought: the fraud check holds it.
 type heldWorld struct {
@@ -26,7 +41,7 @@ func holdOne(t *testing.T, phone string) heldWorld {
 		t.Fatalf("create: %d %v", cr.Status, cr.Body)
 	}
 	f := flagByReason(t, flags(t, e, owner, ""), "withdrawal_recent_buy")
-	return heldWorld{e: e, staff: staff, owner: owner, cust: cust, uuid: cr.Str("uuid"), oldOTP: cr.Str("otp"),
+	return heldWorld{e: e, staff: staff, owner: owner, cust: cust, uuid: cr.Str("uuid"), oldOTP: e.plantCode(t, e.A, cr.Str("uuid")),
 		base: "/v1/withdrawals/" + cr.Str("uuid"), flag: f["uuid"].(string)}
 }
 
@@ -79,6 +94,53 @@ func (e *Env) kindCount(kind string) (n int) {
 
 func (e *Env) codes() int { return e.Notify.CodeCount(notify.PurposeWithdrawal) }
 
+// A release always issues a new code, so a request held when it is made gets none: not in the answer, not by message,
+// and nothing stays behind to be sent.
+func TestAHeldRequestHandsOutNoCodeUntilItIsReleased(t *testing.T) {
+	e, staff, owner, cust := fraudWorld(t, "9876531040")
+	key := Key("w")
+	cr := e.Call(t, cust, "POST", "/v1/withdrawals", key, wd("gold", 9000, "cash"))
+	if _, has := cr.Body["otp"]; cr.Status != 201 || cr.Body["on_hold"] != true || has {
+		t.Fatalf("held create: %d %v", cr.Status, cr.Body)
+	}
+	if again := e.Call(t, cust, "POST", "/v1/withdrawals", key, wd("gold", 9000, "cash")); again.Status != 200 || again.Str("otp") != "" || again.Body["on_hold"] != true {
+		t.Fatalf("replay: %d %v", again.Status, again.Body)
+	}
+	if n := e.codes(); n != 0 {
+		t.Fatalf("codes sent for a held request: %d", n)
+	}
+	if n := e.Count(t, `SELECT count(*) FROM events WHERE event_type = 'otp.withdrawal'`); n != 0 {
+		t.Fatalf("code events: %d", n)
+	}
+	if _, found, err := e.Events.Store.Get(context.Background(), cr.Str("uuid")); err != nil || found {
+		t.Fatalf("the code of a held request is still waiting: %v %v", found, err)
+	}
+
+	f := flagByReason(t, flags(t, e, owner, ""), "withdrawal_recent_buy")
+	heldWorld{e: e}.resolve(t, owner, f["uuid"].(string), "dismissed")
+	if n := e.codes(); n != 1 {
+		t.Fatalf("codes sent by the release: %d", n)
+	}
+	code, _ := e.Notify.LastCode()
+	base := "/v1/withdrawals/" + cr.Str("uuid")
+	if r := e.Call(t, staff, "POST", base+"/accept", "", nil); r.Status != 200 {
+		t.Fatalf("accept: %d %v", r.Status, r.Body)
+	}
+	if r := e.Call(t, staff, "POST", base+"/complete", "", map[string]any{"otp": code.OTP}); r.Status != 200 || r.Str("status") != "completed" {
+		t.Fatalf("complete: %d %v", r.Status, r.Body)
+	}
+
+	// A request the check lets through gets its code in both places, as before.
+	free := e.Call(t, cust, "POST", "/v1/withdrawals", Key("w"), wd("gold", 500, "cash"))
+	if free.Status != 201 || free.Body["on_hold"] != false || len(free.Str("otp")) != 6 {
+		t.Fatalf("a request that is not held: %d %v", free.Status, free.Body)
+	}
+	sent, _ := e.Notify.LastCode()
+	if e.codes() != 2 || sent.OTP != free.Str("otp") {
+		t.Fatalf("its code by message: %d sent", e.codes())
+	}
+}
+
 func TestAHoldLiftedAfterTheTimeLimitStillEndsAtTheCounter(t *testing.T) {
 	w := holdOne(t, "9876531001")
 	e := w.e
@@ -120,10 +182,8 @@ func TestAHoldLiftedAfterTheTimeLimitStillEndsAtTheCounter(t *testing.T) {
 	if r := e.Call(t, w.staff, "POST", w.base+"/accept", "", nil); r.Status != 200 {
 		t.Fatalf("accept: %d %v", r.Status, r.Body)
 	}
-	if code.OTP != w.oldOTP { // one in a million they match
-		if r := e.Call(t, w.staff, "POST", w.base+"/complete", "", map[string]any{"otp": w.oldOTP}); r.Status != 422 || r.ErrCode() != "invalid_otp" {
-			t.Fatalf("the old code: %d %v", r.Status, r.Body)
-		}
+	if r := e.Call(t, w.staff, "POST", w.base+"/complete", "", map[string]any{"otp": w.oldOTP}); r.Status != 422 || r.ErrCode() != "invalid_otp" {
+		t.Fatalf("the old code: %d %v", r.Status, r.Body)
 	}
 	if r := e.Call(t, w.staff, "POST", w.base+"/complete", "", map[string]any{"otp": code.OTP}); r.Status != 200 || r.Str("status") != "completed" {
 		t.Fatalf("complete: %d %v", r.Status, r.Body)
@@ -274,7 +334,7 @@ func twoFlags(t *testing.T, phone string) (heldWorld, []string) {
 	if cr.Status != 201 || len(fl) != 2 {
 		t.Fatalf("create: %d %v, flags %v", cr.Status, cr.Body, fl)
 	}
-	w := heldWorld{e: e, staff: staff, owner: owner, cust: cust, uuid: cr.Str("uuid"), oldOTP: cr.Str("otp"), base: "/v1/withdrawals/" + cr.Str("uuid")}
+	w := heldWorld{e: e, staff: staff, owner: owner, cust: cust, uuid: cr.Str("uuid"), base: "/v1/withdrawals/" + cr.Str("uuid")}
 	return w, []string{fl[0]["uuid"].(string), fl[1]["uuid"].(string)}
 }
 
@@ -431,8 +491,7 @@ func TestTheOldCodeNeverCompletesAReleasedRequest(t *testing.T) {
 	w.resolve(t, w.owner, w.flag, "dismissed")
 	<-done
 	wg.Wait()
-	code, _ := e.Notify.LastCode()
-	if code.OTP != w.oldOTP && (completed != 0 || e.BalanceMg(t, w.cust.UUID, "gold") != 10_000) {
+	if completed != 0 || e.BalanceMg(t, w.cust.UUID, "gold") != 10_000 {
 		t.Fatalf("the old code completed the request %d times", completed)
 	}
 }

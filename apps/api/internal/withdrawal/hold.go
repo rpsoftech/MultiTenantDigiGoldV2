@@ -25,13 +25,14 @@ const ReviewLimit = 7 * 24 * time.Hour
 
 func open(status string) bool { return status == StatusRequested || status == StatusAccepted }
 
-// holdForReview gives a request that was just held the review limit in place of its own.
+// holdForReview gives a request that was just held the review limit in place of its own, and takes its code out of the
+// answer: the release issues a new one, so this one could never be used.
 func (s *Service) holdForReview(ctx context.Context, tx pgx.Tx, now time.Time, id int64, w *Withdrawal) error {
 	held, err := s.Risk.OnHold(ctx, tx, w.UUID)
 	if err != nil || !held {
 		return err
 	}
-	w.OnHold, w.ExpiresAt = true, now.Add(ReviewLimit)
+	w.OnHold, w.ExpiresAt, w.OTP = true, now.Add(ReviewLimit), ""
 	if err := withdrawaldb.New(tx).SetWithdrawalExpiry(ctx, withdrawaldb.SetWithdrawalExpiryParams{ID: id, ExpiresAt: w.ExpiresAt}); err != nil {
 		return fmt.Errorf("withdrawal: hold for review: %w", err)
 	}
@@ -122,8 +123,9 @@ func lock(ctx context.Context, tx pgx.Tx, requestUUID string) (w Withdrawal, fou
 // held here, because nothing outside the database is touched inside it. apply runs in that transaction after the flag
 // is dismissed; finish runs after it, always, and says whether it committed.
 //
-// apply does nothing while another flag still holds the request. Otherwise the request gets a new code, a fresh time
-// limit and its attempts back, and the old code stops working. A request whose review limit has passed is closed.
+// apply does nothing while another flag still holds the request. Otherwise the request gets a new code (the first one
+// its customer sees), a fresh time limit and its attempts back, and any code before it stops working. A request whose
+// review limit has passed is closed.
 func (s *Service) PrepareRelease(ctx context.Context, requestUUID string) (apply func(context.Context, pgx.Tx) error, finish func(context.Context, bool), err error) {
 	apply, finish = func(context.Context, pgx.Tx) error { return nil }, func(context.Context, bool) {}
 	var w Withdrawal
@@ -142,7 +144,7 @@ func (s *Service) PrepareRelease(ctx context.Context, requestUUID string) (apply
 	if err != nil {
 		return nil, nil, err
 	}
-	// A challenge of its own: an event of the old code that is still waiting must not deliver the new one.
+	// A challenge of its own, like every code that is sent.
 	challenge := otpdelivery.NewID()
 	if err := s.OTP.Hold(ctx, otpdelivery.Challenge{ID: challenge, Phone: w.phone, Code: otp, Purpose: notify.PurposeWithdrawal}, s.ttl()); err != nil {
 		return nil, nil, err // without a held code the customer would never get one: the decision is not taken
@@ -196,7 +198,6 @@ func (s *Service) PrepareRelease(ctx context.Context, requestUUID string) (apply
 			return
 		}
 		if released {
-			s.OTP.Drop(ctx, requestUUID) // the old code, when it was not sent yet
 			s.OTP.Publish(context.WithoutCancel(ctx), codeRef)
 		}
 		s.publishNotices(ctx, notices)
