@@ -218,6 +218,9 @@ const EN: Record<string, string> = {
   'withdraw.show': 'Give this code to the staff at the counter only.',
   'withdraw.until': 'Valid until',
   'withdraw.sent': 'Your request is made. Use the code sent to your mobile.',
+  'withdraw.underReviewTitle': 'Under review',
+  'withdraw.underReview':
+    'The shop is reviewing this request. The metal stays reserved for it, and we will send you a message with a new code when it is ready.',
   'withdraw.requests': 'Your requests',
   'withdraw.empty': 'You have no requests.',
   'payout.cash': 'Cash',

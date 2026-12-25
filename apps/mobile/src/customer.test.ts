@@ -285,6 +285,42 @@ describe('the profile of a verified customer', () => {
   });
 });
 
+describe('a withdrawal under review', () => {
+  const request = {
+    status: 'requested', metal: 'gold', quantity_mg: 1000, payout_type: 'cash',
+    created_at: '2026-01-02T03:04:05Z', expires_at: '2026-01-09T03:04:05Z',
+  };
+
+  it('shows no code and no code time for a new request that is held', async () => {
+    const { root } = start({
+      'GET /v1/withdrawals': [[200, { withdrawals: [] }]],
+      'POST /v1/withdrawals': [[201, { ...request, on_hold: true, otp: '482913' }]],
+    });
+    await tap(root, 'Withdraw');
+    await type(root, 'grams', '1');
+    submit(root, 'grams');
+    await sees(root, 'The shop is reviewing this request. The metal stays reserved for it, and we will send you a message with a new code when it is ready.');
+    expect(root.querySelector('output')).toBeNull();
+    for (const hidden of ['482913', 'Your code', 'Valid until', 'Use the code sent to your mobile']) {
+      expect(text(root)).not.toContain(hidden);
+    }
+  });
+
+  it('is named so in the list, in place of its status', async () => {
+    const { root } = start({
+      'GET /v1/withdrawals': [[200, { withdrawals: [{ ...request, on_hold: true }, { ...request, metal: 'silver' }] }]],
+    });
+    await tap(root, 'Withdraw');
+    await sees(root, 'Under review');
+    const rows = [...root.querySelectorAll('.screen p')].map((p) => p.textContent).filter((row) => row?.includes('Cash'));
+    expect(rows[0]).toContain('Under review');
+    expect(rows[0]).not.toContain('Requested');
+    // A request that says nothing about a hold is not held.
+    expect(rows[1]).toContain('Requested');
+    expect(rows[1]).not.toContain('Under review');
+  });
+});
+
 describe('invoices and statements', () => {
   const tax = { taxable_paise: 58252, cgst_paise: 874, sgst_paise: 874, igst_paise: 0 };
   const invoice = {
