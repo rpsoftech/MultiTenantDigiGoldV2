@@ -30,6 +30,7 @@ type Impersonation struct {
 	UUID      string
 	AdminID   int64
 	AdminUUID string
+	ExpiresAt time.Time
 }
 
 // ImpersonationGrant is what starting an impersonation returns.
@@ -42,7 +43,9 @@ type ImpersonationGrant struct {
 
 type endFilter struct {
 	staffID, sessionID int64
-	sessionUUID        string
+	// keepSessionID names a platform session whose impersonations stay.
+	keepSessionID int64
+	sessionUUID   string
 	onlyExpired        bool
 	reason, ip         string
 }
@@ -50,7 +53,7 @@ type endFilter struct {
 // endImpersonations ends the open sessions that match and writes one audit row for each, exactly once.
 func (s *Service) endImpersonations(ctx context.Context, q *authdb.Queries, now time.Time, f endFilter) error {
 	rows, err := q.EndImpersonations(ctx, authdb.EndImpersonationsParams{Now: now, Reason: f.reason, StaffID: f.staffID,
-		PlatformSessionID: f.sessionID, SessionUuid: f.sessionUUID, OnlyExpired: f.onlyExpired})
+		PlatformSessionID: f.sessionID, KeepSessionID: f.keepSessionID, SessionUuid: f.sessionUUID, OnlyExpired: f.onlyExpired})
 	if err != nil {
 		return fmt.Errorf("auth: end impersonation: %w", err)
 	}
@@ -163,7 +166,7 @@ func (s *Service) authenticateImpersonation(ctx context.Context, tenantID int64,
 			return s.endImpersonations(ctx, q, now, endFilter{sessionUUID: r.Uuid, reason: reason})
 		}
 		p = Principal{SessionUUID: r.Uuid, Type: SubjectStaff, SubjectUUID: r.StaffUuid, Role: RoleOwner, StaffID: r.StaffID,
-			Impersonation: &Impersonation{UUID: r.Uuid, AdminID: r.StaffID, AdminUUID: r.StaffUuid}}
+			Impersonation: &Impersonation{UUID: r.Uuid, AdminID: r.StaffID, AdminUUID: r.StaffUuid, ExpiresAt: r.ExpiresAt}}
 		return nil
 	})
 	if err != nil {
