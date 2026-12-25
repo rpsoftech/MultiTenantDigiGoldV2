@@ -5610,6 +5610,639 @@
               "_postman_previewlanguage": "json"
             }
           ]
+        },
+        {
+          "name": "Add a walk-in customer, step one (owner, counter staff)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/counter/customers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "counter",
+                "customers"
+              ]
+            },
+            "description": "Add a walk-in customer, step one (owner, counter staff)\n\nTakes the phone number and the name of a customer at the counter. The number is first looked up like a customer\nsearch: it counts towards the same limit of 30 in 15 minutes per staff member and writes the same audit entry.\nA number that already has an account answers 200 with that customer; nothing about the account changes and no\ncode is sent. A new number gets a six digit code and answers 202: the account is created only when the code is\nentered, on the confirm route. The code cannot be used to sign in or for anything else.\n\nCodes are also limited to 100 in 15 minutes per shop, and per number as sign in codes are (5 in 15 minutes,\nat least 30 seconds apart, counted together with them)."
+          },
+          "response": [
+            {
+              "name": "200 The number has an account. The customer, masked.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/customers",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "customers"
+                  ]
+                },
+                "description": "Add a walk-in customer, step one (owner, counter staff)\n\nTakes the phone number and the name of a customer at the counter. The number is first looked up like a customer\nsearch: it counts towards the same limit of 30 in 15 minutes per staff member and writes the same audit entry.\nA number that already has an account answers 200 with that customer; nothing about the account changes and no\ncode is sent. A new number gets a six digit code and answers 202: the account is created only when the code is\nentered, on the confirm route. The code cannot be used to sign in or for anything else.\n\nCodes are also limited to 100 in 15 minutes per shop, and per number as sign in codes are (5 in 15 minutes,\nat least 30 seconds apart, counted together with them)."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"existing\",\n  \"customer\": {\n    \"uuid\": \"0b7f3c1e-5a2d-4a53-9d4e-2f6c8a1b9e10\",\n    \"name_masked\": \"A*** P***\",\n    \"phone_masked\": \"******3210\",\n    \"kyc_tier\": \"none\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "202 A code was sent to the number. No account exists yet.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/customers",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "customers"
+                  ]
+                },
+                "description": "Add a walk-in customer, step one (owner, counter staff)\n\nTakes the phone number and the name of a customer at the counter. The number is first looked up like a customer\nsearch: it counts towards the same limit of 30 in 15 minutes per staff member and writes the same audit entry.\nA number that already has an account answers 200 with that customer; nothing about the account changes and no\ncode is sent. A new number gets a six digit code and answers 202: the account is created only when the code is\nentered, on the confirm route. The code cannot be used to sign in or for anything else.\n\nCodes are also limited to 100 in 15 minutes per shop, and per number as sign in codes are (5 in 15 minutes,\nat least 30 seconds apart, counted together with them)."
+              },
+              "status": "202",
+              "code": 202,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"code_sent\",\n  \"request_uuid\": \"5f0a9c52-9a43-4f55-8f53-0b7d3c1a2e11\",\n  \"expires_at\": \"2026-12-25T10:05:00Z\"\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 `bad_body`, `invalid_phone`, or `bad_request` for a missing or too long name.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/customers",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "customers"
+                  ]
+                },
+                "description": "Add a walk-in customer, step one (owner, counter staff)\n\nTakes the phone number and the name of a customer at the counter. The number is first looked up like a customer\nsearch: it counts towards the same limit of 30 in 15 minutes per staff member and writes the same audit entry.\nA number that already has an account answers 200 with that customer; nothing about the account changes and no\ncode is sent. A new number gets a six digit code and answers 202: the account is created only when the code is\nentered, on the confirm route. The code cannot be used to sign in or for anything else.\n\nCodes are also limited to 100 in 15 minutes per shop, and per number as sign in codes are (5 in 15 minutes,\nat least 30 seconds apart, counted together with them)."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/customers",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "customers"
+                  ]
+                },
+                "description": "Add a walk-in customer, step one (owner, counter staff)\n\nTakes the phone number and the name of a customer at the counter. The number is first looked up like a customer\nsearch: it counts towards the same limit of 30 in 15 minutes per staff member and writes the same audit entry.\nA number that already has an account answers 200 with that customer; nothing about the account changes and no\ncode is sent. A new number gets a six digit code and answers 202: the account is created only when the code is\nentered, on the confirm route. The code cannot be used to sign in or for anything else.\n\nCodes are also limited to 100 in 15 minutes per shop, and per number as sign in codes are (5 in 15 minutes,\nat least 30 seconds apart, counted together with them)."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403 `forbidden` (accountant or customer), `tenant_lapsed` or `tenant_suspended`.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/customers",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "customers"
+                  ]
+                },
+                "description": "Add a walk-in customer, step one (owner, counter staff)\n\nTakes the phone number and the name of a customer at the counter. The number is first looked up like a customer\nsearch: it counts towards the same limit of 30 in 15 minutes per staff member and writes the same audit entry.\nA number that already has an account answers 200 with that customer; nothing about the account changes and no\ncode is sent. A new number gets a six digit code and answers 202: the account is created only when the code is\nentered, on the confirm route. The code cannot be used to sign in or for anything else.\n\nCodes are also limited to 100 in 15 minutes per shop, and per number as sign in codes are (5 in 15 minutes,\nat least 30 seconds apart, counted together with them)."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "429 `rate_limited`. Retry-After says when to try again.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/customers",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "customers"
+                  ]
+                },
+                "description": "Add a walk-in customer, step one (owner, counter staff)\n\nTakes the phone number and the name of a customer at the counter. The number is first looked up like a customer\nsearch: it counts towards the same limit of 30 in 15 minutes per staff member and writes the same audit entry.\nA number that already has an account answers 200 with that customer; nothing about the account changes and no\ncode is sent. A new number gets a six digit code and answers 202: the account is created only when the code is\nentered, on the confirm route. The code cannot be used to sign in or for anything else.\n\nCodes are also limited to 100 in 15 minutes per shop, and per number as sign in codes are (5 in 15 minutes,\nat least 30 seconds apart, counted together with them)."
+              },
+              "status": "Too Many Requests",
+              "code": 429,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "502 `otp_send_failed`. The code could not be queued and nothing was saved.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/customers",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "customers"
+                  ]
+                },
+                "description": "Add a walk-in customer, step one (owner, counter staff)\n\nTakes the phone number and the name of a customer at the counter. The number is first looked up like a customer\nsearch: it counts towards the same limit of 30 in 15 minutes per staff member and writes the same audit entry.\nA number that already has an account answers 200 with that customer; nothing about the account changes and no\ncode is sent. A new number gets a six digit code and answers 202: the account is created only when the code is\nentered, on the confirm route. The code cannot be used to sign in or for anything else.\n\nCodes are also limited to 100 in 15 minutes per shop, and per number as sign in codes are (5 in 15 minutes,\nat least 30 seconds apart, counted together with them)."
+              },
+              "status": "502",
+              "code": 502,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Add a walk-in customer, step two (owner, counter staff)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/counter/customers/:uuid/confirm",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "counter",
+                "customers",
+                ":uuid",
+                "confirm"
+              ],
+              "variable": [
+                {
+                  "key": "uuid",
+                  "value": "",
+                  "description": "The `request_uuid` of step one."
+                }
+              ]
+            },
+            "description": "Add a walk-in customer, step two (owner, counter staff)\n\nStaff enter the code the customer reads out. The right code creates the account; signing in later with the same\nnumber opens it. A number that got an account after step one answers 200 with that account, unchanged. A code\nworks once and lasts 5 minutes; five wrong codes lock the request. A wrong or unused code leaves no account."
+          },
+          "response": [
+            {
+              "name": "200 The number already had an account.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/customers/:uuid/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "customers",
+                    ":uuid",
+                    "confirm"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The `request_uuid` of step one."
+                    }
+                  ]
+                },
+                "description": "Add a walk-in customer, step two (owner, counter staff)\n\nStaff enter the code the customer reads out. The right code creates the account; signing in later with the same\nnumber opens it. A number that got an account after step one answers 200 with that account, unchanged. A code\nworks once and lasts 5 minutes; five wrong codes lock the request. A wrong or unused code leaves no account."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "201 The account was created.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/customers/:uuid/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "customers",
+                    ":uuid",
+                    "confirm"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The `request_uuid` of step one."
+                    }
+                  ]
+                },
+                "description": "Add a walk-in customer, step two (owner, counter staff)\n\nStaff enter the code the customer reads out. The right code creates the account; signing in later with the same\nnumber opens it. A number that got an account after step one answers 200 with that account, unchanged. A code\nworks once and lasts 5 minutes; five wrong codes lock the request. A wrong or unused code leaves no account."
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"added\",\n  \"customer\": {\n    \"uuid\": \"0b7f3c1e-5a2d-4a53-9d4e-2f6c8a1b9e10\",\n    \"name_masked\": \"A*** P***\",\n    \"phone_masked\": \"******3210\",\n    \"kyc_tier\": \"none\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 `bad_body`.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/customers/:uuid/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "customers",
+                    ":uuid",
+                    "confirm"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The `request_uuid` of step one."
+                    }
+                  ]
+                },
+                "description": "Add a walk-in customer, step two (owner, counter staff)\n\nStaff enter the code the customer reads out. The right code creates the account; signing in later with the same\nnumber opens it. A number that got an account after step one answers 200 with that account, unchanged. A code\nworks once and lasts 5 minutes; five wrong codes lock the request. A wrong or unused code leaves no account."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/customers/:uuid/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "customers",
+                    ":uuid",
+                    "confirm"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The `request_uuid` of step one."
+                    }
+                  ]
+                },
+                "description": "Add a walk-in customer, step two (owner, counter staff)\n\nStaff enter the code the customer reads out. The right code creates the account; signing in later with the same\nnumber opens it. A number that got an account after step one answers 200 with that account, unchanged. A code\nworks once and lasts 5 minutes; five wrong codes lock the request. A wrong or unused code leaves no account."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403 `forbidden` (accountant or customer), `tenant_lapsed` or `tenant_suspended`.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/customers/:uuid/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "customers",
+                    ":uuid",
+                    "confirm"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The `request_uuid` of step one."
+                    }
+                  ]
+                },
+                "description": "Add a walk-in customer, step two (owner, counter staff)\n\nStaff enter the code the customer reads out. The right code creates the account; signing in later with the same\nnumber opens it. A number that got an account after step one answers 200 with that account, unchanged. A code\nworks once and lasts 5 minutes; five wrong codes lock the request. A wrong or unused code leaves no account."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "410 `otp_expired`: expired, already used, or not a request of this shop.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/customers/:uuid/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "customers",
+                    ":uuid",
+                    "confirm"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The `request_uuid` of step one."
+                    }
+                  ]
+                },
+                "description": "Add a walk-in customer, step two (owner, counter staff)\n\nStaff enter the code the customer reads out. The right code creates the account; signing in later with the same\nnumber opens it. A number that got an account after step one answers 200 with that account, unchanged. A code\nworks once and lasts 5 minutes; five wrong codes lock the request. A wrong or unused code leaves no account."
+              },
+              "status": "Gone",
+              "code": 410,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "422 `invalid_otp`: wrong code.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/customers/:uuid/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "customers",
+                    ":uuid",
+                    "confirm"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The `request_uuid` of step one."
+                    }
+                  ]
+                },
+                "description": "Add a walk-in customer, step two (owner, counter staff)\n\nStaff enter the code the customer reads out. The right code creates the account; signing in later with the same\nnumber opens it. A number that got an account after step one answers 200 with that account, unchanged. A code\nworks once and lasts 5 minutes; five wrong codes lock the request. A wrong or unused code leaves no account."
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "429 `otp_locked`: too many wrong codes.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/customers/:uuid/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "customers",
+                    ":uuid",
+                    "confirm"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The `request_uuid` of step one."
+                    }
+                  ]
+                },
+                "description": "Add a walk-in customer, step two (owner, counter staff)\n\nStaff enter the code the customer reads out. The right code creates the account; signing in later with the same\nnumber opens it. A number that got an account after step one answers 200 with that account, unchanged. A code\nworks once and lasts 5 minutes; five wrong codes lock the request. A wrong or unused code leaves no account."
+              },
+              "status": "Too Many Requests",
+              "code": 429,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
         }
       ]
     },
@@ -5817,7 +6450,7 @@
                 "withdrawals"
               ]
             },
-            "description": "Ask to redeem metal (customer)\n\nThe signed in customer asks to redeem metal at the shop counter. The response carries the six digit code once; it is\nstored as a hash only and is also sent to the customer's phone. The customer shows the code at the counter.\n\nOpen requests hold metal: the quantity requested, plus all open requests, can never exceed the wallet balance. Nothing\nis debited until staff complete the request. A request and its code are valid for 30 minutes."
+            "description": "Ask to redeem metal (customer)\n\nThe signed in customer asks to redeem metal at the shop counter. The response carries the six digit code once; it is\nstored as a hash only and is also sent to the customer's phone. The customer shows the code at the counter. A held\nrequest is the exception, see below.\n\nOpen requests hold metal: the quantity requested, plus all open requests, can never exceed the wallet balance. Nothing\nis debited until staff complete the request. A request and its code are valid for 30 minutes.\n\nA request the fraud check holds answers with `on_hold: true` and no `otp`, and no code is sent. Its metal stays\nreserved and `expires_at` is the review limit, 7 days. When the shop owner lifts the last hold the request gets\nits code (sent to the customer's phone, never returned by the API), a fresh 30 minutes and its attempts back. A request nobody decides within 7 days is closed (`expired`), its metal is free and the customer is told."
           },
           "response": [
             {
@@ -5845,7 +6478,7 @@
                     "withdrawals"
                   ]
                 },
-                "description": "Ask to redeem metal (customer)\n\nThe signed in customer asks to redeem metal at the shop counter. The response carries the six digit code once; it is\nstored as a hash only and is also sent to the customer's phone. The customer shows the code at the counter.\n\nOpen requests hold metal: the quantity requested, plus all open requests, can never exceed the wallet balance. Nothing\nis debited until staff complete the request. A request and its code are valid for 30 minutes."
+                "description": "Ask to redeem metal (customer)\n\nThe signed in customer asks to redeem metal at the shop counter. The response carries the six digit code once; it is\nstored as a hash only and is also sent to the customer's phone. The customer shows the code at the counter. A held\nrequest is the exception, see below.\n\nOpen requests hold metal: the quantity requested, plus all open requests, can never exceed the wallet balance. Nothing\nis debited until staff complete the request. A request and its code are valid for 30 minutes.\n\nA request the fraud check holds answers with `on_hold: true` and no `otp`, and no code is sent. Its metal stays\nreserved and `expires_at` is the review limit, 7 days. When the shop owner lifts the last hold the request gets\nits code (sent to the customer's phone, never returned by the API), a fresh 30 minutes and its attempts back. A request nobody decides within 7 days is closed (`expired`), its metal is free and the customer is told."
               },
               "status": "OK",
               "code": 200,
@@ -5859,7 +6492,7 @@
               "_postman_previewlanguage": "json"
             },
             {
-              "name": "201 Request created. Includes `otp`.",
+              "name": "201 Request created. Includes `otp`, unless `on_hold` is true.",
               "originalRequest": {
                 "method": "POST",
                 "header": [
@@ -5883,7 +6516,7 @@
                     "withdrawals"
                   ]
                 },
-                "description": "Ask to redeem metal (customer)\n\nThe signed in customer asks to redeem metal at the shop counter. The response carries the six digit code once; it is\nstored as a hash only and is also sent to the customer's phone. The customer shows the code at the counter.\n\nOpen requests hold metal: the quantity requested, plus all open requests, can never exceed the wallet balance. Nothing\nis debited until staff complete the request. A request and its code are valid for 30 minutes."
+                "description": "Ask to redeem metal (customer)\n\nThe signed in customer asks to redeem metal at the shop counter. The response carries the six digit code once; it is\nstored as a hash only and is also sent to the customer's phone. The customer shows the code at the counter. A held\nrequest is the exception, see below.\n\nOpen requests hold metal: the quantity requested, plus all open requests, can never exceed the wallet balance. Nothing\nis debited until staff complete the request. A request and its code are valid for 30 minutes.\n\nA request the fraud check holds answers with `on_hold: true` and no `otp`, and no code is sent. Its metal stays\nreserved and `expires_at` is the review limit, 7 days. When the shop owner lifts the last hold the request gets\nits code (sent to the customer's phone, never returned by the API), a fresh 30 minutes and its attempts back. A request nobody decides within 7 days is closed (`expired`), its metal is free and the customer is told."
               },
               "status": "Created",
               "code": 201,
@@ -5921,7 +6554,7 @@
                     "withdrawals"
                   ]
                 },
-                "description": "Ask to redeem metal (customer)\n\nThe signed in customer asks to redeem metal at the shop counter. The response carries the six digit code once; it is\nstored as a hash only and is also sent to the customer's phone. The customer shows the code at the counter.\n\nOpen requests hold metal: the quantity requested, plus all open requests, can never exceed the wallet balance. Nothing\nis debited until staff complete the request. A request and its code are valid for 30 minutes."
+                "description": "Ask to redeem metal (customer)\n\nThe signed in customer asks to redeem metal at the shop counter. The response carries the six digit code once; it is\nstored as a hash only and is also sent to the customer's phone. The customer shows the code at the counter. A held\nrequest is the exception, see below.\n\nOpen requests hold metal: the quantity requested, plus all open requests, can never exceed the wallet balance. Nothing\nis debited until staff complete the request. A request and its code are valid for 30 minutes.\n\nA request the fraud check holds answers with `on_hold: true` and no `otp`, and no code is sent. Its metal stays\nreserved and `expires_at` is the review limit, 7 days. When the shop owner lifts the last hold the request gets\nits code (sent to the customer's phone, never returned by the API), a fresh 30 minutes and its attempts back. A request nobody decides within 7 days is closed (`expired`), its metal is free and the customer is told."
               },
               "status": "Bad Request",
               "code": 400,
@@ -5959,7 +6592,7 @@
                     "withdrawals"
                   ]
                 },
-                "description": "Ask to redeem metal (customer)\n\nThe signed in customer asks to redeem metal at the shop counter. The response carries the six digit code once; it is\nstored as a hash only and is also sent to the customer's phone. The customer shows the code at the counter.\n\nOpen requests hold metal: the quantity requested, plus all open requests, can never exceed the wallet balance. Nothing\nis debited until staff complete the request. A request and its code are valid for 30 minutes."
+                "description": "Ask to redeem metal (customer)\n\nThe signed in customer asks to redeem metal at the shop counter. The response carries the six digit code once; it is\nstored as a hash only and is also sent to the customer's phone. The customer shows the code at the counter. A held\nrequest is the exception, see below.\n\nOpen requests hold metal: the quantity requested, plus all open requests, can never exceed the wallet balance. Nothing\nis debited until staff complete the request. A request and its code are valid for 30 minutes.\n\nA request the fraud check holds answers with `on_hold: true` and no `otp`, and no code is sent. Its metal stays\nreserved and `expires_at` is the review limit, 7 days. When the shop owner lifts the last hold the request gets\nits code (sent to the customer's phone, never returned by the API), a fresh 30 minutes and its attempts back. A request nobody decides within 7 days is closed (`expired`), its metal is free and the customer is told."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -5992,7 +6625,7 @@
                     "withdrawals"
                   ]
                 },
-                "description": "Ask to redeem metal (customer)\n\nThe signed in customer asks to redeem metal at the shop counter. The response carries the six digit code once; it is\nstored as a hash only and is also sent to the customer's phone. The customer shows the code at the counter.\n\nOpen requests hold metal: the quantity requested, plus all open requests, can never exceed the wallet balance. Nothing\nis debited until staff complete the request. A request and its code are valid for 30 minutes."
+                "description": "Ask to redeem metal (customer)\n\nThe signed in customer asks to redeem metal at the shop counter. The response carries the six digit code once; it is\nstored as a hash only and is also sent to the customer's phone. The customer shows the code at the counter. A held\nrequest is the exception, see below.\n\nOpen requests hold metal: the quantity requested, plus all open requests, can never exceed the wallet balance. Nothing\nis debited until staff complete the request. A request and its code are valid for 30 minutes.\n\nA request the fraud check holds answers with `on_hold: true` and no `otp`, and no code is sent. Its metal stays\nreserved and `expires_at` is the review limit, 7 days. When the shop owner lifts the last hold the request gets\nits code (sent to the customer's phone, never returned by the API), a fresh 30 minutes and its attempts back. A request nobody decides within 7 days is closed (`expired`), its metal is free and the customer is told."
               },
               "status": "Forbidden",
               "code": 403,
@@ -6025,7 +6658,7 @@
                     "withdrawals"
                   ]
                 },
-                "description": "Ask to redeem metal (customer)\n\nThe signed in customer asks to redeem metal at the shop counter. The response carries the six digit code once; it is\nstored as a hash only and is also sent to the customer's phone. The customer shows the code at the counter.\n\nOpen requests hold metal: the quantity requested, plus all open requests, can never exceed the wallet balance. Nothing\nis debited until staff complete the request. A request and its code are valid for 30 minutes."
+                "description": "Ask to redeem metal (customer)\n\nThe signed in customer asks to redeem metal at the shop counter. The response carries the six digit code once; it is\nstored as a hash only and is also sent to the customer's phone. The customer shows the code at the counter. A held\nrequest is the exception, see below.\n\nOpen requests hold metal: the quantity requested, plus all open requests, can never exceed the wallet balance. Nothing\nis debited until staff complete the request. A request and its code are valid for 30 minutes.\n\nA request the fraud check holds answers with `on_hold: true` and no `otp`, and no code is sent. Its metal stays\nreserved and `expires_at` is the review limit, 7 days. When the shop owner lifts the last hold the request gets\nits code (sent to the customer's phone, never returned by the API), a fresh 30 minutes and its attempts back. A request nobody decides within 7 days is closed (`expired`), its metal is free and the customer is told."
               },
               "status": "Conflict",
               "code": 409,
@@ -6063,7 +6696,7 @@
                     "withdrawals"
                   ]
                 },
-                "description": "Ask to redeem metal (customer)\n\nThe signed in customer asks to redeem metal at the shop counter. The response carries the six digit code once; it is\nstored as a hash only and is also sent to the customer's phone. The customer shows the code at the counter.\n\nOpen requests hold metal: the quantity requested, plus all open requests, can never exceed the wallet balance. Nothing\nis debited until staff complete the request. A request and its code are valid for 30 minutes."
+                "description": "Ask to redeem metal (customer)\n\nThe signed in customer asks to redeem metal at the shop counter. The response carries the six digit code once; it is\nstored as a hash only and is also sent to the customer's phone. The customer shows the code at the counter. A held\nrequest is the exception, see below.\n\nOpen requests hold metal: the quantity requested, plus all open requests, can never exceed the wallet balance. Nothing\nis debited until staff complete the request. A request and its code are valid for 30 minutes.\n\nA request the fraud check holds answers with `on_hold: true` and no `otp`, and no code is sent. Its metal stays\nreserved and `expires_at` is the review limit, 7 days. When the shop owner lifts the last hold the request gets\nits code (sent to the customer's phone, never returned by the API), a fresh 30 minutes and its attempts back. A request nobody decides within 7 days is closed (`expired`), its metal is free and the customer is told."
               },
               "status": "Unprocessable Entity",
               "code": 422,
@@ -6420,7 +7053,7 @@
               "_postman_previewlanguage": "json"
             },
             {
-              "name": "409 The request is closed (`not_open`).",
+              "name": "409 The request is closed (`not_open`), or on hold for a fraud review (`on_hold`).",
               "originalRequest": {
                 "method": "POST",
                 "header": [
@@ -14383,6 +15016,546 @@
       "description": "The shop's own dashboard numbers, SIP monitor, withdrawal queue, export and staff accounts.",
       "item": [
         {
+          "name": "Vendor orders that are waiting or failed (owner, accountant)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/vendor-orders?limit=&cursor=",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "vendor-orders"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "description": "The `next_cursor` of the previous page. Pass it back unchanged.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Vendor orders that are waiting or failed (owner, accountant)\n\nThe sales whose metal is not bought from the vendor yet, newest first, with the number of all of them. Until an\norder is bought the shop carries the rate risk of the sale. An order names the sale, never the customer."
+          },
+          "response": [
+            {
+              "name": "200 A page of orders.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/vendor-orders?limit=&cursor=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "vendor-orders"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "cursor",
+                      "value": "",
+                      "description": "The `next_cursor` of the previous page. Pass it back unchanged.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Vendor orders that are waiting or failed (owner, accountant)\n\nThe sales whose metal is not bought from the vendor yet, newest first, with the number of all of them. Until an\norder is bought the shop carries the rate risk of the sale. An order names the sale, never the customer."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 The limit or the cursor is not valid.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/vendor-orders?limit=&cursor=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "vendor-orders"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "cursor",
+                      "value": "",
+                      "description": "The `next_cursor` of the previous page. Pass it back unchanged.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Vendor orders that are waiting or failed (owner, accountant)\n\nThe sales whose metal is not bought from the vendor yet, newest first, with the number of all of them. Until an\norder is bought the shop carries the rate risk of the sale. An order names the sale, never the customer."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/vendor-orders?limit=&cursor=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "vendor-orders"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "cursor",
+                      "value": "",
+                      "description": "The `next_cursor` of the previous page. Pass it back unchanged.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Vendor orders that are waiting or failed (owner, accountant)\n\nThe sales whose metal is not bought from the vendor yet, newest first, with the number of all of them. Until an\norder is bought the shop carries the rate risk of the sale. An order names the sale, never the customer."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/vendor-orders?limit=&cursor=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "vendor-orders"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "cursor",
+                      "value": "",
+                      "description": "The `next_cursor` of the previous page. Pass it back unchanged.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Vendor orders that are waiting or failed (owner, accountant)\n\nThe sales whose metal is not bought from the vendor yet, newest first, with the number of all of them. Until an\norder is bought the shop carries the rate risk of the sale. An order names the sale, never the customer."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "Send a failed vendor order again (owner)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "",
+                "description": "8 to 100 visible characters."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/vendor-orders/:uuid/retry",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "vendor-orders",
+                ":uuid",
+                "retry"
+              ],
+              "variable": [
+                {
+                  "key": "uuid",
+                  "value": "",
+                  "description": "The uuid of the order, from the list."
+                }
+              ]
+            },
+            "description": "Send a failed vendor order again (owner)\n\nPuts a `failed` order back in the queue; the worker sends it. The key towards the vendor is built from the sale\nand does not change, so the vendor cannot fill the order twice. The vendor prices it at its rate when it fills\nit, as for any late order; the price of the customer's sale does not change. Two retries at once send one order:\nthe second answers `vendor_order_not_failed`. A repeat with the Idempotency-Key of the last retry starts nothing\nand answers the order as it is. Only that last key is remembered: a key from an earlier retry, sent after another\none, is taken as new."
+          },
+          "response": [
+            {
+              "name": "200 The order.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "",
+                    "description": "8 to 100 visible characters."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/vendor-orders/:uuid/retry",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "vendor-orders",
+                    ":uuid",
+                    "retry"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The uuid of the order, from the list."
+                    }
+                  ]
+                },
+                "description": "Send a failed vendor order again (owner)\n\nPuts a `failed` order back in the queue; the worker sends it. The key towards the vendor is built from the sale\nand does not change, so the vendor cannot fill the order twice. The vendor prices it at its rate when it fills\nit, as for any late order; the price of the customer's sale does not change. Two retries at once send one order:\nthe second answers `vendor_order_not_failed`. A repeat with the Idempotency-Key of the last retry starts nothing\nand answers the order as it is. Only that last key is remembered: a key from an earlier retry, sent after another\none, is taken as new."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 No Idempotency-Key.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "",
+                    "description": "8 to 100 visible characters."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/vendor-orders/:uuid/retry",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "vendor-orders",
+                    ":uuid",
+                    "retry"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The uuid of the order, from the list."
+                    }
+                  ]
+                },
+                "description": "Send a failed vendor order again (owner)\n\nPuts a `failed` order back in the queue; the worker sends it. The key towards the vendor is built from the sale\nand does not change, so the vendor cannot fill the order twice. The vendor prices it at its rate when it fills\nit, as for any late order; the price of the customer's sale does not change. Two retries at once send one order:\nthe second answers `vendor_order_not_failed`. A repeat with the Idempotency-Key of the last retry starts nothing\nand answers the order as it is. Only that last key is remembered: a key from an earlier retry, sent after another\none, is taken as new."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "",
+                    "description": "8 to 100 visible characters."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/vendor-orders/:uuid/retry",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "vendor-orders",
+                    ":uuid",
+                    "retry"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The uuid of the order, from the list."
+                    }
+                  ]
+                },
+                "description": "Send a failed vendor order again (owner)\n\nPuts a `failed` order back in the queue; the worker sends it. The key towards the vendor is built from the sale\nand does not change, so the vendor cannot fill the order twice. The vendor prices it at its rate when it fills\nit, as for any late order; the price of the customer's sale does not change. Two retries at once send one order:\nthe second answers `vendor_order_not_failed`. A repeat with the Idempotency-Key of the last retry starts nothing\nand answers the order as it is. Only that last key is remembered: a key from an earlier retry, sent after another\none, is taken as new."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "",
+                    "description": "8 to 100 visible characters."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/vendor-orders/:uuid/retry",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "vendor-orders",
+                    ":uuid",
+                    "retry"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The uuid of the order, from the list."
+                    }
+                  ]
+                },
+                "description": "Send a failed vendor order again (owner)\n\nPuts a `failed` order back in the queue; the worker sends it. The key towards the vendor is built from the sale\nand does not change, so the vendor cannot fill the order twice. The vendor prices it at its rate when it fills\nit, as for any late order; the price of the customer's sale does not change. Two retries at once send one order:\nthe second answers `vendor_order_not_failed`. A repeat with the Idempotency-Key of the last retry starts nothing\nand answers the order as it is. Only that last key is remembered: a key from an earlier retry, sent after another\none, is taken as new."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "404 No such order in this shop.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "",
+                    "description": "8 to 100 visible characters."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/vendor-orders/:uuid/retry",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "vendor-orders",
+                    ":uuid",
+                    "retry"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The uuid of the order, from the list."
+                    }
+                  ]
+                },
+                "description": "Send a failed vendor order again (owner)\n\nPuts a `failed` order back in the queue; the worker sends it. The key towards the vendor is built from the sale\nand does not change, so the vendor cannot fill the order twice. The vendor prices it at its rate when it fills\nit, as for any late order; the price of the customer's sale does not change. Two retries at once send one order:\nthe second answers `vendor_order_not_failed`. A repeat with the Idempotency-Key of the last retry starts nothing\nand answers the order as it is. Only that last key is remembered: a key from an earlier retry, sent after another\none, is taken as new."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "409 `vendor_order_not_failed`: the order is waiting or bought.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "",
+                    "description": "8 to 100 visible characters."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/vendor-orders/:uuid/retry",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "admin",
+                    "vendor-orders",
+                    ":uuid",
+                    "retry"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The uuid of the order, from the list."
+                    }
+                  ]
+                },
+                "description": "Send a failed vendor order again (owner)\n\nPuts a `failed` order back in the queue; the worker sends it. The key towards the vendor is built from the sale\nand does not change, so the vendor cannot fill the order twice. The vendor prices it at its rate when it fills\nit, as for any late order; the price of the customer's sale does not change. Two retries at once send one order:\nthe second answers `vendor_order_not_failed`. A repeat with the Idempotency-Key of the last retry starts nothing\nand answers the order as it is. Only that last key is remembered: a key from an earlier retry, sent after another\none, is taken as new."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
           "name": "Money movements today, this week, month and year (owner, accountant)",
           "request": {
             "method": "GET",
@@ -21018,7 +22191,7 @@
               "_postman_previewlanguage": "text"
             },
             {
-              "name": "409 `domain_taken` or `platform_account`.",
+              "name": "409 `domain_taken`, `platform_account` or `platform_domain` (a name shops point their domains at).",
               "originalRequest": {
                 "method": "POST",
                 "header": [
@@ -21793,6 +22966,1294 @@
               },
               "status": "Not Found",
               "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Change the shop name (god)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/name",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "v1",
+                "tenants",
+                ":tenant",
+                "name"
+              ]
+            },
+            "description": "Change the shop name (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe shop shows the new name on the next request. Invoices keep the legal name of the invoice settings."
+          },
+          "response": [
+            {
+              "name": "200 The tenant as it is now.",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/name",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "name"
+                  ]
+                },
+                "description": "Change the shop name (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe shop shows the new name on the next request. Invoices keep the legal name of the invoice settings."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 The body or a value is invalid (`bad_body`, `bad_request`).",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/name",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "name"
+                  ]
+                },
+                "description": "Change the shop name (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe shop shows the new name on the next request. Invoices keep the legal name of the invoice settings."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/name",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "name"
+                  ]
+                },
+                "description": "Change the shop name (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe shop shows the new name on the next request. Invoices keep the legal name of the invoice settings."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403 Not a god user (`forbidden`), or the authenticator code is not fresh (`reverify_required`).",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/name",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "name"
+                  ]
+                },
+                "description": "Change the shop name (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe shop shows the new name on the next request. Invoices keep the legal name of the invoice settings."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "404 No such tenant, or the tenant has no such domain (`not_found`).",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/name",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "name"
+                  ]
+                },
+                "description": "Change the shop name (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe shop shows the new name on the next request. Invoices keep the legal name of the invoice settings."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Add a domain (god)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "v1",
+                "tenants",
+                ":tenant",
+                "domains"
+              ]
+            },
+            "description": "Add a domain (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe name is stored in lower case without a port. It must be a host name of at least two labels, with an\ninternational name in its punycode form: no URL, path, wildcard or IP address. It is stored as not verified:\nit does not open the shop and gets no certificate until it is verified. A repeat changes nothing and answers 200."
+          },
+          "response": [
+            {
+              "name": "200 The tenant had it already.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "domains"
+                  ]
+                },
+                "description": "Add a domain (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe name is stored in lower case without a port. It must be a host name of at least two labels, with an\ninternational name in its punycode form: no URL, path, wildcard or IP address. It is stored as not verified:\nit does not open the shop and gets no certificate until it is verified. A repeat changes nothing and answers 200."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "201 Added, not verified.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "domains"
+                  ]
+                },
+                "description": "Add a domain (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe name is stored in lower case without a port. It must be a host name of at least two labels, with an\ninternational name in its punycode form: no URL, path, wildcard or IP address. It is stored as not verified:\nit does not open the shop and gets no certificate until it is verified. A repeat changes nothing and answers 200."
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 The body or a value is invalid (`bad_body`, `bad_request`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "domains"
+                  ]
+                },
+                "description": "Add a domain (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe name is stored in lower case without a port. It must be a host name of at least two labels, with an\ninternational name in its punycode form: no URL, path, wildcard or IP address. It is stored as not verified:\nit does not open the shop and gets no certificate until it is verified. A repeat changes nothing and answers 200."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "domains"
+                  ]
+                },
+                "description": "Add a domain (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe name is stored in lower case without a port. It must be a host name of at least two labels, with an\ninternational name in its punycode form: no URL, path, wildcard or IP address. It is stored as not verified:\nit does not open the shop and gets no certificate until it is verified. A repeat changes nothing and answers 200."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403 Not a god user (`forbidden`), or the authenticator code is not fresh (`reverify_required`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "domains"
+                  ]
+                },
+                "description": "Add a domain (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe name is stored in lower case without a port. It must be a host name of at least two labels, with an\ninternational name in its punycode form: no URL, path, wildcard or IP address. It is stored as not verified:\nit does not open the shop and gets no certificate until it is verified. A repeat changes nothing and answers 200."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "404 No such tenant, or the tenant has no such domain (`not_found`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "domains"
+                  ]
+                },
+                "description": "Add a domain (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe name is stored in lower case without a port. It must be a host name of at least two labels, with an\ninternational name in its punycode form: no URL, path, wildcard or IP address. It is stored as not verified:\nit does not open the shop and gets no certificate until it is verified. A repeat changes nothing and answers 200."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "409 Another tenant has it (`domain_taken`), or it is the platform's own (`platform_domain`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "domains"
+                  ]
+                },
+                "description": "Add a domain (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe name is stored in lower case without a port. It must be a host name of at least two labels, with an\ninternational name in its punycode form: no URL, path, wildcard or IP address. It is stored as not verified:\nit does not open the shop and gets no certificate until it is verified. A repeat changes nothing and answers 200."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Check that a domain points here and verify it (god)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains/:domain/verify",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "v1",
+                "tenants",
+                ":tenant",
+                "domains",
+                ":domain",
+                "verify"
+              ],
+              "variable": [
+                {
+                  "key": "domain",
+                  "value": "",
+                  "description": "A domain of this tenant."
+                }
+              ]
+            },
+            "description": "Check that a domain points here and verify it (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe domain is looked up in DNS. Every address it has must be one of the platform (`DOMAIN_TARGETS`, else\n`PLATFORM_DOMAIN`). A verified domain opens the shop and may get a certificate. Verifying it again answers 200."
+          },
+          "response": [
+            {
+              "name": "200 Verified.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains/:domain/verify",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "domains",
+                    ":domain",
+                    "verify"
+                  ],
+                  "variable": [
+                    {
+                      "key": "domain",
+                      "value": "",
+                      "description": "A domain of this tenant."
+                    }
+                  ]
+                },
+                "description": "Check that a domain points here and verify it (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe domain is looked up in DNS. Every address it has must be one of the platform (`DOMAIN_TARGETS`, else\n`PLATFORM_DOMAIN`). A verified domain opens the shop and may get a certificate. Verifying it again answers 200."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains/:domain/verify",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "domains",
+                    ":domain",
+                    "verify"
+                  ],
+                  "variable": [
+                    {
+                      "key": "domain",
+                      "value": "",
+                      "description": "A domain of this tenant."
+                    }
+                  ]
+                },
+                "description": "Check that a domain points here and verify it (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe domain is looked up in DNS. Every address it has must be one of the platform (`DOMAIN_TARGETS`, else\n`PLATFORM_DOMAIN`). A verified domain opens the shop and may get a certificate. Verifying it again answers 200."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403 Not a god user (`forbidden`), or the authenticator code is not fresh (`reverify_required`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains/:domain/verify",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "domains",
+                    ":domain",
+                    "verify"
+                  ],
+                  "variable": [
+                    {
+                      "key": "domain",
+                      "value": "",
+                      "description": "A domain of this tenant."
+                    }
+                  ]
+                },
+                "description": "Check that a domain points here and verify it (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe domain is looked up in DNS. Every address it has must be one of the platform (`DOMAIN_TARGETS`, else\n`PLATFORM_DOMAIN`). A verified domain opens the shop and may get a certificate. Verifying it again answers 200."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "404 No such tenant, or the tenant has no such domain (`not_found`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains/:domain/verify",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "domains",
+                    ":domain",
+                    "verify"
+                  ],
+                  "variable": [
+                    {
+                      "key": "domain",
+                      "value": "",
+                      "description": "A domain of this tenant."
+                    }
+                  ]
+                },
+                "description": "Check that a domain points here and verify it (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe domain is looked up in DNS. Every address it has must be one of the platform (`DOMAIN_TARGETS`, else\n`PLATFORM_DOMAIN`). A verified domain opens the shop and may get a certificate. Verifying it again answers 200."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "409 The domain has no address here yet (`domain_not_pointing`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains/:domain/verify",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "domains",
+                    ":domain",
+                    "verify"
+                  ],
+                  "variable": [
+                    {
+                      "key": "domain",
+                      "value": "",
+                      "description": "A domain of this tenant."
+                    }
+                  ]
+                },
+                "description": "Check that a domain points here and verify it (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe domain is looked up in DNS. Every address it has must be one of the platform (`DOMAIN_TARGETS`, else\n`PLATFORM_DOMAIN`). A verified domain opens the shop and may get a certificate. Verifying it again answers 200."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "503 The lookup failed (`dns_unavailable`) or no target is configured (`verification_unavailable`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains/:domain/verify",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "domains",
+                    ":domain",
+                    "verify"
+                  ],
+                  "variable": [
+                    {
+                      "key": "domain",
+                      "value": "",
+                      "description": "A domain of this tenant."
+                    }
+                  ]
+                },
+                "description": "Check that a domain points here and verify it (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe domain is looked up in DNS. Every address it has must be one of the platform (`DOMAIN_TARGETS`, else\n`PLATFORM_DOMAIN`). A verified domain opens the shop and may get a certificate. Verifying it again answers 200."
+              },
+              "status": "Service Unavailable",
+              "code": 503,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Make a verified domain the primary one (god)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains/:domain/primary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "v1",
+                "tenants",
+                ":tenant",
+                "domains",
+                ":domain",
+                "primary"
+              ],
+              "variable": [
+                {
+                  "key": "domain",
+                  "value": "",
+                  "description": "A domain of this tenant."
+                }
+              ]
+            },
+            "description": "Make a verified domain the primary one (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nLinks sent to the shop's people, such as password reset links, use the primary domain."
+          },
+          "response": [
+            {
+              "name": "200 The tenant as it is now.",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains/:domain/primary",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "domains",
+                    ":domain",
+                    "primary"
+                  ],
+                  "variable": [
+                    {
+                      "key": "domain",
+                      "value": "",
+                      "description": "A domain of this tenant."
+                    }
+                  ]
+                },
+                "description": "Make a verified domain the primary one (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nLinks sent to the shop's people, such as password reset links, use the primary domain."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains/:domain/primary",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "domains",
+                    ":domain",
+                    "primary"
+                  ],
+                  "variable": [
+                    {
+                      "key": "domain",
+                      "value": "",
+                      "description": "A domain of this tenant."
+                    }
+                  ]
+                },
+                "description": "Make a verified domain the primary one (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nLinks sent to the shop's people, such as password reset links, use the primary domain."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403 Not a god user (`forbidden`), or the authenticator code is not fresh (`reverify_required`).",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains/:domain/primary",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "domains",
+                    ":domain",
+                    "primary"
+                  ],
+                  "variable": [
+                    {
+                      "key": "domain",
+                      "value": "",
+                      "description": "A domain of this tenant."
+                    }
+                  ]
+                },
+                "description": "Make a verified domain the primary one (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nLinks sent to the shop's people, such as password reset links, use the primary domain."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "404 No such tenant, or the tenant has no such domain (`not_found`).",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains/:domain/primary",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "domains",
+                    ":domain",
+                    "primary"
+                  ],
+                  "variable": [
+                    {
+                      "key": "domain",
+                      "value": "",
+                      "description": "A domain of this tenant."
+                    }
+                  ]
+                },
+                "description": "Make a verified domain the primary one (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nLinks sent to the shop's people, such as password reset links, use the primary domain."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "409 The domain is not verified (`domain_not_verified`).",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains/:domain/primary",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "domains",
+                    ":domain",
+                    "primary"
+                  ],
+                  "variable": [
+                    {
+                      "key": "domain",
+                      "value": "",
+                      "description": "A domain of this tenant."
+                    }
+                  ]
+                },
+                "description": "Make a verified domain the primary one (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nLinks sent to the shop's people, such as password reset links, use the primary domain."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Remove a domain (god)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains/:domain",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "v1",
+                "tenants",
+                ":tenant",
+                "domains",
+                ":domain"
+              ],
+              "variable": [
+                {
+                  "key": "domain",
+                  "value": "",
+                  "description": "A domain of this tenant."
+                }
+              ]
+            },
+            "description": "Remove a domain (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe domain stops opening the shop at once. The last domain and the primary one cannot be removed: make\nanother one primary first."
+          },
+          "response": [
+            {
+              "name": "200 The tenant as it is now.",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains/:domain",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "domains",
+                    ":domain"
+                  ],
+                  "variable": [
+                    {
+                      "key": "domain",
+                      "value": "",
+                      "description": "A domain of this tenant."
+                    }
+                  ]
+                },
+                "description": "Remove a domain (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe domain stops opening the shop at once. The last domain and the primary one cannot be removed: make\nanother one primary first."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains/:domain",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "domains",
+                    ":domain"
+                  ],
+                  "variable": [
+                    {
+                      "key": "domain",
+                      "value": "",
+                      "description": "A domain of this tenant."
+                    }
+                  ]
+                },
+                "description": "Remove a domain (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe domain stops opening the shop at once. The last domain and the primary one cannot be removed: make\nanother one primary first."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403 Not a god user (`forbidden`), or the authenticator code is not fresh (`reverify_required`).",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains/:domain",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "domains",
+                    ":domain"
+                  ],
+                  "variable": [
+                    {
+                      "key": "domain",
+                      "value": "",
+                      "description": "A domain of this tenant."
+                    }
+                  ]
+                },
+                "description": "Remove a domain (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe domain stops opening the shop at once. The last domain and the primary one cannot be removed: make\nanother one primary first."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "404 No such tenant, or the tenant has no such domain (`not_found`).",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains/:domain",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "domains",
+                    ":domain"
+                  ],
+                  "variable": [
+                    {
+                      "key": "domain",
+                      "value": "",
+                      "description": "A domain of this tenant."
+                    }
+                  ]
+                },
+                "description": "Remove a domain (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe domain stops opening the shop at once. The last domain and the primary one cannot be removed: make\nanother one primary first."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "409 It is the only domain (`last_domain`) or the primary one (`primary_domain`).",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/tenants/:tenant/domains/:domain",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "tenants",
+                    ":tenant",
+                    "domains",
+                    ":domain"
+                  ],
+                  "variable": [
+                    {
+                      "key": "domain",
+                      "value": "",
+                      "description": "A domain of this tenant."
+                    }
+                  ]
+                },
+                "description": "Remove a domain (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify`. Audited.\nThe domain stops opening the shop at once. The last domain and the primary one cannot be removed: make\nanother one primary first."
+              },
+              "status": "Conflict",
+              "code": 409,
               "header": [
                 {
                   "key": "Content-Type",
@@ -26120,7 +28581,7 @@
                 "resolve"
               ]
             },
-            "description": "Resolve a fraud flag with a note (owner)\n\n`dismissed` says it was a false alarm and releases a hold on the withdrawal request. `confirmed` says it is real: a hold\nbecomes a block and the request can only be rejected. Neither writes the ledger. A resolved flag cannot be resolved\nagain. The decision (reason code, rule version, settings version, inputs, the owner) is recorded and audited."
+            "description": "Resolve a fraud flag with a note (owner)\n\n`dismissed` says it was a false alarm and releases a hold on the withdrawal request; when no other flag holds it,\nthe request gets a new code and a fresh time limit and the customer is told. `confirmed` says it is real: a hold\nbecomes a block, the request can only be rejected, and its metal stays reserved no longer than the request's own\n30 minutes from creation. Neither writes the ledger. A resolved flag cannot be resolved\nagain. The decision (reason code, rule version, settings version, inputs, the owner) is recorded and audited."
           },
           "response": [
             {
@@ -26147,7 +28608,7 @@
                     "resolve"
                   ]
                 },
-                "description": "Resolve a fraud flag with a note (owner)\n\n`dismissed` says it was a false alarm and releases a hold on the withdrawal request. `confirmed` says it is real: a hold\nbecomes a block and the request can only be rejected. Neither writes the ledger. A resolved flag cannot be resolved\nagain. The decision (reason code, rule version, settings version, inputs, the owner) is recorded and audited."
+                "description": "Resolve a fraud flag with a note (owner)\n\n`dismissed` says it was a false alarm and releases a hold on the withdrawal request; when no other flag holds it,\nthe request gets a new code and a fresh time limit and the customer is told. `confirmed` says it is real: a hold\nbecomes a block, the request can only be rejected, and its metal stays reserved no longer than the request's own\n30 minutes from creation. Neither writes the ledger. A resolved flag cannot be resolved\nagain. The decision (reason code, rule version, settings version, inputs, the owner) is recorded and audited."
               },
               "status": "OK",
               "code": 200,
@@ -26184,7 +28645,7 @@
                     "resolve"
                   ]
                 },
-                "description": "Resolve a fraud flag with a note (owner)\n\n`dismissed` says it was a false alarm and releases a hold on the withdrawal request. `confirmed` says it is real: a hold\nbecomes a block and the request can only be rejected. Neither writes the ledger. A resolved flag cannot be resolved\nagain. The decision (reason code, rule version, settings version, inputs, the owner) is recorded and audited."
+                "description": "Resolve a fraud flag with a note (owner)\n\n`dismissed` says it was a false alarm and releases a hold on the withdrawal request; when no other flag holds it,\nthe request gets a new code and a fresh time limit and the customer is told. `confirmed` says it is real: a hold\nbecomes a block, the request can only be rejected, and its metal stays reserved no longer than the request's own\n30 minutes from creation. Neither writes the ledger. A resolved flag cannot be resolved\nagain. The decision (reason code, rule version, settings version, inputs, the owner) is recorded and audited."
               },
               "status": "Bad Request",
               "code": 400,
@@ -26221,7 +28682,7 @@
                     "resolve"
                   ]
                 },
-                "description": "Resolve a fraud flag with a note (owner)\n\n`dismissed` says it was a false alarm and releases a hold on the withdrawal request. `confirmed` says it is real: a hold\nbecomes a block and the request can only be rejected. Neither writes the ledger. A resolved flag cannot be resolved\nagain. The decision (reason code, rule version, settings version, inputs, the owner) is recorded and audited."
+                "description": "Resolve a fraud flag with a note (owner)\n\n`dismissed` says it was a false alarm and releases a hold on the withdrawal request; when no other flag holds it,\nthe request gets a new code and a fresh time limit and the customer is told. `confirmed` says it is real: a hold\nbecomes a block, the request can only be rejected, and its metal stays reserved no longer than the request's own\n30 minutes from creation. Neither writes the ledger. A resolved flag cannot be resolved\nagain. The decision (reason code, rule version, settings version, inputs, the owner) is recorded and audited."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -26253,7 +28714,7 @@
                     "resolve"
                   ]
                 },
-                "description": "Resolve a fraud flag with a note (owner)\n\n`dismissed` says it was a false alarm and releases a hold on the withdrawal request. `confirmed` says it is real: a hold\nbecomes a block and the request can only be rejected. Neither writes the ledger. A resolved flag cannot be resolved\nagain. The decision (reason code, rule version, settings version, inputs, the owner) is recorded and audited."
+                "description": "Resolve a fraud flag with a note (owner)\n\n`dismissed` says it was a false alarm and releases a hold on the withdrawal request; when no other flag holds it,\nthe request gets a new code and a fresh time limit and the customer is told. `confirmed` says it is real: a hold\nbecomes a block, the request can only be rejected, and its metal stays reserved no longer than the request's own\n30 minutes from creation. Neither writes the ledger. A resolved flag cannot be resolved\nagain. The decision (reason code, rule version, settings version, inputs, the owner) is recorded and audited."
               },
               "status": "Forbidden",
               "code": 403,
@@ -26285,7 +28746,7 @@
                     "resolve"
                   ]
                 },
-                "description": "Resolve a fraud flag with a note (owner)\n\n`dismissed` says it was a false alarm and releases a hold on the withdrawal request. `confirmed` says it is real: a hold\nbecomes a block and the request can only be rejected. Neither writes the ledger. A resolved flag cannot be resolved\nagain. The decision (reason code, rule version, settings version, inputs, the owner) is recorded and audited."
+                "description": "Resolve a fraud flag with a note (owner)\n\n`dismissed` says it was a false alarm and releases a hold on the withdrawal request; when no other flag holds it,\nthe request gets a new code and a fresh time limit and the customer is told. `confirmed` says it is real: a hold\nbecomes a block, the request can only be rejected, and its metal stays reserved no longer than the request's own\n30 minutes from creation. Neither writes the ledger. A resolved flag cannot be resolved\nagain. The decision (reason code, rule version, settings version, inputs, the owner) is recorded and audited."
               },
               "status": "Not Found",
               "code": 404,
@@ -26317,7 +28778,7 @@
                     "resolve"
                   ]
                 },
-                "description": "Resolve a fraud flag with a note (owner)\n\n`dismissed` says it was a false alarm and releases a hold on the withdrawal request. `confirmed` says it is real: a hold\nbecomes a block and the request can only be rejected. Neither writes the ledger. A resolved flag cannot be resolved\nagain. The decision (reason code, rule version, settings version, inputs, the owner) is recorded and audited."
+                "description": "Resolve a fraud flag with a note (owner)\n\n`dismissed` says it was a false alarm and releases a hold on the withdrawal request; when no other flag holds it,\nthe request gets a new code and a fresh time limit and the customer is told. `confirmed` says it is real: a hold\nbecomes a block, the request can only be rejected, and its metal stays reserved no longer than the request's own\n30 minutes from creation. Neither writes the ledger. A resolved flag cannot be resolved\nagain. The decision (reason code, rule version, settings version, inputs, the owner) is recorded and audited."
               },
               "status": "Conflict",
               "code": 409,
@@ -30606,7 +33067,7 @@
                 }
               ]
             },
-            "description": "May a certificate be issued for a domain\n\nCalled by the edge proxy before it issues an on-demand certificate. It answers 200 when the\ndomain belongs to a tenant and 404 when it does not. A suspended or lapsed tenant keeps its\ncertificate, so the tenant status is not checked.\n\nThe route exists only when the server has `TLS_ASK_TOKEN` set. The caller sends the same\nsecret in the `X-Internal-Token` header or in the `token` query parameter. A missing or wrong\nsecret gets a plain 404, so the route does not reveal which domains exist."
+            "description": "May a certificate be issued for a domain\n\nCalled by the edge proxy before it issues an on-demand certificate. It answers 200 when the\ndomain is a verified domain of a tenant and 404 when it is not. A suspended or lapsed tenant keeps its\ncertificate, so the tenant status is not checked.\n\nThe route exists only when the server has `TLS_ASK_TOKEN` set. The caller sends the same\nsecret in the `X-Internal-Token` header or in the `token` query parameter. A missing or wrong\nsecret gets a plain 404, so the route does not reveal which domains exist."
           },
           "response": [
             {
@@ -30638,7 +33099,7 @@
                     }
                   ]
                 },
-                "description": "May a certificate be issued for a domain\n\nCalled by the edge proxy before it issues an on-demand certificate. It answers 200 when the\ndomain belongs to a tenant and 404 when it does not. A suspended or lapsed tenant keeps its\ncertificate, so the tenant status is not checked.\n\nThe route exists only when the server has `TLS_ASK_TOKEN` set. The caller sends the same\nsecret in the `X-Internal-Token` header or in the `token` query parameter. A missing or wrong\nsecret gets a plain 404, so the route does not reveal which domains exist."
+                "description": "May a certificate be issued for a domain\n\nCalled by the edge proxy before it issues an on-demand certificate. It answers 200 when the\ndomain is a verified domain of a tenant and 404 when it is not. A suspended or lapsed tenant keeps its\ncertificate, so the tenant status is not checked.\n\nThe route exists only when the server has `TLS_ASK_TOKEN` set. The caller sends the same\nsecret in the `X-Internal-Token` header or in the `token` query parameter. A missing or wrong\nsecret gets a plain 404, so the route does not reveal which domains exist."
               },
               "status": "OK",
               "code": 200,
@@ -30675,7 +33136,7 @@
                     }
                   ]
                 },
-                "description": "May a certificate be issued for a domain\n\nCalled by the edge proxy before it issues an on-demand certificate. It answers 200 when the\ndomain belongs to a tenant and 404 when it does not. A suspended or lapsed tenant keeps its\ncertificate, so the tenant status is not checked.\n\nThe route exists only when the server has `TLS_ASK_TOKEN` set. The caller sends the same\nsecret in the `X-Internal-Token` header or in the `token` query parameter. A missing or wrong\nsecret gets a plain 404, so the route does not reveal which domains exist."
+                "description": "May a certificate be issued for a domain\n\nCalled by the edge proxy before it issues an on-demand certificate. It answers 200 when the\ndomain is a verified domain of a tenant and 404 when it is not. A suspended or lapsed tenant keeps its\ncertificate, so the tenant status is not checked.\n\nThe route exists only when the server has `TLS_ASK_TOKEN` set. The caller sends the same\nsecret in the `X-Internal-Token` header or in the `token` query parameter. A missing or wrong\nsecret gets a plain 404, so the route does not reveal which domains exist."
               },
               "status": "Bad Request",
               "code": 400,
@@ -30717,7 +33178,7 @@
                     }
                   ]
                 },
-                "description": "May a certificate be issued for a domain\n\nCalled by the edge proxy before it issues an on-demand certificate. It answers 200 when the\ndomain belongs to a tenant and 404 when it does not. A suspended or lapsed tenant keeps its\ncertificate, so the tenant status is not checked.\n\nThe route exists only when the server has `TLS_ASK_TOKEN` set. The caller sends the same\nsecret in the `X-Internal-Token` header or in the `token` query parameter. A missing or wrong\nsecret gets a plain 404, so the route does not reveal which domains exist."
+                "description": "May a certificate be issued for a domain\n\nCalled by the edge proxy before it issues an on-demand certificate. It answers 200 when the\ndomain is a verified domain of a tenant and 404 when it is not. A suspended or lapsed tenant keeps its\ncertificate, so the tenant status is not checked.\n\nThe route exists only when the server has `TLS_ASK_TOKEN` set. The caller sends the same\nsecret in the `X-Internal-Token` header or in the `token` query parameter. A missing or wrong\nsecret gets a plain 404, so the route does not reveal which domains exist."
               },
               "status": "Not Found",
               "code": 404,
@@ -30754,7 +33215,7 @@
                     }
                   ]
                 },
-                "description": "May a certificate be issued for a domain\n\nCalled by the edge proxy before it issues an on-demand certificate. It answers 200 when the\ndomain belongs to a tenant and 404 when it does not. A suspended or lapsed tenant keeps its\ncertificate, so the tenant status is not checked.\n\nThe route exists only when the server has `TLS_ASK_TOKEN` set. The caller sends the same\nsecret in the `X-Internal-Token` header or in the `token` query parameter. A missing or wrong\nsecret gets a plain 404, so the route does not reveal which domains exist."
+                "description": "May a certificate be issued for a domain\n\nCalled by the edge proxy before it issues an on-demand certificate. It answers 200 when the\ndomain is a verified domain of a tenant and 404 when it is not. A suspended or lapsed tenant keeps its\ncertificate, so the tenant status is not checked.\n\nThe route exists only when the server has `TLS_ASK_TOKEN` set. The caller sends the same\nsecret in the `X-Internal-Token` header or in the `token` query parameter. A missing or wrong\nsecret gets a plain 404, so the route does not reveal which domains exist."
               },
               "status": "Service Unavailable",
               "code": 503,

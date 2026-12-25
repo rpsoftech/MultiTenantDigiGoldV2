@@ -111,6 +111,26 @@ export class PlatformApi {
     return this.call('PUT', `${tenant(uuid)}/platform-default`, { enabled });
   }
 
+  rename(uuid: string, name: string): Promise<TenantRecord> {
+    return this.call('PUT', `${tenant(uuid)}/name`, { name });
+  }
+
+  addDomain(uuid: string, domain: string): Promise<TenantRecord> {
+    return this.call('POST', `${tenant(uuid)}/domains`, { domain });
+  }
+
+  verifyDomain(uuid: string, domain: string): Promise<TenantRecord> {
+    return this.call('POST', `${tenant(uuid)}/domains/${id(domain)}/verify`, {});
+  }
+
+  setPrimaryDomain(uuid: string, domain: string): Promise<TenantRecord> {
+    return this.call('PUT', `${tenant(uuid)}/domains/${id(domain)}/primary`, {});
+  }
+
+  removeDomain(uuid: string, domain: string): Promise<TenantRecord> {
+    return this.call('DELETE', `${tenant(uuid)}/domains/${id(domain)}`);
+  }
+
   impersonate(uuid: string, reason: string): Promise<ImpersonationGrant> {
     return this.call('POST', `${tenant(uuid)}/impersonations`, { reason });
   }

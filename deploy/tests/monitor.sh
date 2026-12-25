@@ -11,7 +11,7 @@ bad() { echo "FAIL $*" >&2; fail=1; }
 unset ALERT_WEBHOOK_URL ALERT_WEBHOOK_CRITICAL_URL ALERT_WEBHOOK_FIELD ALERT_NAME ALERT_AFTER \
   ALERT_REPEAT_CRITICAL ALERT_REPEAT_WARNING STATE_DIR CHECK_URLS CERT_HOSTS CERT_WARN_DAYS CERT_CRIT_DAYS \
   CHECK_TIMEOUT CHECK_CA_FILE MONITOR_HEARTBEAT_URL DISK_PATHS DISK_WARN_PERCENT DISK_CRIT_PERCENT MEM_WARN_PERCENT MEM_CRIT_PERCENT \
-  MEMINFO CONTAINERS
+  MEMINFO CONTAINERS RATES_CHECK
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
@@ -71,6 +71,12 @@ cat > "$tmp/bin/docker" <<'SHIM'
 if [[ "$1" == inspect ]]; then
   if [[ -f "$FAKE_DIR/restarts-${!#}" ]]; then cat "$FAKE_DIR/restarts-${!#}"
   else echo "${FAKE_RESTARTS:-0}"; fi
+  exit 0
+fi
+if [[ "$1" == exec ]]; then
+  [[ -z "${FAKE_RATES_UNREACHABLE:-}" ]] || exit 1
+  if [[ -n "${FAKE_STALE:-}" ]]; then echo '{"metals":["gold"],"status":"stale"}'
+  else echo '{"status":"fresh"}'; fi
   exit 0
 fi
 cat "$FAKE_DIR/containers"
@@ -293,6 +299,25 @@ if [[ -f "$tmp/state/restarts-digigold_api@id-api" && ! -f "$tmp/state/restarts-
   ok "the count of a removed container is deleted"
 else bad "restart counts left: $(ls "$tmp/state")"; fi
 
+# --- vendor rates ---
+reset
+FAKE_STALE=1 run host
+expect "stale vendor rate alerts" 1 1
+has "stale rate text" '[CRITICAL] box: no fresh vendor rate in market hours, dynamic selling is stopped (runbook: docs/monitoring.md#alert-rates)'
+FAKE_RATES_UNREACHABLE=1 run host
+expect "no answer: neither a repeat nor a recovery" 0 1
+run host
+expect "rates fresh again: recovered" 0 2
+has "rate recovery" '[RECOVERED] box: vendor rates are fresh'
+reset
+RATES_CHECK=off FAKE_STALE=1 run host
+expect "rate check off" 0 0
+RATES_CHECK=no run host
+expect "bad RATES_CHECK: refused" 2 0
+reset
+CONTAINERS=digigold/api FAKE_STALE=1 run host
+expect "no rates service listed: not asked" 0 0
+
 # --- inodes ---
 reset
 FAKE_INODES=85% run host
@@ -347,7 +372,7 @@ else bad "webhook address: $(cat "$tmp/sent")"; fi
 # Every alert id the scripts can send has a runbook.
 ids="$(grep -ohE 'monitor_fail "[^"]*" [a-z]+|monitor_fail [a-z]+ [a-z]+' deploy/scripts/monitor-external.sh \
   deploy/scripts/monitor-host.sh | awk '{print $3}' | sort -u | tr '\n' ' ')"
-if [[ "$ids" == "certificate container disk docker memory uptime " ]]; then ok "alert ids found"
+if [[ "$ids" == "certificate container disk docker memory rates uptime " ]]; then ok "alert ids found"
 else bad "alert ids: $ids"; fi
 tr -d '\r' < docs/monitoring.md > "$tmp/monitoring.md"
 for id in $ids; do

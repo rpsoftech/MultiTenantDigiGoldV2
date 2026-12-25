@@ -11,6 +11,8 @@ interface Request {
   created_at: string;
   expires_at: string;
   otp?: string;
+  /** A fraud check holds the request: there is no usable code until the shop releases it. */
+  on_hold?: boolean;
 }
 
 async function requests(context: Context): Promise<Node[]> {
@@ -21,7 +23,9 @@ async function requests(context: Context): Promise<Node[]> {
     element(
       doc,
       'p',
-      `${t(`metal.${r.metal}`)} ${grams(r.quantity_mg)} · ${t(`payout.${r.payout_type}`)} · ${t(`status.${r.status}`)} · ${when(r.created_at)}`,
+      `${t(`metal.${r.metal}`)} ${grams(r.quantity_mg)} · ${t(`payout.${r.payout_type}`)} · ${
+        r.on_hold ? t('withdraw.underReviewTitle') : t(`status.${r.status}`)
+      } · ${when(r.created_at)}`,
     ),
   );
 }
@@ -62,7 +66,10 @@ export const withdraw: View = (context) => {
       })) as Request;
       intents.withdraw.done();
       quantity.input.value = '';
-      if (made.otp) {
+      if (made.on_hold) {
+        // Its expiry is the review limit, not the life of a code, so neither is shown.
+        code.replaceChildren(element(doc, 'h3', t('withdraw.underReviewTitle')), element(doc, 'p', t('withdraw.underReview')));
+      } else if (made.otp) {
         const until = when(made.expires_at);
         code.replaceChildren(
           element(doc, 'h3', t('withdraw.code')),

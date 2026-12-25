@@ -3,32 +3,20 @@ import { grams, parseRupees, rupees } from '../format';
 import { t } from '../i18n';
 import { SignedOutError } from '../api';
 import { Attempt } from '../purchase';
-import { Context, fill, list, message, notice, screen, View } from './context';
+import { Context, message, notice, screen, View } from './context';
+import { lastPayment } from './last-payment';
+import { liveRates } from './rates';
 import { signIn } from './sign-in';
-
-interface Rate {
-  metal: string;
-  available: boolean;
-  final_rate_paise_g?: number;
-}
 
 /** Today's prices, buying online, and how to buy at the counter. */
 export const buy: View = (context) => {
-  const { doc, api } = context;
-  const rates = element(doc, 'div');
-  const loadRates = () =>
-    void fill(context, rates, async () =>
-      list<Rate>(await api.open('/v1/rates'), 'rates').map((r) => {
-        const price = r.available && typeof r.final_rate_paise_g === 'number' ? rupees(r.final_rate_paise_g) : t('buy.unavailable');
-        return element(doc, 'p', `${t(`metal.${r.metal}`)}: ${price}`);
-      }),
-    );
-  loadRates();
+  const { doc } = context;
+  const rates = liveRates(context);
   return screen(doc, 'buy.title', [
     element(doc, 'h3', t('buy.rates')),
-    rates,
+    rates.node,
     element(doc, 'h3', t('buy.online')),
-    online(context, loadRates),
+    online(context, () => void rates.refresh()),
     element(doc, 'h3', t('buy.counter')),
     element(doc, 'p', t('buy.steps')),
     element(doc, 'p', t('buy.note')),
@@ -39,6 +27,13 @@ function online(context: Context, loadRates: () => void): HTMLElement {
   const { doc, api, purchase } = context;
   const root = element(doc, 'div');
   const line = notice(doc);
+  const toKyc = button(doc, t('buy.kyc'), () => {
+    // A new price is asked for after the check, so this one and its refusal go.
+    purchase.reset();
+    context.go('kyc');
+  });
+  // Made once the customer is known to be signed in. It gives way to the purchase being made.
+  let earlier: HTMLElement | null = null;
 
   /** Runs one step of the purchase. Its failure is on the flow, for `draw` to show. */
   const step = async (work: Promise<void>) => {
@@ -80,13 +75,16 @@ function online(context: Context, loadRates: () => void): HTMLElement {
     }
     const a = purchase.attempt;
     line.textContent = purchase.error ? message(purchase.error) : '';
+    toKyc.hidden = (purchase.error as { code?: unknown } | null)?.code !== 'kyc_required';
     if (!a) {
       entry ??= ask();
-      if (entry.parentElement !== root) root.replaceChildren(entry, line);
+      if (entry.parentElement !== root) root.replaceChildren(earlier!, entry, line, toKyc);
+      earlier!.hidden = false;
       return;
     }
     entry = null;
-    root.replaceChildren(...attempt(a), line);
+    earlier!.hidden = true;
+    root.replaceChildren(earlier!, ...attempt(a), line, toKyc);
   };
 
   const attempt = (a: Attempt): Node[] => {
@@ -167,6 +165,7 @@ function online(context: Context, loadRates: () => void): HTMLElement {
       return;
     }
     purchase.ownedBy(await api.customer());
+    earlier = lastPayment(context);
     purchase.watch(draw);
     draw();
   };

@@ -11,7 +11,7 @@ isolation reason. Not before.
 | API | `apps/api/cmd/api` | Public HTTP API. Saves events, publishes them, never consumes them. `api migrate` applies migrations. | `/healthz`, `/readyz`, `/v1/...` on `HTTP_ADDR` |
 | Worker | `apps/api/cmd/worker` | Event consumer (one time codes, customer messages), the outbox recovery job, the SIP scheduler. | `/healthz`, `/readyz` on `WORKER_HTTP_ADDR` (default `:8083`), not routed by the reverse proxy |
 | Rates | `services/rates` | Vendor rate ingestion and fan-out. | own |
-| Vendor | `services/vendor` | Vendor platform (software only). | own |
+| Vendor | `services/vendor` | Vendor platform (software only). Publishes rates, typed or from its [rate feed](../services/vendor/README.md#rates-the-feed-and-typed-rates). | own |
 | Edge | Reverse proxy of the server (Caddy in local development) | TLS, on-demand certificates for tenant domains, routing. | 80, 443 |
 
 The API and the worker are built from the same parts (`internal/wiring`), and ship in one image (`digigold-api`); the
@@ -39,7 +39,7 @@ fails when a file starts a ticker that is not registered here, and `wiring.Worke
 | `export.run` | every 15 minutes queues each active tenant's nightly export (once per IST day, after 01:00), builds pending exports (nightly and on demand) as sealed zips of JSON, and removes the objects of expired ones. Off unless `BACKUP_STORE` is set ([backups.md](backups.md)) | worker |
 | `vendor.orders` | every 2 seconds buys from the vendor the metal of sales priced dynamically, with retries and alerts; the database row lock and lease let only one worker send an order ([vendor-auto-purchase.md](vendor-auto-purchase.md)) | worker |
 | `changelog.partitions` | daily keeps the change log's monthly partitions three months ahead and alerts on entries in the default partition ([changelog.md](changelog.md)) | worker |
-| `fraud.scan` | every 5 minutes runs the fraud checks that need no request (velocity of customers who moved money today, duplicate accounts among new or newly verified customers), one tenant at a time; running it twice raises nothing new ([fraud.md](fraud.md)) | worker |
+| `fraud.scan` | every 5 minutes runs the fraud checks that need no request (velocity of customers who moved money today, duplicate accounts among new or newly verified customers), one tenant at a time; running it twice raises nothing new; closes held withdrawal requests nobody decided within 7 days and tells the customer ([fraud.md](fraud.md)) | worker |
 | `changelog.ship` | every minute copies finished change log entries to the encrypted archive, reads each file back to verify it, records it and moves the watermark; alerts when it falls an hour behind or a file does not verify. Off unless `CHANGELOG_ARCHIVE` is set ([changelog.md](changelog.md)) | worker |
 | `worker.heartbeat` | every minute calls `HEARTBEAT_WORKER_URL` while the database, redis and every job are up. Off when empty ([monitoring.md](monitoring.md#heartbeats)) | worker |
 
@@ -167,6 +167,14 @@ checklist:
 7. Move the routes at the edge (next section), watch, and only then remove the in-process path.
 
 Do not split `ledger`, purchase or withdrawal this way.
+
+## Prices on screen
+
+Screens show the display price of `GET /v1/rates` and ask for it again while they are open: the web buy screen every 10
+seconds after the last answer, only while the tab is visible, never during server rendering, with longer waits (up to a
+minute) after failures. A price that could not be refreshed is marked as old. Polling is enough for phase 1: no screen
+connects to the Socket.IO rooms of the rate service and the reverse proxy does not route `/socket.io`. A purchase does
+not depend on the screen: the server prices again when the price is locked.
 
 ## Gateway: Caddy path-prefix routing
 

@@ -20,6 +20,8 @@ type Config struct {
 	OperatorPassword string // empty turns the operator panel off
 	RatesURL         string // empty turns forwarding off
 	RatesToken       string
+	RateFeedName     string   // VENDOR_RATE_FEED, the adapter that sends rates by itself
+	RateFeed         RateFeed // nil when no feed is named: rates are only typed
 }
 
 // LoadConfig reads and checks the environment.
@@ -50,6 +52,10 @@ func LoadConfig(get func(string) string) (Config, error) {
 		return c, fmt.Errorf("VENDOR_SECRET_KEY: %w", err)
 	}
 	var err error
+	c.RateFeedName = strings.ToLower(def("VENDOR_RATE_FEED", ""))
+	if c.RateFeed, err = NewRateFeed(c.RateFeedName, strings.ToLower(def("APP_ENV", ""))); err != nil {
+		return c, err
+	}
 	if c.ReplayWindow, err = secs("VENDOR_REPLAY_WINDOW_SECONDS", "300"); err != nil {
 		return c, err
 	}

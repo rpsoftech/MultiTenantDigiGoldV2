@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Disk, memory and container checks. Run by cron on the app server (and, without containers, on the second server).
+# Disk, memory, container and vendor rate checks. Run by cron on the app server (and, without containers, on the second server).
 # Usage: monitor-host.sh [env-file] [--test-alert]
 #
 # Settings, besides those in monitor-lib.sh:
@@ -11,6 +11,8 @@
 #   CONTAINERS          project/service pairs that must be running, not unhealthy and not restarted by docker since
 #                       the last run. Default: the five app services of the project "digigold". Set it empty on a
 #                       server without containers.
+#   RATES_CHECK         "on" (default) or "off": ask each */rates service of CONTAINERS whether its vendor rates are
+#                       fresh. Off where no rate feed runs.
 # Exit code: 0 all good, 1 a check or the webhook failed, 2 bad settings. Runbooks: docs/monitoring.md.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -34,6 +36,8 @@ MEM_WARN_PERCENT="${MEM_WARN_PERCENT:-85}"
 MEM_CRIT_PERCENT="${MEM_CRIT_PERCENT:-95}"
 MEMINFO="${MEMINFO:-/proc/meminfo}"
 CONTAINERS="${CONTAINERS-digigold/api digigold/web digigold/worker digigold/rates digigold/vendor}"
+RATES_CHECK="${RATES_CHECK:-on}"
+[[ "$RATES_CHECK" == on || "$RATES_CHECK" == off ]] || monitor_die "RATES_CHECK must be on or off"
 for n in DISK_WARN_PERCENT DISK_CRIT_PERCENT MEM_WARN_PERCENT MEM_CRIT_PERCENT; do
   [[ "${!n}" =~ ^[0-9]+$ ]] || monitor_die "$n must be a number"
 done
@@ -125,6 +129,22 @@ if ((${#containers[@]})); then
       if [[ -n "$bad" ]]; then monitor_fail "container-$want" container critical "service $want $bad"
       else monitor_ok "container-$want" "service $want is running"; fi
     done
+    # Dynamic selling stops without a fresh vendor rate while every container stays healthy: ask the rate service.
+    if [[ "$RATES_CHECK" == on ]]; then
+      for want in "${containers[@]}"; do
+        [[ "$want" == */rates ]] || continue
+        while IFS='|' read -r name state status id; do
+          [[ "$name" == "$want" && "$state" == running ]] || continue
+          # No answer changes nothing: the container check reports a service that is down.
+          answer="$(timeout 30 docker exec "$id" wget -qO- http://127.0.0.1:8081/ratesz 2> /dev/null)" || continue
+          case "$answer" in
+            *'"status":"stale"'*)
+              monitor_fail rates rates critical "no fresh vendor rate in market hours, dynamic selling is stopped" ;;
+            *'"status":"fresh"'*) monitor_ok rates "vendor rates are fresh, or the market is closed" ;;
+          esac
+        done <<< "$list"
+      done
+    fi
   fi
 fi
 

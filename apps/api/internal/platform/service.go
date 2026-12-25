@@ -48,10 +48,12 @@ var (
 
 // Service holds what the platform routes call. Every field but Providers is required.
 type Service struct {
-	Pool       *db.Pool
-	Auth       *auth.Service
-	Tenants    tenancy.PGStore
-	Resolver   *tenancy.Resolver
+	Pool     *db.Pool
+	Auth     *auth.Service
+	Tenants  tenancy.PGStore
+	Resolver *tenancy.Resolver
+	// Domains says where a shop's domain must point and which names no shop can take.
+	Domains    tenancy.DomainPolicy
 	PageConfig *pageconfig.Service
 	// Terms lists and publishes the terms customers accept before KYC.
 	Terms Terms

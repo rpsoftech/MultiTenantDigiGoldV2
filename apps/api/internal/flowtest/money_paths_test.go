@@ -73,7 +73,7 @@ func openWithdrawal(t *testing.T, e *Env, staff, cust Session) (uuid, otp string
 }
 
 var moneyRoutes = []moneyRoute{
-	purchaseCreateRoute, purchaseConfirmRoute, purchaseWebhookRoute, retryRefundRoute,
+	purchaseCreateRoute, purchaseConfirmRoute, purchaseWebhookRoute, retryRefundRoute, retryVendorOrderRoute,
 	{
 		route: "POST /v1/admin/transactions/:uuid/reverse", replayStatuses: []int{200},
 		setup: func(t *testing.T, e *Env) scenario {
@@ -233,6 +233,8 @@ var moneyRoutes = []moneyRoute{
 // readOnlyWrites are state changing routes that never write the ledger. Each says why that is safe.
 var readOnlyWrites = map[string]string{
 	"POST /v1/admin/customers/search":                                         "a lookup: writes only its audit row and rate limit event, no balances; owner and counter staff, covered by customersearch_test.go",
+	"POST /v1/counter/customers":                                              "sends a code to add a walk-in customer: no account, balance or money is written; covered by walkin_test.go",
+	"POST /v1/counter/customers/:uuid/confirm":                                "creates the customer account, once per phone number; no balance or money is written; covered by walkin_test.go",
 	"POST /platform/v1/auth/login":                                            "second step only, covered by platform_test.go",
 	"POST /platform/v1/auth/login/totp":                                       "platform session only, covered by platform_test.go",
 	"POST /platform/v1/auth/login/totp/setup":                                 "second factor only, covered by platform_test.go",
@@ -248,6 +250,11 @@ var readOnlyWrites = map[string]string{
 	"PUT /platform/v1/tenants/:tenant/platform-default":                       "which tenant's messaging settings are the fallback; god only, covered by platform_test.go",
 	"POST /platform/v1/tenants/:tenant/impersonations":                        "audited session; what it then does goes through the tenant routes above; god only, covered by platform_test.go",
 	"DELETE /platform/v1/impersonations/:uuid":                                "ends a session; god only, covered by platform_test.go",
+	"PUT /platform/v1/tenants/:tenant/name":                                   "shop name, no balances; a repeat changes nothing; god only, covered by platform_domains_test.go",
+	"POST /platform/v1/tenants/:tenant/domains":                               "adds an unverified domain, no balances; a repeat changes nothing; god only, covered by platform_domains_test.go",
+	"POST /platform/v1/tenants/:tenant/domains/:domain/verify":                "marks a domain verified, no balances; a repeat changes nothing; god only, covered by platform_domains_test.go",
+	"PUT /platform/v1/tenants/:tenant/domains/:domain/primary":                "which domain links use, no balances; a repeat changes nothing; god only, covered by platform_domains_test.go",
+	"DELETE /platform/v1/tenants/:tenant/domains/:domain":                     "removes a domain, no balances; a repeat is not found; god only, covered by platform_domains_test.go",
 	"PUT /platform/v1/tenants/:tenant/page-config":                            "page layout version, no balances; god and support, covered by platform_test.go",
 	"POST /platform/v1/tenants/:tenant/page-config/versions/:version/restore": "page layout version, no balances; god and support, covered by platform_test.go",
 	"PUT /platform/v1/tenants/:tenant/provider-configs/:kind":                 "sealed provider credentials, no balances; god only, covered by platform_test.go",

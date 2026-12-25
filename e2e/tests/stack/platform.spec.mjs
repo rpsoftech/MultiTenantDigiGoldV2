@@ -101,6 +101,23 @@ test('platform, god: onboard a tenant, look after it, act as its owner', async (
   await expect(start).toBeVisible();
   await expect(asOwner()).rejects.toThrow('HTTP 401');
 
+  // Name and domains, with the code entered above. A new domain is listed as not verified and can be removed again.
+  const renamed = `${tenant.name} Jewellers`;
+  await page.getByLabel('Shop name').fill(renamed);
+  await page.getByRole('button', { name: 'Change name' }).click();
+  await expect(page.getByRole('heading', { name: renamed })).toBeVisible();
+  expect((await call('GET', '/v1/tenant', { host: tenant.domain })).name).toBe(renamed);
+  const added = `d-${id}.localhost`;
+  await page.getByLabel('New domain').fill(added);
+  await page.getByRole('button', { name: 'Add domain' }).click();
+  const domain = page.locator(`li[data-domain="${added}"]`);
+  await expect(domain).toContainText('Not verified');
+  await expect(call('GET', '/v1/tenant', { host: added })).rejects.toThrow('HTTP 404');
+  await checkScreen(page, 'platform: domains');
+  await domain.getByRole('button', { name: 'Remove' }).click();
+  await domain.getByRole('button', { name: 'Yes, remove it' }).click();
+  await expect(domain).toHaveCount(0);
+
   // KYC terms: published for every shop after a second question, and never a second time. The code entered above
   // still counts.
   await nav(page, 'KYC terms');
@@ -120,7 +137,7 @@ test('platform, god: onboard a tenant, look after it, act as its owner', async (
   await yes.click();
   await expect(page.getByRole('alert')).toContainText('already published');
   await nav(page, 'Tenants');
-  await page.getByRole('link', { name: tenant.name }).click();
+  await page.getByRole('link', { name: renamed }).click();
 
   // Appearance: the live page config is saved as a new version and an older one restored.
   await page.getByRole('link', { name: 'Appearance' }).click();

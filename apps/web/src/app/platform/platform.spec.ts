@@ -124,6 +124,11 @@ describe('PlatformApi', () => {
       [() => a.setPlan('t1', 'per_transaction'), 'PUT', '/tenants/t1/plan', { plan: 'per_transaction' }],
       [() => a.setPlatformDefault('t1', true), 'PUT', '/tenants/t1/platform-default', { enabled: true }],
       [() => a.impersonate('t1', 'help'), 'POST', '/tenants/t1/impersonations', { reason: 'help' }],
+      [() => a.rename('t1', 'New'), 'PUT', '/tenants/t1/name', { name: 'New' }],
+      [() => a.addDomain('t1', 'a.example.com'), 'POST', '/tenants/t1/domains', { domain: 'a.example.com' }],
+      [() => a.verifyDomain('t1', 'a.example.com'), 'POST', '/tenants/t1/domains/a.example.com/verify', {}],
+      [() => a.setPrimaryDomain('t1', 'a.example.com'), 'PUT', '/tenants/t1/domains/a.example.com/primary', {}],
+      [() => a.removeDomain('t1', 'a.example.com'), 'DELETE', '/tenants/t1/domains/a.example.com'],
       [() => a.endImpersonation('i1'), 'DELETE', '/impersonations/i1'],
       [() => a.pageConfig('t1'), 'GET', '/tenants/t1/page-config'],
       [() => a.savePageConfig('t1', 2, {}), 'PUT', '/tenants/t1/page-config', { base_version: 2, config: {} }],
@@ -288,6 +293,74 @@ describe('tenants', () => {
     await settle(f);
     expect(api.endImpersonation).toHaveBeenCalledWith('i1');
     expect(el.textContent).not.toContain('dgi_secret');
+  });
+});
+
+describe('tenant name and domains', () => {
+  const stamp = '2026-01-01T00:00:00Z';
+  const first = { domain: 'shop.example.com', primary: true, verified_at: stamp };
+  const added = { domain: 'new.example.com', primary: false, verified_at: null };
+  const record = (...domain_records: TenantRecord['domain_records'] & object): TenantRecord =>
+    ({ ...RECORD, domains: domain_records.map((d) => d.domain), domain_records });
+
+  it('renames, adds, verifies, makes primary and removes only after a second click', async () => {
+    const api = {
+      tenant: vi.fn().mockResolvedValue(record(first)),
+      rename: vi.fn().mockResolvedValue({ ...record(first), name: 'Renamed' }),
+      addDomain: vi.fn().mockResolvedValue(record(first, added)),
+      verifyDomain: vi.fn().mockRejectedValueOnce(new ApiError(409, 'domain_not_pointing'))
+        .mockResolvedValue(record(first, { ...added, verified_at: stamp })),
+      setPrimaryDomain: vi.fn().mockResolvedValue(
+        record({ ...added, primary: true, verified_at: stamp }, { ...first, primary: false })),
+      removeDomain: vi.fn().mockResolvedValue(record({ ...added, primary: true, verified_at: stamp })),
+    };
+    const { f, el, seen } = setup(TenantComponent, api, { tenant: 't1' });
+    await settle(f);
+    const row = (domain: string) => q<HTMLElement>(el, `[data-domain="${domain}"]`);
+    // The only, primary domain offers nothing.
+    expect(row('shop.example.com').querySelector('button')).toBeNull();
+
+    type(el, '#tn-name', ' Renamed ');
+    submit(el, '.rename');
+    await settle(f);
+    expect(api.rename).toHaveBeenCalledWith('t1', 'Renamed');
+    expect(el.querySelector('h1')!.textContent).toContain('Renamed');
+
+    submit(el, '.add-domain');
+    await settle(f);
+    expect(api.addDomain).not.toHaveBeenCalled();
+    type(el, '#tn-new-domain', 'new.example.com');
+    submit(el, '.add-domain');
+    await settle(f);
+    expect(api.addDomain).toHaveBeenCalledWith('t1', 'new.example.com');
+    expect(q<HTMLInputElement>(el, '#tn-new-domain').value).toBe('');
+    expect(row('new.example.com').querySelector('.make-primary')).toBeNull();
+    translated(el, seen);
+
+    q(row('new.example.com'), '.verify').click();
+    await settle(f);
+    expect(el.textContent).toContain('⟦error.domainNotPointing⟧');
+    q(row('new.example.com'), '.verify').click();
+    await settle(f);
+    q(row('new.example.com'), '.make-primary').click();
+    await settle(f);
+    expect(api.setPrimaryDomain).toHaveBeenCalledWith('t1', 'new.example.com');
+
+    q(row('shop.example.com'), '.remove').click();
+    await settle(f);
+    expect(api.removeDomain).not.toHaveBeenCalled();
+    translated(el, seen);
+    q(row('shop.example.com'), '.confirm-remove').click();
+    await settle(f);
+    expect(api.removeDomain).toHaveBeenCalledWith('t1', 'shop.example.com');
+    expect(el.querySelector('[data-domain="shop.example.com"]')).toBeNull();
+  });
+
+  it('is offered to god users only', async () => {
+    const { f, el } = setup(TenantComponent, { tenant: vi.fn().mockResolvedValue(record(first)) }, { tenant: 't1' }, true, 'support');
+    await settle(f);
+    expect(el.querySelector('.rename')).toBeNull();
+    expect(el.querySelector('.domains')).toBeNull();
   });
 });
 

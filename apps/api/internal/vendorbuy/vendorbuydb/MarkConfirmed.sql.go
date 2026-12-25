@@ -13,7 +13,8 @@ import (
 const markConfirmed = `-- name: MarkConfirmed :execrows
 UPDATE vendor_orders SET status = 'confirmed', vendor_ref = $1::text,
     vendor_rate_paise_g = $2::bigint, vendor_amount_paise = $3::bigint,
-    confirmed_at = $4::timestamptz, updated_at = $4::timestamptz, lease_until = NULL, last_error = NULL
+    confirmed_at = $4::timestamptz, updated_at = $4::timestamptz, lease_until = NULL, last_error = NULL,
+    last_error_code = NULL
 WHERE id = $5 AND tenant_id = $6 AND status = 'pending'
 `
 

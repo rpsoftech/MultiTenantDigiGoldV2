@@ -21,7 +21,7 @@ func noKYC(t *testing.T, e *flowtest.Env, phone string) flowtest.Session {
 	t.Helper()
 	c := e.Customer(t, e.A, phone)
 	if _, err := e.DB.Admin.Exec(context.Background(),
-		`UPDATE customers SET kyc_tier = 'none', kyc_provider = NULL, kyc_verified_at = NULL WHERE uuid = $1::uuid`, c.UUID); err != nil {
+		`UPDATE customers SET kyc_tier = 'none', kyc_provider = NULL, kyc_verified_at = NULL, first_name = 'Asha', last_name = 'Patel' WHERE uuid = $1::uuid`, c.UUID); err != nil {
 		t.Fatal(err)
 	}
 	return c

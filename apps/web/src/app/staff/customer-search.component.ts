@@ -1,15 +1,20 @@
 import { Component, DestroyRef, inject, input, output, signal } from '@angular/core';
+import { ApiError } from '../api/api-error';
 import { TranslatePipe } from '../i18n/translate.pipe';
 import { ErrorBannerComponent } from '../sections/customer/error-banner.component';
+import { AddCustomerComponent } from './add-customer.component';
 import { CounterApi } from './counter-api';
 import { SEARCH_ERRORS } from './counter-errors';
 import { CustomerMatch } from './counter-types';
 import { staffPage } from './staff-page';
 
-/** Staff find a customer by their full phone number. The answer is masked; `picked` is null while no one is found. */
+/**
+ * Staff find a customer by their full phone number, and add one the shop does not have yet. The answer is masked;
+ * `picked` is null while no one is found.
+ */
 @Component({
   selector: 'app-customer-search',
-  imports: [TranslatePipe, ErrorBannerComponent],
+  imports: [TranslatePipe, ErrorBannerComponent, AddCustomerComponent],
   template: `
     <form class="search" (submit)="$event.preventDefault(); search()" novalidate>
       <label for="cc-phone">{{ 'counter.searchPhone' | t }}</label>
@@ -17,6 +22,9 @@ import { staffPage } from './staff-page';
       <button type="submit" [disabled]="page.busy() || locked()">{{ 'counter.search' | t }}</button>
     </form>
     <app-error-banner [messageKey]="page.error()" />
+    @if (missing(); as number) {
+      <app-add-customer [phone]="number" (started)="page.error.set(null)" (added)="add($event)" />
+    }
     @if (match(); as m) {
       <dl class="cs-rows match">
         <div>
@@ -39,6 +47,8 @@ export class CustomerSearchComponent {
   readonly picked = output<CustomerMatch | null>();
   readonly phone = signal('');
   readonly match = signal<CustomerMatch | null>(null);
+  /** The searched number that has no account, while it is still the one on screen. */
+  readonly missing = signal<string | null>(null);
   readonly page = staffPage('/admin/counter');
   private readonly api = inject(CounterApi);
   private gone = false;
@@ -51,12 +61,14 @@ export class CustomerSearchComponent {
   typed(value: string): void {
     this.phone.set(value);
     this.page.error.set(null);
+    this.missing.set(null);
     if (this.match()) this.pick(null);
   }
 
   async search(): Promise<void> {
     if (this.page.busy() || this.locked()) return;
     this.pick(null);
+    this.missing.set(null);
     const phone = this.phone().trim();
     if (!phone) return this.page.error.set('counter.error.phone');
     await this.page.change(async () => {
@@ -66,9 +78,18 @@ export class CustomerSearchComponent {
         const match = await this.api.searchCustomer(phone);
         if (current()) this.pick(match);
       } catch (e) {
-        if (current()) throw e;
+        if (!current()) return;
+        if (e instanceof ApiError && e.code === 'customer_not_found') this.missing.set(phone);
+        throw e;
       }
     }, SEARCH_ERRORS);
+  }
+
+  /** The account just made, or found while adding, is the customer on screen. */
+  add(match: CustomerMatch): void {
+    this.missing.set(null);
+    this.page.error.set(null);
+    this.pick(match);
   }
 
   private pick(match: CustomerMatch | null): void {

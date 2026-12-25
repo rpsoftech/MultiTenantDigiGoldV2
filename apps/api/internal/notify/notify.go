@@ -19,6 +19,8 @@ const (
 	PurposeLogin         Purpose = "login"
 	PurposeCounterCredit Purpose = "counter_credit"
 	PurposeWithdrawal    Purpose = "withdrawal"
+	// PurposeCounterCustomer opens the account of a customer who is at the counter.
+	PurposeCounterCustomer Purpose = "counter_customer"
 )
 
 // Receipt is the record of one completed money or metal movement. Money is paise and metal is milligrams.

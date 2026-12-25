@@ -17,6 +17,8 @@ import (
 //	GET  /counter/credits/:uuid         read a request, with the receipt once confirmed
 //	POST /counter/credits/:uuid/confirm enter the customer's code and write the ledger entry
 //	POST /counter/credits/:uuid/cancel  withdraw a pending request
+//
+// It also mounts the routes that add a walk-in customer (walkin_http.go).
 func Routes(r fiber.Router, svc *Service, a *auth.Service) {
 	h := handlers{svc: svc, log: svc.Log}
 	g := r.Group("/counter/credits", a.RequireAuth(), a.RequireRole(auth.RoleOwner, auth.RoleCounterStaff))
@@ -24,6 +26,7 @@ func Routes(r fiber.Router, svc *Service, a *auth.Service) {
 	g.Get("/:uuid", h.get)
 	g.Post("/:uuid/confirm", h.confirm)
 	g.Post("/:uuid/cancel", h.cancel)
+	walkInRoutes(r, &WalkIns{Service: svc, Customers: a}, a)
 }
 
 type handlers struct {

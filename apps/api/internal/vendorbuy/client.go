@@ -80,20 +80,24 @@ func (s *Service) placeOrder(ctx context.Context, keyID, secret, idemKey string,
 	}
 	res, err := client.Do(req)
 	if err != nil {
-		return out, fmt.Errorf("vendorbuy: call vendor: %w", err)
+		return out, fmt.Errorf("%w: %w", errUnreachable, err)
 	}
 	defer res.Body.Close()
 	raw, err := io.ReadAll(io.LimitReader(res.Body, 16<<10))
 	if err != nil {
-		return out, fmt.Errorf("vendorbuy: read answer: %w", err)
+		return out, fmt.Errorf("%w: reading the answer: %w", errUnreachable, err)
 	}
 	switch res.StatusCode {
 	case http.StatusOK, http.StatusCreated:
 	case http.StatusBadRequest, http.StatusRequestEntityTooLarge, http.StatusUnprocessableEntity:
 		return out, fmt.Errorf("%w: status %d: %s", errRejected, res.StatusCode, clip(string(raw)))
+	// Everything from here on can pass, on its own or once someone fixes the setup.
+	case http.StatusUnauthorized, http.StatusForbidden: // the credential or the tenant's state at the vendor
+		return out, fmt.Errorf("%w: status %d: %s", errCredentialRefused, res.StatusCode, clip(string(raw)))
+	case http.StatusServiceUnavailable:
+		return out, fmt.Errorf("%w: status %d: %s", errNoRate, res.StatusCode, clip(string(raw)))
 	default:
-		// 401 and 403 (credential or tenant state), 404 (wrong address), 429, 503 (no or stale rate) and server
-		// errors can all pass, on their own or once someone fixes the setup.
+		// 404 (wrong address), 429 and server errors among them.
 		return out, fmt.Errorf("vendorbuy: vendor answered %d: %s", res.StatusCode, clip(string(raw)))
 	}
 	if err := json.Unmarshal(raw, &out); err != nil {

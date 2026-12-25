@@ -28,10 +28,10 @@ describe('vault routes', () => {
   });
 
   it('starts a plan under an idempotency key and changes one', async () => {
-    const made = api.createSip({ metal: 'gold', amount_paise: 100 }, 'key-12345678');
+    const made = api.createSip({ metal: 'gold', amount_paise: 100, frequency: 'daily', run_time: '10:00' }, 'key-12345678');
     const req = http.expectOne('/v1/sips');
     expect(req.request.headers.get('Idempotency-Key')).toBe('key-12345678');
-    expect(req.request.body).toEqual({ metal: 'gold', amount_paise: 100 });
+    expect(req.request.body).toEqual({ metal: 'gold', amount_paise: 100, frequency: 'daily', run_time: '10:00' });
     req.flush({ uuid: 's' });
     await made;
     await answer(api.pauseSip('s'), 'POST', '/v1/sips/s/pause', {});

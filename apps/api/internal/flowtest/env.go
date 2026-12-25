@@ -41,6 +41,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenancy"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/tenantconfig"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/testutil"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/vendorbuy"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/webhooks"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/wiring"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/withdrawal"
@@ -253,7 +254,7 @@ func New(t *testing.T) *Env {
 	e.Backup = &backup.Service{DB: d.App, Store: e.BackupStore, Keys: bkKeys, LinkSecret: []byte("link-secret-for-tests-0123456789abcdef"),
 		Log: slog.New(slog.NewTextHandler(e.BackupLog, &slog.HandlerOptions{Level: slog.LevelDebug})), Now: e.Clock.Now}
 	e.Invoice = &invoice.Service{DB: d.App, Log: cfgLog, Signer: invoice.Signer{Key: invoice.DeriveKey(Secret)}, Now: e.Clock.Now}
-	e.Fraud = &fraud.Service{Pool: d.App, Bus: e.Events.Bus, Log: cfgLog, Now: e.Clock.Now}
+	e.Fraud = &fraud.Service{Pool: d.App, Bus: e.Events.Bus, Log: cfgLog, Now: e.Clock.Now, Requests: e.Withdrawal}
 	if e.Support, err = support.New(d.App, e.Events.Notifier, cfgLog); err != nil {
 		t.Fatal(err)
 	}
@@ -262,6 +263,7 @@ func New(t *testing.T) *Env {
 		Logger: cfgLog, DB: d.App, Auth: e.Auth, Pricing: e.Pricing, Counter: e.Counter, Withdrawal: e.Withdrawal, KYC: e.KYC,
 		ProviderConfigs: e.ProviderConfigs, APIKeys: e.APIKeys, Webhooks: e.Webhooks, Fraud: e.Fraud, Purchase: e.Purchase, Recon: e.Recon, Backup: e.Backup, Support: e.Support, Invoice: e.Invoice,
 		SupportPlatformAuth: testPlatformAuth,
+		VendorOrders:        &vendorbuy.Service{DB: d.App, Log: cfgLog, Now: e.Clock.Now},
 		Wallet:              &ledger.Reader{DB: d.App, Now: e.Clock.Now},
 		Plans:               func(v1 fiber.Router, a *auth.Service) { sip.Routes(v1, e.SIP, "fake", a) },
 		PageConfig:          &pageconfig.Service{Pool: d.App, Now: e.Clock.Now},

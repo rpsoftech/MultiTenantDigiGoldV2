@@ -67,6 +67,11 @@ func Routes(r fiber.Router, s *Service) {
 	r.Put("/tenants/:tenant/platform-default", authn, god, tenant, s.setDefault)
 	r.Post("/tenants/:tenant/impersonations", authn, god, fresh, tenant, s.impersonate)
 	r.Delete("/impersonations/:uuid", authn, god, s.endImpersonation)
+	r.Put("/tenants/:tenant/name", authn, god, fresh, tenant, s.rename)
+	r.Post("/tenants/:tenant/domains", authn, god, fresh, tenant, s.addDomain)
+	r.Post("/tenants/:tenant/domains/:domain/verify", authn, god, fresh, tenant, s.verifyDomain)
+	r.Put("/tenants/:tenant/domains/:domain/primary", authn, god, fresh, tenant, s.primaryDomain)
+	r.Delete("/tenants/:tenant/domains/:domain", authn, god, fresh, tenant, s.removeDomain)
 
 	// The groups carry no middleware of their own: the routes below get it one by one.
 	one := r.Group("/tenants/:tenant")
@@ -176,6 +181,9 @@ func meta(c fiber.Ctx) auth.Meta { return auth.Meta{IP: c.IP(), UserAgent: c.Get
 
 func (s *Service) fail(c fiber.Ctx, err error) error {
 	var rl *auth.RateLimitedError
+	if handled, answer := s.domainFail(c, err); handled {
+		return answer
+	}
 	switch {
 	case errors.As(err, &rl):
 		c.Set("Retry-After", strconv.Itoa(max(1, int(math.Ceil(rl.RetryAfter.Seconds())))))
@@ -401,14 +409,16 @@ func (s *Service) updateAdmin(c fiber.Ctx) error {
 // ---------------------------------------------------------------- tenants
 
 type tenantJSON struct {
-	UUID            string    `json:"uuid"`
-	Name            string    `json:"name"`
-	Status          string    `json:"status"`
-	Plan            string    `json:"plan"`
-	ExportUntil     string    `json:"export_until,omitempty"`
-	PlatformDefault bool      `json:"platform_default"`
-	Domains         []string  `json:"domains"`
-	CreatedAt       time.Time `json:"created_at"`
+	UUID            string   `json:"uuid"`
+	Name            string   `json:"name"`
+	Status          string   `json:"status"`
+	Plan            string   `json:"plan"`
+	ExportUntil     string   `json:"export_until,omitempty"`
+	PlatformDefault bool     `json:"platform_default"`
+	Domains         []string `json:"domains"`
+	// DomainRecords is filled in answers about one tenant, not in the list.
+	DomainRecords []domainJSON `json:"domain_records,omitempty"`
+	CreatedAt     time.Time    `json:"created_at"`
 }
 
 func toJSON(t tenancy.Record) tenantJSON {
@@ -442,7 +452,7 @@ func (s *Service) listTenants(c fiber.Ctx) error {
 	return c.JSON(out)
 }
 
-func (s *Service) getTenant(c fiber.Ctx) error { return c.JSON(toJSON(recordFrom(c))) }
+func (s *Service) getTenant(c fiber.Ctx) error { return s.respond(c, fiber.StatusOK, recordFrom(c)) }
 
 // answer reads the tenant again after a change.
 func (s *Service) answer(c fiber.Ctx, status int, tenantUUID string) error {
@@ -453,7 +463,7 @@ func (s *Service) answer(c fiber.Ctx, status int, tenantUUID string) error {
 	if len(rows) != 1 {
 		return txhttp.NotFound(c)
 	}
-	return c.Status(status).JSON(toJSON(rows[0]))
+	return s.respond(c, status, rows[0])
 }
 
 func validPlan(p string) bool {
@@ -472,6 +482,11 @@ func (s *Service) onboard(c fiber.Ctx) error {
 		(in.Plan != "" && !validPlan(in.Plan)) {
 		return txhttp.BadBody(c)
 	}
+	// The names shops point their domains at are not a shop's to take. PLATFORM_DOMAIN itself may be the first
+	// shop's domain (docs/deployment.md), so onboarding allows it.
+	if d, err := tenancy.ParseDomain(in.Domain); err == nil && s.Domains.IsTarget(d) {
+		return platformDomain(c)
+	}
 	out, err := s.Onboard(c.Context(), Onboarding{Name: in.Name, Domain: in.Domain, OwnerEmail: in.OwnerEmail, OwnerPassword: in.OwnerPassword, Plan: in.Plan})
 	if err != nil {
 		return s.fail(c, err)
@@ -483,10 +498,10 @@ func (s *Service) onboard(c fiber.Ctx) error {
 	t := rows[0]
 	// A repeat changes nothing, the plan included.
 	if out.Existed {
-		return c.JSON(toJSON(t))
+		return s.respond(c, fiber.StatusOK, t)
 	}
 	s.invalidate(c.Context(), t.Domains) // the domain may be cached as unknown
-	return c.Status(fiber.StatusCreated).JSON(toJSON(t))
+	return s.respond(c, fiber.StatusCreated, t)
 }
 
 func (s *Service) changePlan(c fiber.Ctx, t tenancy.Record, plan string) error {

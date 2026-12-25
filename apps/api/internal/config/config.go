@@ -25,6 +25,8 @@ type Config struct {
 	DatabaseRole    string   // role assumed after connect so row-level security applies
 	RedisURL        string   // empty disables the tenant cache
 	TLSAskToken     string   // shared secret for /internal/tls/ask; empty disables the endpoint
+	PlatformDomain  string   // the platform's own domain; no shop can add it
+	DomainTargets   []string // host names and IP addresses a shop's domain must point to; empty means PlatformDomain
 	TrustedProxies  []string // proxies whose X-Forwarded-For is believed; empty = loopback and private ranges
 	Env             string   // "production" turns on stricter startup checks
 	OTPSender       string   // "log" prints codes to the log (never in production), "provider" sends them through the WhatsApp provider
@@ -41,7 +43,10 @@ type Config struct {
 	LogJSON         bool
 	ShutdownTimeout time.Duration
 	TenantCacheTTL  time.Duration
-	Version         string
+	// RateMaxAge is how old the vendor rate may be for a dynamic price while the market is open
+	// (RATE_MAX_AGE_SECONDS). The rate service reads the same setting.
+	RateMaxAge time.Duration
+	Version    string
 	// OTLPEndpoint is OTEL_EXPORTER_OTLP_ENDPOINT, the collector for traces and metrics. Empty turns telemetry off.
 	// It can carry credentials: never log it.
 	OTLPEndpoint string
@@ -195,6 +200,7 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 		DatabaseRole:   get("DATABASE_ROLE", "digigold_app"),
 		RedisURL:       get("REDIS_URL", ""),
 		TLSAskToken:    get("TLS_ASK_TOKEN", ""),
+		PlatformDomain: strings.TrimSpace(get("PLATFORM_DOMAIN", "")),
 		AuthSecret:     get("AUTH_SECRET", ""),
 		StaffTOTPRoles: strings.ToLower(get("STAFF_TOTP_ROLES", "")),
 		Env:            strings.ToLower(get("APP_ENV", "")),
@@ -315,6 +321,18 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 		cfg.TrustedProxies = append(cfg.TrustedProxies, p)
 	}
 
+	for _, t := range strings.Split(get("DOMAIN_TARGETS", ""), ",") {
+		t = strings.TrimSpace(t)
+		if t == "" {
+			continue
+		}
+		if net.ParseIP(t) == nil && strings.ContainsAny(t, ":/ ") {
+			errs = append(errs, fmt.Errorf("DOMAIN_TARGETS: %q is not a host name or an IP address", t))
+			continue
+		}
+		cfg.DomainTargets = append(cfg.DomainTargets, t)
+	}
+
 	var lvl slog.Level
 	if err := lvl.UnmarshalText([]byte(get("LOG_LEVEL", "info"))); err != nil {
 		errs = append(errs, fmt.Errorf("LOG_LEVEL: %w", err))
@@ -327,6 +345,13 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 	}
 	if cfg.TenantCacheTTL, err = duration(get("TENANT_CACHE_TTL", "60s")); err != nil {
 		errs = append(errs, fmt.Errorf("TENANT_CACHE_TTL: %w", err))
+	}
+	// The same rule as the rate service: a silent default would hide a typo in a setting that guards money.
+	rateAge := get("RATE_MAX_AGE_SECONDS", "30")
+	if n, err := strconv.Atoi(strings.TrimSpace(rateAge)); err != nil || n <= 0 {
+		errs = append(errs, fmt.Errorf("RATE_MAX_AGE_SECONDS: want a positive whole number of seconds, got %q", rateAge))
+	} else {
+		cfg.RateMaxAge = time.Duration(n) * time.Second
 	}
 	if v := get("CHANGELOG_HOT_MONTHS", ""); v != "" {
 		if cfg.Changelog.HotMonths, err = strconv.Atoi(v); err != nil || cfg.Changelog.HotMonths < 0 || cfg.Changelog.HotMonths > 120 {
