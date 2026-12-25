@@ -31,6 +31,7 @@ export function platformPage() {
       await fn();
     } catch (e) {
       if (e instanceof ApiError && e.status === 401 && e.code === 'unauthorized') await toLogin();
+      else if (e instanceof ApiError && e.code === 'password_change_required') await router.navigate(['/platform/password']);
       else error.set((e instanceof ApiError && (keys[e.code] ?? KEYS[e.code])) || errorKey(e));
     }
   }

@@ -8,6 +8,8 @@ import { expectAllTranslated, markedTranslation, settle } from '../../testing/do
 import { routes } from '../app.routes';
 import { serverRoutes } from '../app.routes.server';
 import { AdminsComponent } from './admins.component';
+import { PlatformAuditComponent } from './audit.component';
+import { PlatformPasswordComponent } from './password.component';
 import { PlatformApi } from './platform-api';
 import { PlatformAuthService } from './platform-auth.service';
 import { PlatformLoginComponent } from './platform-login.component';
@@ -21,7 +23,7 @@ import { PlatformSession, TenantRecord } from './types';
 
 const PATHS = [
   'platform', 'platform/login', 'platform/admins', 'platform/terms', 'platform/tickets', 'platform/tenants/:tenant',
-  'platform/tenants/:tenant/appearance', 'platform/tenants/:tenant/providers',
+  'platform/tenants/:tenant/appearance', 'platform/tenants/:tenant/providers', 'platform/password', 'platform/audit',
 ];
 const SESSION: PlatformSession = { access_token: 'dgp_x', access_expires_at: '2027-01-01T00:00:00Z', role: 'god', uuid: 'u' };
 const RECORD: TenantRecord = {
@@ -79,10 +81,11 @@ describe('platform routing', () => {
   });
 
   it('sends a signed out visitor to the platform sign in, and asks for nothing', async () => {
-    const api = { terms: vi.fn(), tenants: vi.fn(), tenant: vi.fn(), me: vi.fn(), tickets: vi.fn(), pageConfig: vi.fn(), providerConfigs: vi.fn() };
+    const api = { terms: vi.fn(), tenants: vi.fn(), tenant: vi.fn(), me: vi.fn(), tickets: vi.fn(), pageConfig: vi.fn(), providerConfigs: vi.fn(), audit: vi.fn() };
     const screens: [Type<unknown>, Record<string, unknown>][] = [
       [TenantsComponent, {}], [TenantComponent, { tenant: 't1' }], [AdminsComponent, {}], [TicketsComponent, {}], [TermsComponent, {}],
       [TenantAppearanceComponent, { tenant: 't1' }], [TenantProvidersComponent, { tenant: 't1' }],
+      [PlatformPasswordComponent, {}], [PlatformAuditComponent, {}],
     ];
     for (const [component, inputs] of screens) {
       TestBed.resetTestingModule();
@@ -113,6 +116,9 @@ describe('PlatformApi', () => {
       [() => a.logout(), 'POST', '/auth/logout', {}],
       [() => a.reverify('123456'), 'POST', '/auth/reverify', { code: '123456' }],
       [() => a.admins('u2'), 'GET', '/admins?after=u2'],
+      [() => a.changePassword('old', 'new'), 'POST', '/auth/password', { current_password: 'old', new_password: 'new' }],
+      [() => a.resetPassword('u2'), 'POST', '/admins/u2/password-reset', {}],
+      [() => a.audit('c1'), 'GET', '/audit?after=c1'],
       [() => a.createAdmin('a@b.c', 'support', 'pw'), 'POST', '/admins', { email: 'a@b.c', role: 'support', password: 'pw' }],
       [() => a.setAdminActive('u2', false), 'PATCH', '/admins/u2', { active: false }],
       [() => a.terms(), 'GET', '/terms'],
@@ -713,5 +719,110 @@ describe('platform KYC terms', () => {
     await settle(f);
     expect(el.textContent).toContain('error.platformTermsExists');
     expect(q<HTMLInputElement>(el, '#tm-version').value).toBe('v3');
+  });
+});
+
+describe('platform passwords and audit', () => {
+  const ME = { uuid: 'u', email: 'boss@platform.test', role: 'god', reverified: true, password_change_required: false };
+  const ACCOUNTS = [
+    { uuid: 'u', email: 'boss@platform.test', role: 'god', active: true, two_factor: true, created_at: '2026-01-01T00:00:00Z' },
+    { uuid: 'u2', email: 'other@platform.test', role: 'god', active: true, two_factor: true, created_at: '2026-01-01T00:00:00Z' },
+  ];
+
+  it('says when the password has to change, checks the two new ones and sends the change', async () => {
+    const api = {
+      me: vi.fn().mockResolvedValue({ ...ME, password_change_required: true }),
+      changePassword: vi.fn().mockResolvedValue(undefined),
+    };
+    const { f, el, seen } = setup(PlatformPasswordComponent, api);
+    await settle(f);
+    expect(el.querySelector('.forced')).not.toBeNull();
+
+    type(el, '#pp-current', 'temporary-one');
+    type(el, '#pp-new', 'a new long password');
+    type(el, '#pp-again', 'a different password');
+    submit(el, 'form.new-password');
+    await settle(f);
+    expect(api.changePassword).not.toHaveBeenCalled();
+    expect(el.textContent).toContain('error.passwordMismatch');
+
+    type(el, '#pp-again', 'a new long password');
+    submit(el, 'form.new-password');
+    await settle(f);
+    expect(api.changePassword).toHaveBeenCalledExactlyOnceWith('temporary-one', 'a new long password');
+    expect(el.querySelector('.forced')).toBeNull();
+    expect(q<HTMLInputElement>(el, '#pp-current').value).toBe('');
+    translated(el, seen);
+  });
+
+  it('sends a user who has to change the password to that screen', async () => {
+    const api = { tenants: vi.fn().mockRejectedValue(new ApiError(403, 'password_change_required')) };
+    const { f, nav } = setup(TenantsComponent, api);
+    await settle(f);
+    expect(nav).toHaveBeenCalledWith(['/platform/password']);
+  });
+
+  it('resets another account after a second click and shows the temporary password until it is saved', async () => {
+    const api = {
+      me: vi.fn().mockResolvedValue(ME),
+      admins: vi.fn().mockResolvedValue({ items: ACCOUNTS }),
+      resetPassword: vi.fn().mockResolvedValue({ temporary_password: 'abcdefgh1234' }),
+    };
+    const { f, el } = setup(AdminsComponent, api);
+    await settle(f);
+    expect(el.querySelector('[data-row="u"] .reset')).toBeNull();
+    q(el, '[data-row="u2"] .reset').click();
+    await settle(f);
+    expect(api.resetPassword).not.toHaveBeenCalled();
+    q(el, '[data-row="u2"] .confirm-reset').click();
+    await settle(f);
+    expect(api.resetPassword).toHaveBeenCalledExactlyOnceWith('u2');
+    expect(el.querySelector('app-shown-once')!.textContent).toContain('abcdefgh1234');
+    q(el, 'app-shown-once .stored').click();
+    await settle(f);
+    expect(el.textContent).not.toContain('abcdefgh1234');
+  });
+
+  it('opens the shop panel on the verified primary domain only, without the token in the address', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    for (const [verified, offered] of [[null, false], ['2026-01-01T00:00:00Z', true]] as const) {
+      TestBed.resetTestingModule();
+      const record = { ...RECORD, domain_records: [{ domain: 'shop.example.com', primary: true, verified_at: verified }] };
+      const { f, el, seen } = setup(TenantComponent, { tenant: vi.fn().mockResolvedValue(record) }, { tenant: 't1' });
+      TestBed.inject(PlatformAuthService).setGrant({ ...GRANT, tenant: 't1' });
+      await settle(f);
+      expect(el.querySelector('.open-panel') !== null).toBe(offered);
+      if (!offered) continue;
+      q(el, '.open-panel').click();
+      await settle(f);
+      expect(open).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^https?:\/\/shop\.example\.com(:\d+)?\/admin\/acting$/), '_blank');
+      expect(el.textContent).toContain('error.popupBlocked');
+      translated(el, seen);
+    }
+    open.mockRestore();
+    TestBed.inject(PlatformAuthService).clear();
+  });
+
+  it('lists the audit trail and shows more of it', async () => {
+    const start = {
+      at: '2026-12-01T10:00:00Z', action: 'impersonation_start', actor: 'boss@platform.test',
+      shop: { uuid: 't1', name: 'Shop One' }, detail: { reason: 'they asked' },
+    };
+    const change = { at: '2026-12-01T09:00:00Z', action: 'page_config.save', actor: 'boss@platform.test' };
+    const api = {
+      audit: vi.fn().mockResolvedValueOnce({ items: [start], next: 'c1' }).mockResolvedValueOnce({ items: [change] }),
+    };
+    const { f, el, seen } = setup(PlatformAuditComponent, api);
+    await settle(f);
+    expect(el.textContent).toContain('platform.audit.action.impersonation_start');
+    expect(el.textContent).toContain('Shop One');
+    expect(el.textContent).toContain('they asked');
+    q(el, '.more').click();
+    await settle(f);
+    expect(api.audit).toHaveBeenLastCalledWith('c1');
+    expect(el.querySelectorAll('.trail li')).toHaveLength(2);
+    expect(el.textContent).toContain('page_config.save');
+    expect(el.querySelector('.more')).toBeNull();
+    translated(el, seen);
   });
 });

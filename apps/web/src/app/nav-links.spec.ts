@@ -17,6 +17,7 @@ import { TenantService } from './tenant/tenant.service';
 const UNLINKED = [
   '', // the shop's public home page
   'login', // where a signed out customer is sent
+  'admin/acting', // opened by the platform screens in a window of its own
   'admin/login', // where signed out staff are sent
   'admin/forgot', // linked from the staff sign in
   'admin/reset', // opened from the emailed link

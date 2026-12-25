@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE_URL, toApiError } from '../api/api-client';
 import { ApiError } from '../api/api-error';
+import { ActingSession } from './acting.service';
 import { StaffAuthService } from './staff-auth.service';
 import { Enrollment, Metal, MfaStep, PricingSettings, PricingValues, StaffTokens } from './staff-types';
 
@@ -12,6 +13,7 @@ export class StaffApi {
   private readonly http = inject(HttpClient);
   private readonly base = inject(API_BASE_URL);
   private readonly auth = inject(StaffAuthService);
+  private readonly acting = inject(ActingSession);
 
   /** A correct password answers with tokens, or with the second step that is still needed. */
   async login(email: string, password: string): Promise<StaffTokens | MfaStep> {
@@ -83,6 +85,10 @@ export class StaffApi {
     try {
       return await request();
     } catch (e) {
+      // A platform user acting as the shop is the owner, so a refusal means the action is not open to them.
+      if (e instanceof ApiError && e.status === 403 && e.code === 'forbidden' && this.acting.engaged()) {
+        throw new ApiError(403, 'acting_refused');
+      }
       if (!(e instanceof ApiError) || e.status !== 401) throw e;
       if (await this.refresh()) return request();
       this.auth.clear();
