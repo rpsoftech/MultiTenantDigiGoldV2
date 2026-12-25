@@ -3520,7 +3520,8 @@ paths:
         The address must be https, a public host, without credentials, a query string or a fragment: the signature proves the
         sender, so no secret needs to travel in the address. At most 20 endpoints per tenant. The signing secret is returned
         **once**, in `secret`, and stored sealed with the platform master key. `event_types` empty means every subscribable
-        type. The answer is not cacheable. See docs/webhooks.md for the delivery format and how to verify a signature.
+        type, types added later included. The answer is not cacheable. See docs/webhooks.md for the delivery format, the
+        `data` of each type and how to verify a signature.
 
         A platform user acting as the shop (impersonation) is refused with 403.
       security:
@@ -3543,7 +3544,7 @@ paths:
                   type: array
                   items:
                     type: string
-                    enum: [event.failed, fraud.flag.raised, fraud.flag.resolved]
+                    enum: [event.failed, fraud.flag.raised, fraud.flag.resolved, purchase.completed, purchase.refunded, counter_credit.completed, sip.executed, sip.failed, withdrawal.completed, kyc.verified]
             example:
               url: https://erp.example.com/hooks/digigold
               event_types: [event.failed, fraud.flag.raised]
@@ -3604,7 +3605,7 @@ paths:
                   type: array
                   items:
                     type: string
-                    enum: [event.failed, fraud.flag.raised, fraud.flag.resolved]
+                    enum: [event.failed, fraud.flag.raised, fraud.flag.resolved, purchase.completed, purchase.refunded, counter_credit.completed, sip.executed, sip.failed, withdrawal.completed, kyc.verified]
                 status:
                   type: string
                   enum: [active, disabled]
