@@ -44,7 +44,9 @@ func TestDaysAreIndiaDaysBothIncluded(t *testing.T) {
 }
 
 func TestCutGivesACursorOnlyWhenMoreRemains(t *testing.T) {
-	at := func(n int) Position { return Position{At: time.UnixMicro(int64(n)), UUID: "019a0000-0000-7000-8000-000000000001"} }
+	at := func(n int) Position {
+		return Position{At: time.UnixMicro(int64(n)), UUID: "019a0000-0000-7000-8000-000000000001"}
+	}
 	if page, next := Cut([]int{1, 2}, 2, at); len(page) != 2 || next != "" {
 		t.Fatalf("last page: %v %q", page, next)
 	}
