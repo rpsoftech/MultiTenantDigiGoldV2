@@ -322,7 +322,8 @@ test('platform, god: open a shop panel, change a setting, find it in the audit l
   }
   await expect(started).toContainText(email);
   await expect(started).toContainText(reason);
-  await expect(rows.filter({ hasText: 'PUT /v1/admin/invoice-settings' })).toContainText(email);
+  // More than one row: this route checks the sign in twice, and each check records the request.
+  await expect(rows.filter({ hasText: 'PUT /v1/admin/invoice-settings' }).first()).toContainText(email);
   await expect(rows.filter({ hasText: 'Stopped acting as the shop' })).toContainText(email);
   await checkScreen(page, 'platform: audit');
 
@@ -332,6 +333,7 @@ test('platform, god: open a shop panel, change a setting, find it in the audit l
   // The list is paged and earlier runs' accounts come first.
   const more = page.locator('button.more');
   const row = page.getByRole('row').filter({ hasText: other });
+  await expect(page.getByRole('row').first()).toBeVisible();
   while (!(await row.count()) && (await more.count())) {
     const before = await page.getByRole('row').count();
     await more.click();
