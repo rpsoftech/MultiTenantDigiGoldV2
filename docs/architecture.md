@@ -130,6 +130,7 @@ fails when an entry is no longer needed, so the list can only shrink. There are 
 | Reader | Table (owner) | Today | Becomes |
 | --- | --- | --- | --- |
 | `auth`, `notifydelivery`, `otpdelivery` | `audit_logs` (audit) | write audit rows | `audit.Record(ctx, tx, entry)` |
+| `auth` | `audit_logs` (audit) | lists the platform's rows | `audit.PlatformTrail` |
 | `counter`, `withdrawal`, `pricing`, `purchase`, `sip`, `notifydelivery` | `customers` (auth) | read or lock the customer | `auth.Customers` lookup / lock |
 | `kyc` | `customers` (auth) | marks the customer verified | `auth.Customers.MarkVerified` |
 | `counter`, `purchase`, `sip` | `rate_quotes` (pricing) | read the locked quote | `pricing.Quotes.Get` |
