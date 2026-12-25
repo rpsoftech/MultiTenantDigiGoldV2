@@ -46,6 +46,13 @@ var Catalogue = []CatalogueEntry{
 	{EventFailed, "An event of the tenant (payment, SIP, KYC, notification) used up its retries and is locked.", true},
 	{EventFraudRaised, "A fraud check raised a flag: velocity, duplicate account or an unusual withdrawal request. May hold the request.", true},
 	{EventFraudResolved, "The owner resolved a fraud flag (dismissed or confirmed).", true},
+	{EventPurchaseCompleted, "An online purchase was paid and credited.", true},
+	{EventPurchaseRefunded, "A captured online payment was refunded.", true},
+	{EventCounterCreditCompleted, "A counter credit was confirmed and credited.", true},
+	{EventSIPExecuted, "A SIP instalment was debited and credited.", true},
+	{EventSIPFailed, "A due SIP instalment did not execute and will not be tried again.", true},
+	{EventWithdrawalCompleted, "Metal was withdrawn at the counter.", true},
+	{EventKYCVerified, "A customer passed KYC.", true},
 	{EventTest, "A sample sent by the owner to check an endpoint.", false},
 }
 
