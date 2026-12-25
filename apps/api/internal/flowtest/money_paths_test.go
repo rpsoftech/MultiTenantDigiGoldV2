@@ -259,6 +259,7 @@ var readOnlyWrites = map[string]string{
 	"POST /platform/v1/tenants/:tenant/page-config/versions/:version/restore": "page layout version, no balances; god and support, covered by platform_test.go",
 	"PUT /platform/v1/tenants/:tenant/provider-configs/:kind":                 "sealed provider credentials, no balances; god only, covered by platform_test.go",
 	"DELETE /platform/v1/tenants/:tenant/provider-configs/:kind":              "destroys provider credentials, no balances; god only, covered by platform_test.go",
+	"POST /v1/admin/media":                                                    "stores a picture for the shop's pages (the same picture again is the stored one), no balances; owner only, covered by media_test.go",
 	"PUT /v1/admin/page-config":                                               "saves the tenant's page layout as a new version (refused unless made from the live one), no balances; owner only, covered by pageconfig_test.go",
 	"POST /v1/admin/page-config/versions/:version/restore":                    "saves a copy of an older page layout, same rule, no balances; owner only, covered by pageconfig_test.go",
 	"PUT /v1/admin/pricing/:metal":                                            "saves the shop's pricing settings (audited, refused unless made from the stored ones, a repeat changes nothing), no balances; owner only, covered by pricingadmin_test.go",

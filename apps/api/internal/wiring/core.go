@@ -180,6 +180,9 @@ func (c *Core) APIDeps() (server.Deps, error) {
 		return deps, err
 	}
 	deps.Invoice = newInvoices(cfg, c.Pool, log)
+	if deps.Media, err = newMedia(cfg, c.Pool, log); err != nil {
+		return deps, err
+	}
 	WirePlatform(&deps, c.Pool, log)
 	return deps, nil
 }
