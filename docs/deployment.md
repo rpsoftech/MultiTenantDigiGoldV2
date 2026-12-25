@@ -216,7 +216,11 @@ Staging could poll with a systemd timer or cron entry that runs `update.sh stagi
 
    On the server `curl http://127.0.0.1:8080/healthz` checks the api (not routed by the proxy). From outside, open `https://$PLATFORM_DOMAIN/` (served by web). Worker health (port 8083) is inside the compose network only.
 8. **Smoke test.** Check migrations ran (`select count(*) from schema_migrations;` equals the number of files in `db/migrations`), [create a tenant](#create-the-first-tenant), load its storefront by domain, and request an OTP login (the worker sends it, so it also proves the worker and redis).
-9. **Rollback.** See below. A failed migration needs no rollback: nothing was restarted.
+9. **KYC terms** (when `KYC_PROVIDER` is set). No customer can start KYC until terms are published. Make the first
+   platform account (`create-superadmin --email you@example.com --role god`, run like `create-tenant`
+   [below](#create-the-first-tenant)), sign in at `https://$PLATFORM_DOMAIN/platform/login`, and publish a version under
+   **KYC terms** ([kyc.md](kyc.md#terms)). Platform sign in needs `SECRETS_KEYS`.
+10. **Rollback.** See below. A failed migration needs no rollback: nothing was restarted.
 
 ## Deploy user
 

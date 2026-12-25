@@ -56,6 +56,9 @@ func Routes(r fiber.Router, s *Service) {
 	r.Post("/admins", authn, god, fresh, s.createAdmin)
 	r.Patch("/admins/:uuid", authn, god, fresh, s.updateAdmin)
 
+	r.Get("/terms", authn, god, s.listTerms)
+	r.Post("/terms", authn, god, fresh, s.publishTerms)
+
 	r.Get("/tenants", authn, staff, s.listTenants)
 	r.Post("/tenants", authn, god, s.onboard)
 	r.Get("/tenants/:tenant", authn, staff, tenant, s.getTenant)

@@ -31,7 +31,7 @@ export function useSessions(page, { customer, staff }) {
   );
 }
 
-/** The api has no route that publishes terms, and KYC cannot start without them. */
+/** KYC cannot start without published terms. Written directly: the platform route needs a god user's sign in. */
 export const publishTerms = () =>
   psql("INSERT INTO terms_versions (version, body_url) VALUES ('e2e-1', 'https://example.test/terms') ON CONFLICT (version) DO NOTHING");
 

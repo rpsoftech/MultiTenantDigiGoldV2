@@ -5,7 +5,7 @@ Platform users run the service. Their routes are under `/platform/v1`, are not t
 
 Plain test screens are under `/platform` on any host that serves the web app (normally `PLATFORM_DOMAIN`):
 `/platform/login`, `/platform` (tenants and onboarding), `/platform/tenants/{tenant}` (status, plan, default tenant,
-impersonation) with `/appearance` and `/providers` under it, `/platform/tickets` and `/platform/admins`. The
+impersonation) with `/appearance` and `/providers` under it, `/platform/tickets`, `/platform/terms` and `/platform/admins`. The
 impersonation token is shown once and kept in memory only; a reload forgets it, and it then runs out by itself. No
 screen takes that token yet: use it in api calls on the shop's domain.
 
@@ -14,7 +14,7 @@ screen takes that token yet: use it in api calls on the shop's domain.
 | Role | May |
 | --- | --- |
 | `support` | see tenants, change a tenant's appearance (page config), work support tickets raised to the platform |
-| `god` | all of that, plus onboard tenants, set status and plan, manage provider settings and platform accounts, and impersonate |
+| `god` | all of that, plus onboard tenants, set status and plan, manage provider settings and platform accounts, publish [KYC terms](kyc.md#terms), and impersonate |
 
 Platform accounts are for platform staff only, never shop owners. An email that any shop uses cannot become a platform
 account, and a platform email cannot be added as shop staff.

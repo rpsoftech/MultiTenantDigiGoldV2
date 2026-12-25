@@ -10857,7 +10857,7 @@
                 "terms"
               ]
             },
-            "description": "Terms version to accept\n\nThe newest published terms. The customer accepts this version when starting a verification."
+            "description": "Terms version to accept\n\nThe newest published terms. The customer accepts this version when starting a verification; an older one is refused."
           },
           "response": [
             {
@@ -10881,7 +10881,7 @@
                     "terms"
                   ]
                 },
-                "description": "Terms version to accept\n\nThe newest published terms. The customer accepts this version when starting a verification."
+                "description": "Terms version to accept\n\nThe newest published terms. The customer accepts this version when starting a verification; an older one is refused."
               },
               "status": "OK",
               "code": 200,
@@ -10915,7 +10915,7 @@
                     "terms"
                   ]
                 },
-                "description": "Terms version to accept\n\nThe newest published terms. The customer accepts this version when starting a verification."
+                "description": "Terms version to accept\n\nThe newest published terms. The customer accepts this version when starting a verification; an older one is refused."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -10944,7 +10944,7 @@
                     "terms"
                   ]
                 },
-                "description": "Terms version to accept\n\nThe newest published terms. The customer accepts this version when starting a verification."
+                "description": "Terms version to accept\n\nThe newest published terms. The customer accepts this version when starting a verification; an older one is refused."
               },
               "status": "Forbidden",
               "code": 403,
@@ -10973,7 +10973,7 @@
                     "terms"
                   ]
                 },
-                "description": "Terms version to accept\n\nThe newest published terms. The customer accepts this version when starting a verification."
+                "description": "Terms version to accept\n\nThe newest published terms. The customer accepts this version when starting a verification; an older one is refused."
               },
               "status": "Not Found",
               "code": 404,
@@ -20351,6 +20351,316 @@
                   ]
                 },
                 "description": "Deactivate or activate a platform account (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify` (else 403 `reverify_required`).\nDeactivating ends the account's sessions and impersonations at once. Your own account cannot be changed."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Platform terms",
+      "description": "The terms customers of every shop accept before KYC. God users only; a published version never changes.",
+      "item": [
+        {
+          "name": "List published KYC terms (god)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/v1/terms",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "v1",
+                "terms"
+              ]
+            },
+            "description": "List published KYC terms (god)"
+          },
+          "response": [
+            {
+              "name": "200 Every version, the current one first.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/terms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "terms"
+                  ]
+                },
+                "description": "List published KYC terms (god)"
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/terms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "terms"
+                  ]
+                },
+                "description": "List published KYC terms (god)"
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/terms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "terms"
+                  ]
+                },
+                "description": "List published KYC terms (god)"
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            }
+          ]
+        },
+        {
+          "name": "Publish a KYC terms version (god)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/v1/terms",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "v1",
+                "terms"
+              ]
+            },
+            "description": "Publish a KYC terms version (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify` (else 403 `reverify_required`).\nThe version becomes current for every shop at once. It cannot be edited or deleted. Consents to earlier\nversions stay; a new verification must accept the current one. The publish is audited."
+          },
+          "response": [
+            {
+              "name": "201 Published.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/terms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "terms"
+                  ]
+                },
+                "description": "Publish a KYC terms version (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify` (else 403 `reverify_required`).\nThe version becomes current for every shop at once. It cannot be edited or deleted. Consents to earlier\nversions stay; a new verification must accept the current one. The publish is audited."
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 The body or a value is invalid (`bad_body`, `bad_request`).",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/terms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "terms"
+                  ]
+                },
+                "description": "Publish a KYC terms version (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify` (else 403 `reverify_required`).\nThe version becomes current for every shop at once. It cannot be edited or deleted. Consents to earlier\nversions stay; a new verification must accept the current one. The publish is audited."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/terms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "terms"
+                  ]
+                },
+                "description": "Publish a KYC terms version (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify` (else 403 `reverify_required`).\nThe version becomes current for every shop at once. It cannot be edited or deleted. Consents to earlier\nversions stay; a new verification must accept the current one. The publish is audited."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/terms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "terms"
+                  ]
+                },
+                "description": "Publish a KYC terms version (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify` (else 403 `reverify_required`).\nThe version becomes current for every shop at once. It cannot be edited or deleted. Consents to earlier\nversions stay; a new verification must accept the current one. The publish is audited."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "409 `terms_exists`: the version is already published.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/platform/v1/terms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "platform",
+                    "v1",
+                    "terms"
+                  ]
+                },
+                "description": "Publish a KYC terms version (god)\n\nGod users only, after a fresh `/platform/v1/auth/reverify` (else 403 `reverify_required`).\nThe version becomes current for every shop at once. It cannot be edited or deleted. Consents to earlier\nversions stay; a new verification must accept the current one. The publish is audited."
               },
               "status": "Conflict",
               "code": 409,

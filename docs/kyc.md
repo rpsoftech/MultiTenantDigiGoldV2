@@ -32,4 +32,17 @@ completed is expired by the next attempt after two minutes.
 verification) and `fake` (tests; it can also be selected with `KYC_PROVIDER=fake` outside production).
 
 Settings: `KYC_PROVIDER`, `SETU_BASE_URL`, `SETU_CLIENT_ID`, `SETU_CLIENT_SECRET`, `SETU_PRODUCT_INSTANCE_ID`.
-`terms_versions` is shared by all tenants: a row must exist before customers can start a verification.
+## Terms
+
+`terms_versions` is shared by all tenants. Until a version is published no customer can start a verification
+(`no_terms`).
+
+A god user publishes on the platform screen **KYC terms** (`/platform/terms`, `GET` and `POST /platform/v1/terms`): a
+version (1 to 50 letters, digits, dots, dashes) and an https link to the text. Publishing asks for the authenticator code
+again and is audited (`terms_published`). Do it once on every new server, and again whenever the text changes.
+
+- The newest version is current at once. A new verification must accept it; an older version is refused.
+- A published version is never edited or deleted. The same version again answers `terms_exists`. To correct a mistake,
+  publish a new version.
+- Earlier consents stay as they are. Verified customers are not asked again.
+- The link is what customers agreed to: do not change the text behind a published link. Give each version its own link.

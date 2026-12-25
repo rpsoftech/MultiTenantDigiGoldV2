@@ -64,6 +64,12 @@ export interface PageVersion {
   config?: unknown;
 }
 
+export interface TermsVersion {
+  version: string;
+  body_url: string;
+  published_at: string;
+}
+
 export interface Page<T> {
   items: T[];
   next?: string;

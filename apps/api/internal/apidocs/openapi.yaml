@@ -60,6 +60,8 @@ tags:
     description: Sign in of platform users (`support`, `god`). Not tenant scoped. Two factor is mandatory.
   - name: Platform accounts
     description: The platform's own staff. God users only.
+  - name: Platform terms
+    description: The terms customers of every shop accept before KYC. God users only; a published version never changes.
   - name: Platform tenants
     description: Onboarding, status and plans of tenants.
   - name: Platform appearance
@@ -2857,7 +2859,7 @@ paths:
       tags: [KYC]
       operationId: getKycTerms
       summary: Terms version to accept
-      description: The newest published terms. The customer accepts this version when starting a verification.
+      description: The newest published terms. The customer accepts this version when starting a verification; an older one is refused.
       security:
         - bearerAuth: []
       responses:
@@ -5702,6 +5704,43 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "429": { description: "Too many attempts (`rate_limited`). `Retry-After` says how long to wait.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "503": { description: "The server has no master keys to check the second factor (`two_factor_unavailable`). Sign in fails closed.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /platform/v1/terms:
+    get:
+      tags: [Platform terms]
+      operationId: listPlatformTerms
+      summary: List published KYC terms (god)
+      security:
+        - platformAuth: []
+      responses:
+        "200": { description: "Every version, the current one first.", content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/PlatformTerms" } } } } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [Platform terms]
+      operationId: publishPlatformTerms
+      summary: Publish a KYC terms version (god)
+      description: |
+        God users only, after a fresh `/platform/v1/auth/reverify` (else 403 `reverify_required`).
+        The version becomes current for every shop at once. It cannot be edited or deleted. Consents to earlier
+        versions stay; a new verification must accept the current one. The publish is audited.
+      security:
+        - platformAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version, body_url]
+              properties:
+                version: { type: string, maxLength: 50, pattern: "^[A-Za-z0-9.-]+$" }
+                body_url: { type: string, format: uri, maxLength: 500, description: "An https link to the text." }
+      responses:
+        "201": { description: "Published.", content: { application/json: { schema: { $ref: "#/components/schemas/PlatformTerms" } } } }
+        "400": { description: "The body or a value is invalid (`bad_body`, `bad_request`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { description: "`terms_exists`: the version is already published.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /platform/v1/admins:
     get:
       tags: [Platform accounts]
@@ -6451,6 +6490,13 @@ components:
         role: { type: string, enum: [support, god] }
         session: { type: string, format: uuid }
         reverified: { type: boolean, description: The authenticator code was entered again in the last 5 minutes. }
+    PlatformTerms:
+      type: object
+      required: [version, body_url, published_at]
+      properties:
+        version: { type: string }
+        body_url: { type: string, format: uri }
+        published_at: { type: string, format: date-time }
     PlatformAccount:
       type: object
       required: [uuid, email, role, active, two_factor, created_at]

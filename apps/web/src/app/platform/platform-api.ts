@@ -8,7 +8,7 @@ import { Enrollment } from '../staff/staff-types';
 import { PlatformAuthService } from './platform-auth.service';
 import {
   ImpersonationGrant, Onboarding, Page, PageVersion, Plan, PlatformAccount, PlatformMe, PlatformMfaStep, PlatformRole,
-  PlatformSession, PlatformTicket, TenantRecord, TenantStatus, TicketStatus,
+  PlatformSession, PlatformTicket, TenantRecord, TenantStatus, TermsVersion, TicketStatus,
 } from './types';
 
 const BASE = '/platform/v1';
@@ -76,6 +76,14 @@ export class PlatformApi {
 
   setAdminActive(uuid: string, active: boolean): Promise<void> {
     return this.call('PATCH', `/admins/${id(uuid)}`, { active });
+  }
+
+  terms(): Promise<Page<TermsVersion>> {
+    return this.call('GET', '/terms');
+  }
+
+  publishTerms(version: string, url: string): Promise<TermsVersion> {
+    return this.call('POST', '/terms', { version, body_url: url });
   }
 
   tenants(after = ''): Promise<Page<TenantRecord>> {
