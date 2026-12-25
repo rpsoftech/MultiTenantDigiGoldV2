@@ -922,18 +922,25 @@ func TestNoReminderForARunThatIsAlreadyDue(t *testing.T) {
 	}
 }
 
-// Every message to the customer is one notification event saved in the transaction of the change it tells about:
-// nothing else is raised, and the event carries ids and display values only.
+// Every message to the customer is one notification event saved in the transaction of the change it tells about. The
+// only other event of a successful debit is sip.executed for the shop's own systems. Events carry ids and display
+// values only.
 func TestMessagesAreSavedWithTheChange(t *testing.T) {
 	w := newWorld(t)
 	c := w.customer(w.tn, "9876500001")
 	w.create(c, "k", rupees1000, daily("10:00"))
 	w.at(ist(2026, 12, 7, 10, 5))
 	w.tick() // reminder for tomorrow, then today's debit
-	if n := w.count(`SELECT count(*) FROM events WHERE event_type <> 'notification.send'`); n != 0 {
-		t.Fatalf("%d events that are not notification.send", n)
+	if n := w.count(`SELECT count(*) FROM events WHERE event_type NOT IN ('notification.send', 'sip.executed')`); n != 0 {
+		t.Fatalf("%d events of another type", n)
 	}
-	rows, err := w.d.Admin.Query(context.Background(), `SELECT payload::text FROM events ORDER BY id`)
+	if n := w.count(`SELECT count(*) FROM events WHERE event_type = 'sip.executed'`); n != 1 {
+		t.Fatalf("%d sip.executed events, want one", n)
+	}
+	if n := w.count(`SELECT count(*) FROM events WHERE payload::text LIKE '%9876500001%' OR payload::text LIKE '%mandate%'`); n != 0 {
+		t.Fatalf("%d events carry a phone or mandate", n)
+	}
+	rows, err := w.d.Admin.Query(context.Background(), `SELECT payload::text FROM events WHERE event_type = 'notification.send' ORDER BY id`)
 	if err != nil {
 		t.Fatal(err)
 	}
