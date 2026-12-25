@@ -5506,13 +5506,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                required: [uuid, name_masked, phone_masked, kyc_tier]
-                properties:
-                  uuid: { type: string, format: uuid }
-                  name_masked: { type: string, description: "First letter of each word of the name. Empty when no name was given." }
-                  phone_masked: { type: string }
-                  kyc_tier: { type: string, enum: [none, full] }
+                $ref: "#/components/schemas/CustomerMatch"
               example: { uuid: 0b7f3c1e-5a2d-4a53-9d4e-2f6c8a1b9e10, name_masked: "A*** S***", phone_masked: "******3210", kyc_tier: none }
         "400":
           description: "`bad_request` or `invalid_phone`."
@@ -5534,6 +5528,178 @@ paths:
           description: "`rate_limited`. Retry-After says when to try again."
           headers:
             Retry-After: { schema: { type: integer }, description: Seconds until another search is allowed. }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/counter/customers:
+    post:
+      tags: [Counter]
+      operationId: addWalkInCustomer
+      summary: Add a walk-in customer, step one (owner, counter staff)
+      description: |
+        Takes the phone number and the name of a customer at the counter. The number is first looked up like a customer
+        search: it counts towards the same limit of 30 in 15 minutes per staff member and writes the same audit entry.
+        A number that already has an account answers 200 with that customer; nothing about the account changes and no
+        code is sent. A new number gets a six digit code and answers 202: the account is created only when the code is
+        entered, on the confirm route. The code cannot be used to sign in or for anything else.
+
+        Codes are also limited to 100 in 15 minutes per shop, and per number as sign in codes are (5 in 15 minutes,
+        at least 30 seconds apart, counted together with them).
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone, first_name]
+              properties:
+                phone: { type: string, description: "Indian mobile number, with or without +91." }
+                first_name: { type: string, maxLength: 100 }
+                last_name: { type: string, maxLength: 100 }
+            example: { phone: "9876543210", first_name: Asha, last_name: Patil }
+      responses:
+        "200":
+          description: The number has an account. The customer, masked.
+          headers:
+            Cache-Control: { schema: { type: string, enum: [no-store] } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, customer]
+                properties:
+                  status: { type: string, enum: [existing] }
+                  customer:
+                    $ref: "#/components/schemas/CustomerMatch"
+              example: { status: existing, customer: { uuid: 0b7f3c1e-5a2d-4a53-9d4e-2f6c8a1b9e10, name_masked: "A*** P***", phone_masked: "******3210", kyc_tier: none } }
+        "202":
+          description: A code was sent to the number. No account exists yet.
+          headers:
+            Cache-Control: { schema: { type: string, enum: [no-store] } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, request_uuid, expires_at]
+                properties:
+                  status: { type: string, enum: [code_sent] }
+                  request_uuid: { type: string, format: uuid }
+                  expires_at: { type: string, format: date-time }
+              example: { status: code_sent, request_uuid: 5f0a9c52-9a43-4f55-8f53-0b7d3c1a2e11, expires_at: "2026-12-25T10:05:00Z" }
+        "400":
+          description: "`bad_body`, `invalid_phone`, or `bad_request` for a missing or too long name."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`forbidden` (accountant or customer), `tenant_lapsed` or `tenant_suspended`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: "`rate_limited`. Retry-After says when to try again."
+          headers:
+            Retry-After: { schema: { type: integer }, description: Seconds until another try is allowed. }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          description: "`otp_send_failed`. The code could not be queued and nothing was saved."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/counter/customers/{uuid}/confirm:
+    post:
+      tags: [Counter]
+      operationId: confirmWalkInCustomer
+      summary: Add a walk-in customer, step two (owner, counter staff)
+      description: |
+        Staff enter the code the customer reads out. The right code creates the account; signing in later with the same
+        number opens it. A number that got an account after step one answers 200 with that account, unchanged. A code
+        works once and lasts 5 minutes; five wrong codes lock the request. A wrong or unused code leaves no account.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: uuid
+          in: path
+          required: true
+          description: The `request_uuid` of step one.
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [otp]
+              properties:
+                otp: { type: string }
+            example: { otp: "123456" }
+      responses:
+        "201":
+          description: The account was created.
+          headers:
+            Cache-Control: { schema: { type: string, enum: [no-store] } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, customer]
+                properties:
+                  status: { type: string, enum: [added] }
+                  customer:
+                    $ref: "#/components/schemas/CustomerMatch"
+              example: { status: added, customer: { uuid: 0b7f3c1e-5a2d-4a53-9d4e-2f6c8a1b9e10, name_masked: "A*** P***", phone_masked: "******3210", kyc_tier: none } }
+        "200":
+          description: The number already had an account.
+          headers:
+            Cache-Control: { schema: { type: string, enum: [no-store] } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, customer]
+                properties:
+                  status: { type: string, enum: [existing] }
+                  customer:
+                    $ref: "#/components/schemas/CustomerMatch"
+        "400":
+          description: "`bad_body`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`forbidden` (accountant or customer), `tenant_lapsed` or `tenant_suspended`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "410":
+          description: "`otp_expired`: expired, already used, or not a request of this shop."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: "`invalid_otp`: wrong code."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: "`otp_locked`: too many wrong codes."
           content:
             application/json:
               schema:
@@ -6515,6 +6681,15 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
   schemas:
+    CustomerMatch:
+      type: object
+      description: What staff see of a customer they looked up or added.
+      required: [uuid, name_masked, phone_masked, kyc_tier]
+      properties:
+        uuid: { type: string, format: uuid }
+        name_masked: { type: string, description: "First letter of each word of the name. Empty when no name was given." }
+        phone_masked: { type: string }
+        kyc_tier: { type: string, enum: [none, full] }
     Reversal:
       type: object
       required: [transaction_uuid, entry_uuid, metal, quantity_mg, balance_mg]

@@ -5610,6 +5610,639 @@
               "_postman_previewlanguage": "json"
             }
           ]
+        },
+        {
+          "name": "Add a walk-in customer, step one (owner, counter staff)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/counter/customers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "counter",
+                "customers"
+              ]
+            },
+            "description": "Add a walk-in customer, step one (owner, counter staff)\n\nTakes the phone number and the name of a customer at the counter. The number is first looked up like a customer\nsearch: it counts towards the same limit of 30 in 15 minutes per staff member and writes the same audit entry.\nA number that already has an account answers 200 with that customer; nothing about the account changes and no\ncode is sent. A new number gets a six digit code and answers 202: the account is created only when the code is\nentered, on the confirm route. The code cannot be used to sign in or for anything else.\n\nCodes are also limited to 100 in 15 minutes per shop, and per number as sign in codes are (5 in 15 minutes,\nat least 30 seconds apart, counted together with them)."
+          },
+          "response": [
+            {
+              "name": "200 The number has an account. The customer, masked.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/customers",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "customers"
+                  ]
+                },
+                "description": "Add a walk-in customer, step one (owner, counter staff)\n\nTakes the phone number and the name of a customer at the counter. The number is first looked up like a customer\nsearch: it counts towards the same limit of 30 in 15 minutes per staff member and writes the same audit entry.\nA number that already has an account answers 200 with that customer; nothing about the account changes and no\ncode is sent. A new number gets a six digit code and answers 202: the account is created only when the code is\nentered, on the confirm route. The code cannot be used to sign in or for anything else.\n\nCodes are also limited to 100 in 15 minutes per shop, and per number as sign in codes are (5 in 15 minutes,\nat least 30 seconds apart, counted together with them)."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"existing\",\n  \"customer\": {\n    \"uuid\": \"0b7f3c1e-5a2d-4a53-9d4e-2f6c8a1b9e10\",\n    \"name_masked\": \"A*** P***\",\n    \"phone_masked\": \"******3210\",\n    \"kyc_tier\": \"none\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "202 A code was sent to the number. No account exists yet.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/customers",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "customers"
+                  ]
+                },
+                "description": "Add a walk-in customer, step one (owner, counter staff)\n\nTakes the phone number and the name of a customer at the counter. The number is first looked up like a customer\nsearch: it counts towards the same limit of 30 in 15 minutes per staff member and writes the same audit entry.\nA number that already has an account answers 200 with that customer; nothing about the account changes and no\ncode is sent. A new number gets a six digit code and answers 202: the account is created only when the code is\nentered, on the confirm route. The code cannot be used to sign in or for anything else.\n\nCodes are also limited to 100 in 15 minutes per shop, and per number as sign in codes are (5 in 15 minutes,\nat least 30 seconds apart, counted together with them)."
+              },
+              "status": "202",
+              "code": 202,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"code_sent\",\n  \"request_uuid\": \"5f0a9c52-9a43-4f55-8f53-0b7d3c1a2e11\",\n  \"expires_at\": \"2026-12-25T10:05:00Z\"\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 `bad_body`, `invalid_phone`, or `bad_request` for a missing or too long name.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/customers",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "customers"
+                  ]
+                },
+                "description": "Add a walk-in customer, step one (owner, counter staff)\n\nTakes the phone number and the name of a customer at the counter. The number is first looked up like a customer\nsearch: it counts towards the same limit of 30 in 15 minutes per staff member and writes the same audit entry.\nA number that already has an account answers 200 with that customer; nothing about the account changes and no\ncode is sent. A new number gets a six digit code and answers 202: the account is created only when the code is\nentered, on the confirm route. The code cannot be used to sign in or for anything else.\n\nCodes are also limited to 100 in 15 minutes per shop, and per number as sign in codes are (5 in 15 minutes,\nat least 30 seconds apart, counted together with them)."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/customers",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "customers"
+                  ]
+                },
+                "description": "Add a walk-in customer, step one (owner, counter staff)\n\nTakes the phone number and the name of a customer at the counter. The number is first looked up like a customer\nsearch: it counts towards the same limit of 30 in 15 minutes per staff member and writes the same audit entry.\nA number that already has an account answers 200 with that customer; nothing about the account changes and no\ncode is sent. A new number gets a six digit code and answers 202: the account is created only when the code is\nentered, on the confirm route. The code cannot be used to sign in or for anything else.\n\nCodes are also limited to 100 in 15 minutes per shop, and per number as sign in codes are (5 in 15 minutes,\nat least 30 seconds apart, counted together with them)."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403 `forbidden` (accountant or customer), `tenant_lapsed` or `tenant_suspended`.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/customers",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "customers"
+                  ]
+                },
+                "description": "Add a walk-in customer, step one (owner, counter staff)\n\nTakes the phone number and the name of a customer at the counter. The number is first looked up like a customer\nsearch: it counts towards the same limit of 30 in 15 minutes per staff member and writes the same audit entry.\nA number that already has an account answers 200 with that customer; nothing about the account changes and no\ncode is sent. A new number gets a six digit code and answers 202: the account is created only when the code is\nentered, on the confirm route. The code cannot be used to sign in or for anything else.\n\nCodes are also limited to 100 in 15 minutes per shop, and per number as sign in codes are (5 in 15 minutes,\nat least 30 seconds apart, counted together with them)."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "429 `rate_limited`. Retry-After says when to try again.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/customers",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "customers"
+                  ]
+                },
+                "description": "Add a walk-in customer, step one (owner, counter staff)\n\nTakes the phone number and the name of a customer at the counter. The number is first looked up like a customer\nsearch: it counts towards the same limit of 30 in 15 minutes per staff member and writes the same audit entry.\nA number that already has an account answers 200 with that customer; nothing about the account changes and no\ncode is sent. A new number gets a six digit code and answers 202: the account is created only when the code is\nentered, on the confirm route. The code cannot be used to sign in or for anything else.\n\nCodes are also limited to 100 in 15 minutes per shop, and per number as sign in codes are (5 in 15 minutes,\nat least 30 seconds apart, counted together with them)."
+              },
+              "status": "Too Many Requests",
+              "code": 429,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "502 `otp_send_failed`. The code could not be queued and nothing was saved.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/customers",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "customers"
+                  ]
+                },
+                "description": "Add a walk-in customer, step one (owner, counter staff)\n\nTakes the phone number and the name of a customer at the counter. The number is first looked up like a customer\nsearch: it counts towards the same limit of 30 in 15 minutes per staff member and writes the same audit entry.\nA number that already has an account answers 200 with that customer; nothing about the account changes and no\ncode is sent. A new number gets a six digit code and answers 202: the account is created only when the code is\nentered, on the confirm route. The code cannot be used to sign in or for anything else.\n\nCodes are also limited to 100 in 15 minutes per shop, and per number as sign in codes are (5 in 15 minutes,\nat least 30 seconds apart, counted together with them)."
+              },
+              "status": "502",
+              "code": 502,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Add a walk-in customer, step two (owner, counter staff)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/counter/customers/:uuid/confirm",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "counter",
+                "customers",
+                ":uuid",
+                "confirm"
+              ],
+              "variable": [
+                {
+                  "key": "uuid",
+                  "value": "",
+                  "description": "The `request_uuid` of step one."
+                }
+              ]
+            },
+            "description": "Add a walk-in customer, step two (owner, counter staff)\n\nStaff enter the code the customer reads out. The right code creates the account; signing in later with the same\nnumber opens it. A number that got an account after step one answers 200 with that account, unchanged. A code\nworks once and lasts 5 minutes; five wrong codes lock the request. A wrong or unused code leaves no account."
+          },
+          "response": [
+            {
+              "name": "200 The number already had an account.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/customers/:uuid/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "customers",
+                    ":uuid",
+                    "confirm"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The `request_uuid` of step one."
+                    }
+                  ]
+                },
+                "description": "Add a walk-in customer, step two (owner, counter staff)\n\nStaff enter the code the customer reads out. The right code creates the account; signing in later with the same\nnumber opens it. A number that got an account after step one answers 200 with that account, unchanged. A code\nworks once and lasts 5 minutes; five wrong codes lock the request. A wrong or unused code leaves no account."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "201 The account was created.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/customers/:uuid/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "customers",
+                    ":uuid",
+                    "confirm"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The `request_uuid` of step one."
+                    }
+                  ]
+                },
+                "description": "Add a walk-in customer, step two (owner, counter staff)\n\nStaff enter the code the customer reads out. The right code creates the account; signing in later with the same\nnumber opens it. A number that got an account after step one answers 200 with that account, unchanged. A code\nworks once and lasts 5 minutes; five wrong codes lock the request. A wrong or unused code leaves no account."
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"added\",\n  \"customer\": {\n    \"uuid\": \"0b7f3c1e-5a2d-4a53-9d4e-2f6c8a1b9e10\",\n    \"name_masked\": \"A*** P***\",\n    \"phone_masked\": \"******3210\",\n    \"kyc_tier\": \"none\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "400 `bad_body`.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/customers/:uuid/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "customers",
+                    ":uuid",
+                    "confirm"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The `request_uuid` of step one."
+                    }
+                  ]
+                },
+                "description": "Add a walk-in customer, step two (owner, counter staff)\n\nStaff enter the code the customer reads out. The right code creates the account; signing in later with the same\nnumber opens it. A number that got an account after step one answers 200 with that account, unchanged. A code\nworks once and lasts 5 minutes; five wrong codes lock the request. A wrong or unused code leaves no account."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "401",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/customers/:uuid/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "customers",
+                    ":uuid",
+                    "confirm"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The `request_uuid` of step one."
+                    }
+                  ]
+                },
+                "description": "Add a walk-in customer, step two (owner, counter staff)\n\nStaff enter the code the customer reads out. The right code creates the account; signing in later with the same\nnumber opens it. A number that got an account after step one answers 200 with that account, unchanged. A code\nworks once and lasts 5 minutes; five wrong codes lock the request. A wrong or unused code leaves no account."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [],
+              "body": "",
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "name": "403 `forbidden` (accountant or customer), `tenant_lapsed` or `tenant_suspended`.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/customers/:uuid/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "customers",
+                    ":uuid",
+                    "confirm"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The `request_uuid` of step one."
+                    }
+                  ]
+                },
+                "description": "Add a walk-in customer, step two (owner, counter staff)\n\nStaff enter the code the customer reads out. The right code creates the account; signing in later with the same\nnumber opens it. A number that got an account after step one answers 200 with that account, unchanged. A code\nworks once and lasts 5 minutes; five wrong codes lock the request. A wrong or unused code leaves no account."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "410 `otp_expired`: expired, already used, or not a request of this shop.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/customers/:uuid/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "customers",
+                    ":uuid",
+                    "confirm"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The `request_uuid` of step one."
+                    }
+                  ]
+                },
+                "description": "Add a walk-in customer, step two (owner, counter staff)\n\nStaff enter the code the customer reads out. The right code creates the account; signing in later with the same\nnumber opens it. A number that got an account after step one answers 200 with that account, unchanged. A code\nworks once and lasts 5 minutes; five wrong codes lock the request. A wrong or unused code leaves no account."
+              },
+              "status": "Gone",
+              "code": 410,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "422 `invalid_otp`: wrong code.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/customers/:uuid/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "customers",
+                    ":uuid",
+                    "confirm"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The `request_uuid` of step one."
+                    }
+                  ]
+                },
+                "description": "Add a walk-in customer, step two (owner, counter staff)\n\nStaff enter the code the customer reads out. The right code creates the account; signing in later with the same\nnumber opens it. A number that got an account after step one answers 200 with that account, unchanged. A code\nworks once and lasts 5 minutes; five wrong codes lock the request. A wrong or unused code leaves no account."
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "429 `otp_locked`: too many wrong codes.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/counter/customers/:uuid/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "counter",
+                    "customers",
+                    ":uuid",
+                    "confirm"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "",
+                      "description": "The `request_uuid` of step one."
+                    }
+                  ]
+                },
+                "description": "Add a walk-in customer, step two (owner, counter staff)\n\nStaff enter the code the customer reads out. The right code creates the account; signing in later with the same\nnumber opens it. A number that got an account after step one answers 200 with that account, unchanged. A code\nworks once and lasts 5 minutes; five wrong codes lock the request. A wrong or unused code leaves no account."
+              },
+              "status": "Too Many Requests",
+              "code": 429,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "_postman_previewlanguage": "json"
+            }
+          ]
         }
       ]
     },

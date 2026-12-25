@@ -119,6 +119,23 @@ describe('CounterApi', () => {
     }
   });
 
+  it('adds a walk-in customer in two steps, with the number and the code in the body', async () => {
+    const { api, http: h } = http();
+    const body = { phone: '9876543210', first_name: 'Asha', last_name: '' };
+    for (const [call, url, sent] of [
+      [() => api.addCustomer(body), '/v1/counter/customers', body],
+      [() => api.confirmCustomer('r1', '123456'), '/v1/counter/customers/r1/confirm', { otp: '123456' }],
+    ] as const) {
+      const done = call();
+      const req = h.expectOne(url);
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual(sent);
+      expect(req.request.headers.get('Authorization')).toBe('Bearer a');
+      req.flush({});
+      await done;
+    }
+  });
+
   it('searches by phone in the body, never in the address', async () => {
     const { api, http: h } = http();
     const done = api.searchCustomer('9876543210');
@@ -574,5 +591,115 @@ describe('CounterQueueComponent', () => {
     expect(q(el, '.cs-error').textContent).toContain('counter.error.onHold');
     expect(el.querySelector('form.complete')).toBeNull();
     expect(el.querySelector('.hold')).not.toBeNull();
+  });
+});
+
+describe('CounterCreditComponent adding a walk-in customer', () => {
+  const notFound = () => new ApiError(404, 'customer_not_found');
+
+  async function unknown(api: object) {
+    const s = setup(CounterCreditComponent, { searchCustomer: vi.fn().mockRejectedValue(notFound()), ...api });
+    await settle(s.f);
+    await find(s.f, s.el);
+    return s;
+  }
+
+  async function fill(s: Awaited<ReturnType<typeof unknown>>, first = 'Asha') {
+    q(s.el, 'button.add').click();
+    await settle(s.f);
+    type(s.el, '#cc-first', first);
+    submit(q(s.el, 'form.add-details'));
+    await settle(s.f);
+  }
+
+  async function enter(s: Awaited<ReturnType<typeof unknown>>, code: string) {
+    type(s.el, '#cc-add-code', code);
+    submit(q(s.el, 'form.add-confirm'));
+    await settle(s.f);
+  }
+
+  const sent = { status: 'code_sent', request_uuid: 'r1', expires_at: '2026-12-25T10:00:00Z' };
+
+  it('offers to add only a number that was not found', async () => {
+    const s = await unknown({});
+    expect(s.el.querySelector('button.add')).not.toBeNull();
+    translated(s.el, s.seen);
+    type(s.el, '#cc-phone', '9876500000');
+    s.f.detectChanges();
+    expect(s.el.querySelector('app-add-customer')).toBeNull();
+  });
+
+  it('offers nothing after another refusal', async () => {
+    const s = await unknown({ searchCustomer: vi.fn().mockRejectedValue(new ApiError(429, 'rate_limited')) });
+    expect(s.el.querySelector('app-add-customer')).toBeNull();
+  });
+
+  it('sends the name, takes the code and goes on with the credit for that customer', async () => {
+    const api = {
+      addCustomer: vi.fn().mockResolvedValue(sent),
+      confirmCustomer: vi.fn().mockResolvedValue({ status: 'added', customer: match({ uuid: 'new' }) }),
+      createCredit: vi.fn().mockResolvedValue(credit({ customer_uuid: 'new' })),
+    };
+    const s = await unknown(api);
+    await fill(s, '  ');
+    expect(api.addCustomer).not.toHaveBeenCalled();
+    expect(q(s.el, 'app-add-customer .cs-error').textContent).toContain('counter.error.firstName');
+    type(s.el, '#cc-first', ' Asha ');
+    submit(q(s.el, 'form.add-details'));
+    await settle(s.f);
+    expect(api.addCustomer).toHaveBeenCalledWith({ phone: '9876543210', first_name: 'Asha', last_name: '' });
+    // One message at a time: what the search said is gone once the add has started.
+    expect(s.el.querySelectorAll('.cs-error')).toHaveLength(0);
+    translated(s.el, s.seen);
+    await enter(s, '12');
+    expect(api.confirmCustomer).not.toHaveBeenCalled();
+    await enter(s, '123456');
+    expect(api.confirmCustomer).toHaveBeenCalledWith('r1', '123456');
+    expect(s.el.querySelector('app-add-customer')).toBeNull();
+    expect(s.el.querySelectorAll('.cs-error')).toHaveLength(0);
+    expect(q(s.el, '.match').textContent).toContain('A***');
+    type(s.el, '#cc-amount', '10');
+    submit(q(s.el, 'form.create'));
+    await settle(s.f);
+    expect(api.createCredit).toHaveBeenCalledWith({ customer_uuid: 'new', metal: 'gold', amount_paise: 1000, discount_paise: 0 });
+  });
+
+  it('shows the customer when the number has an account by now', async () => {
+    const s = await unknown({ addCustomer: vi.fn().mockResolvedValue({ status: 'existing', customer: match() }) });
+    await fill(s);
+    expect(s.el.querySelector('app-add-customer')).toBeNull();
+    expect(q(s.el, '.match').textContent).toContain('******3210');
+  });
+
+  it('keeps the code entry after a wrong code and drops it once the code is finished', async () => {
+    const api = { addCustomer: vi.fn().mockResolvedValue(sent), confirmCustomer: vi.fn() };
+    const s = await unknown(api);
+    await fill(s);
+    for (const [error, key, open] of [
+      [new ApiError(422, 'invalid_otp'), 'error.invalidOtp', true],
+      [new ApiError(429, 'otp_locked'), 'counter.error.codeLocked', false],
+      [new ApiError(410, 'quote_expired'), 'counter.error.codeExpired', false],
+    ] as const) {
+      if (!s.el.querySelector('form.add-confirm')) {
+        submit(q(s.el, 'form.add-details'));
+        await settle(s.f);
+      }
+      api.confirmCustomer.mockRejectedValueOnce(error);
+      await enter(s, '000000');
+      expect(q(s.el, 'app-add-customer .cs-error').textContent, key).toContain(key);
+      expect(s.el.querySelector('form.add-confirm') !== null, key).toBe(open);
+    }
+    expect(s.el.querySelector('.match')).toBeNull();
+  });
+
+  it('gives no one the answer for a number that was changed meanwhile', async () => {
+    let finish!: (v: unknown) => void;
+    const api = { addCustomer: vi.fn().mockReturnValue(new Promise((r) => (finish = r))) };
+    const s = await unknown(api);
+    await fill(s);
+    type(s.el, '#cc-phone', '9876500000');
+    finish({ status: 'existing', customer: match() });
+    await settle(s.f);
+    expect(s.el.querySelector('.match')).toBeNull();
   });
 });

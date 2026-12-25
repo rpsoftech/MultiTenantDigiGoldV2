@@ -7,6 +7,22 @@ export interface CustomerMatch {
   kyc_tier: 'none' | 'full';
 }
 
+export interface AddCustomerRequest {
+  phone: string;
+  first_name: string;
+  last_name: string;
+}
+
+/** A number with an account answers with it; a new one gets a code, which confirms the request. */
+export type AddCustomerAnswer =
+  | { status: 'existing'; customer: CustomerMatch }
+  | { status: 'code_sent'; request_uuid: string; expires_at: string };
+
+export interface AddedCustomer {
+  status: 'added' | 'existing';
+  customer: CustomerMatch;
+}
+
 export interface CounterCreditRequest {
   customer_uuid: string;
   metal: Metal;

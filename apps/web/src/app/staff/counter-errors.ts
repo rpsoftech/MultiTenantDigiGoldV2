@@ -28,5 +28,20 @@ export const SEARCH_ERRORS: Record<string, string> = {
   forbidden: 'counter.error.forbidden',
 };
 
+/** Codes of the two steps that add a walk-in customer. A 410 arrives as `quote_expired`. */
+export const ADD_ERRORS: Record<string, string> = {
+  invalid_phone: 'counter.error.phone',
+  bad_request: 'counter.error.badName',
+  rate_limited: 'counter.error.addLimit',
+  otp_send_failed: 'counter.error.sendFailed',
+  quote_expired: 'counter.error.codeExpired',
+  otp_locked: 'counter.error.codeLocked',
+  tenant_lapsed: 'counter.error.lapsed',
+  forbidden: 'counter.error.forbidden',
+};
+
+/** After these a walk-in code is of no more use. */
+export const DEAD_CODES = ['quote_expired', 'otp_locked'];
+
 /** After these the request is no longer what is on screen: read it again. */
 export const CLOSED_CODES = ['not_found', 'not_pending', 'not_open', 'not_accepted', 'on_hold', 'quote_expired', 'otp_locked'];

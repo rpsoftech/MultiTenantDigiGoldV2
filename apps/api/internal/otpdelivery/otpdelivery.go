@@ -29,6 +29,8 @@ const (
 	TypeLogin         = "otp.login"
 	TypeCounterCredit = "otp.counter_credit"
 	TypeWithdrawal    = "otp.withdrawal"
+
+	TypeCounterCustomer = "otp.counter_customer"
 )
 
 // ErrHold is returned when the code cannot be held, for example while Redis is down. The request must fail:
@@ -44,6 +46,8 @@ func EventType(p notify.Purpose) (string, error) {
 		return TypeCounterCredit, nil
 	case notify.PurposeWithdrawal:
 		return TypeWithdrawal, nil
+	case notify.PurposeCounterCustomer:
+		return TypeCounterCustomer, nil
 	}
 	return "", fmt.Errorf("otpdelivery: unknown purpose %q", p)
 }
@@ -156,7 +160,7 @@ func WithLimits(l *sendlimit.Limiter) Option { return func(h *handler) { h.limit
 
 // Register adds the delivery handlers to the consumer.
 func Register(c *events.Consumer, sender notify.Sender, store Store, pool *db.Pool, log *slog.Logger, opts ...Option) {
-	for _, p := range []notify.Purpose{notify.PurposeLogin, notify.PurposeCounterCredit, notify.PurposeWithdrawal} {
+	for _, p := range []notify.Purpose{notify.PurposeLogin, notify.PurposeCounterCredit, notify.PurposeWithdrawal, notify.PurposeCounterCustomer} {
 		t, _ := EventType(p)
 		h := &handler{purpose: p, sender: sender, store: store, pool: pool, log: log}
 		for _, o := range opts {
@@ -255,6 +259,12 @@ func (h *handler) failed(ctx context.Context, ev events.Event, _ error) error {
 		return nil
 	}
 	_ = h.store.Delete(ctx, p.ChallengeID)
+	if h.purpose == notify.PurposeCounterCustomer {
+		// Nobody has the code, so what waits for it is dropped.
+		if err := h.store.DeletePending(ctx, ev.TenantID, p.ChallengeID); err != nil {
+			return err
+		}
+	}
 	return h.pool.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		q := otpdeliverydb.New(tx)
 		var action string
@@ -271,6 +281,8 @@ func (h *handler) failed(ctx context.Context, ev events.Event, _ error) error {
 				return err
 			}
 			action = "counter_credit_send_failed"
+		case notify.PurposeCounterCustomer:
+			action = "counter_customer_send_failed"
 		default:
 			// The customer has the code in the response that created the request. Only record the failure. (A code
 			// issued when a fraud hold was lifted has no such response: the customer has to ask again.)
