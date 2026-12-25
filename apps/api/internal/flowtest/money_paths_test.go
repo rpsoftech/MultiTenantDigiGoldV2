@@ -241,6 +241,7 @@ var readOnlyWrites = map[string]string{
 	"POST /platform/v1/auth/reverify":                                         "platform session only, covered by platform_test.go",
 	"POST /platform/v1/admins":                                                "platform account, no balances; god only, covered by platform_test.go",
 	"PATCH /platform/v1/admins/:uuid":                                         "platform account, no balances; god only, covered by platform_test.go",
+	"POST /platform/v1/terms":                                                 "publishes a KYC terms version, no balances; a repeat changes nothing; god only, covered by terms_test.go",
 	"POST /platform/v1/tenants":                                               "creates a tenant and its owner, no balances; a repeat changes nothing; god only, covered by platform_test.go",
 	"PUT /platform/v1/tenants/:tenant/status":                                 "tenant status, no balances; god only, covered by platform_test.go",
 	"PUT /platform/v1/tenants/:tenant/plan":                                   "tenant plan, no balances; god only, covered by platform_test.go",
