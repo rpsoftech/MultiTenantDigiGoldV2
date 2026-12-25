@@ -12,6 +12,8 @@ const (
 	KindOTPCounterCredit = "otp.counter_credit"
 	KindOTPWithdrawal    = "otp.withdrawal"
 
+	KindOTPCounterCustomer = "otp.counter_customer"
+
 	KindReceiptCounterCredit = "receipt.counter_credit"
 	KindReceiptWithdrawal    = "receipt.withdrawal"
 	KindPurchaseCompleted    = "purchase.completed"
@@ -51,6 +53,9 @@ var templates = map[string]Template{
 		Text: "{otp} is your code to confirm a purchase at the counter. Share it only with the shop staff in front of you. It expires soon."},
 	KindOTPWithdrawal: {Name: "otp_withdrawal", Params: []string{"otp"}, Subject: "Your withdrawal code",
 		Text: "{otp} is your code to withdraw from your wallet. Share it only with the shop staff in front of you. It expires soon."},
+
+	KindOTPCounterCustomer: {Name: "otp_counter_customer", Params: []string{"otp"}, Subject: "Your code to open an account",
+		Text: "{otp} is your code to open an account at the counter. Share it only with the shop staff in front of you. It expires soon."},
 
 	KindReceiptCounterCredit: {Name: "receipt_counter_credit",
 		Params:  []string{"shop", "metal", "quantity", "paid", "date", "reference", "balance"},

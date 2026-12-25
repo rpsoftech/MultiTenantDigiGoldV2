@@ -65,7 +65,7 @@ func (s *Service) SearchCustomer(ctx context.Context, p Principal, phoneIn strin
 		case err != nil:
 			return fmt.Errorf("auth: find customer: %w", err)
 		default:
-			out = CustomerMatch{UUID: c.Uuid, NameMasked: maskName(c.Name), PhoneMasked: maskPhone(c.Phone), KYCTier: c.KycTier}
+			out = matchOfCustomer(c)
 			entry.Entity, entry.EntityID = "customer", c.ID
 		}
 		entry.Detail["found"] = result == nil

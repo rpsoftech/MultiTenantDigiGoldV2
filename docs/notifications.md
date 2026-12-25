@@ -82,7 +82,7 @@ paise as `Rs 1,23,456.78`, milligrams as `1.500 g`, dates in IST.
 
 | Kind | About | Raised by |
 | --- | --- | --- |
-| `otp.login`, `otp.counter_credit`, `otp.withdrawal` | one time codes | `otpdelivery` (not stored, see below) |
+| `otp.login`, `otp.counter_credit`, `otp.withdrawal`, `otp.counter_customer` | one time codes | `otpdelivery` (not stored, see below) |
 | `receipt.counter_credit`, `receipt.withdrawal` | receipt of the movement | counter credit confirmed, withdrawal completed |
 | `purchase.completed` | an online purchase | online purchase (phase 2) |
 | `sip.reminder`, `sip.executed`, `sip.failed`, `sip.cancelled` | a SIP debit coming up, done, refused, or the SIP cancelled | SIP scheduler (same transaction as the change) |
@@ -91,6 +91,9 @@ paise as `Rs 1,23,456.78`, milligrams as `1.500 g`, dates in IST.
 
 The withdrawal receipt says the weight only. Its WhatsApp template `receipt_withdrawal` has the fields `shop`, `metal`,
 `quantity`, `date`, `reference`, `balance`. It lost `paid`, so it must be approved again by WhatsApp before release.
+
+`otp.counter_customer` (opening the account of a walk-in customer at the counter) uses the WhatsApp template
+`otp_counter_customer` with the one field `otp`. WhatsApp must approve it before release.
 
 Kinds that are about a transaction (`notify.TransactionBacked`) are queued with the transaction uuid. Others (`sip.reminder`, `sip.failed`, `sip.cancelled`)
 carry the customer uuid and display values in `params`; `events.Save` refuses a parameter named like a secret.
@@ -111,7 +114,7 @@ channel. A repeated try of the same event is not counted again. A tenant on its 
 | Kinds | Limit in 24 hours | Over the limit |
 | --- | --- | --- |
 | `otp.login` | 1,000 | not sent |
-| `sip.reminder`, `sip.failed`, `sip.cancelled`, `kyc.*`, `support.*` | 5,000 | not sent |
+| `otp.counter_customer`, `sip.reminder`, `sip.failed`, `sip.cancelled`, `kyc.*`, `support.*` | 5,000 | not sent |
 | `otp.counter_credit`, `otp.withdrawal` | 5,000 | **sent**, alert only |
 | `receipt.*`, `purchase.*`, `sip.executed` | 5,000 | **sent**, alert only |
 

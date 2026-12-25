@@ -75,7 +75,7 @@ consumer defaults (5 tries, 2 s doubling to 5 min).
 
 | Type | Max attempts | Backoff | Visible to the tenant |
 | --- | --- | --- | --- |
-| `otp.login`, `otp.counter_credit`, `otp.withdrawal` | 3 | 1 s doubling, at most 10 s (`events.PolicyShort`) | no, platform only |
+| `otp.login`, `otp.counter_credit`, `otp.withdrawal`, `otp.counter_customer` | 3 | 1 s doubling, at most 10 s (`events.PolicyShort`) | no, platform only |
 | `notification.send` | default (5) | default | yes |
 | `purchase.refund_requested` | 10 | 10 s doubling, at most 15 min | yes |
 | `event.failed` | 3 (5 with the webhook fan out registered by the worker, 2 s doubling, at most 1 min) | 1 s doubling, at most 10 s | no |
@@ -137,7 +137,7 @@ object that holds ids and display values, never secrets. Treat both as an API: o
 
 | Type | Version | Payload (exact) |
 | --- | --- | --- |
-| `otp.login`, `otp.counter_credit`, `otp.withdrawal` | 1 | `{"challenge_id": "<uuid>"}` |
+| `otp.login`, `otp.counter_credit`, `otp.withdrawal`, `otp.counter_customer` | 1 | `{"challenge_id": "<uuid>"}` |
 | `staff.password_reset_requested` | 1 | `{"request_id": "<uuid>"}` |
 | `notification.send` (transaction backed kinds) | 1 | `{"kind": "<kind>", "reference": "<transaction uuid>"}` |
 | `purchase.refund_requested` | 1 | `{"payment_uuid": "<uuid>", "reason": "<why>"}` |
@@ -174,6 +174,7 @@ use public UUIDs.
 | `otp.login` | `{"challenge_id": "<uuid>"}` | customer login code request | sends the code through `notify.Sender`, deletes it |
 | `otp.counter_credit` | `{"challenge_id": "<uuid>"}` | counter credit created | same |
 | `otp.withdrawal` | `{"challenge_id": "<uuid>"}` | withdrawal request created | same |
+| `otp.counter_customer` | `{"challenge_id": "<uuid>"}` | staff are adding a walk-in customer | same |
 | `purchase.refund_requested` | `{"payment_uuid": "<uuid>", "reason": "<why>"}` | a captured online payment that cannot be credited (late, wrong amount, duplicate) | calls the shop's gateway to refund it in full, outside any transaction, then marks the payment refunded and queues the customer's notice (worker only) |
 | `notification.send` | `{"kind": "receipt.withdrawal", "reference": "<transaction uuid>"}` or `{"kind": "sip.failed", "customer_uuid": "<uuid>", "params": {...}}` | counter credit confirmed, withdrawal completed, SIP reminders, instalments, failures and cancels, and later purchases | writes one `notifications` row per channel and sends it through the providers (see `docs/notifications.md`) |
 
@@ -182,15 +183,17 @@ use public UUIDs.
 - The request makes the code and holds it in Redis (`otp:challenge:<challenge_id>`, JSON with phone, purpose and code)
   with an expiry equal to the lifetime of the code. This happens before the transaction, so the event can never outrun it.
 - The database keeps only the keyed hash of the code, as before. The event carries only the challenge id.
-- The challenge id is the `uuid` of the `otp_challenges` row for login, and the request uuid for counter credits and
-  withdrawals.
+- The challenge id is the `uuid` of the `otp_challenges` row for login, and the request uuid for counter credits,
+  withdrawals and walk-in customers.
+- A walk-in customer has no row until the code is entered. The number, the name, the keyed hash of the code and the
+  count of tries wait in Redis (`otp:pending:<tenant>:<request_uuid>`) with the lifetime of the code.
 - The consumer reads the code, sends it, then deletes it. A duplicate delivery finds no code and sends nothing. After a
   crash between the send and the delete the code goes out once more.
 - If Redis cannot hold the code, login and counter credit fail with `502 otp_send_failed` and store nothing. A withdrawal
   still succeeds: the customer receives the code in the response, so only the message is lost.
 - When delivery fails for good the handler's `Failed` hook runs: the login challenge is deleted (so the resend cooldown
-  does not hold the customer back), the counter credit request is cancelled, and a withdrawal only gets an audit row.
-  Each writes an audit row with actor `system`.
+  does not hold the customer back), the counter credit request is cancelled, the pending walk-in customer is dropped,
+  and a withdrawal only gets an audit row. Each writes an audit row with actor `system`.
 
 ### SIP messages
 
