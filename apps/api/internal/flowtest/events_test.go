@@ -160,6 +160,9 @@ func TestSecretScanCatchesLeaks(t *testing.T) {
 		{"password field", `{"Password":"x"}`, nil, true},
 		{"otp field", `{"otp":"x"}`, nil, true},
 		{"nested token field", `{"a":{"refresh_token":"x"}}`, nil, true},
+		{"an amount or a weight is not a code", `{"amount_paise": 600000, "quantity_mg":100000}`, nil, false},
+		{"six digits as text under an amount name", `{"amount_paise":"654321"}`, nil, true},
+		{"six digits under another number", `{"reference": 654321}`, nil, true},
 		{"uuid digits are not a code", `{"challenge_id":"12345678-1234-1234-1234-123456789012"}`, nil, false},
 	}
 	for _, c := range cases {
