@@ -111,7 +111,7 @@ func (c *Core) APIDeps() (server.Deps, error) {
 	// The public read needs no sign in, so it is served whether or not authentication is on.
 	// Without a SIP provider no plan can be started (sip_not_available), and the apps are told to hide them.
 	deps.PageConfig = &pageconfig.Service{Pool: c.Pool, SIPDisabled: cfg.SIPProvider == ""}
-	deps.Pricing = newPricing(c.Pool, c.Redis)
+	deps.Pricing = newPricing(c.Pool, c.Redis, cfg.RateMaxAge)
 	deps.TLSAskToken = cfg.TLSAskToken
 	deps.TrustedProxies = cfg.TrustedProxies
 
@@ -369,7 +369,7 @@ func (c *Core) newSIP(np notifyParts) (*sip.Service, error) {
 	if err := reg.Register(&sip.Fake{}); err != nil {
 		return nil, err
 	}
-	prices := newPricing(c.Pool, c.Redis)
+	prices := newPricing(c.Pool, c.Redis, cfg.RateMaxAge)
 	cal := sip.MarketCalendar{Rates: pricing.RedisSource{Client: c.Redis}}
 	ev := newEventParts(c.Pool, c.Redis, cfg.EventsPrefix, np, c.Log)
 	return sip.New(c.Pool, prices, reg, cal, ev.Notifier, c.Log)

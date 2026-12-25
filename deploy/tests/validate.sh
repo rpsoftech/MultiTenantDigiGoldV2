@@ -239,6 +239,16 @@ for env in local server; do
     && printf '%s\n' "$blk" | grep -q 'APP_ENV: test$'; then
     ok "compose $env web can check hosts"; else bad "compose $env web lacks PLATFORM_DOMAIN, API_ORIGIN or APP_ENV"; fi
 done
+# One rate age limit for every process that prices or flags a rate, and the rate feed setting reaches the vendor.
+for env in local server; do
+  cfg=$(RATE_MAX_AGE_SECONDS=45 VENDOR_RATE_FEED=fake dc "$env" config 2>/dev/null || true)
+  for svc in api worker rates; do
+    if service "$cfg" "$svc" | grep -q 'RATE_MAX_AGE_SECONDS: "45"$'; then
+      ok "compose $env $svc gets the rate age limit"; else bad "compose $env $svc lacks RATE_MAX_AGE_SECONDS"; fi
+  done
+  if service "$cfg" vendor | grep -q 'VENDOR_RATE_FEED: fake$'; then
+    ok "compose $env vendor gets the rate feed"; else bad "compose $env vendor lacks VENDOR_RATE_FEED"; fi
+done
 if grep -q '^### Hosts the web server answers' docs/deployment.md; then ok "runbook describes the web host check"
 else bad "docs/deployment.md lacks the web host check"; fi
 

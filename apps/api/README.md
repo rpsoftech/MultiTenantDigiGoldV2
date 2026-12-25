@@ -118,7 +118,7 @@ Price per gram = base + margin + GST.
   `max_txn_paise_full_kyc`, and every purchase must reach `min_purchase_paise`. `0` means no limit.
 
 Dynamic prices are refused when the market is closed (unless the tenant enabled weekend trading, which sells at the
-last known rate for up to four days), when the vendor rate is older than 30 seconds while the market is open, or when
+last known rate for up to four days), when the vendor rate is older than `RATE_MAX_AGE_SECONDS` (30 by default) while the market is open, or when
 the rate service has stopped reporting. Fixed prices keep working.
 
 A quote locks a price for 150 seconds (the database enforces 2 to 3 minutes). It has a public uuid and belongs to

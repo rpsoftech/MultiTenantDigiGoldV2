@@ -89,8 +89,11 @@ reconciliation reports nobody relies on.
 
 ## Vendor rate
 
-A dynamic price needs a rate less than 30 seconds old (`RATE_MAX_AGE_SECONDS`), and the market is open Monday to Friday
-09:00 to 23:30 India time. Without a live feed, push one in a second shell while the test runs, on the server:
+A dynamic price needs a rate no older than `RATE_MAX_AGE_SECONDS` (30 unless `.env` says otherwise; the api, the worker
+and the rate service all read it), and the market is open Monday to Friday 09:00 to 23:30 India time.
+
+On staging the made up feed does this: set `VENDOR_RATE_FEED=fake` in `.env` and deploy. Production refuses it. Without
+a feed, push a rate in a second shell while the test runs, on the server:
 
 ```sh
 cd /opt/digigold

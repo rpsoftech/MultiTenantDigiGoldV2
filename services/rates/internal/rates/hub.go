@@ -221,12 +221,20 @@ func (h *Hub) snapshot(ctx context.Context, tenant string) map[string]any {
 // Publish sends a new rate to every tenant room that has a connected client.
 func (h *Hub) Publish(ctx context.Context, r Rate, m Market) {
 	h.mu.Lock()
-	h.staleSent[r.Metal] = false
+	// Only a fresh rate ends an outage: one stamped older than the limit leaves it flagged.
+	recovered := false
+	if !h.stale(r, m) {
+		recovered = h.staleSent[r.Metal]
+		h.staleSent[r.Metal] = false
+	}
 	tenants := make([]string, 0, len(h.rooms))
 	for t := range h.rooms {
 		tenants = append(tenants, t)
 	}
 	h.mu.Unlock()
+	if recovered {
+		h.Log.Info("fresh rates again", "metal", string(r.Metal))
+	}
 	for _, t := range tenants {
 		_ = h.IO.To(socket.Room(RoomPrefix+t)).Emit(EventTick, h.payload(ctx, t, r, m))
 	}
@@ -265,11 +273,42 @@ func (h *Hub) Maintain(ctx context.Context) {
 		h.staleSent[metal] = true
 		h.mu.Unlock()
 		if !sent {
+			// The same moment the clients are told: one line per outage, for whoever watches the log.
+			h.Log.Error("ALERT no fresh rate while the market is open", "metal", string(metal),
+				"as_of", r.AsOf.Format(time.RFC3339), "max_age_s", int(h.MaxAge.Seconds()))
 			_ = h.IO.Emit(EventStale, map[string]any{
 				"metal": string(metal), "as_of": r.AsOf.Format(time.RFC3339), "max_age_s": int(h.MaxAge.Seconds()),
 			})
 		}
 	}
+}
+
+// StaleMetals lists the metals with no fresh rate while the market is open: the rule of rates:stale, read from the
+// store so the answer is right after a restart too. A store that has never held any rate counts as stale.
+func (h *Hub) StaleMetals(ctx context.Context) ([]Metal, error) {
+	m := h.market(ctx)
+	if !m.Open {
+		return nil, nil
+	}
+	var stale []Metal
+	seen := false
+	for _, metal := range Metals {
+		r, ok, err := h.Store.Latest(ctx, metal)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			continue
+		}
+		seen = true
+		if h.stale(r, m) {
+			stale = append(stale, metal)
+		}
+	}
+	if !seen {
+		return Metals, nil
+	}
+	return stale, nil
 }
 
 // Run calls Maintain every interval until ctx ends.

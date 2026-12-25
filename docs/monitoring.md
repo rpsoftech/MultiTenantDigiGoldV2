@@ -5,7 +5,7 @@ Issues #70 and #134. Two small shell scripts run by cron and post to a chat chan
 | Where | Script | Checks | Alerts |
 |---|---|---|---|
 | A second server | `deploy/scripts/monitor-external.sh` | each URL answers 2xx; certificates are not about to end | `uptime`, `certificate` |
-| The app server | `deploy/scripts/monitor-host.sh` | disk space and inodes, memory, containers | `disk`, `memory`, `container`, `docker` |
+| The app server | `deploy/scripts/monitor-host.sh` | disk space and inodes, memory, containers, age of the vendor rate | `disk`, `memory`, `container`, `docker`, `rates` |
 
 The second server must not be the app server, and should be at another provider or at least on another machine: a dead
 server cannot report itself.
@@ -37,6 +37,7 @@ service that holds it.
 | [memory](#alert-memory) | host script | 85% used, or cannot be read | 95% used |
 | [container](#alert-container) | host script | never | missing, not running, unhealthy or restarted |
 | [docker](#alert-docker) | host script | never | the daemon does not answer |
+| [rates](#alert-rates) | host script | never | market open and no fresh vendor rate |
 | [heartbeat](#alert-heartbeat) | dead man service | export silent | worker or backup silent |
 | [monitor](#alert-monitor) | dead man service | app server monitor silent | second server monitor silent |
 
@@ -322,6 +323,28 @@ A monitor script stopped calling its dead man check. While it lasts, nothing wat
 4. `the chat webhook did not accept the message`: the webhook was removed or changed. Put the new one in the env file
    and send `--test-alert`. Alerts that are waiting go out on the next run.
 5. `monitor: heartbeat not sent`: check the address in the env file, outbound access and the check service.
+
+## Alert: rates
+
+No fresh vendor rate has arrived while the market is open, so dynamic prices are refused: no buying, no SIP debits at a
+dynamic price. Critical. Fixed price shops are not affected.
+
+The rate service decides this with the same limit as its `rates:stale` event (`RATE_MAX_AGE_SECONDS`), and also logs
+`ALERT no fresh rate while the market is open` once per outage. The host script asks it on every run
+(`GET /ratesz` inside the rates container), so the message needs `ALERT_AFTER` runs: about 10 minutes with the cron entry
+above.
+
+1. `compose logs --since 30m vendor`. `rate feed disconnected` names why the feed cannot connect; it keeps trying by
+   itself. `rate stored but not forwarded` means the rate service did not take it. `VENDOR_RATE_FEED is not set` means
+   there is no feed and someone has to type rates.
+2. Type the current rate of each metal in the vendor operator panel
+   ([vendor service](../services/vendor/README.md)). It is good for `RATE_MAX_AGE_SECONDS` only, so this proves the
+   path rather than replacing the feed.
+3. A holiday the rate service does not know about: add it (`MARKET_HOLIDAYS`, or the redis set `rates:holidays`).
+4. A server where no feed runs and no shop sells at a dynamic price: set `RATES_CHECK=off` in `host.env`.
+
+The check follows the rate service only. A rate service that is down or older than this check is reported by the
+[container](#alert-container) alert, not here.
 
 ## Alert: docker
 
