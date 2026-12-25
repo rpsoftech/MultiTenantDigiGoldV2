@@ -15,15 +15,14 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/txhttp"
 )
 
-// path is where a picture is read. It is under /v1 because the proxy sends only those paths to the api.
-const path = "/media/"
-
 // PublicRoutes mounts the read of a picture. The tenant comes from the request domain.
 //
 //	GET /media/:uuid
+//
+// It is under /v1 because the proxy sends only those paths to the api.
 func PublicRoutes(r fiber.Router, svc *Service, log *slog.Logger) {
 	h := handlers{svc: svc, log: log}
-	r.Get(path+":uuid", h.read)
+	r.Get("/media/:uuid", h.read)
 }
 
 // AdminRoutes mounts the upload for those who may edit the page config: the shop owner.
@@ -68,7 +67,7 @@ type fileJSON struct {
 }
 
 func toJSON(f File) fileJSON {
-	return fileJSON{UUID: f.UUID, URL: "/v1" + path + f.UUID, ContentType: f.ContentType, SizeBytes: f.Size,
+	return fileJSON{UUID: f.UUID, URL: "/v1/media/" + f.UUID, ContentType: f.ContentType, SizeBytes: f.Size,
 		Width: f.Width, Height: f.Height, CreatedAt: f.CreatedAt}
 }
 

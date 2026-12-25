@@ -408,6 +408,182 @@ paths:
                 error:
                   code: version_conflict
                   message: the live version has changed, reload and try again
+  /v1/media/{uuid}:
+    get:
+      tags: [Page config]
+      operationId: getMediaFile
+      summary: A picture the shop uploaded
+      description: |
+        Public, resolved from the `Host` header: a picture is served only on the domain of the shop that uploaded it. The
+        bytes behind an address never change, so the answer may be cached for good.
+      parameters:
+        - name: uuid
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+          example: 0198f3a1-7c2e-7b4a-9d10-5e3f2a1b4c6d
+      responses:
+        "200":
+          description: The picture.
+          headers:
+            Cache-Control:
+              schema: { type: string }
+              description: "`public, max-age=31536000, immutable`"
+            Content-Disposition:
+              schema: { type: string }
+              description: "`inline`"
+            Content-Security-Policy:
+              schema: { type: string }
+              description: "`default-src 'none'; sandbox`, so nothing in the answer can run."
+            X-Content-Type-Options:
+              schema: { type: string }
+              description: "`nosniff`"
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        "403":
+          description: The tenant is suspended (`tenant_suspended`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: The shop has no such picture (`not_found`), or no tenant owns the domain (`tenant_not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/admin/media:
+    get:
+      tags: [Page config]
+      operationId: listMediaFiles
+      summary: The shop's uploaded pictures, and whether upload is on (owner)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The pictures, newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled, max_bytes, items]
+                properties:
+                  enabled:
+                    type: boolean
+                    description: False when the server has nowhere to keep pictures. An upload then answers `upload_off`.
+                  max_bytes:
+                    type: integer
+                    description: The largest file an upload takes.
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/MediaFile"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags: [Page config]
+      operationId: uploadMediaFile
+      summary: Upload a picture for the shop's pages (owner)
+      description: |
+        The body is the file itself, not a form and without `Content-Encoding`. PNG, JPEG and WebP are taken, at most
+        2 MB and 4096 pixels on either side. The type is read from the bytes; the file name and `Content-Type` are not
+        trusted. The server writes the picture anew, so data hidden in the file (location, anything after the picture) is
+        not kept. A WebP picture is stored as JPEG, or as PNG when it has transparency.
+
+        Uploading a picture the shop already has returns that one with status 200. Put `url` in the page config and save
+        it to show the picture; until then no page uses it. A shop keeps at most 500 pictures and 200 MB, and may make 30
+        upload requests in 10 minutes.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          image/png:
+            schema:
+              type: string
+              format: binary
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+          image/webp:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: The shop already has this picture.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MediaFile"
+        "201":
+          description: The stored picture.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MediaFile"
+        "400":
+          description: The picture is over 4096 pixels wide or high (`image_dimensions`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Not the owner (`forbidden`), or the shop is suspended or read only (`tenant_suspended`, `tenant_lapsed`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The shop has no room for more pictures (`media_limit`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          description: The file is over 2 MB (`image_too_large`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "415":
+          description: The body is not a PNG, JPEG or WebP picture that can be read (`not_an_image`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: not_an_image
+                  message: send a PNG, JPEG or WebP picture
+        "429":
+          description: Too many uploads (`rate_limited`). `Retry-After` says how many seconds to wait.
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Upload is not set up on this server (`upload_off`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /v1/tenant:
     get:
       tags: [Tenant]
@@ -6739,6 +6915,17 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
   schemas:
+    MediaFile:
+      type: object
+      required: [uuid, url, content_type, size_bytes, width, height, created_at]
+      properties:
+        uuid: { type: string, format: uuid }
+        url: { type: string, description: "A path on the shop's domain, `/v1/media/{uuid}`, to put in the page config." }
+        content_type: { type: string, enum: [image/png, image/jpeg] }
+        size_bytes: { type: integer }
+        width: { type: integer }
+        height: { type: integer }
+        created_at: { type: string, format: date-time }
     CustomerMatch:
       type: object
       description: What staff see of a customer they looked up or added.
