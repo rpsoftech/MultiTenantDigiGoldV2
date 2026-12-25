@@ -113,3 +113,4 @@ A multitenant digital gold and e-commerce platform. One codebase serves every te
 - Share the test plan with the maintainer for review.
 - When new issues are raised, tell the maintainer and agree the plan before starting.
 - Keep this file current. When the process changes, update it in the same pull request.
+- Before starting, read [docs/contributor-notes.md](docs/contributor-notes.md): known traps in tests, parallel work and merging. Add to it when you find a new one.
