@@ -9,6 +9,7 @@ import { Reversal } from './shop-types';
 import { StaffAuthService } from './staff-auth.service';
 import { StaffNavComponent } from './staff-nav.component';
 import { staffPage } from './staff-page';
+import { TransactionListComponent } from './transaction-list.component';
 
 const REVOKE_AFTER_MS = 30_000;
 const KEYS = { bad_request: 'shop.error.badRange', too_many_rows: 'shop.error.tooManyRows' };
@@ -20,10 +21,10 @@ const REVERSE_KEYS = {
   reason_required: 'txn.reverse.error.missing',
 };
 
-/** The shop's movements between two days as a CSV file, and for the owner, taking back a wrong credit. */
+/** The shop's movements as a CSV file and as a list, and for the owner, taking back a wrong credit. */
 @Component({
   selector: 'app-transactions',
-  imports: [TranslatePipe, ErrorBannerComponent, StaffNavComponent],
+  imports: [TranslatePipe, ErrorBannerComponent, StaffNavComponent, TransactionListComponent],
   template: `
     <main class="cs">
       <app-staff-nav />
@@ -60,6 +61,10 @@ const REVERSE_KEYS = {
           }
         </form>
       }
+      @if (reader) {
+        <h2>{{ 'txnlist.title' | t }}</h2>
+        <app-transaction-list />
+      }
     </main>
   `,
 })
@@ -71,7 +76,10 @@ export class TransactionsComponent {
   readonly confirming = signal(false);
   readonly reversed = signal<Reversal | null>(null);
   readonly mg = formatMg;
-  readonly owner = inject(StaffAuthService).role() === 'owner';
+  private readonly role = inject(StaffAuthService).role();
+  readonly owner = this.role === 'owner';
+  /** Who may read the list; the server decides it again. */
+  readonly reader = this.role === 'owner' || this.role === 'accountant';
   /** Kept until the request is answered, so trying again after a lost answer reverses once. */
   private key: string | null = null;
   private readonly api = inject(ShopApi);
