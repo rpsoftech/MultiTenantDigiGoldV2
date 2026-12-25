@@ -20,7 +20,7 @@ func WirePlatform(deps *server.Deps, pool *db.Pool, log *slog.Logger) {
 		return
 	}
 	svc := &platform.Service{Pool: pool, Auth: deps.Auth, Tenants: tenancy.PGStore{Pool: pool}, Resolver: deps.Resolver,
-		PageConfig: deps.PageConfig, Providers: deps.ProviderConfigs, Onboard: onboarder(pool), Log: log}
+		Domains: deps.Domains, PageConfig: deps.PageConfig, Providers: deps.ProviderConfigs, Onboard: onboarder(pool), Log: log}
 	deps.Platform = svc
 	if deps.Support != nil && deps.SupportPlatformAuth == nil {
 		deps.SupportPlatformAuth = svc.SupportAuth()

@@ -54,7 +54,7 @@ Without `TEST_DATABASE_URL` those tests skip. CI sets `REQUIRE_TEST_DB=1` so a m
 
 ## Certificate check endpoint
 
-`GET /internal/tls/ask?domain=<host>` answers 200 for a domain owned by a tenant and 404 otherwise.
+`GET /internal/tls/ask?domain=<host>` answers 200 for a verified domain of a tenant and 404 otherwise.
 It is for the edge proxy only and protects itself:
 
 - It exists only when `TLS_ASK_TOKEN` is set. With the variable empty the route is not registered.

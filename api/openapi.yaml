@@ -1319,7 +1319,7 @@ paths:
       summary: May a certificate be issued for a domain
       description: |
         Called by the edge proxy before it issues an on-demand certificate. It answers 200 when the
-        domain belongs to a tenant and 404 when it does not. A suspended or lapsed tenant keeps its
+        domain is a verified domain of a tenant and 404 when it is not. A suspended or lapsed tenant keeps its
         certificate, so the tenant status is not checked.
 
         The route exists only when the server has `TLS_ASK_TOKEN` set. The caller sends the same
@@ -5798,7 +5798,7 @@ paths:
         "400": { description: "The body or a value is invalid (`bad_body`, `bad_request`, `weak_password`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
-        "409": { description: "`domain_taken` or `platform_account`.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "`domain_taken`, `platform_account` or `platform_domain` (a name shops point their domains at).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /platform/v1/tenants/{tenant}:
     get:
       tags: [Platform tenants]
@@ -5882,6 +5882,118 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { description: "No such thing (`not_found`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /platform/v1/tenants/{tenant}/name:
+    put:
+      tags: [Platform tenants]
+      operationId: renamePlatformTenant
+      summary: Change the shop name (god)
+      description: |
+        God users only, after a fresh `/platform/v1/auth/reverify`. Audited.
+        The shop shows the new name on the next request. Invoices keep the legal name of the invoice settings.
+      security:
+        - platformAuth: []
+      parameters:
+        - { $ref: "#/components/parameters/PlatformTenant" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [name], properties: { name: { type: string, minLength: 1, maxLength: 100 } } }
+            example: { name: Example Jewellers }
+      responses:
+        "200": { description: "The tenant as it is now.", content: { application/json: { schema: { $ref: "#/components/schemas/PlatformTenantRecord" } } } }
+        "400": { description: "The body or a value is invalid (`bad_body`, `bad_request`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { description: "Not a god user (`forbidden`), or the authenticator code is not fresh (`reverify_required`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { description: "No such tenant, or the tenant has no such domain (`not_found`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /platform/v1/tenants/{tenant}/domains:
+    post:
+      tags: [Platform tenants]
+      operationId: addTenantDomain
+      summary: Add a domain (god)
+      description: |
+        God users only, after a fresh `/platform/v1/auth/reverify`. Audited.
+        The name is stored in lower case without a port. It must be a host name of at least two labels, with an
+        international name in its punycode form: no URL, path, wildcard or IP address. It is stored as not verified:
+        it does not open the shop and gets no certificate until it is verified. A repeat changes nothing and answers 200.
+      security:
+        - platformAuth: []
+      parameters:
+        - { $ref: "#/components/parameters/PlatformTenant" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [domain], properties: { domain: { type: string } } }
+            example: { domain: shop.example.com }
+      responses:
+        "200": { description: "The tenant had it already.", content: { application/json: { schema: { $ref: "#/components/schemas/PlatformTenantRecord" } } } }
+        "201": { description: "Added, not verified.", content: { application/json: { schema: { $ref: "#/components/schemas/PlatformTenantRecord" } } } }
+        "400": { description: "The body or a value is invalid (`bad_body`, `bad_request`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { description: "Not a god user (`forbidden`), or the authenticator code is not fresh (`reverify_required`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { description: "No such tenant, or the tenant has no such domain (`not_found`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "Another tenant has it (`domain_taken`), or it is the platform's own (`platform_domain`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /platform/v1/tenants/{tenant}/domains/{domain}/verify:
+    post:
+      tags: [Platform tenants]
+      operationId: verifyTenantDomain
+      summary: Check that a domain points here and verify it (god)
+      description: |
+        God users only, after a fresh `/platform/v1/auth/reverify`. Audited.
+        The domain is looked up in DNS. Every address it has must be one of the platform (`DOMAIN_TARGETS`, else
+        `PLATFORM_DOMAIN`). A verified domain opens the shop and may get a certificate. Verifying it again answers 200.
+      security:
+        - platformAuth: []
+      parameters:
+        - { $ref: "#/components/parameters/PlatformTenant" }
+        - { name: domain, in: path, required: true, schema: { type: string }, description: A domain of this tenant. }
+      responses:
+        "200": { description: "Verified.", content: { application/json: { schema: { $ref: "#/components/schemas/PlatformTenantRecord" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { description: "Not a god user (`forbidden`), or the authenticator code is not fresh (`reverify_required`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { description: "No such tenant, or the tenant has no such domain (`not_found`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "The domain has no address here yet (`domain_not_pointing`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { description: "The lookup failed (`dns_unavailable`) or no target is configured (`verification_unavailable`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /platform/v1/tenants/{tenant}/domains/{domain}/primary:
+    put:
+      tags: [Platform tenants]
+      operationId: setPrimaryTenantDomain
+      summary: Make a verified domain the primary one (god)
+      description: |
+        God users only, after a fresh `/platform/v1/auth/reverify`. Audited.
+        Links sent to the shop's people, such as password reset links, use the primary domain.
+      security:
+        - platformAuth: []
+      parameters:
+        - { $ref: "#/components/parameters/PlatformTenant" }
+        - { name: domain, in: path, required: true, schema: { type: string }, description: A domain of this tenant. }
+      responses:
+        "200": { description: "The tenant as it is now.", content: { application/json: { schema: { $ref: "#/components/schemas/PlatformTenantRecord" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { description: "Not a god user (`forbidden`), or the authenticator code is not fresh (`reverify_required`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { description: "No such tenant, or the tenant has no such domain (`not_found`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "The domain is not verified (`domain_not_verified`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /platform/v1/tenants/{tenant}/domains/{domain}:
+    delete:
+      tags: [Platform tenants]
+      operationId: removeTenantDomain
+      summary: Remove a domain (god)
+      description: |
+        God users only, after a fresh `/platform/v1/auth/reverify`. Audited.
+        The domain stops opening the shop at once. The last domain and the primary one cannot be removed: make
+        another one primary first.
+      security:
+        - platformAuth: []
+      parameters:
+        - { $ref: "#/components/parameters/PlatformTenant" }
+        - { name: domain, in: path, required: true, schema: { type: string }, description: A domain of this tenant. }
+      responses:
+        "200": { description: "The tenant as it is now.", content: { application/json: { schema: { $ref: "#/components/schemas/PlatformTenantRecord" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { description: "Not a god user (`forbidden`), or the authenticator code is not fresh (`reverify_required`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { description: "No such tenant, or the tenant has no such domain (`not_found`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "It is the only domain (`last_domain`) or the primary one (`primary_domain`).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /platform/v1/tenants/{tenant}/impersonations:
     post:
       tags: [Platform impersonation]
@@ -6473,7 +6585,18 @@ components:
         platform_default: { type: boolean }
         domains:
           type: array
+          description: The primary one first. It includes domains that are not verified.
           items: { type: string }
+        domain_records:
+          type: array
+          description: The state of each domain. Only in answers about one tenant, not in the list.
+          items:
+            type: object
+            required: [domain, primary, verified_at]
+            properties:
+              domain: { type: string }
+              primary: { type: boolean }
+              verified_at: { type: string, format: date-time, nullable: true, description: Null until the domain is verified. }
         created_at: { type: string, format: date-time }
     ImpersonationGrant:
       type: object

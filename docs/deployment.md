@@ -34,10 +34,21 @@ Keep the old volume until production has run on the new version for a full day. 
 [`deploy/caddy/Caddyfile.server.example`](../deploy/caddy/Caddyfile.server.example) is a working sample for Caddy installed on the server. It sends the [api paths](#public-paths) to `127.0.0.1:8080` and everything else to `127.0.0.1:4000`, passes `Host` unchanged, sets the security headers, and issues certificates:
 
 - `PLATFORM_DOMAIN`: a normal automatic certificate.
-- Every other tenant domain (custom domains and subdomains of `PLATFORM_DOMAIN`): on demand. Before issuing, the proxy calls the api at `/internal/tls/ask?token=...&domain=<host>`. The api returns `200` for a domain that belongs to an active tenant and `404` otherwise. Without this check on-demand TLS must stay off, or anyone could force issuance. The api registers the route only when `TLS_ASK_TOKEN` is set in `.env`; give the proxy the same value in its own environment. Do not route `/internal/*` from outside (the sample does not).
+- Every other tenant domain (custom domains and subdomains of `PLATFORM_DOMAIN`): on demand. Before issuing, the proxy calls the api at `/internal/tls/ask?token=...&domain=<host>`. The api returns `200` for a [verified domain](#tenant-domains) of a tenant and `404` otherwise. Without this check on-demand TLS must stay off, or anyone could force issuance. The api registers the route only when `TLS_ASK_TOKEN` is set in `.env`; give the proxy the same value in its own environment. Do not route `/internal/*` from outside (the sample does not).
 - On staging use the Let's Encrypt staging CA (commented line in the sample), so tests do not hit production rate limits.
 
 Another proxy works when it does the same: route by path, keep `Host`, and **replace** `X-Forwarded-For` with the client address (nginx: `proxy_set_header X-Forwarded-For $remote_addr;` and `proxy_set_header Host $host;`). A forwarded value supplied by the client must not survive, because rate limits and audit entries use it.
+
+### Tenant domains
+
+A domain given at onboarding is verified from the start. One added later (platform screen, see
+[platform-admin.md](platform-admin.md#shop-name-and-domains)) serves nothing and gets no certificate until the api has
+looked it up in DNS and every address it has is one of the platform's.
+
+`DOMAIN_TARGETS` in `.env` says which those are: host names and IP addresses, comma separated. Empty means
+`PLATFORM_DOMAIN`, which is right when that name resolves to this server. Set the server's own addresses (IPv4 and,
+if tenants use it, IPv6) when `PLATFORM_DOMAIN` is behind a CDN or another proxy. No shop can add `PLATFORM_DOMAIN`
+(its subdomains are free) or a host name listed in `DOMAIN_TARGETS`. The api container needs working DNS.
 
 ### One domain, no wildcard certificate
 

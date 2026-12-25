@@ -68,6 +68,8 @@ type Deps struct {
 	PricingAdmin *pricing.Admin
 	// TLSAskToken is the shared secret required by /internal/tls/ask. Empty disables the endpoint.
 	TLSAskToken string
+	// Domains says where a shop's own domain must point to be verified. The platform API uses it.
+	Domains tenancy.DomainPolicy
 	// Auth serves /v1/auth. Optional: without it the auth routes are not mounted.
 	Auth *auth.Service
 	// Counter serves /v1/counter/credits and Withdrawal serves /v1/withdrawals. Both need Auth and are optional.
@@ -353,8 +355,8 @@ func answeredStatus(c fiber.Ctx, err error) int {
 	return fiber.StatusInternalServerError
 }
 
-// tlsAsk answers 200 when the domain belongs to a tenant and 404 otherwise. A suspended or lapsed tenant
-// keeps its certificate, so status is not checked here.
+// tlsAsk answers 200 when the domain is a verified domain of a tenant and 404 otherwise. A suspended or lapsed
+// tenant keeps its certificate, so status is not checked here.
 func tlsAsk(d Deps) fiber.Handler {
 	return func(c fiber.Ctx) error {
 		if !validAskToken(c, d.TLSAskToken) {

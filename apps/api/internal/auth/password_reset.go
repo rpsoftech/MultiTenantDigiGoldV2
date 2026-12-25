@@ -40,7 +40,7 @@ type passwordResetPayload struct {
 
 // RequestPasswordReset records that someone asked for a reset link for email. It does the same work and gives the
 // same answer whether or not the shop has such an account: the account is only looked up later, by the worker.
-// host is the shop domain the link will point to.
+// host is the shop domain the request came in on. It is kept with the request; the link uses the primary domain.
 func (s *Service) RequestPasswordReset(ctx context.Context, email, host string, m Meta) error {
 	email, err := ParseStaffEmail(email)
 	if err != nil {
@@ -232,7 +232,12 @@ func (h PasswordResetMailer) Run(ctx context.Context, ev events.Event) error {
 		if err != nil {
 			return fmt.Errorf("auth: load staff: %w", err)
 		}
-		id, email, host, found = r.ID, r.Email, r.Host, true
+		// The link goes to the shop's primary domain as it is now, not to the one the request came in on: that one may
+		// have been replaced or removed since.
+		if host, err = tenancy.PrimaryDomain(ctx, tx); err != nil {
+			return err
+		}
+		id, email, found = r.ID, r.Email, true
 		return q.SetPasswordResetToken(ctx, authdb.SetPasswordResetTokenParams{
 			TenantID: ev.TenantID, ID: r.ID, StaffID: staff.ID, TokenHash: tokenHash, PasswordFingerprint: hashToken(staff.PasswordHash)})
 	})
