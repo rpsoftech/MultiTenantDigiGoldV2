@@ -22,6 +22,7 @@ type Config struct {
 	RatesToken       string
 	RateFeedName     string   // VENDOR_RATE_FEED, the adapter that sends rates by itself
 	RateFeed         RateFeed // nil when no feed is named: rates are only typed
+	Jump             JumpLimits
 }
 
 // LoadConfig reads and checks the environment.
@@ -60,6 +61,12 @@ func LoadConfig(get func(string) string) (Config, error) {
 		return c, err
 	}
 	if c.RateMaxAge, err = secs("VENDOR_RATE_MAX_AGE_SECONDS", "300"); err != nil {
+		return c, err
+	}
+	if c.Jump.GoldBP, err = parseJumpBP("VENDOR_GOLD_MAX_JUMP_BP", def("VENDOR_GOLD_MAX_JUMP_BP", strconv.Itoa(DefaultGoldMaxJumpBP))); err != nil {
+		return c, err
+	}
+	if c.Jump.SilverBP, err = parseJumpBP("VENDOR_SILVER_MAX_JUMP_BP", def("VENDOR_SILVER_MAX_JUMP_BP", strconv.Itoa(DefaultSilverMaxJumpBP))); err != nil {
 		return c, err
 	}
 	if c.RatesURL != "" && c.RatesToken == "" {

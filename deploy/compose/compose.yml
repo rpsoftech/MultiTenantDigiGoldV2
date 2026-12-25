@@ -181,6 +181,8 @@ services:
       VENDOR_RATES_URL: ${VENDOR_RATES_URL:-http://rates:8081}
       VENDOR_RATES_TOKEN: ${RATES_INGEST_TOKEN:?set RATES_INGEST_TOKEN}
       VENDOR_RATE_FEED: ${VENDOR_RATE_FEED:-}
+      VENDOR_GOLD_MAX_JUMP_BP: ${VENDOR_GOLD_MAX_JUMP_BP:-500}
+      VENDOR_SILVER_MAX_JUMP_BP: ${VENDOR_SILVER_MAX_JUMP_BP:-1000}
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8082/healthz"]
       interval: 15s

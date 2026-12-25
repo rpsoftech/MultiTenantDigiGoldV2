@@ -62,7 +62,7 @@ func TestIdempotentReplayReturnsTheSameOrder(t *testing.T) {
 	}
 	// The market moves, the first order must still be answered as it was.
 	time.Sleep(5 * time.Millisecond)
-	h.rate(Gold, 9_999_999)
+	h.rate(Gold, 7_800_000)
 
 	for i := 0; i < 3; i++ {
 		again := h.call(a, "POST", "/v1/orders", req, idem("key-replay-1"))
@@ -78,7 +78,7 @@ func TestIdempotentReplayReturnsTheSameOrder(t *testing.T) {
 	}
 	// A new key is a new order at the new rate.
 	o := order(t, h.call(a, "POST", "/v1/orders", req, idem("key-replay-2")))
-	if o.RatePaiseG != 9_999_999 {
+	if o.RatePaiseG != 7_800_000 {
 		t.Fatalf("%+v", o)
 	}
 }
