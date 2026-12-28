@@ -5403,7 +5403,8 @@ paths:
       summary: Movements of a date range as CSV (owner, accountant)
       description: |
         Both dates are IST days and included, at most 366 days and 50000 rows. The export is audited. A withdrawal has a
-        weight and no price: its `amount_paise` and `rate_paise_g` columns are empty.
+        weight and no price: its `amount_paise` and `rate_paise_g` columns are empty. The `customer_phone` column is
+        masked for the accountant.
       security:
         - bearerAuth: []
       parameters:
@@ -5510,7 +5511,9 @@ paths:
       tags: [Tenant admin]
       operationId: listShopSips
       summary: SIP monitor, newest first (owner, accountant)
-      description: Every plan of the shop with its customer. A `before` that is no plan of the shop is refused.
+      description: |
+        Every plan of the shop with its customer. A `before` that is no plan of the shop is refused. Phone numbers are
+        masked for the accountant.
       security:
         - bearerAuth: []
       parameters:
@@ -5575,7 +5578,9 @@ paths:
       tags: [Tenant admin]
       operationId: getWithdrawalQueue
       summary: Withdrawals waiting at the counter, oldest first (any staff)
-      description: Requested and accepted requests that have not expired, at most 200. Codes are never returned.
+      description: |
+        Requested and accepted requests that have not expired, at most 200. Codes are never returned. Phone numbers are
+        masked for the accountant.
       security:
         - bearerAuth: []
       responses:
@@ -7219,7 +7224,7 @@ components:
         uuid: { type: string, format: uuid }
         customer_uuid: { type: string, format: uuid }
         customer_name: { type: string }
-        customer_phone: { type: string }
+        customer_phone: { type: string, description: "In full for the owner and the counter staff, the last four digits for the accountant." }
         metal: { type: string, enum: [gold, silver] }
         amount_paise: { type: integer, format: int64 }
         frequency: { type: string, enum: [daily, weekly, monthly] }
@@ -7269,7 +7274,7 @@ components:
         payout_type: { type: string, enum: [cash, coin, ornament_rebate] }
         customer_uuid: { type: string, format: uuid }
         customer_name: { type: string }
-        customer_phone: { type: string }
+        customer_phone: { type: string, description: "In full for the owner and the counter staff, the last four digits for the accountant." }
         created_at: { type: string, format: date-time }
         expires_at: { type: string, format: date-time }
         accepted_at: { type: string, format: date-time }

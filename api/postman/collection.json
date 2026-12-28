@@ -16153,7 +16153,7 @@
                 }
               ]
             },
-            "description": "Movements of a date range as CSV (owner, accountant)\n\nBoth dates are IST days and included, at most 366 days and 50000 rows. The export is audited. A withdrawal has a\nweight and no price: its `amount_paise` and `rate_paise_g` columns are empty."
+            "description": "Movements of a date range as CSV (owner, accountant)\n\nBoth dates are IST days and included, at most 366 days and 50000 rows. The export is audited. A withdrawal has a\nweight and no price: its `amount_paise` and `rate_paise_g` columns are empty. The `customer_phone` column is\nmasked for the accountant."
           },
           "response": [
             {
@@ -16192,7 +16192,7 @@
                     }
                   ]
                 },
-                "description": "Movements of a date range as CSV (owner, accountant)\n\nBoth dates are IST days and included, at most 366 days and 50000 rows. The export is audited. A withdrawal has a\nweight and no price: its `amount_paise` and `rate_paise_g` columns are empty."
+                "description": "Movements of a date range as CSV (owner, accountant)\n\nBoth dates are IST days and included, at most 366 days and 50000 rows. The export is audited. A withdrawal has a\nweight and no price: its `amount_paise` and `rate_paise_g` columns are empty. The `customer_phone` column is\nmasked for the accountant."
               },
               "status": "OK",
               "code": 200,
@@ -16236,7 +16236,7 @@
                     }
                   ]
                 },
-                "description": "Movements of a date range as CSV (owner, accountant)\n\nBoth dates are IST days and included, at most 366 days and 50000 rows. The export is audited. A withdrawal has a\nweight and no price: its `amount_paise` and `rate_paise_g` columns are empty."
+                "description": "Movements of a date range as CSV (owner, accountant)\n\nBoth dates are IST days and included, at most 366 days and 50000 rows. The export is audited. A withdrawal has a\nweight and no price: its `amount_paise` and `rate_paise_g` columns are empty. The `customer_phone` column is\nmasked for the accountant."
               },
               "status": "Bad Request",
               "code": 400,
@@ -16285,7 +16285,7 @@
                     }
                   ]
                 },
-                "description": "Movements of a date range as CSV (owner, accountant)\n\nBoth dates are IST days and included, at most 366 days and 50000 rows. The export is audited. A withdrawal has a\nweight and no price: its `amount_paise` and `rate_paise_g` columns are empty."
+                "description": "Movements of a date range as CSV (owner, accountant)\n\nBoth dates are IST days and included, at most 366 days and 50000 rows. The export is audited. A withdrawal has a\nweight and no price: its `amount_paise` and `rate_paise_g` columns are empty. The `customer_phone` column is\nmasked for the accountant."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -16329,7 +16329,7 @@
                     }
                   ]
                 },
-                "description": "Movements of a date range as CSV (owner, accountant)\n\nBoth dates are IST days and included, at most 366 days and 50000 rows. The export is audited. A withdrawal has a\nweight and no price: its `amount_paise` and `rate_paise_g` columns are empty."
+                "description": "Movements of a date range as CSV (owner, accountant)\n\nBoth dates are IST days and included, at most 366 days and 50000 rows. The export is audited. A withdrawal has a\nweight and no price: its `amount_paise` and `rate_paise_g` columns are empty. The `customer_phone` column is\nmasked for the accountant."
               },
               "status": "Forbidden",
               "code": 403,
@@ -16800,7 +16800,7 @@
                 }
               ]
             },
-            "description": "SIP monitor, newest first (owner, accountant)\n\nEvery plan of the shop with its customer. A `before` that is no plan of the shop is refused."
+            "description": "SIP monitor, newest first (owner, accountant)\n\nEvery plan of the shop with its customer. A `before` that is no plan of the shop is refused. Phone numbers are\nmasked for the accountant."
           },
           "response": [
             {
@@ -16850,7 +16850,7 @@
                     }
                   ]
                 },
-                "description": "SIP monitor, newest first (owner, accountant)\n\nEvery plan of the shop with its customer. A `before` that is no plan of the shop is refused."
+                "description": "SIP monitor, newest first (owner, accountant)\n\nEvery plan of the shop with its customer. A `before` that is no plan of the shop is refused. Phone numbers are\nmasked for the accountant."
               },
               "status": "OK",
               "code": 200,
@@ -16910,7 +16910,7 @@
                     }
                   ]
                 },
-                "description": "SIP monitor, newest first (owner, accountant)\n\nEvery plan of the shop with its customer. A `before` that is no plan of the shop is refused."
+                "description": "SIP monitor, newest first (owner, accountant)\n\nEvery plan of the shop with its customer. A `before` that is no plan of the shop is refused. Phone numbers are\nmasked for the accountant."
               },
               "status": "Bad Request",
               "code": 400,
@@ -16970,7 +16970,7 @@
                     }
                   ]
                 },
-                "description": "SIP monitor, newest first (owner, accountant)\n\nEvery plan of the shop with its customer. A `before` that is no plan of the shop is refused."
+                "description": "SIP monitor, newest first (owner, accountant)\n\nEvery plan of the shop with its customer. A `before` that is no plan of the shop is refused. Phone numbers are\nmasked for the accountant."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -17025,7 +17025,7 @@
                     }
                   ]
                 },
-                "description": "SIP monitor, newest first (owner, accountant)\n\nEvery plan of the shop with its customer. A `before` that is no plan of the shop is refused."
+                "description": "SIP monitor, newest first (owner, accountant)\n\nEvery plan of the shop with its customer. A `before` that is no plan of the shop is refused. Phone numbers are\nmasked for the accountant."
               },
               "status": "Forbidden",
               "code": 403,
@@ -17178,7 +17178,7 @@
                 "withdrawals"
               ]
             },
-            "description": "Withdrawals waiting at the counter, oldest first (any staff)\n\nRequested and accepted requests that have not expired, at most 200. Codes are never returned."
+            "description": "Withdrawals waiting at the counter, oldest first (any staff)\n\nRequested and accepted requests that have not expired, at most 200. Codes are never returned. Phone numbers are\nmasked for the accountant."
           },
           "response": [
             {
@@ -17202,7 +17202,7 @@
                     "withdrawals"
                   ]
                 },
-                "description": "Withdrawals waiting at the counter, oldest first (any staff)\n\nRequested and accepted requests that have not expired, at most 200. Codes are never returned."
+                "description": "Withdrawals waiting at the counter, oldest first (any staff)\n\nRequested and accepted requests that have not expired, at most 200. Codes are never returned. Phone numbers are\nmasked for the accountant."
               },
               "status": "OK",
               "code": 200,
@@ -17236,7 +17236,7 @@
                     "withdrawals"
                   ]
                 },
-                "description": "Withdrawals waiting at the counter, oldest first (any staff)\n\nRequested and accepted requests that have not expired, at most 200. Codes are never returned."
+                "description": "Withdrawals waiting at the counter, oldest first (any staff)\n\nRequested and accepted requests that have not expired, at most 200. Codes are never returned. Phone numbers are\nmasked for the accountant."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -17265,7 +17265,7 @@
                     "withdrawals"
                   ]
                 },
-                "description": "Withdrawals waiting at the counter, oldest first (any staff)\n\nRequested and accepted requests that have not expired, at most 200. Codes are never returned."
+                "description": "Withdrawals waiting at the counter, oldest first (any staff)\n\nRequested and accepted requests that have not expired, at most 200. Codes are never returned. Phone numbers are\nmasked for the accountant."
               },
               "status": "Forbidden",
               "code": 403,

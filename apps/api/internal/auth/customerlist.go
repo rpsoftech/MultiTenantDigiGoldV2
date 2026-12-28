@@ -24,6 +24,15 @@ var errBadFilter = errors.New("auth: bad customer filter")
 // MaskPhone keeps the last four digits of a phone number.
 func MaskPhone(p string) string { return maskPhone(p) }
 
+// PhoneFor is a customer's number as the staff member may read it in the shop's working lists and exports: in full for
+// the owner and the counter staff, who call customers, and masked for everyone else.
+func PhoneFor(p Principal, phone string) string {
+	if p.Type == SubjectStaff && (p.Role == RoleOwner || p.Role == RoleCounterStaff) {
+		return phone
+	}
+	return maskPhone(phone)
+}
+
 // CustomerID finds a customer of the transaction's tenant by public uuid, for another module that reads what it holds
 // about them. Anything that is no customer of the shop is ErrCustomerNotFound.
 func CustomerID(ctx context.Context, tx pgx.Tx, customerUUID string) (int64, error) {
