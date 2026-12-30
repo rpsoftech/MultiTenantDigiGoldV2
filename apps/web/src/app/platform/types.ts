@@ -18,6 +18,17 @@ export interface PlatformMe {
   email: string;
   role: PlatformRole;
   reverified: boolean;
+  /** Another user reset the password: nothing else works until it is changed. */
+  password_change_required: boolean;
+}
+
+export interface AuditEntry {
+  at: string;
+  action: string;
+  actor?: string;
+  account?: string;
+  shop?: { uuid: string; name: string };
+  detail?: { reason?: string; method?: string; path?: string; role?: PlatformRole; active?: boolean };
 }
 
 export interface PlatformAccount {

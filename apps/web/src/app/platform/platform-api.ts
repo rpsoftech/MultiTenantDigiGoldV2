@@ -7,7 +7,7 @@ import { ProviderConfig, ProviderKind } from '../staff/integrations-types';
 import { Enrollment } from '../staff/staff-types';
 import { PlatformAuthService } from './platform-auth.service';
 import {
-  ImpersonationGrant, Onboarding, Page, PageVersion, Plan, PlatformAccount, PlatformMe, PlatformMfaStep, PlatformRole,
+  AuditEntry, ImpersonationGrant, Onboarding, Page, PageVersion, Plan, PlatformAccount, PlatformMe, PlatformMfaStep, PlatformRole,
   PlatformSession, PlatformTicket, TenantRecord, TenantStatus, TermsVersion, TicketStatus,
 } from './types';
 
@@ -64,6 +64,20 @@ export class PlatformApi {
 
   reverify(code: string): Promise<{ reverified_until: string }> {
     return this.call('POST', '/auth/reverify', { code });
+  }
+
+  /** Ends the account's other sessions. Needs a fresh authenticator code. */
+  changePassword(current: string, next: string): Promise<void> {
+    return this.call('POST', '/auth/password', { current_password: current, new_password: next });
+  }
+
+  /** The temporary password is in this answer and nowhere else. */
+  resetPassword(uuid: string): Promise<{ temporary_password: string }> {
+    return this.call('POST', `/admins/${id(uuid)}/password-reset`, {});
+  }
+
+  audit(after = ''): Promise<Page<AuditEntry>> {
+    return this.call('GET', `/audit${query({ after })}`);
   }
 
   admins(after = ''): Promise<Page<PlatformAccount>> {

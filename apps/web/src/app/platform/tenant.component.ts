@@ -1,4 +1,5 @@
-import { Component, effect, inject, input, signal, untracked } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { Component, computed, effect, inject, input, OnDestroy, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '../i18n/translate.pipe';
 import { ErrorBannerComponent } from '../sections/customer/error-banner.component';
@@ -8,6 +9,7 @@ import { PlatformAuthService } from './platform-auth.service';
 import { PlatformNavComponent } from './platform-nav.component';
 import { platformPage } from './platform-page';
 import { ReverifyComponent } from './reverify.component';
+import { openShopPanel } from './shop-panel';
 import { Plan, TenantRecord, TenantStatus } from './types';
 
 const DOMAIN_ERRORS: Record<string, string> = {
@@ -127,8 +129,16 @@ const DOMAIN_ERRORS: Record<string, string> = {
           <h2>{{ 'platform.impersonate.title' | t }}</h2>
           <p>{{ 'platform.impersonate.help' | t }}</p>
           @if (auth.grant(); as g) {
-            @if (g.tenant === r.uuid && !hidden()) {
-              <app-shown-once titleKey="platform.impersonate.token" [value]="g.access_token" (stored)="hidden.set(true)" />
+            @if (g.tenant === r.uuid) {
+              @if (panelDomain()) {
+                <p>{{ 'platform.impersonate.panelHelp' | t }}</p>
+                <button type="button" class="open-panel" (click)="openPanel()">{{ 'platform.impersonate.openPanel' | t }}</button>
+              } @else {
+                <p>{{ 'platform.impersonate.noPanel' | t }}</p>
+              }
+              @if (!hidden()) {
+                <app-shown-once titleKey="platform.impersonate.token" [value]="g.access_token" (stored)="hidden.set(true)" />
+              }
             }
           } @else {
             <form class="impersonate" (submit)="$event.preventDefault(); start()" novalidate>
@@ -143,7 +153,7 @@ const DOMAIN_ERRORS: Record<string, string> = {
   `,
   styles: '.domains li { overflow-wrap: anywhere; }',
 })
-export class TenantComponent {
+export class TenantComponent implements OnDestroy {
   /** From the route. */
   readonly tenant = input.required<string>();
   readonly statuses: TenantStatus[] = ['active', 'suspended', 'lapsed'];
@@ -162,6 +172,11 @@ export class TenantComponent {
   readonly page = platformPage();
   readonly auth = inject(PlatformAuthService);
   private readonly api = inject(PlatformApi);
+  private readonly window = inject(DOCUMENT).defaultView;
+  /** The shop's screens open on its primary, verified domain only. */
+  readonly panelDomain = computed(() => this.record()?.domain_records?.find((d) => d.primary && d.verified_at)?.domain ?? null);
+  /** Stops waiting for the window that was opened last: each gets the token once. */
+  private stopWaiting: (() => void) | null = null;
 
   constructor() {
     // The router keeps this component when only the tenant in the address changes.
@@ -171,7 +186,25 @@ export class TenantComponent {
     });
   }
 
+  ngOnDestroy(): void {
+    this.stopWaiting?.();
+  }
+
+  openPanel(): void {
+    const domain = this.panelDomain();
+    if (!domain || !this.window) return;
+    const tenant = this.tenant();
+    this.page.error.set(null);
+    this.stopWaiting?.();
+    this.stopWaiting = openShopPanel(this.window, domain, () => {
+      const g = this.auth.grant();
+      return g?.tenant === tenant ? g.access_token : null;
+    });
+    if (!this.stopWaiting) this.page.error.set('error.popupBlocked');
+  }
+
   private async open(tenant: string): Promise<void> {
+    this.stopWaiting?.();
     this.record.set(null);
     this.reason.set('');
     this.newDomain.set('');

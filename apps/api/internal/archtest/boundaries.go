@@ -101,7 +101,7 @@ var ImportExceptions = []ImportException{}
 // TableExceptions lists the cross-module table access that exists today. Same rules as ImportExceptions.
 var TableExceptions = []TableException{
 	{From: "events", Table: "tenants", Why: "reads the public tenant uuid for the event.failed notice; becomes tenancy lookup"},
-	{From: "auth", Table: "audit_logs", Why: "writes its own audit rows; becomes audit.Record(ctx, tx, entry)"},
+	{From: "auth", Table: "audit_logs", Why: "writes its own audit rows and lists the platform's; becomes audit.Record and audit.PlatformTrail"},
 	{From: "notifydelivery", Table: "audit_logs", Why: "writes audit rows; becomes audit.Record"},
 	{From: "otpdelivery", Table: "audit_logs", Why: "writes audit rows; becomes audit.Record"},
 	{From: "counter", Table: "customers", Why: "reads and locks the customer; becomes auth.Customers.Lookup / Lock"},

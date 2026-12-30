@@ -39,6 +39,8 @@ func recordFrom(c fiber.Ctx) tenancy.Record {
 // by its uuid. Middleware is attached route by route, so nothing here can fall through to a route without it.
 func Routes(r fiber.Router, s *Service) {
 	authn := s.authenticate()
+	// For the routes an account that still has to change its password may use.
+	stale := s.authenticateStale()
 	god := s.require(auth.PlatformGod)
 	staff := s.require(auth.PlatformGod, auth.PlatformSupport)
 	fresh := s.requireFresh()
@@ -48,9 +50,15 @@ func Routes(r fiber.Router, s *Service) {
 	r.Post("/auth/login/totp", s.loginTOTP)
 	r.Post("/auth/login/totp/setup", s.totpSetup)
 	r.Post("/auth/login/totp/confirm", s.totpConfirm)
-	r.Get("/auth/me", authn, staff, s.me)
-	r.Post("/auth/logout", authn, staff, s.logout)
-	r.Post("/auth/reverify", authn, staff, s.reverify)
+	r.Get("/auth/me", stale, staff, s.me)
+	r.Post("/auth/logout", stale, staff, s.logout)
+	r.Post("/auth/reverify", stale, staff, s.reverify)
+	r.Post("/auth/password", stale, staff, s.changePassword)
+	// Public: a shop's acting page asks before anybody is signed in there.
+	r.Get("/shop-panel", s.shopPanel)
+
+	r.Post("/admins/:uuid/password-reset", authn, god, fresh, s.resetPassword)
+	r.Get("/audit", authn, god, s.auditTrail)
 
 	r.Get("/admins", authn, god, s.listAdmins)
 	r.Post("/admins", authn, god, fresh, s.createAdmin)
@@ -88,7 +96,7 @@ func Routes(r fiber.Router, s *Service) {
 // SupportAuth authenticates platform users for the support ticket routes (support.PlatformRoutes).
 func (s *Service) SupportAuth() fiber.Handler {
 	return func(c fiber.Ctx) error {
-		a, err := s.signedIn(c)
+		a, err := s.current(c)
 		if err != nil {
 			return s.fail(c, err)
 		}
@@ -117,7 +125,25 @@ func (s *Service) signedIn(c fiber.Ctx) (auth.PlatformAdmin, error) {
 	return a, nil
 }
 
+// current is signedIn for an account that may work: one with a reset password has to change it first.
+func (s *Service) current(c fiber.Ctx) (auth.PlatformAdmin, error) {
+	a, err := s.signedIn(c)
+	if err == nil && a.PasswordChangeRequired {
+		return a, errPasswordChange
+	}
+	return a, err
+}
+
 func (s *Service) authenticate() fiber.Handler {
+	return func(c fiber.Ctx) error {
+		if _, err := s.current(c); err != nil {
+			return s.fail(c, err)
+		}
+		return c.Next()
+	}
+}
+
+func (s *Service) authenticateStale() fiber.Handler {
 	return func(c fiber.Ctx) error {
 		if _, err := s.signedIn(c); err != nil {
 			return s.fail(c, err)
@@ -196,6 +222,14 @@ func (s *Service) fail(c fiber.Ctx, err error) error {
 		return httpx.Error(c, fiber.StatusUnauthorized, "invalid_code", "wrong or expired code")
 	case errors.Is(err, auth.ErrReverifyRequired):
 		return httpx.Error(c, fiber.StatusForbidden, "reverify_required", "enter your authenticator code again")
+	case errors.Is(err, errPasswordChange):
+		return httpx.Error(c, fiber.StatusForbidden, "password_change_required", "choose a new password first")
+	case errors.Is(err, auth.ErrWrongPassword):
+		return httpx.Error(c, fiber.StatusBadRequest, "wrong_password", "the current password is wrong")
+	case errors.Is(err, auth.ErrSamePassword):
+		return httpx.Error(c, fiber.StatusBadRequest, "same_password", "the new password is the current one")
+	case errors.Is(err, auth.ErrBadCursor):
+		return httpx.Error(c, fiber.StatusBadRequest, "bad_request", "after is not a page of this list")
 	case errors.Is(err, auth.ErrForbidden):
 		return httpx.Error(c, fiber.StatusForbidden, "forbidden", "not allowed")
 	case errors.Is(err, auth.ErrMFAUnavailable):
@@ -301,7 +335,8 @@ func (s *Service) totpConfirm(c fiber.Ctx) error {
 
 func (s *Service) me(c fiber.Ctx) error {
 	a := adminFrom(c)
-	return c.JSON(fiber.Map{"uuid": a.UUID, "email": a.Email, "role": a.Role, "session": a.SessionUUID, "reverified": s.Auth.Fresh(a)})
+	return c.JSON(fiber.Map{"uuid": a.UUID, "email": a.Email, "role": a.Role, "session": a.SessionUUID, "reverified": s.Auth.Fresh(a),
+		"password_change_required": a.PasswordChangeRequired})
 }
 
 func (s *Service) logout(c fiber.Ctx) error {
