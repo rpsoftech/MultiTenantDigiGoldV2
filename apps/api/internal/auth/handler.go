@@ -239,10 +239,13 @@ func (s *Service) me(c fiber.Ctx) error {
 	if p.Type == SubjectStaff {
 		sub["role"] = p.Role
 	}
+	out := fiber.Map{"session": p.SessionUUID, "subject": sub}
 	if p.Impersonation != nil {
 		sub["impersonated"] = true
+		// Seconds, not a time of day: the screen's clock may be wrong.
+		out["expires_in_seconds"] = max(0, int(p.Impersonation.ExpiresAt.Sub(s.Now()).Seconds()))
 	}
-	return c.JSON(fiber.Map{"session": p.SessionUUID, "subject": sub})
+	return c.JSON(out)
 }
 
 func (s *Service) logout(c fiber.Ctx) error {

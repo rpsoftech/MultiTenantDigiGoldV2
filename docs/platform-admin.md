@@ -1,13 +1,13 @@
-# Platform (super admin) API
+# Platform (super admin)
 
 Platform users run the service. Their routes are under `/platform/v1`, are not tenant scoped and are described in
 `api/openapi.yaml`.
 
-Plain test screens are under `/platform` on any host that serves the web app (normally `PLATFORM_DOMAIN`):
+Plain test screens are under `/platform` on any host that serves the web app:
 `/platform/login`, `/platform` (tenants and onboarding), `/platform/tenants/{tenant}` (status, plan, default tenant,
-impersonation) with `/appearance` and `/providers` under it, `/platform/tickets`, `/platform/terms` and `/platform/admins`. The
-impersonation token is shown once and kept in memory only; a reload forgets it, and it then runs out by itself. No
-screen takes that token yet: use it in api calls on the shop's domain.
+impersonation) with `/appearance` and `/providers` under it, `/platform/tickets`, `/platform/terms`, `/platform/admins`,
+`/platform/audit` and `/platform/password`. Open them on `PLATFORM_DOMAIN`: the shop panel works from there only. The
+impersonation token is kept in memory only; a reload forgets it, and it then runs out by itself.
 
 ## Roles
 
@@ -40,12 +40,45 @@ by a god user with `POST /platform/v1/admins`. Every creation is audited.
 
 The session token (`dgp_`) lives one hour and is not refreshed.
 
+## Passwords
+
+Platform passwords follow the rules of staff passwords (10 to 128 characters, argon2id).
+
+- **Your own:** `POST /platform/v1/auth/password` with the current password, within 5 minutes of
+  `/platform/v1/auth/reverify`. The session that made the change stays; every other session of the account, half
+  finished sign ins and the impersonations of those sessions end.
+- **Another account:** `POST /platform/v1/admins/{uuid}/password-reset` (god, after a reverify, never your own
+  account). The answer holds a temporary password, once. All sessions and impersonations of that account end. After the
+  next sign in the account can only read who it is, enter its code, change the password and sign out until the password
+  is changed (403 `password_change_required`).
+
+A reset does not change two factor. There is no reset for a lost second step or for the only god account: make another
+account on the server with `create-superadmin`. Both actions are audited, without any password.
+
 ## Impersonation
 
 1. `POST /platform/v1/auth/reverify` with a fresh authenticator code (good for 5 minutes).
 2. `POST /platform/v1/tenants/{tenant}/impersonations` with a `reason`. The `dgi_` token lives 15 minutes.
 3. Call the shop's routes on the shop's own domain with that token. It acts as the owner.
 4. End it with `DELETE /platform/v1/impersonations/{uuid}` or `POST /v1/auth/logout`.
+
+On the screens, **Open shop panel** on the tenant page does step 3 with the shop's own staff screens, in a new window on
+the shop's primary, verified domain:
+
+1. The platform screen opens `/admin/acting` there. Nothing secret is in the address.
+2. That page asks `GET /platform/v1/shop-panel` for the platform's domain and tells the window that opened it that it
+   is ready, naming that origin only.
+3. The platform screen answers with the token by `postMessage`, to the shop's origin only, once per window.
+4. The shop page accepts one message, from that window at the platform's origin only, and drops the link to it.
+
+The token stays in the memory of that page: not in the address, a cookie or web storage, so a reload or a closed window
+ends the access there (the session itself runs out, or is ended from the platform screen). A staff sign in that the
+browser has for the shop is neither used nor changed. Every screen shows the shop, the time left and **End access**,
+which ends the session on the server. At the time limit the screens are taken away. The platform and the shop have to use
+the same scheme and port.
+
+The platform trusts the shop's domain with the token. Whoever controls what that domain serves, after it was verified,
+could read it; it opens only that shop.
 
 It stops at once when the platform user signs out or is deactivated.
 
@@ -103,7 +136,13 @@ Rows are in `audit_logs` of the tenant, with the platform user as `actor_id`:
 | `impersonation_end` | ended, signed out, or expired |
 
 An expired impersonation gets its end row at the next platform sign in or request, not at the minute it expires.
-Changes of platform accounts have no tenant; there is no API to read those rows yet.
+
+Changes of platform accounts have no tenant (`platform_admin_created`, `platform_admin_updated`,
+`platform_totp_enabled`, `platform_password_changed`, `platform_password_reset`).
+
+God users read those and the impersonation rows with `GET /platform/v1/audit` or on `/platform/audit`, newest first.
+`next` is an opaque cursor. The answer names accounts by email and shops by public uuid and name, and passes only a fixed
+set of detail fields. Other rows of a shop stay with the shop.
 
 ## Status and plan
 

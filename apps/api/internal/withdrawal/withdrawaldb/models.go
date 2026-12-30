@@ -1371,6 +1371,7 @@ type StaffUser struct {
 	PasswordHash string
 	Active       bool
 	CreatedAt    time.Time
+	ResetPending bool
 }
 
 type Statement struct {

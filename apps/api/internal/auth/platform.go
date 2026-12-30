@@ -61,6 +61,8 @@ type PlatformAdmin struct {
 	SessionUUID string
 	// ReverifiedAt is when the authenticator code was last entered again, nil if never in this session.
 	ReverifiedAt *time.Time
+	// PasswordChangeRequired is set after a reset by another user: nothing works before the password is changed.
+	PasswordChangeRequired bool
 }
 
 // PlatformTokens is what a completed platform sign in returns. There is no refresh token.
@@ -70,6 +72,8 @@ type PlatformTokens struct {
 	AccessExpiresAt time.Time `json:"access_expires_at"`
 	Role            string    `json:"role"`
 	UUID            string    `json:"uuid"`
+	// PasswordChangeRequired is true when the account has to choose a new password before anything else.
+	PasswordChangeRequired bool `json:"password_change_required"`
 	// RecoveryCodes are shown once, when two factor is first confirmed.
 	RecoveryCodes []string `json:"recovery_codes,omitempty"`
 }
@@ -349,7 +353,7 @@ func (s *Service) checkPlatformCode(ctx context.Context, q *authdb.Queries, now 
 }
 
 // openPlatformSession inserts a session and returns its token.
-func (s *Service) openPlatformSession(ctx context.Context, q *authdb.Queries, now time.Time, staffID int64, staffUUID, role string, m Meta) (PlatformTokens, error) {
+func (s *Service) openPlatformSession(ctx context.Context, q *authdb.Queries, now time.Time, staffID int64, id authdb.GetPlatformIdentityRow, m Meta) (PlatformTokens, error) {
 	access, hash, err := newToken(platformPrefix)
 	if err != nil {
 		return PlatformTokens{}, err
@@ -360,7 +364,8 @@ func (s *Service) openPlatformSession(ctx context.Context, q *authdb.Queries, no
 		StaffID: staffID, AccessHash: hash, ExpiresAt: exp, Ip: m.IP, UserAgent: &ua, Now: now}); err != nil {
 		return PlatformTokens{}, fmt.Errorf("auth: create session: %w", err)
 	}
-	return PlatformTokens{TokenType: "Bearer", AccessToken: access, AccessExpiresAt: exp, Role: role, UUID: staffUUID}, nil
+	return PlatformTokens{TokenType: "Bearer", AccessToken: access, AccessExpiresAt: exp, Role: id.PlatformRole, UUID: id.Uuid,
+		PasswordChangeRequired: id.ResetPending}, nil
 }
 
 // countAttempt burns one try of a challenge and consumes it after the last one.
@@ -420,7 +425,7 @@ func (s *Service) PlatformVerifyMFA(ctx context.Context, mfaToken, code, recover
 		if err := s.countPlatformAttempt(ctx, q, now, ch.ID, s.cfg.MFAMaxAttempts); err != nil { // consume
 			return err
 		}
-		if out, err = s.openPlatformSession(ctx, q, now, ch.StaffID, id.Uuid, id.PlatformRole, m); err != nil {
+		if out, err = s.openPlatformSession(ctx, q, now, ch.StaffID, id, m); err != nil {
 			return err
 		}
 		return platformAudit(ctx, q, now, platformEvent{actorID: ch.StaffID, action: "platform_login", ip: m.IP, detail: map[string]any{"role": id.PlatformRole, "second_factor": how}})
@@ -530,7 +535,7 @@ func (s *Service) PlatformConfirmEnrollment(ctx context.Context, mfaToken, code 
 		if err := s.countPlatformAttempt(ctx, q, now, ch.ID, s.cfg.MFAMaxAttempts); err != nil {
 			return err
 		}
-		if out, err = s.openPlatformSession(ctx, q, now, ch.StaffID, id.Uuid, id.PlatformRole, m); err != nil {
+		if out, err = s.openPlatformSession(ctx, q, now, ch.StaffID, id, m); err != nil {
 			return err
 		}
 		out.RecoveryCodes = codes
@@ -576,7 +581,7 @@ func (s *Service) PlatformAuthenticate(ctx context.Context, token string) (Platf
 			return nil
 		}
 		out = PlatformAdmin{StaffID: r.StaffID, UUID: r.StaffUuid, Email: r.Email, Role: r.PlatformRole,
-			SessionID: r.ID, SessionUUID: r.Uuid, ReverifiedAt: r.ReverifiedAt}
+			SessionID: r.ID, SessionUUID: r.Uuid, ReverifiedAt: r.ReverifiedAt, PasswordChangeRequired: r.ResetPending}
 		return nil
 	})
 	if err != nil {

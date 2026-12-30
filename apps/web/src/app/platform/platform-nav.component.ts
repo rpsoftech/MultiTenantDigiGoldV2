@@ -19,7 +19,9 @@ import { platformPage } from './platform-page';
       <a routerLink="/platform/admins">{{ 'platform.nav.admins' | t }}</a>
       @if (auth.role() === 'god') {
         · <a routerLink="/platform/terms">{{ 'platform.nav.terms' | t }}</a>
+        · <a routerLink="/platform/audit">{{ 'platform.nav.audit' | t }}</a>
       }
+      · <a routerLink="/platform/password">{{ 'password.title' | t }}</a>
       @if (auth.role(); as role) {
         <p>{{ 'platform.signedInAs' | t }} {{ 'platform.role.' + role | t }}</p>
         <button type="button" class="secondary logout" (click)="logout()">{{ 'platform.signOut' | t }}</button>

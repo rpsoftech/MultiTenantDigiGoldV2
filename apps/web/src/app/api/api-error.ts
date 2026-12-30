@@ -49,4 +49,5 @@ const ERROR_KEYS: Record<string, string> = {
   settings_changed: 'error.settingsChanged',
   invalid_settings: 'error.invalidSettings',
   forbidden: 'error.ownerOnly',
+  acting_refused: 'error.actingRefused',
 };

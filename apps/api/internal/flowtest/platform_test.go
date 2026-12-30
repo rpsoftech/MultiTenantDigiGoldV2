@@ -170,17 +170,17 @@ func TestPlatformLoginIsRateLimited(t *testing.T) {
 
 // supportRoutes are the platform routes a support user may call. Every other signed in route is god only.
 var supportRoutes = []string{
-	"GET /platform/v1/auth/me", "POST /platform/v1/auth/logout", "POST /platform/v1/auth/reverify",
+	"GET /platform/v1/auth/me", "POST /platform/v1/auth/logout", "POST /platform/v1/auth/reverify", "POST /platform/v1/auth/password",
 	"GET /platform/v1/tenants", "GET /platform/v1/tenants/:tenant",
 	"GET /platform/v1/tenants/:tenant/page-config", "PUT /platform/v1/tenants/:tenant/page-config",
 	"GET /platform/v1/tenants/:tenant/page-config/versions", "GET /platform/v1/tenants/:tenant/page-config/versions/:version",
 	"POST /platform/v1/tenants/:tenant/page-config/versions/:version/restore",
 }
 
-// publicRoutes are the sign in steps.
+// publicRoutes are the sign in steps, and what a shop's acting page reads before it has a token.
 var publicRoutes = []string{
 	"POST /platform/v1/auth/login", "POST /platform/v1/auth/login/totp", "POST /platform/v1/auth/login/totp/setup",
-	"POST /platform/v1/auth/login/totp/confirm",
+	"POST /platform/v1/auth/login/totp/confirm", "GET /platform/v1/shop-panel",
 }
 
 func platformRoutes(e *flowtest.Env) []string {

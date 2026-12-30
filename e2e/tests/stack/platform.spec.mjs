@@ -229,3 +229,144 @@ test('platform, support: answers a shop, and is refused what only a god user may
   expect(seen.status).toBe('resolved');
   expect(seen.messages.map((m) => m.body)).toContain('We are looking.');
 });
+
+// The platform screens open on the platform's own address: a shop panel takes a token from there only.
+const PLATFORM_URL = 'http://localhost';
+
+test('platform, god: open a shop panel, change a setting, find it in the audit list and end', async ({ page }) => {
+  test.slow();
+  const email = createAdmin('god');
+  await page.goto(`${PLATFORM_URL}/platform`);
+  const { secret } = await firstSignIn(page, email);
+
+  // A shop of this test's own, whose settings it may change.
+  const id = randomUUID().slice(0, 8);
+  const tenant = { name: `Panel ${id}`, domain: `a-${id}.localhost`, owner: newEmail() };
+  await page.getByLabel('Shop name').fill(tenant.name);
+  await page.getByLabel('Domain').fill(tenant.domain);
+  await page.getByLabel('Owner email').fill(tenant.owner);
+  await page.getByLabel('Owner first password').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Onboard' }).click();
+  await expect(page.getByRole('status')).toContainText('Saved.');
+  await page.getByRole('link', { name: tenant.name }).click();
+
+  // The code of the next step: the one that signed in is spent.
+  await page.getByLabel('Six digit code').fill(totp(secret, 1));
+  await page.getByRole('button', { name: 'Verify code' }).click();
+  await expect(page.getByText('Verified until')).toBeVisible();
+  const reason = `set up invoices ${id}`;
+  await page.getByLabel('Reason').fill(reason);
+  await page.getByRole('button', { name: 'Start impersonation' }).click();
+
+  // Every address either window asks for, to show the token is in none of them.
+  const addresses = [];
+  page.context().on('request', (request) => addresses.push(request.url()));
+  const opened = page.waitForEvent('popup');
+  await page.getByRole('button', { name: 'Open shop panel' }).click();
+  const panel = await opened;
+  const errors = [];
+  panel.on('pageerror', (error) => errors.push(error.message));
+  await expect(panel).toHaveURL(`http://${tenant.domain}/admin/dashboard`);
+  const banner = panel.getByRole('complementary', { name: 'Acting as a shop' });
+  await expect(banner).toContainText(tenant.name);
+  await expect(banner).toContainText('Time left');
+  const kept = () => panel.evaluate(() => JSON.stringify({ ...sessionStorage }) + JSON.stringify({ ...localStorage }) + document.cookie);
+  expect(await kept()).not.toContain('dgi_');
+  await checkScreen(panel, 'shop panel: dashboard');
+
+  // Change a setting of the shop.
+  await nav(panel, 'Invoice details');
+  const values = {
+    'Legal name of the business': `Panel ${id} Jewellers`,
+    GSTIN: '24ABCDE1234F1Z5',
+    'State code (first two digits of the GSTIN)': '24',
+    Address: '1 Test Road, Rajkot',
+    'Invoice prefix (1 to 3 capital letters or digits)': 'PN',
+  };
+  for (const [label, value] of Object.entries(values)) await panel.getByLabel(label, { exact: true }).fill(value);
+  await panel.getByRole('button', { name: 'Save' }).click();
+  await expect(panel.getByRole('status')).toHaveText('Saved.');
+
+  // What only the shop may do is refused, and the screen says so.
+  await nav(panel, 'API keys');
+  await panel.getByLabel('Name of the system').fill(`e2e ${id}`);
+  await panel.getByLabel('Read webhook addresses and deliveries').check();
+  await panel.getByRole('button', { name: 'Make key' }).click();
+  await expect(panel.getByRole('alert')).toHaveText('This is not allowed while acting as the shop. The shop has to do it.');
+  await checkScreen(panel, 'shop panel: refused');
+
+  await banner.getByRole('button', { name: 'End access' }).click();
+  await expect(panel.getByRole('heading', { name: 'Access ended' })).toBeVisible();
+  await expect(panel.getByRole('navigation')).toHaveCount(0);
+  await checkScreen(panel, 'shop panel: ended');
+  expect(addresses.filter((url) => url.includes('dgi_'))).toEqual([]);
+  expect(await kept()).not.toContain('dgi_');
+
+  // A reload keeps nothing.
+  await panel.goto(`http://${tenant.domain}/admin/acting`);
+  await expect(panel.getByRole('status')).toContainText('Open the shop panel from the platform screens.');
+  expect(errors, 'script errors in the shop panel').toEqual([]);
+  await panel.close();
+
+  // The audit list names the platform user and the reason.
+  await nav(page, 'Audit');
+  const rows = page.locator('.trail li').filter({ hasText: tenant.name });
+  const started = rows.filter({ hasText: 'Started acting as the shop' });
+  // Each request made while acting is a row too, so the start can be a page down.
+  const older = page.locator('button.more');
+  await expect(rows.first()).toBeVisible();
+  while (!(await started.count()) && (await older.count())) {
+    const before = await page.locator('.trail li').count();
+    await older.click();
+    await expect.poll(() => page.locator('.trail li').count()).toBeGreaterThan(before);
+  }
+  await expect(started).toContainText(email);
+  await expect(started).toContainText(reason);
+  // More than one row: this route checks the sign in twice, and each check records the request.
+  await expect(rows.filter({ hasText: 'PUT /v1/admin/invoice-settings' }).first()).toContainText(email);
+  await expect(rows.filter({ hasText: 'Stopped acting as the shop' })).toContainText(email);
+  await checkScreen(page, 'platform: audit');
+
+  // Another account's password is reset: it has to choose a new one before anything else.
+  const other = createAdmin('god');
+  await nav(page, 'Accounts');
+  // The list is paged and earlier runs' accounts come first.
+  const more = page.locator('button.more');
+  const row = page.getByRole('row').filter({ hasText: other });
+  await expect(page.getByRole('row').first()).toBeVisible();
+  while (!(await row.count()) && (await more.count())) {
+    const before = await page.getByRole('row').count();
+    await more.click();
+    await expect.poll(() => page.getByRole('row').count()).toBeGreaterThan(before);
+  }
+  await row.getByRole('button', { name: 'Reset password' }).click();
+  await row.getByRole('button', { name: 'Yes, reset it' }).click();
+  const temporary = (await page.locator('app-shown-once code').innerText()).trim();
+  await checkScreen(page, 'platform: password reset');
+  await page.getByRole('button', { name: 'Sign out' }).click();
+
+  clearRateLimits();
+  await page.getByLabel('Email').fill(other);
+  await page.getByLabel('Password').fill(temporary);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { name: /Set up/i })).toBeVisible();
+  const second = await page.locator('code[data-value]').innerText();
+  await page.getByLabel('Six digit code').fill(totp(second));
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.locator('button.done').click();
+  await expect(page).toHaveURL(/\/platform\/password$/);
+  await expect(page.getByRole('alert')).toContainText('Your password was reset.');
+  await checkScreen(page, 'platform: forced password change');
+
+  const next = `${PASSWORD}-next`;
+  await page.getByLabel('Six digit code').fill(totp(second, 1));
+  await page.getByRole('button', { name: 'Verify code' }).click();
+  await expect(page.getByText('Verified until')).toBeVisible();
+  await page.getByLabel('Current password').fill(temporary);
+  await page.getByLabel('New password (at least 10 characters)').fill(next);
+  await page.getByLabel('New password again').fill(next);
+  await page.getByRole('button', { name: 'Change password' }).click();
+  await expect(page.getByText('Password changed.')).toBeVisible();
+  await nav(page, 'Tenants');
+  await expect(page.getByRole('link', { name: SHOP_NAME, exact: true })).toBeVisible();
+});

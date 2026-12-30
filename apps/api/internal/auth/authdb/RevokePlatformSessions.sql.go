@@ -14,6 +14,7 @@ const revokePlatformSessions = `-- name: RevokePlatformSessions :execrows
 UPDATE platform_sessions SET revoked_at = $1::timestamptz, revoke_reason = $2::text
 WHERE staff_id = $3::bigint AND revoked_at IS NULL
   AND ($4::bigint = 0 OR id = $4::bigint)
+  AND id <> $5::bigint
 `
 
 type RevokePlatformSessionsParams struct {
@@ -21,15 +22,17 @@ type RevokePlatformSessionsParams struct {
 	Reason    string
 	StaffID   int64
 	SessionID int64
+	KeepID    int64
 }
 
-// session_id 0 means every session of the user.
+// session_id 0 means every session of the user; keep_id names one to leave alone.
 func (q *Queries) RevokePlatformSessions(ctx context.Context, arg RevokePlatformSessionsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, revokePlatformSessions,
 		arg.Now,
 		arg.Reason,
 		arg.StaffID,
 		arg.SessionID,
+		arg.KeepID,
 	)
 	if err != nil {
 		return 0, err

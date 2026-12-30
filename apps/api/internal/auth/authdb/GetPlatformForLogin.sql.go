@@ -11,7 +11,7 @@ import (
 
 const getPlatformForLogin = `-- name: GetPlatformForLogin :one
 SELECT id, uuid::text AS uuid, password_hash, platform_role::text AS platform_role, active FROM staff_users
-WHERE tenant_id IS NULL AND email = $1
+WHERE tenant_id IS NULL AND email = $1 FOR SHARE
 `
 
 type GetPlatformForLoginRow struct {
@@ -22,6 +22,7 @@ type GetPlatformForLoginRow struct {
 	Active       bool
 }
 
+// The row is held until the sign in step commits: one that races a password change waits and reads the new password.
 func (q *Queries) GetPlatformForLogin(ctx context.Context, email string) (GetPlatformForLoginRow, error) {
 	row := q.db.QueryRow(ctx, getPlatformForLogin, email)
 	var i GetPlatformForLoginRow
