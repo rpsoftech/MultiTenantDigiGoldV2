@@ -91,11 +91,22 @@ func domainErr(c fiber.Ctx, err error) bool {
 	return false
 }
 
+// writeJump answers a refused jump with both rates, so the operator can be asked to confirm.
+func writeJump(c fiber.Ctx, e *RateJumpError) error {
+	return writeJSON(c, http.StatusConflict, map[string]any{"error": map[string]any{
+		"code": "rate_jump", "message": e.Error(), "metal": e.Metal,
+		"last_rate_paise_g": e.LastPaiseG, "rate_paise_g": e.RatePaiseG, "limit_bp": e.LimitBP,
+	}})
+}
+
 // failResponse answers any error: a rule violation by its code, a cancelled or expired request as 503, and
 // everything else as an opaque 500. The error text of a 500 never reaches the client. It is shared by the
 // signed API and the operator panel, so both answer the same way.
 func failResponse(c fiber.Ctx, log *slog.Logger, err error) error {
+	var jump *RateJumpError
 	switch {
+	case errors.As(err, &jump):
+		return writeJump(c, jump)
 	case domainErr(c, err):
 		return nil
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):

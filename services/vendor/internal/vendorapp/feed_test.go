@@ -149,8 +149,8 @@ func TestFeedAndTypedRates(t *testing.T) {
 	if got := latest(); got.RatePaiseG != 7_500_000 || got.PublishedBy != "test" {
 		t.Fatalf("an older feed rate replaced the typed one: %+v", got)
 	}
-	r.publish(context.Background(), FeedRate{Metal: Gold, RatePaiseG: 7_100_000})
-	if got := latest(); got.RatePaiseG != 7_100_000 || got.PublishedBy != "feed:test" {
+	r.publish(context.Background(), FeedRate{Metal: Gold, RatePaiseG: 7_200_000})
+	if got := latest(); got.RatePaiseG != 7_200_000 || got.PublishedBy != "feed:test" {
 		t.Fatalf("a newer feed rate did not win: %+v", got)
 	}
 }

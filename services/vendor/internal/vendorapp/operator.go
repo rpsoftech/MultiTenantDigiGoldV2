@@ -129,6 +129,8 @@ type publishBody struct {
 	Metal      string     `json:"metal"`
 	RatePaiseG int64      `json:"rate_paise_g"`
 	AsOf       *time.Time `json:"as_of"`
+	// Confirm accepts a rate too far from the last one, after the operator was shown both.
+	Confirm bool `json:"confirm"`
 }
 
 func (o *Operator) publish(c fiber.Ctx, _ Tenant) error {
@@ -136,7 +138,11 @@ func (o *Operator) publish(c fiber.Ctx, _ Tenant) error {
 	if !o.body(c, &b) {
 		return nil
 	}
-	rate, fwdErr, err := o.Svc.PublishRate(c.Context(), "operator", b.Metal, b.RatePaiseG, b.AsOf)
+	publish := o.Svc.PublishRate
+	if b.Confirm {
+		publish = o.Svc.PublishConfirmedRate
+	}
+	rate, fwdErr, err := publish(c.Context(), "operator", b.Metal, b.RatePaiseG, b.AsOf)
 	if err != nil {
 		return failResponse(c, o.Log, err)
 	}

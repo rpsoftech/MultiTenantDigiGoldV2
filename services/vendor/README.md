@@ -23,7 +23,8 @@ job there checks that file against the platform API routes in both directions.
 ## Rates: the feed and typed rates
 
 Rates arrive in two ways, and both go through `Service.PublishRate`: stored, audited, then forwarded to the rate
-service. So orders fill at the rate the shops' prices were made from.
+service. So orders fill at the rate the shops' prices were made from. A rate too far from the last one is refused
+first: see [the jump limit](#the-jump-limit).
 
 - **Feed.** `VENDOR_RATE_FEED` names the adapter that sends rates by itself. Empty means no feed, and the service says so
   at start. The runner connects again after a dropped connection, waiting 1 second and doubling to 30 while nothing
@@ -39,6 +40,38 @@ service. So orders fill at the rate the shops' prices were made from.
   connection is dead or quiet for too long, and keeps credentials out of its errors.
 - **Alert.** The rate service raises it when no fresh rate arrives while the market is open
   ([monitoring](../../docs/monitoring.md#alert-rates)).
+
+## The jump limit
+
+A wrong unit or one bad message would price customers and vendor orders at once. So a new rate is compared with the
+last published rate of the same metal, under the same lock that serializes publishers.
+
+| Setting | Default | |
+|---|---|---|
+| `VENDOR_GOLD_MAX_JUMP_BP` | `500` (5 percent) | basis points, whole number from 1 to 5000 |
+| `VENDOR_SILVER_MAX_JUMP_BP` | `1000` (10 percent) | the same, for silver |
+
+A bad value stops the service. A change of exactly the limit passes, up or down. The first rate of a metal has nothing
+to compare with and passes, so check it by eye.
+
+**The last rate counts however old it is.** After a weekend, a long outage or a real big move, the next rate can be
+beyond the limit, and then a person has to confirm it. Nothing does that by itself.
+
+- **From the feed.** The rate is not stored and not forwarded. The log has one `ALERT rate from the feed refused` line
+  per metal with `rate_paise_g`, `last_rate_paise_g` and `limit_bp`; it is logged again only after a rate of that metal
+  from the feed was accepted, or after a restart. The connection stays. The published rate gets old, the rate service
+  raises its [stale alert](../../docs/monitoring.md#alert-rates) and dynamic selling stops.
+- **Typed.** The API answers `409` with `rate_jump` and both rates. The panel shows them in rupees and asks, and sends
+  the same request with `"confirm": true`. The audit row then has `confirmed_jump`, `last_rate_paise_g` and `limit_bp`.
+  The size, age and time checks still apply. A feed cannot confirm.
+
+**What to do:** check the market price at another source. If the move is real, type the current rate of that metal in
+the operator panel and confirm: the feed carries on from it. If the market did not move, the feed is wrong: do not
+confirm, take it up with the provider and type rates by hand, or empty `VENDOR_RATE_FEED`. If a wrong rate was
+confirmed, type the right one and confirm again.
+
+The check looks at one step at a time: a price that drifts away in many small steps passes.
+`POST /internal/rates` on the rate service does not pass through this check.
 
 ## Rules worth knowing
 

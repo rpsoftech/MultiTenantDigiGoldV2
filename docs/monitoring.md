@@ -337,6 +337,10 @@ above.
 1. `compose logs --since 30m vendor`. `rate feed disconnected` names why the feed cannot connect; it keeps trying by
    itself. `rate stored but not forwarded` means the rate service did not take it. `VENDOR_RATE_FEED is not set` means
    there is no feed and someone has to type rates.
+   `ALERT rate from the feed refused` means the feed's price is too far from the last published one (the line has both
+   rates and the limit). Check the market price elsewhere. If the move is real, type the current rate in the operator
+   panel and confirm it; if not, the feed is wrong and must not be confirmed
+   ([jump limit](../services/vendor/README.md#the-jump-limit)).
 2. Type the current rate of each metal in the vendor operator panel
    ([vendor service](../services/vendor/README.md)). It is good for `RATE_MAX_AGE_SECONDS` only, so this proves the
    path rather than replacing the feed.

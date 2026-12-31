@@ -55,6 +55,7 @@ type Service struct {
 	Now        func() time.Time
 	RateMaxAge time.Duration // an order fills only against a rate this fresh
 	Forwarder  RateForwarder // optional: pushes new rates to the rate service
+	Jump       JumpLimits    // how far a rate may move from the last one without a confirmation
 }
 
 func (s *Service) now() time.Time {
@@ -93,9 +94,20 @@ func scanRate(row pgx.Row) (rateRow, error) {
 }
 
 // PublishRate stores a new rate. as_of defaults to now. A rate older than the latest one for the metal is
-// refused, so history only moves forward. The rate is forwarded to the rate service after it is stored; a
-// forwarding failure is returned separately and never undoes the stored rate.
+// refused, so history only moves forward, and so is one too far from the latest (*RateJumpError). The rate is
+// forwarded to the rate service after it is stored; a forwarding failure is returned separately and never undoes
+// the stored rate.
 func (s *Service) PublishRate(ctx context.Context, actor, metal string, ratePaiseG int64, asOf *time.Time) (rate Rate, fwdErr error, err error) {
+	return s.publishRate(ctx, actor, metal, ratePaiseG, asOf, false)
+}
+
+// PublishConfirmedRate is PublishRate for a person who has seen both rates and says the move is right. Every other
+// check still applies. Only the operator panel calls it, never a feed.
+func (s *Service) PublishConfirmedRate(ctx context.Context, actor, metal string, ratePaiseG int64, asOf *time.Time) (rate Rate, fwdErr error, err error) {
+	return s.publishRate(ctx, actor, metal, ratePaiseG, asOf, true)
+}
+
+func (s *Service) publishRate(ctx context.Context, actor, metal string, ratePaiseG int64, asOf *time.Time, confirmed bool) (rate Rate, fwdErr error, err error) {
 	if !validMetal(metal) {
 		return Rate{}, nil, ErrBadMetal
 	}
@@ -111,13 +123,21 @@ func (s *Service) PublishRate(ctx context.Context, actor, metal string, ratePais
 		return Rate{}, nil, ErrBadTime
 	}
 	err = s.Store.inGlobal(ctx, func(tx pgx.Tx) error {
-		// One publisher per metal at a time, so the "not older" check cannot race.
+		// One publisher per metal at a time, so the checks against the last rate cannot race.
 		if _, err := tx.Exec(ctx, sqlText("AdvisoryLock"), "vendor_rate:"+metal); err != nil {
 			return err
 		}
+		detail := map[string]any{"metal": metal, "rate_paise_g": ratePaiseG, "as_of": at}
 		if cur, err := scanRate(tx.QueryRow(ctx, sqlText("LatestRate"), metal)); err == nil {
 			if at.Before(cur.AsOf) {
 				return ErrOlderRate
+			}
+			// The last rate counts however old it is: after a long gap a person confirms a real move.
+			if jump := s.Jump.check(metal, cur.RatePaiseG, ratePaiseG); jump != nil {
+				if !confirmed {
+					return jump
+				}
+				detail["confirmed_jump"], detail["last_rate_paise_g"], detail["limit_bp"] = true, jump.LastPaiseG, jump.LimitBP
 			}
 		} else if !errors.Is(err, pgx.ErrNoRows) {
 			return err
@@ -127,7 +147,7 @@ func (s *Service) PublishRate(ctx context.Context, actor, metal string, ratePais
 			return err
 		}
 		rate = r.Rate
-		return s.audit(ctx, tx, actor, "rate.publish", nil, map[string]any{"metal": metal, "rate_paise_g": ratePaiseG, "as_of": at})
+		return s.audit(ctx, tx, actor, "rate.publish", nil, detail)
 	})
 	if err != nil {
 		return Rate{}, nil, err

@@ -92,8 +92,9 @@ reconciliation reports nobody relies on.
 A dynamic price needs a rate no older than `RATE_MAX_AGE_SECONDS` (30 unless `.env` says otherwise; the api, the worker
 and the rate service all read it), and the market is open Monday to Friday 09:00 to 23:30 India time.
 
-On staging the made up feed does this: set `VENDOR_RATE_FEED=fake` in `.env` and deploy. Production refuses it. Without
-a feed, push a rate in a second shell while the test runs, on the server:
+On staging the made up feed does this: set `VENDOR_RATE_FEED=fake` in `.env` and deploy. Production refuses it. Its
+prices are made up, so when a rate typed before is far from them the vendor service refuses them until someone types and
+confirms `7200` for gold and `90` for silver in the operator panel. Without a feed, push a rate in a second shell while the test runs, on the server:
 
 ```sh
 cd /opt/digigold
