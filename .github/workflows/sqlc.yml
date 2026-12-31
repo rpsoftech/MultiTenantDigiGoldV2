@@ -1,0 +1,43 @@
+name: sqlc
+
+# The generated query code must be exactly what the SQL files produce. The job regenerates it with the pinned sqlc
+# and fails when anything tracked changed or a new file appeared.
+on:
+  pull_request:
+    paths:
+      - "apps/api/**"
+      - "db/migrations/**"
+      - "scripts/sqlc.sh"
+      - ".github/workflows/sqlc.yml"
+  push:
+    branches: [main, "staging/**"]
+    paths:
+      - "apps/api/**"
+      - "db/migrations/**"
+      - "scripts/sqlc.sh"
+      - ".github/workflows/sqlc.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sqlc-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  drift:
+    name: sqlc-drift
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/api/go.mod
+          cache: false
+      - name: Install the pinned sqlc
+        run: |
+          go install "github.com/sqlc-dev/sqlc/cmd/sqlc@v$(scripts/sqlc.sh --version)"
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: Generated code is current
+        run: scripts/sqlc.sh --check

@@ -1,0 +1,279 @@
+{
+  "schemaVersion": 1,
+  "theme": {
+    "primaryColor": "#b8860b",
+    "backgroundColor": "#ffffff",
+    "textColor": "#222222"
+  },
+  "pages": {
+    "home": {
+      "sections": [
+        {
+          "type": "header",
+          "variant": "classic",
+          "props": {
+            "brandName": "Demo Jewellers",
+            "links": [
+              {
+                "labelKey": "nav.home",
+                "href": "/"
+              },
+              {
+                "labelKey": "nav.vault",
+                "href": "/vault"
+              },
+              {
+                "labelKey": "nav.buy",
+                "href": "/buy"
+              },
+              {
+                "labelKey": "nav.sip",
+                "href": "/sip"
+              },
+              {
+                "labelKey": "nav.withdraw",
+                "href": "/withdraw"
+              }
+            ]
+          }
+        },
+        {
+          "type": "hero",
+          "variant": "banner",
+          "props": {
+            "titleKey": "hero.title",
+            "subtitleKey": "hero.subtitle",
+            "cta": {
+              "labelKey": "hero.cta",
+              "href": "/buy"
+            }
+          }
+        },
+        {
+          "type": "footer",
+          "variant": "simple",
+          "props": {
+            "noteKey": "footer.note",
+            "links": []
+          }
+        }
+      ]
+    },
+    "vault": {
+      "sections": [
+        {
+          "type": "header",
+          "variant": "classic",
+          "props": {
+            "brandName": "Demo Jewellers",
+            "links": [
+              {
+                "labelKey": "nav.home",
+                "href": "/"
+              },
+              {
+                "labelKey": "nav.vault",
+                "href": "/vault"
+              },
+              {
+                "labelKey": "nav.buy",
+                "href": "/buy"
+              },
+              {
+                "labelKey": "nav.sip",
+                "href": "/sip"
+              },
+              {
+                "labelKey": "nav.withdraw",
+                "href": "/withdraw"
+              }
+            ]
+          }
+        },
+        {
+          "type": "balance",
+          "variant": "card",
+          "props": {
+            "titleKey": "balance.title"
+          }
+        },
+        {
+          "type": "passbook",
+          "variant": "list",
+          "props": {
+            "titleKey": "passbook.title"
+          }
+        },
+        {
+          "type": "footer",
+          "variant": "simple",
+          "props": {
+            "noteKey": "footer.note",
+            "links": []
+          }
+        }
+      ]
+    },
+    "buy": {
+      "sections": [
+        {
+          "type": "header",
+          "variant": "classic",
+          "props": {
+            "brandName": "Demo Jewellers",
+            "links": [
+              {
+                "labelKey": "nav.home",
+                "href": "/"
+              },
+              {
+                "labelKey": "nav.vault",
+                "href": "/vault"
+              },
+              {
+                "labelKey": "nav.buy",
+                "href": "/buy"
+              },
+              {
+                "labelKey": "nav.sip",
+                "href": "/sip"
+              },
+              {
+                "labelKey": "nav.withdraw",
+                "href": "/withdraw"
+              }
+            ]
+          }
+        },
+        {
+          "type": "buy",
+          "variant": "stacked",
+          "props": {
+            "titleKey": "buy.title",
+            "metals": [
+              "gold",
+              "silver"
+            ]
+          }
+        },
+        {
+          "type": "footer",
+          "variant": "simple",
+          "props": {
+            "noteKey": "footer.note",
+            "links": []
+          }
+        }
+      ]
+    },
+    "sip": {
+      "sections": [
+        {
+          "type": "header",
+          "variant": "classic",
+          "props": {
+            "brandName": "Demo Jewellers",
+            "links": [
+              {
+                "labelKey": "nav.home",
+                "href": "/"
+              },
+              {
+                "labelKey": "nav.vault",
+                "href": "/vault"
+              },
+              {
+                "labelKey": "nav.buy",
+                "href": "/buy"
+              },
+              {
+                "labelKey": "nav.sip",
+                "href": "/sip"
+              },
+              {
+                "labelKey": "nav.withdraw",
+                "href": "/withdraw"
+              }
+            ]
+          }
+        },
+        {
+          "type": "sip",
+          "variant": "card",
+          "props": {
+            "titleKey": "sip.title",
+            "metals": [
+              "gold",
+              "silver"
+            ]
+          }
+        },
+        {
+          "type": "footer",
+          "variant": "simple",
+          "props": {
+            "noteKey": "footer.note",
+            "links": []
+          }
+        }
+      ]
+    },
+    "withdraw": {
+      "sections": [
+        {
+          "type": "header",
+          "variant": "classic",
+          "props": {
+            "brandName": "Demo Jewellers",
+            "links": [
+              {
+                "labelKey": "nav.home",
+                "href": "/"
+              },
+              {
+                "labelKey": "nav.vault",
+                "href": "/vault"
+              },
+              {
+                "labelKey": "nav.buy",
+                "href": "/buy"
+              },
+              {
+                "labelKey": "nav.sip",
+                "href": "/sip"
+              },
+              {
+                "labelKey": "nav.withdraw",
+                "href": "/withdraw"
+              }
+            ]
+          }
+        },
+        {
+          "type": "withdrawal",
+          "variant": "steps",
+          "props": {
+            "titleKey": "withdrawal.title",
+            "metals": [
+              "gold",
+              "silver"
+            ],
+            "payoutTypes": [
+              "cash",
+              "coin",
+              "ornament_rebate"
+            ]
+          }
+        },
+        {
+          "type": "footer",
+          "variant": "simple",
+          "props": {
+            "noteKey": "footer.note",
+            "links": []
+          }
+        }
+      ]
+    }
+  }
+}

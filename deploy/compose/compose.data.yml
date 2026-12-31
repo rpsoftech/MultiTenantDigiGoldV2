@@ -1,0 +1,63 @@
+# Postgres and Redis for the staging server only (docs/staging-data.md). Production uses a managed or separate
+# database. Run from the root of the server's checkout:
+#   docker compose --env-file .env.data -f deploy/compose/compose.data.yml up -d --wait
+# Its own project name: deploy.sh runs "up --remove-orphans" on the project "digigold", which therefore never touches
+# these containers or volumes. Never merge this file into the app's project, and never give both one name.
+# Published on the docker bridge gateway of the host: the app containers reach it there, the internet does not.
+name: digigold-data
+
+x-service: &service
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+
+services:
+  postgres:
+    <<: *service
+    # The major version in deploy/postgres-version.
+    image: postgres:18-alpine
+    stop_grace_period: 1m
+    shm_size: 256mb
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-digigold}
+      # Read on the first start of an empty volume only. To change it later see docs/staging-data.md.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-digigold}
+    volumes:
+      # The 18 image keeps data under /var/lib/postgresql/<major>: mount the parent, not .../data.
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      # Over TCP: the temporary server of the first initialisation listens on the socket only.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
+    ports:
+      - "${DATA_BIND_ADDRESS:-172.17.0.1}:${POSTGRES_PUBLISH_PORT:-5432}:5432"
+
+  redis:
+    <<: *service
+    image: redis:7-alpine
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD}
+      # redis-cli in the health check signs in with this.
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?set REDIS_PASSWORD}
+    # Through the image's entrypoint, which drops root. The event queue lives here, so writes are appended to disk.
+    command: ["sh", "-c", "exec docker-entrypoint.sh redis-server --requirepass \"$$REDIS_PASSWORD\" --appendonly yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -qx PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    ports:
+      - "${DATA_BIND_ADDRESS:-172.17.0.1}:${REDIS_PUBLISH_PORT:-6379}:6379"
+
+volumes:
+  postgres_data: {}
+  redis_data: {}

@@ -1,0 +1,44 @@
+{
+  "name": "@digigold/mobile",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "nx": {
+    "targets": {
+      "build": {
+        "inputs": [
+          "production",
+          "^production",
+          { "env": "TENANT_UUID" },
+          { "env": "API_ORIGIN" }
+        ],
+        "outputs": ["{projectRoot}/dist"]
+      }
+    }
+  },
+  "scripts": {
+    "start": "vite",
+    "build": "vite build",
+    "build:tenant": "node scripts/require-tenant.mjs && vite build",
+    "sync": "npm run build:tenant && cap sync",
+    "lint": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@aparajita/capacitor-secure-storage": "8.0.1",
+    "@capacitor/app": "^8.1.3",
+    "@capacitor/core": "^8.7.2",
+    "@capacitor/preferences": "^8.0.2",
+    "@digigold/config-schema": "*"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^8.7.2",
+    "@capacitor/cli": "^8.7.2",
+    "@capacitor/ios": "^8.7.2",
+    "@types/node": "^22.12.0",
+    "jsdom": "^30.0.0",
+    "typescript": "~6.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.0.0"
+  }
+}

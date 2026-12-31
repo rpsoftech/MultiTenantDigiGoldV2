@@ -1,0 +1,18 @@
+# Backup folder for BACKUP_STORE=local. deploy.sh adds this file when the env file turns local backups on; a compose
+# "up" by hand must add it too, or backups are written inside the container and lost. See docs/backups.md.
+# One host folder is mounted into the api and the worker at BACKUP_DIR. It is never created by docker: a missing
+# folder (or an unmounted backup server) is an error, not an empty root owned directory.
+x-backup-volume: &backup-volume
+  type: bind
+  source: ${BACKUP_HOST_DIR:-/opt/digigold/backups}
+  target: ${BACKUP_DIR:?set BACKUP_DIR to an absolute folder path}
+  bind:
+    create_host_path: false
+
+services:
+  api:
+    volumes:
+      - *backup-volume
+  worker:
+    volumes:
+      - *backup-volume

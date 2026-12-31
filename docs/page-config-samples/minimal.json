@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "theme": {
+    "primaryColor": "#b8860b",
+    "backgroundColor": "#ffffff",
+    "textColor": "#222222"
+  },
+  "pages": {
+    "home": {
+      "sections": [
+        {
+          "type": "header",
+          "variant": "minimal",
+          "props": {
+            "brandName": "Demo Jewellers",
+            "links": []
+          }
+        }
+      ]
+    }
+  }
+}

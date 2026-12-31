@@ -1,0 +1,50 @@
+# Staging and production servers: the one file to run. deploy.sh uses it.
+#   docker compose -f compose.server.yml ...
+# Service definitions come from compose.yml ("extends"); this file adds what a server needs: registry images pinned
+# to IMAGE_TAG, and api and web published on a local address for the reverse proxy that runs on the server. There is
+# no proxy, database or redis here, and nothing else is published.
+name: digigold
+
+x-pull: &pull
+  pull_policy: always
+
+services:
+  api:
+    <<: *pull
+    extends: { file: compose.yml, service: api }
+    image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/digigold-api:${IMAGE_TAG:?set IMAGE_TAG}
+    environment:
+      # deploy.sh sets this: on for staging, off for production.
+      API_DOCS_ENABLED: ${API_DOCS_ENABLED:-false}
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${API_PORT:-8080}:8080"
+
+  migrate:
+    <<: *pull
+    extends: { file: compose.yml, service: migrate }
+    image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/digigold-api:${IMAGE_TAG:?set IMAGE_TAG}
+
+  worker:
+    <<: *pull
+    extends: { file: compose.yml, service: worker }
+    image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/digigold-api:${IMAGE_TAG:?set IMAGE_TAG}
+
+  rates:
+    <<: *pull
+    extends: { file: compose.yml, service: rates }
+    image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/digigold-rates:${IMAGE_TAG:?set IMAGE_TAG}
+
+  vendor:
+    <<: *pull
+    extends: { file: compose.yml, service: vendor }
+    image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/digigold-vendor:${IMAGE_TAG:?set IMAGE_TAG}
+
+  web:
+    <<: *pull
+    extends: { file: compose.yml, service: web }
+    image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/digigold-web:${IMAGE_TAG:?set IMAGE_TAG}
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${WEB_PORT:-4000}:4000"
+
+networks:
+  internal: {}

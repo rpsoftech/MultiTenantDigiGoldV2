@@ -1,0 +1,47 @@
+name: API contract
+
+# Validates api/openapi.yaml and fails when the generated files are out of date:
+# the Postman collection and the copy the server embeds for its docs.
+on:
+  pull_request:
+    paths:
+      - "api/**"
+      - "apps/api/internal/server/**"
+      - "apps/api/internal/apidocs/**"
+      - ".github/workflows/api-contract.yml"
+  push:
+    branches: [main, "staging/**"]
+    paths:
+      - "api/**"
+      - "apps/api/internal/server/**"
+      - "apps/api/internal/apidocs/**"
+      - ".github/workflows/api-contract.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: api-contract-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+      - run: npm ci
+      - name: Validate the OpenAPI file
+        run: npm run validate
+      - name: Collection and embedded copy are current
+        run: npm run check
+      - name: Tests
+        run: npm test
