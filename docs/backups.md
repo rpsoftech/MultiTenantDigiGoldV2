@@ -12,6 +12,9 @@ Issues #30 and #125. Two jobs of the worker protect and return data. Both write 
 | Restore test marker | `backups/verified/YYYY-MM-DD.json.enc` | not pruned (a few bytes a day) |
 | Tenant export | `exports/<tenant uuid>/YYYY/MM/<export uuid>.zip.enc` | nightly 30 days, on demand 7 days |
 
+The pictures shops upload for their pages are **not** in any of these: a backup and an export hold the list of them
+(`media_files`), not the files. Keep a copy of them as described in [deployment.md](deployment.md#uploaded-pictures).
+
 Every object is sealed by `secretbox` (a fresh AES-256-GCM data key per object, wrapped by a master key from
 `BACKUP_MASTER_KEYS`). The key of the object and its owner are bound into the seal, so an object copied to another name or
 another tenant does not open. The backup keys are their own set: not `SECRETS_KEYS`, not `CHANGELOG_MASTER_KEYS`.

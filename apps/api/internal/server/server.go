@@ -23,6 +23,7 @@ import (
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/invoice"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/kyc"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/ledger"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/media"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/notifydelivery"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/pageconfig"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/platform"
@@ -114,6 +115,9 @@ type Deps struct {
 	// resolver's store can look up a uuid, and, with Auth, the owner's version routes under
 	// /v1/admin/page-config. Optional.
 	PageConfig *pageconfig.Service
+	// Media serves a shop's uploaded pictures at /v1/media/:uuid and, with Auth, takes uploads under
+	// /v1/admin/media. It is set even when no store is configured, so that the routes can say so. Optional.
+	Media *media.Service
 	// TrustedProxies lists the IPs or CIDRs of reverse proxies. Only requests from them may set the client
 	// address through X-Forwarded-For. Empty trusts loopback and private ranges (the container network).
 	TrustedProxies []string
@@ -198,6 +202,12 @@ func New(d Deps) (*fiber.App, error) {
 	}
 	if d.Auth != nil {
 		auth.Register(v1, d.Auth)
+	}
+	if d.Media != nil {
+		media.PublicRoutes(v1, d.Media, d.Logger)
+		if d.Auth != nil {
+			media.AdminRoutes(v1, d.Media, d.Auth, d.Logger)
+		}
 	}
 
 	registerPricing(v1, d)

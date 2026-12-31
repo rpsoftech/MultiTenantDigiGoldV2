@@ -73,6 +73,7 @@ package (`<module>db`) is private to it.
 | --- | --- | --- |
 | `tenancy` | `tenants`, `tenant_domains` | none |
 | `pageconfig` | `config_versions` | `audit`, `auth` (roles), `tenancy` (tenant name and uuid) |
+| `media` | `media_files` | `audit`, `auth` (roles), `tenancy`, the store of `changelog/archive` |
 | `auth` | `customers`, `staff_users`, `auth_sessions`, `auth_rate_events`, `otp_challenges`, `platform_sessions`, `platform_totp`, `platform_recovery_codes`, `platform_mfa_challenges`, `platform_rate_events`, `impersonation_sessions` | `otpdelivery`, `events` |
 | `audit` | `audit_logs` | none |
 | `platform` | none | `auth`, `audit`, `tenancy`, `pageconfig`, `tenantconfig`, `support` ([platform-admin.md](platform-admin.md)) |

@@ -20,6 +20,21 @@ describe('HeaderSectionComponent', () => {
     });
   }
 
+  it('draws the logo in place of the shop name, which stays as its text', () => {
+    const f = TestBed.createComponent(HeaderSectionComponent);
+    const brand = () => f.nativeElement.querySelector('.brand') as HTMLElement;
+    f.componentRef.setInput('section', header('classic'));
+    f.detectChanges();
+    expect(brand().textContent).toBe('Acme');
+    expect(brand().querySelector('img')).toBeNull();
+    f.componentRef.setInput('section', { ...header('classic'), props: { ...header('classic').props, logoUrl: '/v1/media/x' } });
+    f.detectChanges();
+    const img = brand().querySelector('img')!;
+    expect(img.getAttribute('src')).toBe('/v1/media/x');
+    expect(img.getAttribute('alt')).toBe('Acme');
+    expect(brand().textContent).toBe('');
+  });
+
   it('shows translated links except in minimal', () => {
     const f = TestBed.createComponent(HeaderSectionComponent);
     f.componentRef.setInput('section', header('classic'));

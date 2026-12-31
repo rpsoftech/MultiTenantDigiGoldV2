@@ -35,6 +35,7 @@ type Config struct {
 	Secrets         Secrets
 	Changelog       Changelog
 	Backup          Backup
+	Media           Media
 	Heartbeat       Heartbeat
 	StaffTOTPRoles  string // staff roles that must use an authenticator code, comma separated; "none" turns it off; empty means owner when SECRETS_KEYS is set
 	AuthSecret      string // keys the OTP hash; at least 32 characters. Empty disables the auth routes
@@ -117,7 +118,15 @@ type Backup struct {
 	S3          BackupS3
 }
 
-// BackupS3 names the bucket of BACKUP_STORE=s3 (and of CHANGELOG_ARCHIVE=s3). Endpoint is empty for AWS. Never log it: it holds the secret key.
+// Media turns on the upload of pictures for a shop's pages. Store is "local" (files under Dir), "s3" (a bucket, the S3
+// settings) or empty for off. The files are public pictures, so they are not encrypted. See docs/deployment.md.
+type Media struct {
+	Store string
+	Dir   string
+	S3    BackupS3 // the bucket settings have the same shape and redaction as the backup ones
+}
+
+// BackupS3 names the bucket of BACKUP_STORE=s3 (and of CHANGELOG_ARCHIVE=s3 and MEDIA_STORE=s3). Endpoint is empty for AWS. Never log it: it holds the secret key.
 type BackupS3 struct {
 	Endpoint        string
 	Region          string
@@ -252,6 +261,17 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 				Bucket:          get("BACKUP_S3_BUCKET", ""),
 				AccessKeyID:     get("BACKUP_S3_ACCESS_KEY_ID", ""),
 				SecretAccessKey: get("BACKUP_S3_SECRET_ACCESS_KEY", ""),
+			},
+		},
+		Media: Media{
+			Store: strings.ToLower(get("MEDIA_STORE", "")),
+			Dir:   get("MEDIA_DIR", ""),
+			S3: BackupS3{
+				Endpoint:        get("MEDIA_S3_ENDPOINT", ""),
+				Region:          get("MEDIA_S3_REGION", ""),
+				Bucket:          get("MEDIA_S3_BUCKET", ""),
+				AccessKeyID:     get("MEDIA_S3_ACCESS_KEY_ID", ""),
+				SecretAccessKey: get("MEDIA_S3_SECRET_ACCESS_KEY", ""),
 			},
 		},
 		Heartbeat: Heartbeat{

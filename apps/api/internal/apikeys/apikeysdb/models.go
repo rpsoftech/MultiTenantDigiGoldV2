@@ -997,6 +997,20 @@ type LedgerEntry struct {
 	ReversalKey     *string
 }
 
+type MediaFile struct {
+	ID          int64
+	Uuid        string
+	TenantID    int64
+	ContentType string
+	SizeBytes   int64
+	Width       int32
+	Height      int32
+	Sha256      string
+	StorageKey  string
+	UploadedBy  int64
+	CreatedAt   time.Time
+}
+
 type Notification struct {
 	ID                int64
 	Uuid              string

@@ -192,7 +192,7 @@ deploy/scripts/update.sh production v1.2.0       # production takes a version ta
 2. Stops (code 5) if a tracked file was changed on the server, then fetches with the checkout's own remote (`origin`, or `UPDATE_REMOTE`) and resolves the commit.
 3. Checks that all four images `digigold-{api,web,vendor,rates}` exist for it (tag `sha-<12 chars>`, or the version tag). If one is missing it stops with exit code 4 and nothing on the server changes: CI is still building or has failed, or the registry login is missing.
 4. Switches the checkout to that commit (detached HEAD). Untracked and ignored files such as `.env` are never overwritten: if the commit would do that, git refuses and nothing changes.
-5. Runs that commit's `deploy.sh` (pull, migrate, start, health check, roll back). With `BACKUP_STORE=local` it adds `compose.backup.yml` from the checkout, and with `CHANGELOG_ARCHIVE=local` `compose.changelog.yml`, and checks the [backup folder](#backup-folder) and the [change log archive folder](#change-log-archive-folder) first.
+5. Runs that commit's `deploy.sh` (pull, migrate, start, health check, roll back). With `BACKUP_STORE=local` it adds `compose.backup.yml` from the checkout, with `CHANGELOG_ARCHIVE=local` `compose.changelog.yml` and with `MEDIA_STORE=local` `compose.media.yml`, and checks the [backup folder](#backup-folder), the [change log archive folder](#change-log-archive-folder) and the [pictures folder](#uploaded-pictures) first.
 
 Nothing is built on the server. A change to `update.sh` itself takes effect from the next run. When `deploy.sh` fails, the old containers keep running (or are rolled back) but the checkout stays on the new commit.
 
@@ -213,8 +213,9 @@ Staging could poll with a systemd timer or cron entry that runs `update.sh stagi
 1. **Server.** A plain VPS in India with Docker and the compose plugin, `git`, `flock` (util-linux) and a reverse proxy. Open ports 80, 443 (tcp and udp). Point `PLATFORM_DOMAIN` DNS at the server (and `*.PLATFORM_DOMAIN` only if shops will use subdomains). [Create the deploy user](#deploy-user) before anything else: it owns the checkout, here `/opt/digigold`, and runs every later step. As the deploy user, run `docker login ghcr.io` once with a token that can only read packages (`read:packages`); the password is typed at the prompt, never put on the command line.
 2. **Database and redis.** Create the Postgres database (version in `deploy/postgres-version`) with an owner user, and a redis. Put their URLs in `.env`. Nothing else to create: the first migration creates the application role.
 3. **`.env` in the checkout root.** Copy `.env.example`, fill it, `chmod 600`. Required (compose refuses to start without them): `APP_ENV`, `DATABASE_URL` (owner role), `REDIS_URL`, `AUTH_SECRET` (at least 32 characters, `openssl rand -base64 48`), `RATES_INGEST_TOKEN`, `VENDOR_SECRET_KEY` (`openssl rand -base64 32`), `IMAGE_REGISTRY`, `PLATFORM_DOMAIN`. Required too, because the api refuses to start without it: `OTP_SENDER` (`log` on staging only, it writes one time codes to the log; `provider` with `NOTIFY_WHATSAPP_PROVIDER` and its settings on production). Also set `TLS_ASK_TOKEN`, `SECRETS_KEYS` and `SECRETS_ACTIVE_KEY`. Optional keys (`DATABASE_ROLE`, `TRUSTED_PROXIES`, `KYC_*`, notification and worker settings) are in `.env.example`.
-   For backups and tenant exports also create the [backup folder](#backup-folder), and for the change log archive the
-   [change log archive folder](#change-log-archive-folder).
+   For backups and tenant exports also create the [backup folder](#backup-folder), for the change log archive the
+   [change log archive folder](#change-log-archive-folder), and for picture upload see
+   [uploaded pictures](#uploaded-pictures).
 4. **No payment keys in env.** Razorpay and other provider credentials are per tenant, stored encrypted in the database under `SECRETS_KEYS`, and entered through the admin. Do not add them to `.env`. Losing `SECRETS_KEYS` loses every stored credential: back it up outside the server.
 5. **Reverse proxy.** Configure it as in [Reverse proxy](#reverse-proxy).
 6. **First run.** Bring the checkout to a commit that has `update.sh`, then run it:
@@ -351,6 +352,49 @@ the worker (`docker compose ... stop worker`), copy the files into the new folde
 
 To roll back to an image built before the fixed uid, empty `CHANGELOG_ARCHIVE` for that rollback: entries stay in the
 database and ship after the next release.
+
+## Uploaded pictures
+
+A shop owner can upload a logo and pictures for the shop's pages (PNG, JPEG or WebP). `MEDIA_STORE` says where they are
+kept; only the api uses it. Empty (the default) turns upload off: the editor shows no upload button and links can still
+be typed.
+
+| `MEDIA_STORE` | Pictures are kept in |
+|---|---|
+| empty | nowhere: upload is off |
+| `local` | a folder of the server, mounted into the api |
+| `s3` | a bucket of an S3 compatible store |
+
+For `local`, once, before the deploy that turns upload on:
+
+1. Create the folder, owned by the user of the api image:
+
+   ```sh
+   sudo install -d -o 10001 -g 10001 -m 700 /opt/digigold/media
+   ```
+
+2. Set in `.env`: `MEDIA_STORE=local`, `MEDIA_DIR=/var/lib/digigold/media`, and `MEDIA_HOST_DIR` only when the folder is
+   not `/opt/digigold/media`. `MEDIA_DIR` and `BACKUP_DIR` must be separate folders, neither inside the other.
+   A `docker compose up` or `run` by hand must add `-f compose/compose.media.yml`, or the api writes inside its container
+   and the pictures are lost with it.
+
+For `s3`, set `MEDIA_S3_REGION`, `MEDIA_S3_BUCKET`, `MEDIA_S3_ACCESS_KEY_ID`, `MEDIA_S3_SECRET_ACCESS_KEY` and, for a
+store other than AWS, `MEDIA_S3_ENDPOINT`. As for [backups](backups.md#the-bucket-backup_stores3), in production the
+region must be one in India and the endpoint https, or the api does not start. Use a bucket of its own, with no public
+access: visitors read pictures through the api. The key needs to read and write objects and to see whether one exists.
+
+How it works:
+
+- A picture is read at `/v1/media/<uuid>` on the shop's own domain and nowhere else. The file is stored first and its
+  database row added after, so a failure leaves at most an unused file and never a row without a file.
+- The server writes every picture anew before it stores it, so hidden data such as the location of a photo is not kept.
+  A WebP picture is stored as JPEG, or as PNG when it has transparency.
+- One shop keeps at most 500 pictures and 200 MB, and may make 30 upload requests in 10 minutes (counted by each api
+  process).
+- There is no delete yet. A picture that no page uses stays.
+- The pictures are **not** in the database backups or the tenant exports, which hold only their list. Back up the folder
+  with the server's own tools, or turn on versioning of the bucket. A lost file comes back when the same picture is
+  uploaded again.
 
 ## Rollback
 

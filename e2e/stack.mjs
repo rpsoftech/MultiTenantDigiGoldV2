@@ -22,6 +22,9 @@ function writeEnv() {
     SIP_PROVIDER: 'fake',
     // Verifies every PAN. Without a provider the server has no KYC routes.
     KYC_PROVIDER: 'fake',
+    // Uploaded pictures stay in the api container: the stack is thrown away with them.
+    MEDIA_STORE: 'local',
+    MEDIA_DIR: '/tmp/media',
     PLATFORM_DOMAIN: 'localhost',
     TRUSTED_PROXIES: '10.0.0.0/8,172.16.0.0/12,192.168.0.0/16',
     // Not started here, but the compose files refuse to load without them.

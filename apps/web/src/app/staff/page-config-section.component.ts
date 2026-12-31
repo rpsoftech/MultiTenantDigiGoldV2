@@ -3,11 +3,13 @@ import { LinkConfig, METALS, PAYOUT_TYPES, SectionConfig, VARIANTS } from '@digi
 import { TranslatePipe, TranslationService } from '../i18n/translate.pipe';
 import { problemsAt } from './page-config-draft';
 import { Field, fieldsOf } from './page-config-fields';
+import { PageConfigMediaApi } from './page-config-media-api';
+import { PageConfigUploadComponent } from './page-config-upload.component';
 
 /** The form of one section: its design style and every property the schema gives it. */
 @Component({
   selector: 'app-page-config-section',
-  imports: [TranslatePipe],
+  imports: [TranslatePipe, PageConfigUploadComponent],
   template: `
     <label [for]="prefix() + '-variant'">{{ 'pageconfig.field.variant' | t }}</label>
     <select [id]="prefix() + '-variant'" class="variant" (change)="setVariant($any($event.target).value)">
@@ -116,6 +118,10 @@ import { Field, fieldsOf } from './page-config-fields';
               <p class="err">{{ 'pageconfig.fieldProblem' | t }} <span data-value>{{ p }}</span></p>
             }
           </div>
+          @if (f.kind === 'media' && media.enabled()) {
+            <app-page-config-upload [inputId]="prefix() + '-' + f.name + '-file'" [label]="'pageconfig.upload.' + f.name"
+              (uploaded)="set(f.name, $event)" />
+          }
         }
       }
     }
@@ -146,6 +152,7 @@ export class PageConfigSectionComponent {
   readonly fields = computed(() => fieldsOf(this.section().type));
   readonly variants = computed(() => VARIANTS[this.section().type]);
   private readonly words = inject(TranslationService);
+  readonly media = inject(PageConfigMediaApi);
 
   private props(): Record<string, unknown> {
     return this.section().props as unknown as Record<string, unknown>;

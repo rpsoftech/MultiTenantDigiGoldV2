@@ -47,6 +47,8 @@ var ExportTables = []ExportTable{
 	{Name: "statement_lines"},
 	{Name: "audit_logs"},
 	{Name: "tenant_exports"},
+	// The list of uploaded pictures. The picture files themselves are in the media store, not in the export.
+	{Name: "media_files"},
 }
 
 // ExportExcluded names the tenant tables that are never exported, each with the reason. They hold credentials,
