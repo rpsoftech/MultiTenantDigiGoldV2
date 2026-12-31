@@ -10,9 +10,12 @@ import (
 )
 
 var (
-	sixDigits  = regexp.MustCompile(`\b\d{6}\b`)
-	uuidText   = regexp.MustCompile(`[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}`)
-	secretName = regexp.MustCompile(`(?i)"[^"]*(otp|code|password|passwd|token|secret|aadhaar|aadhar|pan|api_?key)[^"]*"\s*:`)
+	sixDigits = regexp.MustCompile(`\b\d{6}\b`)
+	uuidText  = regexp.MustCompile(`[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}`)
+	// An amount in paise or a weight in mg is often six digits long. Only an integer under exactly these names is
+	// left out of the search for codes.
+	moneyOrWeight = regexp.MustCompile(`"(amount_paise|quantity_mg)"\s*:\s*\d+`)
+	secretName    = regexp.MustCompile(`(?i)"[^"]*(otp|code|password|passwd|token|secret|aadhaar|aadhar|pan|api_?key)[^"]*"\s*:`)
 )
 
 // Leaks reports what in one payload looks like a secret: a known secret value, a six digit number (a one time
@@ -28,7 +31,7 @@ func Leaks(payload string, secrets ...string) []string {
 			break
 		}
 	}
-	if m := sixDigits.FindString(payload); m != "" {
+	if m := sixDigits.FindString(moneyOrWeight.ReplaceAllString(payload, "<number>")); m != "" {
 		out = append(out, "contains a six digit number")
 	}
 	if m := secretName.FindString(payload); m != "" {

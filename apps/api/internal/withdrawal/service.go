@@ -639,6 +639,7 @@ func (s *Service) Complete(ctx context.Context, p auth.Principal, requestUUID st
 		out     Withdrawal
 		result  error
 		ref     events.Ref
+		done    events.Ref // withdrawal.completed
 		notices []events.Ref
 	)
 	err := s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
@@ -686,7 +687,11 @@ func (s *Service) Complete(ctx context.Context, p auth.Principal, requestUUID st
 		out.Status, out.CompletedAt, out.TransactionUUID = StatusCompleted, &now, posted.TransactionUUID
 		out.BalanceMg, out.Note = &posted.BalanceMg, note
 		// The receipt is an event in this transaction: it exists exactly when the withdrawal does.
-		ref, err = s.Notify.Enqueue(ctx, tx, tenantID, s.receiptRequest(out))
+		if ref, err = s.Notify.Enqueue(ctx, tx, tenantID, s.receiptRequest(out)); err != nil {
+			return err
+		}
+		done, err = events.Save(ctx, tx, tenantID, EventCompleted, CompletedPayload{TransactionUUID: posted.TransactionUUID,
+			WithdrawalUUID: w.UUID, CustomerUUID: w.CustomerUUID, Metal: w.Metal, QuantityMg: w.QuantityMg, CompletedAt: now})
 		return err
 	})
 	if err != nil {
@@ -697,7 +702,7 @@ func (s *Service) Complete(ctx context.Context, p auth.Principal, requestUUID st
 		return Withdrawal{}, result
 	}
 	if !out.Replayed {
-		s.Notify.Publish(ctx, ref)
+		s.Notify.Publish(ctx, ref, done)
 	}
 	return out, nil
 }

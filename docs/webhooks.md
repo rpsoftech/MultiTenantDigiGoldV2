@@ -11,6 +11,13 @@ Webhooks tell a tenant's own systems that something happened, without the tenant
 | `event.failed` | An event of **this tenant** of a tenant visible kind (payment, SIP, KYC, notification) used up its retries or failed for good. | yes |
 | `fraud.flag.raised` | A fraud check raised a flag for the tenant to review ([fraud.md](fraud.md)). `data` has the flag uuid, rule, `reason` (the reason code), rule version, severity, customer uuid, `subject_uuid` (the withdrawal request) when the flag is about one, `hold` and `raised_at`. No contact detail, KYC value or amount. | yes |
 | `fraud.flag.resolved` | The owner dismissed or confirmed a flag. | yes |
+| `purchase.completed` | A captured online payment was credited to the customer's wallet. | yes |
+| `purchase.refunded` | The gateway took the refund of a captured online payment that was not credited (late, wrong amount, duplicate). | yes |
+| `counter_credit.completed` | A counter credit was confirmed with the customer's code. | yes |
+| `sip.executed` | A SIP debit was collected and credited. | yes |
+| `sip.failed` | A due SIP debit did not happen and will not be tried again. | yes |
+| `withdrawal.completed` | Metal left the customer's wallet at the counter. | yes |
+| `kyc.verified` | The customer passed KYC. | yes |
 | `webhook.test` | The owner asks for a sample (`POST /v1/admin/webhooks/:uuid/test`). | no (always sent to the endpoint asked) |
 
 Rules that hold for every type:
@@ -24,7 +31,42 @@ Rules that hold for every type:
 - The payload is a safe summary. Never the payload of the original event, an error text, a secret or personal data.
 
 New types are added here and in `Catalogue` (`webhooks/service.go`) together; a type is only subscribable once a producer
-sends it.
+sends it. An endpoint with no types selected takes every type, so it starts to receive a type as soon as the type is added.
+
+## Sales, SIPs, withdrawals and KYC
+
+Each of these events is saved in the same transaction as the change it describes and sent after the commit: a change that
+rolls back sends nothing, and a repeated call (gateway webhook, confirmation, retry of a request) makes no second event.
+
+| Type | `data` |
+| --- | --- |
+| `purchase.completed` | `transaction_uuid`, `purchase_uuid`, `customer_uuid`, `metal`, `quantity_mg`, `amount_paise`, `completed_at` |
+| `purchase.refunded` | `purchase_uuid`, `payment_uuid`, `customer_uuid`, `metal`, `amount_paise`, `refunded_at` |
+| `counter_credit.completed` | `transaction_uuid`, `credit_uuid`, `customer_uuid`, `metal`, `quantity_mg`, `amount_paise`, `completed_at` |
+| `sip.executed` | `transaction_uuid`, `sip_uuid`, `customer_uuid`, `metal`, `quantity_mg`, `amount_paise`, `executed_at` |
+| `sip.failed` | `sip_uuid`, `customer_uuid`, `metal`, `amount_paise`, `outcome`, `scheduled_for`, `failed_at` |
+| `withdrawal.completed` | `transaction_uuid`, `withdrawal_uuid`, `customer_uuid`, `metal`, `quantity_mg`, `completed_at` |
+| `kyc.verified` | `customer_uuid`, `tier`, `verified_at` |
+
+`metal` is `gold` or `silver`, weights are whole milligrams, amounts are whole paise and times are UTC. Nothing names the
+customer: no phone, name, e-mail, PAN (not even masked), code, provider reference or reason text.
+
+- **`counter_credit.completed`**: `amount_paise` is the value of the metal at the shop price, before any counter
+  discount, as in the API. It is not the cash taken.
+- **`withdrawal.completed`** is a weight. It has no rate and no money value.
+- **`purchase.refunded`** is sent when the refund is recorded as made (the gateway accepted it, or reported it
+  processed), not when it is asked for. It has no `quantity_mg`: that money never became metal. A gateway can report a
+  refund as failed after accepting it. No event is sent then; the payment goes back to `refund_failed`
+  ([purchases.md](purchases.md)) and staff can retry it. When the new refund is made, `purchase.refunded` is sent again
+  with a new event id and the same `payment_uuid`. A receiver that books refunds keys them on `payment_uuid` and should
+  compare with the gateway before treating an earlier one as final.
+- **`sip.failed`** is sent once per run, when the run is given up, not for each try. `outcome` is `failed` (the debit was
+  refused, or it was collected, could not be credited and was returned), `skipped_market` (no usable rate or the market
+  stayed closed for too long) or `skipped_late` (the run was found too long after its time). A market holiday and a paused
+  or cancelled SIP send nothing. A debit that is pending, or collected and still waiting to be returned, sends nothing
+  until it is decided. After a long outage one event arrives for each missed run.
+- An owner's reversal of a ledger entry (`POST /v1/admin/transactions/:uuid/reverse`) sends no event: a receiver that
+  booked a credit does not hear that it was reversed.
 
 ## What a delivery looks like
 

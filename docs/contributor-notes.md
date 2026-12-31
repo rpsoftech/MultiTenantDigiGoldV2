@@ -33,6 +33,7 @@ A red run in one of these usually means a list needs a new entry, not that the t
 | code that writes to the ledger | `TestEveryLedgerWriterIsClassified` (same file) | the writer classified |
 | a table | `archtest`, the export and the change log tests | an owner, and a decision on export and on change logging |
 | an endpoint | `npm run check` in `api/` | the OpenAPI file, the collection and the embedded copy in step |
+| an event payload | the secret scan at the end of every flow test (`eventstest.Leaks`) | no field named like a secret, and no six digit number (it reads as a one time code) except under `amount_paise` and `quantity_mg` |
 | a screen | `checkScreen` in the browser tests | no accessibility failure and no sideways scroll at phone width |
 
 ## Several pull requests at once

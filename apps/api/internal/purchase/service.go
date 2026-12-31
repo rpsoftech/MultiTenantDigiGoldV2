@@ -638,6 +638,16 @@ func (s *Service) settle(ctx context.Context, provider string, pay gateway.Payme
 				return err
 			}
 			refs = append(refs, ref)
+			cust, err := qs.GetCustomerUUID(ctx, pur.CustomerID)
+			if err != nil {
+				return err
+			}
+			if ref, err = events.Save(ctx, tx, tenantID, EventCompleted, CompletedPayload{TransactionUUID: posted.TransactionUUID,
+				PurchaseUUID: pur.Uuid, CustomerUUID: cust, Metal: string(pur.Metal), QuantityMg: pur.QuantityMg,
+				AmountPaise: pur.AmountPaise, CompletedAt: now}); err != nil {
+				return err
+			}
+			refs = append(refs, ref)
 			outcome = OutcomeCredited
 			return audit.Append(ctx, tx, tenantID, now, audit.Entry{
 				ActorType: "system", Action: "purchase_credited", Entity: "purchase", EntityID: pur.ID, IP: ip,

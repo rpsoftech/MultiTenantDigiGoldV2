@@ -13735,7 +13735,7 @@
                 "webhooks"
               ]
             },
-            "description": "Register a webhook endpoint (owner)\n\nThe address must be https, a public host, without credentials, a query string or a fragment: the signature proves the\nsender, so no secret needs to travel in the address. At most 20 endpoints per tenant. The signing secret is returned\n**once**, in `secret`, and stored sealed with the platform master key. `event_types` empty means every subscribable\ntype. The answer is not cacheable. See docs/webhooks.md for the delivery format and how to verify a signature.\n\nA platform user acting as the shop (impersonation) is refused with 403."
+            "description": "Register a webhook endpoint (owner)\n\nThe address must be https, a public host, without credentials, a query string or a fragment: the signature proves the\nsender, so no secret needs to travel in the address. At most 20 endpoints per tenant. The signing secret is returned\n**once**, in `secret`, and stored sealed with the platform master key. `event_types` empty means every subscribable\ntype, types added later included. The answer is not cacheable. See docs/webhooks.md for the delivery format, the\n`data` of each type and how to verify a signature.\n\nA platform user acting as the shop (impersonation) is refused with 403."
           },
           "response": [
             {
@@ -13759,7 +13759,7 @@
                     "webhooks"
                   ]
                 },
-                "description": "Register a webhook endpoint (owner)\n\nThe address must be https, a public host, without credentials, a query string or a fragment: the signature proves the\nsender, so no secret needs to travel in the address. At most 20 endpoints per tenant. The signing secret is returned\n**once**, in `secret`, and stored sealed with the platform master key. `event_types` empty means every subscribable\ntype. The answer is not cacheable. See docs/webhooks.md for the delivery format and how to verify a signature.\n\nA platform user acting as the shop (impersonation) is refused with 403."
+                "description": "Register a webhook endpoint (owner)\n\nThe address must be https, a public host, without credentials, a query string or a fragment: the signature proves the\nsender, so no secret needs to travel in the address. At most 20 endpoints per tenant. The signing secret is returned\n**once**, in `secret`, and stored sealed with the platform master key. `event_types` empty means every subscribable\ntype, types added later included. The answer is not cacheable. See docs/webhooks.md for the delivery format, the\n`data` of each type and how to verify a signature.\n\nA platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Created",
               "code": 201,
@@ -13793,7 +13793,7 @@
                     "webhooks"
                   ]
                 },
-                "description": "Register a webhook endpoint (owner)\n\nThe address must be https, a public host, without credentials, a query string or a fragment: the signature proves the\nsender, so no secret needs to travel in the address. At most 20 endpoints per tenant. The signing secret is returned\n**once**, in `secret`, and stored sealed with the platform master key. `event_types` empty means every subscribable\ntype. The answer is not cacheable. See docs/webhooks.md for the delivery format and how to verify a signature.\n\nA platform user acting as the shop (impersonation) is refused with 403."
+                "description": "Register a webhook endpoint (owner)\n\nThe address must be https, a public host, without credentials, a query string or a fragment: the signature proves the\nsender, so no secret needs to travel in the address. At most 20 endpoints per tenant. The signing secret is returned\n**once**, in `secret`, and stored sealed with the platform master key. `event_types` empty means every subscribable\ntype, types added later included. The answer is not cacheable. See docs/webhooks.md for the delivery format, the\n`data` of each type and how to verify a signature.\n\nA platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Bad Request",
               "code": 400,
@@ -13827,7 +13827,7 @@
                     "webhooks"
                   ]
                 },
-                "description": "Register a webhook endpoint (owner)\n\nThe address must be https, a public host, without credentials, a query string or a fragment: the signature proves the\nsender, so no secret needs to travel in the address. At most 20 endpoints per tenant. The signing secret is returned\n**once**, in `secret`, and stored sealed with the platform master key. `event_types` empty means every subscribable\ntype. The answer is not cacheable. See docs/webhooks.md for the delivery format and how to verify a signature.\n\nA platform user acting as the shop (impersonation) is refused with 403."
+                "description": "Register a webhook endpoint (owner)\n\nThe address must be https, a public host, without credentials, a query string or a fragment: the signature proves the\nsender, so no secret needs to travel in the address. At most 20 endpoints per tenant. The signing secret is returned\n**once**, in `secret`, and stored sealed with the platform master key. `event_types` empty means every subscribable\ntype, types added later included. The answer is not cacheable. See docs/webhooks.md for the delivery format, the\n`data` of each type and how to verify a signature.\n\nA platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -13856,7 +13856,7 @@
                     "webhooks"
                   ]
                 },
-                "description": "Register a webhook endpoint (owner)\n\nThe address must be https, a public host, without credentials, a query string or a fragment: the signature proves the\nsender, so no secret needs to travel in the address. At most 20 endpoints per tenant. The signing secret is returned\n**once**, in `secret`, and stored sealed with the platform master key. `event_types` empty means every subscribable\ntype. The answer is not cacheable. See docs/webhooks.md for the delivery format and how to verify a signature.\n\nA platform user acting as the shop (impersonation) is refused with 403."
+                "description": "Register a webhook endpoint (owner)\n\nThe address must be https, a public host, without credentials, a query string or a fragment: the signature proves the\nsender, so no secret needs to travel in the address. At most 20 endpoints per tenant. The signing secret is returned\n**once**, in `secret`, and stored sealed with the platform master key. `event_types` empty means every subscribable\ntype, types added later included. The answer is not cacheable. See docs/webhooks.md for the delivery format, the\n`data` of each type and how to verify a signature.\n\nA platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Forbidden",
               "code": 403,
@@ -13885,7 +13885,7 @@
                     "webhooks"
                   ]
                 },
-                "description": "Register a webhook endpoint (owner)\n\nThe address must be https, a public host, without credentials, a query string or a fragment: the signature proves the\nsender, so no secret needs to travel in the address. At most 20 endpoints per tenant. The signing secret is returned\n**once**, in `secret`, and stored sealed with the platform master key. `event_types` empty means every subscribable\ntype. The answer is not cacheable. See docs/webhooks.md for the delivery format and how to verify a signature.\n\nA platform user acting as the shop (impersonation) is refused with 403."
+                "description": "Register a webhook endpoint (owner)\n\nThe address must be https, a public host, without credentials, a query string or a fragment: the signature proves the\nsender, so no secret needs to travel in the address. At most 20 endpoints per tenant. The signing secret is returned\n**once**, in `secret`, and stored sealed with the platform master key. `event_types` empty means every subscribable\ntype, types added later included. The answer is not cacheable. See docs/webhooks.md for the delivery format, the\n`data` of each type and how to verify a signature.\n\nA platform user acting as the shop (impersonation) is refused with 403."
               },
               "status": "Service Unavailable",
               "code": 503,

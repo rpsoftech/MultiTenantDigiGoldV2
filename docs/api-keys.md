@@ -33,6 +33,10 @@ A key is `dgk_<prefix>_<secret>`: an 8 character public prefix (`[a-z0-9]`) and 
 | `webhooks:read` | read webhook endpoints and the delivery log |
 | `webhooks:write` | re-send a delivery |
 
+There is no scope that reads transactions, purchases, SIPs, withdrawals or customers in phase 1. A shop's own system
+learns of sales, SIP debits, withdrawals and KYC from [webhooks](webhooks.md). A read scope is a new decision with its
+own issue: it opens customer money records to a key that can sit on a shop's server for years.
+
 ## Routes
 
 | Route | Who | What |

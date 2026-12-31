@@ -72,27 +72,33 @@ func (s *Service) fanOutFraud(eventType string) func(context.Context, events.Eve
 		if err != nil {
 			return events.Permanent(fmt.Errorf("webhooks: %s payload is not readable", eventType))
 		}
-		var refs []events.Ref
-		err = s.Pool.WithTenantTx(db.WithTenantID(ctx, ev.TenantID), func(ctx context.Context, tx pgx.Tx) error {
-			eps, err := webhooksdb.New(tx).ListActiveEndpointsForType(ctx, webhooksdb.ListActiveEndpointsForTypeParams{TenantID: ev.TenantID, EventType: eventType})
+		return s.queue(ctx, ev, eventType, data)
+	}
+}
+
+// queue makes a delivery of one event for every endpoint of its tenant that takes the type. The delivery is unique per
+// endpoint and event, so a second run queues nothing. No endpoint means nothing to do.
+func (s *Service) queue(ctx context.Context, ev events.Event, eventType string, data []byte) error {
+	var refs []events.Ref
+	err := s.Pool.WithTenantTx(db.WithTenantID(ctx, ev.TenantID), func(ctx context.Context, tx pgx.Tx) error {
+		eps, err := webhooksdb.New(tx).ListActiveEndpointsForType(ctx, webhooksdb.ListActiveEndpointsForTypeParams{TenantID: ev.TenantID, EventType: eventType})
+		if err != nil {
+			return err
+		}
+		for _, id := range eps {
+			_, ref, err := s.enqueue(ctx, tx, ev.TenantID, id, ev.UUID, eventType, data)
 			if err != nil {
 				return err
 			}
-			for _, id := range eps {
-				_, ref, err := s.enqueue(ctx, tx, ev.TenantID, id, ev.UUID, eventType, data)
-				if err != nil {
-					return err
-				}
-				if ref != nil {
-					refs = append(refs, *ref)
-				}
+			if ref != nil {
+				refs = append(refs, *ref)
 			}
-			return nil
-		})
-		if err != nil {
-			return fmt.Errorf("webhooks: queue deliveries: %w", err)
 		}
-		s.publish(ctx, refs...)
 		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("webhooks: queue deliveries: %w", err)
 	}
+	s.publish(ctx, refs...)
+	return nil
 }

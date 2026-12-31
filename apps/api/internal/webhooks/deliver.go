@@ -52,6 +52,9 @@ func (s *Service) Register(c *events.Consumer) {
 	fraudPolicy := events.Policy{MaxAttempts: 5, Backoff: events.ExpBackoff(2*time.Second, time.Minute)}
 	c.Handle(EventFraudRaised, events.Handler{Run: s.fanOutFraud(EventFraudRaised), Policy: fraudPolicy})
 	c.Handle(EventFraudResolved, events.Handler{Run: s.fanOutFraud(EventFraudResolved), Policy: fraudPolicy})
+	for eventType, contract := range businessContracts {
+		c.Handle(eventType, events.Handler{Run: s.fanOutBusiness(eventType, contract), Policy: fraudPolicy})
+	}
 	pol := s.SendPolicy
 	if pol.MaxAttempts <= 0 && pol.Backoff == nil {
 		pol = defaultSendPolicy()

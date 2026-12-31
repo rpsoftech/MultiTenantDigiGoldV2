@@ -146,6 +146,13 @@ object that holds ids and display values, never secrets. Treat both as an API: o
 | `event.failed` | 1 | see the section on locking |
 | `fraud.flag.raised` | 1 | `{"flag_uuid", "rule", "reason", "rule_version", "severity", "customer_uuid", "subject_uuid", "hold", "raised_at"}` (see [fraud.md](fraud.md)) |
 | `fraud.flag.resolved` | 1 | `{"flag_uuid", "rule", "reason", "resolution", "hold", "subject_uuid", "resolved_at"}` |
+| `purchase.completed` | 1 | `{"transaction_uuid", "purchase_uuid", "customer_uuid", "metal", "quantity_mg", "amount_paise", "completed_at"}` |
+| `purchase.refunded` | 1 | `{"purchase_uuid", "payment_uuid", "customer_uuid", "metal", "amount_paise", "refunded_at"}` |
+| `counter_credit.completed` | 1 | `{"transaction_uuid", "credit_uuid", "customer_uuid", "metal", "quantity_mg", "amount_paise", "completed_at"}` |
+| `sip.executed` | 1 | `{"transaction_uuid", "sip_uuid", "customer_uuid", "metal", "quantity_mg", "amount_paise", "executed_at"}` |
+| `sip.failed` | 1 | `{"sip_uuid", "customer_uuid", "metal", "amount_paise", "outcome", "scheduled_for", "failed_at"}` |
+| `withdrawal.completed` | 1 | `{"transaction_uuid", "withdrawal_uuid", "customer_uuid", "metal", "quantity_mg", "completed_at"}` |
+| `kyc.verified` | 1 | `{"customer_uuid", "tier", "verified_at"}` |
 | `webhook.send` | 1 | `{"delivery_id": "<uuid>"}` (internal, see [webhooks.md](webhooks.md)) |
 | `notification.send` (other kinds) | 1 | `{"kind": "<kind>", "customer_uuid": "<uuid>", "params": {"<name>": "<display value>"}}` |
 
@@ -177,6 +184,7 @@ use public UUIDs.
 | `otp.counter_credit` | `{"challenge_id": "<uuid>"}` | counter credit created | same |
 | `otp.withdrawal` | `{"challenge_id": "<uuid>"}` | withdrawal request created | same |
 | `otp.counter_customer` | `{"challenge_id": "<uuid>"}` | staff are adding a walk-in customer | same |
+| `purchase.completed`, `purchase.refunded`, `counter_credit.completed`, `sip.executed`, `sip.failed`, `withdrawal.completed`, `kyc.verified` | see the table of versions above and [webhooks.md](webhooks.md) | the module that makes the change, in the same transaction | queues a delivery for every webhook endpoint of the shop that takes the type; nothing when there is none (worker only) |
 | `purchase.refund_requested` | `{"payment_uuid": "<uuid>", "reason": "<why>"}` | a captured online payment that cannot be credited (late, wrong amount, duplicate) | calls the shop's gateway to refund it in full, outside any transaction, then marks the payment refunded and queues the customer's notice (worker only) |
 | `vendor.order_failed` | `{"order_uuid": "<uuid>", "staff_uuid": "<uuid>"}` | the vendor refused an order; one event for each active owner of the shop | emails that owner (see [vendor-auto-purchase.md](vendor-auto-purchase.md)); nothing when the account is no longer an active owner (worker only) |
 | `notification.send` | `{"kind": "receipt.withdrawal", "reference": "<transaction uuid>"}` or `{"kind": "sip.failed", "customer_uuid": "<uuid>", "params": {...}}` | counter credit confirmed, withdrawal completed, SIP reminders, instalments, failures and cancels, and later purchases | writes one `notifications` row per channel and sends it through the providers (see `docs/notifications.md`) |
@@ -200,7 +208,8 @@ use public UUIDs.
 
 ### SIP messages
 
-The SIP scheduler (`apps/api/internal/sip`) raises no event types of its own. In the transaction that plans a debit,
+The SIP scheduler (`apps/api/internal/sip`) raises `sip.executed` and `sip.failed` for the shop's own systems (see
+[webhooks.md](webhooks.md)). Messages to the customer are separate: in the transaction that plans a debit,
 closes a run or cancels a SIP it calls `notifydelivery.Notifier.Enqueue`, which saves one `notification.send` event
 (kinds `sip.reminder`, `sip.executed`, `sip.failed`, `sip.cancelled`), and it publishes after the commit. The event
 holds the transaction uuid, or the customer uuid and display values; no phone number. `docs/sip.md` describes the
