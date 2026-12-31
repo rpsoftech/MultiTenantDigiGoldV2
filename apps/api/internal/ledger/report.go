@@ -109,7 +109,7 @@ func (r Reader) Metrics(ctx context.Context, now time.Time) (Metrics, error) {
 }
 
 // Export writes the movements of the IST days from..to (both included) as CSV and records who took them. from and
-// to are dates at midnight IST.
+// to are dates at midnight IST. The accountant's file has the phone numbers masked.
 func (r Reader) Export(ctx context.Context, w io.Writer, p auth.Principal, from, to time.Time, ip string, now time.Time) error {
 	tenantID, ok := db.TenantID(ctx)
 	if !ok {
@@ -146,7 +146,7 @@ func (r Reader) Export(ctx context.Context, w io.Writer, p auth.Principal, from,
 			}
 			_ = out.Write([]string{t.CreatedAt.In(ist).Format(time.RFC3339), t.Uuid, t.Type, strconv.FormatBool(t.Reversed),
 				t.PaymentMode, t.Metal, num(t.QuantityMg), amount, num(t.DiscountPaise), rate,
-				c.UUID, cell(c.Name), cell(c.Phone), cell(t.Note)})
+				c.UUID, cell(c.Name), cell(auth.PhoneFor(p, c.Phone)), cell(t.Note)})
 		}
 		out.Flush()
 		if err := out.Error(); err != nil {

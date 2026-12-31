@@ -3,6 +3,7 @@ import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { TranslatePipe } from '../i18n/translate.pipe';
 import { sipMenuSignal } from '../tenant/sip-availability';
 import { StaffApi } from './staff-api';
+import { StaffAuthService } from './staff-auth.service';
 
 /** Links between the owner's screens, and signing out. */
 @Component({
@@ -29,6 +30,7 @@ export class StaffNavComponent {
     { path: '/admin/dashboard', key: 'menu.dashboard' },
     { path: '/admin/counter', key: 'menu.counter' },
     { path: '/admin/withdrawals', key: 'menu.withdrawals' },
+    { path: '/admin/customers', key: 'menu.customers' },
     { path: '/admin/sips', key: 'menu.sips' },
     { path: '/admin/transactions', key: 'menu.transactions' },
     { path: '/admin/refunds', key: 'menu.refunds' },
@@ -47,7 +49,12 @@ export class StaffNavComponent {
     { path: '/admin/exports', key: 'menu.exports' },
     { path: '/admin/password', key: 'menu.password' },
   ];
-  readonly links = computed(() => this.all.filter((l) => l.path !== '/admin/sips' || this.sip()));
+  private readonly role = inject(StaffAuthService).role;
+  readonly links = computed(() => {
+    // The customer list is for the owner and the accountant; counter staff find a customer at the counter.
+    const reads = this.role() !== 'counter_staff';
+    return this.all.filter((l) => (l.path !== '/admin/sips' || this.sip()) && (l.path !== '/admin/customers' || reads));
+  });
   private readonly api = inject(StaffApi);
   private readonly router = inject(Router);
 

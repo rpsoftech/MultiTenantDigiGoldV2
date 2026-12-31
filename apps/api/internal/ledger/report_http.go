@@ -23,6 +23,7 @@ func AdminRoutes(r fiber.Router, rd Reader, a *auth.Service, log *slog.Logger) {
 		now = time.Now
 	}
 	signedIn, reader := a.RequireAuth(), a.RequireRole(auth.RoleOwner, auth.RoleAccountant)
+	shopListRoutes(r, rd, log, signedIn, reader)
 	r.Get("/admin/metrics", signedIn, reader, func(c fiber.Ctx) error {
 		m, err := rd.Metrics(c.Context(), now())
 		if err != nil {

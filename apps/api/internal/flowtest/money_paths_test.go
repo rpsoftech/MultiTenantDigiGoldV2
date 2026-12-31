@@ -233,6 +233,8 @@ var moneyRoutes = []moneyRoute{
 // readOnlyWrites are state changing routes that never write the ledger. Each says why that is safe.
 var readOnlyWrites = map[string]string{
 	"POST /v1/admin/customers/search":                                         "a lookup: writes only its audit row and rate limit event, no balances; owner and counter staff, covered by customersearch_test.go",
+	"POST /v1/admin/customers/list":                                           "a read sent as a POST so that a name or number stays out of URLs; writes only the audit row and rate limit event of a phone filter; owner and accountant, covered by customerlist_test.go",
+	"POST /v1/admin/customers/:uuid/phone":                                    "shows a full phone number and writes its audit row, no balances; owner only, refused while impersonating, covered by customerlist_test.go",
 	"POST /v1/counter/customers":                                              "sends a code to add a walk-in customer: no account, balance or money is written; covered by walkin_test.go",
 	"POST /v1/counter/customers/:uuid/confirm":                                "creates the customer account, once per phone number; no balance or money is written; covered by walkin_test.go",
 	"POST /platform/v1/auth/login":                                            "second step only, covered by platform_test.go",

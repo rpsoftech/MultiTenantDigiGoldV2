@@ -107,7 +107,7 @@ export const EN_SHOP: Record<string, string> = {
   'txn.to': 'Last day',
   'txn.download': 'Download CSV',
   'txn.reverse.title': 'Reverse a wrong credit',
-  'txn.reverse.intro': 'Take back metal credited by mistake. Copy the transaction ID from the CSV file.',
+  'txn.reverse.intro': 'Take back metal credited by mistake. Copy the transaction ID from the list below or from the CSV file.',
   'txn.reverse.id': 'Transaction ID',
   'txn.reverse.reason': 'Reason',
   'txn.reverse.button': 'Reverse',

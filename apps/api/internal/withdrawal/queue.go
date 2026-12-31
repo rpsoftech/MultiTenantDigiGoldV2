@@ -7,6 +7,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/withdrawal/withdrawaldb"
 )
 
@@ -31,7 +32,8 @@ type Queued struct {
 }
 
 // Queue lists the open, unexpired requests of the tenant, oldest first. more reports whether some were left out.
-func (s *Service) Queue(ctx context.Context) (out []Queued, more bool, err error) {
+// p decides how phone numbers read.
+func (s *Service) Queue(ctx context.Context, p auth.Principal) (out []Queued, more bool, err error) {
 	out = []Queued{}
 	err = s.DB.WithTenantTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		rows, err := withdrawaldb.New(tx).WithdrawalQueue(ctx, withdrawaldb.WithdrawalQueueParams{Now: s.now(), MaxRows: MaxQueue + 1})
@@ -43,7 +45,7 @@ func (s *Service) Queue(ctx context.Context) (out []Queued, more bool, err error
 		}
 		for _, r := range rows {
 			q := Queued{UUID: r.Uuid, Status: r.Status, Metal: r.Metal, QuantityMg: r.QuantityMg, PayoutType: r.PayoutType,
-				CustomerUUID: r.CustomerUuid, CustomerName: r.CustomerName, CustomerPhone: r.CustomerPhone,
+				CustomerUUID: r.CustomerUuid, CustomerName: r.CustomerName, CustomerPhone: auth.PhoneFor(p, r.CustomerPhone),
 				CreatedAt: r.CreatedAt, ExpiresAt: r.OtpExpiresAt, AcceptedAt: r.AcceptedAt}
 			out = append(out, q)
 		}
@@ -70,7 +72,8 @@ func (s *Service) Queue(ctx context.Context) (out []Queued, more bool, err error
 }
 
 func (h handlers) queue(c fiber.Ctx) error {
-	list, more, err := h.svc.Queue(c.Context())
+	p, _ := auth.PrincipalFrom(c.Context())
+	list, more, err := h.svc.Queue(c.Context(), p)
 	if err != nil {
 		return h.fail(c, err)
 	}

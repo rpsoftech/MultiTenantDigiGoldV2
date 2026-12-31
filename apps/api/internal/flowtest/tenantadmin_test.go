@@ -156,6 +156,11 @@ func TestMetricsAndExportCountISTPeriods(t *testing.T) {
 	if rows[0]["customer_uuid"] != cust.UUID || rows[0]["customer_phone"] != "9876520002" || rows[0]["customer_name"] != `'=HYPERLINK("x")` {
 		t.Errorf("customer columns %v", rows[0])
 	}
+	// The accountant takes the same file with the numbers masked.
+	books := csvExport(t, e, e.Staff(t, e.A, "books@a.test", auth.RoleAccountant), "2026-05-11", "2026-05-11")
+	if len(books) != 1 || books[0]["customer_uuid"] != cust.UUID || books[0]["customer_phone"] != "******0002" {
+		t.Errorf("accountant's export %v", books)
+	}
 	if got := e.Count(t, `SELECT count(*) FROM audit_logs WHERE action = 'transactions_exported' AND tenant_id = $1 AND detail->>'rows' = '2'`, e.A.ID); got != 1 {
 		t.Errorf("export audit rows %d", got)
 	}
@@ -226,6 +231,10 @@ func TestSIPMonitorAndDaySummary(t *testing.T) {
 	if len(items) != 7 || items[0]["uuid"] != done || items[0]["last_outcome"] != "skipped_holiday" || items[0]["customer_phone"] != "9876520003" || all.Str("next_before") != "" {
 		t.Fatalf("monitor %v", all.Body)
 	}
+	books := e.Call(t, e.Staff(t, e.A, "books@a.test", auth.RoleAccountant), "GET", "/v1/admin/sips", "", nil)
+	if got := list(t, books, "items"); len(got) != 7 || got[0]["uuid"] != done || got[0]["customer_phone"] != "******0003" {
+		t.Errorf("accountant's monitor %v", books.Body)
+	}
 	seen := map[any]bool{}
 	before := ""
 	for range 5 {
@@ -290,6 +299,12 @@ func TestWithdrawalQueueHoldsWhatIsStillWaiting(t *testing.T) {
 	if len(q) != 2 || q[0]["uuid"] != first.Str("uuid") || q[1]["status"] != "accepted" || q[0]["customer_phone"] != "9876520004" ||
 		r.Body["more"] != false || q[0]["on_hold"] != false {
 		t.Fatalf("queue %v", r.Body)
+	}
+	for role, phone := range map[string]string{auth.RoleCounterStaff: "9876520004", auth.RoleAccountant: "******0004"} {
+		got := e.Call(t, e.Staff(t, e.A, role+"@a.test", role), "GET", "/v1/admin/withdrawals", "", nil)
+		if items := list(t, got, "items"); len(items) != 2 || items[0]["customer_phone"] != phone || items[1]["customer_phone"] != phone {
+			t.Errorf("queue for %s: %v", role, got.Body)
+		}
 	}
 	if _, leaked := q[0]["otp"]; leaked {
 		t.Error("the queue shows a code")

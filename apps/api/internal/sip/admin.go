@@ -9,6 +9,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5"
+	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/auth"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/httpx"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/sip/sipdb"
 	"github.com/rpsoftech/multitenantdigigoldv2/apps/api/internal/txhttp"
@@ -67,8 +68,8 @@ type Summary struct {
 }
 
 // Monitor lists the shop's plans, newest first. status is empty or a plan status, failing keeps only plans with
-// failed debits, before is empty or the uuid of the last plan of the page above.
-func (s *Service) Monitor(ctx context.Context, status string, failing bool, before string, limit int) (out []Monitored, more bool, err error) {
+// failed debits, before is empty or the uuid of the last plan of the page above. p decides how phone numbers read.
+func (s *Service) Monitor(ctx context.Context, p auth.Principal, status string, failing bool, before string, limit int) (out []Monitored, more bool, err error) {
 	if limit <= 0 {
 		limit = DefaultMonitorPage
 	}
@@ -94,7 +95,7 @@ func (s *Service) Monitor(ctx context.Context, status string, failing bool, befo
 			rows, more = rows[:limit], true
 		}
 		for _, r := range rows {
-			m := Monitored{UUID: r.Uuid, CustomerUUID: r.CustomerUuid, CustomerName: r.CustomerName, CustomerPhone: r.CustomerPhone,
+			m := Monitored{UUID: r.Uuid, CustomerUUID: r.CustomerUuid, CustomerName: r.CustomerName, CustomerPhone: auth.PhoneFor(p, r.CustomerPhone),
 				Metal: r.Metal, AmountPaise: r.AmountPaise, Frequency: r.Frequency, RunTime: r.RunTime,
 				DayOfWeek: int(r.DayOfWeek), DayOfMonth: int(r.DayOfMonth), Status: r.Status, FailureCount: int(r.FailureCount),
 				LastOutcome: r.LastOutcome, CreatedAt: r.CreatedAt}
@@ -187,7 +188,8 @@ func (h handlers) monitor(c fiber.Ctx) error {
 	if before != "" && !txhttp.ValidUUID(before) {
 		return bad("before must be a plan uuid")
 	}
-	list, more, err := h.svc.Monitor(c.Context(), status, failing == "true", before, limit)
+	p, _ := auth.PrincipalFrom(c.Context())
+	list, more, err := h.svc.Monitor(c.Context(), p, status, failing == "true", before, limit)
 	if errors.Is(err, ErrBadCursor) {
 		return bad("before must be a plan uuid of this shop")
 	}

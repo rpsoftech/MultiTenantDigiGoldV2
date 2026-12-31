@@ -15,6 +15,7 @@ import (
 // Routes mounts the withdrawal endpoints on the tenant scoped /v1 router.
 //
 //	GET  /admin/withdrawals           the requests waiting at the counter, for staff
+//	GET  /admin/customers/:uuid/withdrawals  one customer's requests, in pages (owner, accountant)
 //	POST /withdrawals                 customer asks to redeem and receives a code (Idempotency-Key required)
 //	GET  /withdrawals                 a customer's own requests, or the tenant's for staff (?status=)
 //	GET  /withdrawals/:uuid           one request
@@ -24,6 +25,7 @@ import (
 func Routes(r fiber.Router, svc *Service, a *auth.Service) {
 	h := handlers{svc: svc, log: svc.Log}
 	r.Get("/admin/withdrawals", a.RequireAuth(), a.RequireRole(auth.RoleOwner, auth.RoleCounterStaff, auth.RoleAccountant), h.queue)
+	r.Get("/admin/customers/:uuid/withdrawals", a.RequireAuth(), a.RequireRole(auth.RoleOwner, auth.RoleAccountant), h.customerHistory)
 	g := r.Group("/withdrawals", a.RequireAuth())
 	g.Post("", a.RequireCustomer(), h.create)
 	g.Get("", h.list)
